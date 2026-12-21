@@ -60,7 +60,7 @@ const opts = (over: Partial<PlanSurveyOptions> = {}): PlanSurveyOptions => ({
   questions: null,
   tool: null,
   since: null,
-  gaps: '15',
+  turns: null,
   top: null,
   self: '1',
   now: '2026-12-21T00:00:00Z',
@@ -68,7 +68,7 @@ const opts = (over: Partial<PlanSurveyOptions> = {}): PlanSurveyOptions => ({
   ...over,
 });
 
-test('질문마다 고른 구간 · 맞은 대상 · 정답 견주기를 보인다', async () => {
+test('질문마다 고른 회차 · 맞은 대상 · 정답 견주기를 보인다', async () => {
   const questions = put(
     'q.json',
     JSON.stringify([{ q: 'cli.ts ENOENT 고친 거', expect: ['s1'], axis: '오류' }]),
@@ -82,19 +82,24 @@ test('질문마다 고른 구간 · 맞은 대상 · 정답 견주기를 보인�
   assert.match(text, /file src\/cli\.ts · .*ENOENT 1/);
 });
 
-test('--json은 빈 시간마다 숫자와 고른 구간을 담는다', async () => {
+test('--json은 회차 판정의 몫과 고른 회차를 담는다', async () => {
   const questions = put('q.json', JSON.stringify([{ q: 'ENOENT' }]));
   const terminal = new FakeTerminal();
   await new SessionPlanSurveyCommand(terminal, new SessionFiles({}, home)).run(
-    opts({ questions, json: true, gaps: '5,60' }),
+    opts({ questions, json: true }),
   );
   const report = JSON.parse(terminal.out.join('\n'));
-  assert.deepEqual(
-    report.gaps.map((g: { gap: number }) => g.gap),
-    [5, 60],
+  assert.deepEqual(report.turns, { count: 1, states: { open: 1 } });
+  assert.equal(report.questions[0].picks[0].ask, 'ENOENT 고쳐 줘');
+  assert.equal(report.self.asked, 1);
+});
+
+test('--turns는 판정 표본을 보인다', async () => {
+  const terminal = new FakeTerminal();
+  await new SessionPlanSurveyCommand(terminal, new SessionFiles({}, home)).run(
+    opts({ turns: '5' }),
   );
-  assert.equal(report.gaps[0].questions[0].picks[0].ask, 'ENOENT 고쳐 줘');
-  assert.equal(report.gaps[0].self.asked, 1);
+  assert.match(terminal.out.join('\n'), /\[미정\] ENOENT 고쳐 줘 ⇒ - · 마지막 회차/);
 });
 
 test('질문 파일 · 숫자 · 날짜가 잘못되면 알려 준다', async () => {
@@ -103,7 +108,7 @@ test('질문 파일 · 숫자 · 날짜가 잘못되면 알려 준다', async ()
   await assert.rejects(run({ questions: put('a.json', '{') }), /질문 파일을 읽지 못했어요/);
   await assert.rejects(run({ questions: put('b.json', '[]') }), /배열이에요/);
   await assert.rejects(run({ questions: put('c.json', '[{"x":1}]') }), /질문 1에 q/);
-  await assert.rejects(run({ gaps: '15,a' }), CliError);
+  await assert.rejects(run({ turns: 'a' }), CliError);
   await assert.rejects(run({ now: '어제' }), /--now는 날짜/);
 });
 

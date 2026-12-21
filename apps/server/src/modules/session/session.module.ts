@@ -8,6 +8,7 @@ import { SessionReparseService } from './push/session-reparse.service';
 import { SessionResealService } from './push/session-reseal.service';
 import { SessionReadController } from './read/session-read.api';
 import { SessionReadQuery } from './read/session-read.query';
+import { SessionTurnQuery } from './read/session-turn.query';
 import { SessionTools } from './session-tools';
 
 // 세션 (S1b 2026-12-16, docs/세션.md): 기기가 올린 Claude Code · Codex 세션 파일의 원본과 정리본.
@@ -22,6 +23,7 @@ import { SessionTools } from './session-tools';
     SessionResealService,
     SessionArchiveQuery,
     SessionReadQuery,
+    SessionTurnQuery,
     SessionTools,
     ...SessionTools.PROVIDERS,
   ],

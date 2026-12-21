@@ -22,8 +22,9 @@ const HELP = `moida: 작업하는 컴퓨터의 AI 도구를 Moida 서버에 연�
   moida status [--tool claude-code|codex]   넣은 스킬과 연결 상태, 소식 기기와 훅
   moida session survey [--tool claude|codex] [--since 2026-11-01] [--json]
       이 컴퓨터의 세션 파일에 어떤 줄 종류 · 칸이 얼마나 있는지 센다 (글 내용은 세지도 보내지도 않음)
-  moida session plan-survey [질문.json] [--gap 5,15,30,60] [--top 20] [--self 50] [--now 날짜] [--json]
-      질문마다 어떤 세션 구간을 볼지 AI 없이 골라 보고, 정답과 견준다 (context 계획 C0, 어디로도 보내지 않음)
+  moida session plan-survey [질문.json] [--turns 20] [--top 20] [--self 50] [--now 날짜] [--json]
+      질문마다 어떤 회차를 볼지 AI 없이 골라 보고 정답과 견준다. 회차마다 다음 질문으로 한 판정과 표본(--turns)도
+      (context 계획 C0 · C1, 어디로도 보내지 않음)
   moida session push [--tool claude|codex] [--since 2026-11-01] [--yes]
       세션 파일을 연결한 서버에 원본으로 옮긴다. 세션 기기(세션 올리기만)를 처음 한 번 만들고,
       보낸 데부터 이어 보낸다 (보낸 자리 ~/.moida/sessions-pushed.json)
@@ -36,7 +37,7 @@ async function main(argv: readonly string[]): Promise<void> {
     const at = rest.indexOf(name);
     return at >= 0 ? (rest[at + 1] ?? '') : null;
   };
-  const values = new Set(['--tool', '--since', '--gap', '--top', '--self', '--now'].map(option));
+  const values = new Set(['--tool', '--since', '--turns', '--top', '--self', '--now'].map(option));
   const args = rest.filter(
     (a, i) => !a.startsWith('-') && !(values.has(a) && rest[i - 1]?.startsWith('--')),
   );
@@ -52,7 +53,7 @@ async function main(argv: readonly string[]): Promise<void> {
       questions: args[1] ?? null,
       tool: option('--tool'),
       since: option('--since'),
-      gaps: option('--gap'),
+      turns: option('--turns'),
       top: option('--top'),
       self: option('--self'),
       now: option('--now'),

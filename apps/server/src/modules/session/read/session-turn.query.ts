@@ -1,0 +1,101 @@
+import { TurnState } from '@moida/transcript';
+import { Injectable } from '@nestjs/common';
+import { type Actor, BaseQuery } from '../../platform';
+import type { TurnRow, TurnTargetKind } from '../session.tables';
+import type { SessionTarget, SessionTrailInput } from './session-read.input';
+import { SessionReadQuery } from './session-read.query';
+import { SessionTrailView, type TrailEventRow, type TurnOutlineRow } from './session-read.view';
+
+/** 판정에 쓰는 회차의 사실 */
+type Facts = Pick<TurnRow, 'session_id' | 'n' | 'ask' | 'ended_failed' | 'interrupted'> & {
+  targets: { kind: TurnTargetKind; key: string }[];
+};
+
+// 회차 읽기 (context 계획 C1, docs/세션.md 10장). 표에는 사실만 있고, 해결 · 미해결은 읽을 때 다음 회차와 견줘
+// TurnState(@moida/transcript, CLI와 같은 것)가 정한다. 대상의 이력(session_trail)은 세션을 가로질러 회차마다
+@Injectable()
+export class SessionTurnQuery extends BaseQuery {
+  /** 목차의 회차 수 · 회차마다 견줄 대상 수 */
+  static readonly TURNS = 200;
+  private static readonly KEEP = 30;
+
+  /** 대상 하나의 이력: 그 대상에 손댄 회차를 최근 것부터, 회차마다 판정과 함께 */
+  async trail(actor: Actor, req: SessionTrailInput): Promise<SessionTrailView> {
+    const spaceId = SessionReadQuery.spaceOf(actor);
+    const sql = this.sql;
+    const rows = await sql<Omit<TrailEventRow, 'state' | 'why'>[]>`
+      SELECT t.session_id, t.n, coalesce(t.start_at, t.end_at) AS at, t.ask,
+             coalesce(s.given_title, s.title) AS title,
+             array_agg(DISTINCT tt.verb ORDER BY tt.verb) AS verbs, sum(tt.failed)::int AS failed
+        FROM session.turn_targets tt
+        JOIN session.turns t ON t.id = tt.turn_id
+        JOIN session.sessions s ON s.id = t.session_id
+       WHERE s.space_id = ${spaceId} AND ${SessionTurnQuery.match(sql, req.target)}
+         ${req.verb === null ? sql`` : sql`AND tt.verb = ${req.verb}`}
+         ${req.since === null ? sql`` : sql`AND coalesce(t.end_at, t.start_at) >= ${req.since}`}
+       GROUP BY t.id, s.id
+       ORDER BY coalesce(t.start_at, t.end_at) DESC NULLS LAST, t.id DESC
+       LIMIT ${req.limit}`;
+    const facts = await this.factsOf(
+      rows.flatMap((r) => [[r.session_id, r.n] as const, [r.session_id, r.n + 1] as const]),
+    );
+    const at = (id: string, n: number) =>
+      facts.find((f) => f.session_id === id && f.n === n) ?? null;
+    return new SessionTrailView(
+      `${req.target.kind}:${req.target.key}`,
+      rows.map((r) => {
+        const self = at(r.session_id, r.n);
+        const view = self ? SessionTurnQuery.stateOf(self, at(r.session_id, r.n + 1)) : null;
+        return { ...r, state: view?.state ?? 'open', why: view?.why ?? '마지막 회차' };
+      }),
+    );
+  }
+
+  /** 세션 하나의 회차 (목차, 200개까지). 대상은 무게 순으로 견주고 화면 · 도구에는 다섯만 */
+  static async turnsOf(sql: BaseQuery['sql'], sessionId: string): Promise<TurnOutlineRow[]> {
+    const rows = await sql<(Omit<TurnOutlineRow, 'state' | 'why'> & Facts)[]>`
+      SELECT t.session_id, t.n, t.seq_from, t.seq_to, t.start_at, t.end_at, t.ask, t.decision, t.errors,
+             t.ended_failed, t.interrupted,
+             coalesce((SELECT jsonb_agg(jsonb_build_object('kind', g.kind, 'key', g.key, 'verbs', g.verbs, 'failed', g.failed)
+                         ORDER BY g.weight DESC, g.first) FROM (
+               SELECT kind, key, array_agg(verb ORDER BY verb) AS verbs, sum(failed)::int AS failed,
+                      sum(weight) AS weight, min(first_seq) AS first
+                 FROM session.turn_targets WHERE turn_id = t.id
+                GROUP BY kind, key ORDER BY 5 DESC, 6 LIMIT ${SessionTurnQuery.KEEP}) g), '[]'::jsonb) AS targets
+        FROM session.turns t WHERE t.session_id = ${sessionId}
+       ORDER BY t.n LIMIT ${SessionTurnQuery.TURNS + 1}`;
+    return rows.slice(0, SessionTurnQuery.TURNS).map((r, i) => {
+      const { state, why } = SessionTurnQuery.stateOf(r, rows[i + 1] ?? null);
+      return { ...r, state, why };
+    });
+  }
+
+  /** 이 대상에 맞는 대상 줄 (별칭 tt). 파일은 끝부분도 */
+  static match(sql: BaseQuery['sql'], target: SessionTarget) {
+    const suffix = target.suffix;
+    return sql`tt.kind = ${target.kind} AND (tt.key = ${target.key}
+      ${suffix === null ? sql`` : sql`OR tt.key LIKE ${suffix}`})`;
+  }
+
+  private async factsOf(keys: readonly (readonly [string, number])[]): Promise<Facts[]> {
+    if (keys.length === 0) return [];
+    return this.sql<Facts[]>`
+      SELECT t.session_id, t.n, t.ask, t.ended_failed, t.interrupted,
+             coalesce((SELECT jsonb_agg(jsonb_build_object('kind', x.kind, 'key', x.key)) FROM (
+               SELECT kind, key FROM session.turn_targets WHERE turn_id = t.id
+                GROUP BY kind, key ORDER BY sum(weight) DESC LIMIT ${SessionTurnQuery.KEEP}) x), '[]'::jsonb) AS targets
+        FROM session.turns t
+        JOIN unnest(${keys.map((k) => k[0])}::uuid[], ${keys.map((k) => k[1])}::int[]) AS k(session_id, n)
+          ON t.session_id = k.session_id AND t.n = k.n`;
+  }
+
+  private static stateOf(turn: Facts, next: Facts | null) {
+    const shape = (f: Facts) => ({
+      ask: f.ask,
+      endedFailed: f.ended_failed,
+      interrupted: f.interrupted,
+      targets: f.targets,
+    });
+    return TurnState.of(shape(turn), next ? shape(next) : null);
+  }
+}

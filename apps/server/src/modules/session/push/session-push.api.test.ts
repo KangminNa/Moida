@@ -53,6 +53,24 @@ async function push(token: string, args: Json): Promise<{ ok: boolean; body: Jso
   return { ok: true, body: result.structuredContent ?? {} };
 }
 
+const rec = (uuid: string, type: 'user' | 'assistant', content: unknown, sessionId: string) =>
+  JSON.stringify({
+    ...base,
+    sessionId,
+    type,
+    uuid,
+    timestamp: '2026-12-16T00:00:02Z',
+    message: { role: type, content },
+  });
+
+async function turns(sessionId: string): Promise<Json[]> {
+  return api.service(Database).sql`
+    SELECT t.n, t.seq_from, t.seq_to, t.ask, t.decision, t.errors, t.ended_failed,
+           coalesce((SELECT array_agg(kind || ':' || key || ':' || verb || ':' || hits || ':' || failed
+                      ORDER BY kind, key, verb) FROM session.turn_targets WHERE turn_id = t.id), '{}') AS targets
+      FROM session.turns t WHERE t.session_id = ${sessionId} ORDER BY t.n`;
+}
+
 const chunk = (fileKey: string, from: number, data: Buffer | string, requestId = randomUUID()) => ({
   request_id: requestId,
   tool: 'claude_code',
@@ -152,6 +170,85 @@ describe('session_push', () => {
     assert.deepEqual(await lines(id), before);
     const [row] = await db.sql`SELECT parse_rev, line_count FROM session.sessions WHERE id = ${id}`;
     assert.deepEqual([row?.parse_rev > 0, row?.line_count], [true, 2]);
+  });
+
+  test('회차: 사람 말마다 하나, 조각을 넘어 이어지고 다시 파싱해도 같다 (C1)', async () => {
+    const sid = 'src-turn';
+    const file = Buffer.from(
+      [
+        rec('a1', 'user', 'turns.ts 고쳐 줘', sid),
+        rec(
+          'a2',
+          'assistant',
+          [
+            {
+              type: 'tool_use',
+              id: 'e1',
+              name: 'Edit',
+              input: { file_path: '/w/app/src/turns.ts' },
+            },
+          ],
+          sid,
+        ),
+        rec(
+          'a3',
+          'user',
+          [{ type: 'tool_result', tool_use_id: 'e1', is_error: true, content: '실패' }],
+          sid,
+        ),
+        rec(
+          'a4',
+          'assistant',
+          [
+            {
+              type: 'tool_use',
+              id: 'e2',
+              name: 'Edit',
+              input: { file_path: '/w/app/src/turns.ts' },
+            },
+          ],
+          sid,
+        ),
+        rec('a5', 'user', [{ type: 'tool_result', tool_use_id: 'e2', content: '고쳤어요' }], sid),
+        rec('a6', 'assistant', [{ type: 'text', text: '고쳤어요' }], sid),
+        rec('a7', 'user', '진행', sid),
+        rec(
+          'a8',
+          'assistant',
+          [
+            {
+              type: 'tool_use',
+              id: 'b1',
+              name: 'Bash',
+              input: { command: 'git push origin main' },
+            },
+          ],
+          sid,
+        ),
+        rec('a9', 'user', [{ type: 'tool_result', tool_use_id: 'b1', content: 'ok' }], sid),
+      ].join('\n') + '\n',
+    );
+    const cut = file.indexOf('"a5"') - 20;
+    const first = await push(pusher, chunk('turn.jsonl', 0, file.subarray(0, cut)));
+    await push(pusher, chunk('turn.jsonl', cut, file.subarray(cut)));
+    const id = String(first.body.sessionId);
+    const got = await turns(id);
+    assert.deepEqual(
+      got.map((t) => [t.n, t.ask, t.decision, t.errors, t.ended_failed]),
+      [
+        [1, 'turns.ts 고쳐 줘', '고쳤어요', 1, false],
+        [2, '진행', null, 0, false],
+      ],
+    );
+    assert.deepEqual(got[0]?.targets, ['file:src/turns.ts:write:2:1']);
+    assert.ok(
+      ((got[1]?.targets ?? []) as string[]).some((t) => t.startsWith('command:git push:run:1')),
+      String(got[1]?.targets),
+    );
+    const db = api.service(Database);
+    await db.sql`UPDATE session.sessions SET parse_rev = 0 WHERE id = ${id}`;
+    await api.service(SessionReparseService).reparseStale(new SystemActor());
+    assert.deepEqual(await turns(id), got);
   });
 
   test('바깥 제목: 조각과 함께 · 제목만 · 다시 파싱해도 남는다 (S1e)', async () => {

@@ -11,6 +11,7 @@ import type { SessionRow } from '../session.tables';
 import { SessionRepository } from './session.repository';
 import { type ParsedLine, type ParseState, SessionParsePolicy } from './session-parse.policy';
 import { SessionRaw } from './session-raw';
+import { SessionTurnPolicy } from './session-turn.policy';
 
 // 다시 파싱 (S1b): 파서의 판(PARSE_REV)이 오르면 옛 판으로 만든 세션의 정리본을 원본 조각에서 다시 만든다.
 // 원본을 여는 일은 트랜잭션 밖에서 하고, 트랜잭션 안에서는 세션 줄을 잠근 뒤 그사이 조각이 붙지 않았는지 보고 바꾼다
@@ -72,12 +73,14 @@ export class SessionReparseService extends BaseService {
       ...line,
       text: this.sensitive.scrub('session.lines', line.text)[0],
     }));
+    const turns = SessionTurnPolicy.next(null, clean, meta.cwd, 1);
     return this.transaction(async (tx) => {
       const store = new SessionRepository(tx);
       const session = await store.lockById(id);
       if (!session || session.rawBytes !== row.raw_bytes || !session.stale) return false;
       await store.clearParsed(id);
       await store.addLines(id, 0, clean);
+      await store.saveTurns(id, turns);
       await store.addUnknown(id, unknown);
       session.reparsed(state, meta, clean.length, new Date());
       await store.save(session);

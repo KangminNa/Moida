@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { LineKind, LineRole, SessionOrigin, SessionParentKind, SessionTool } from './session.tables';
+import type { LineKind, LineRole, SessionOrigin, SessionParentKind, SessionTool, TurnTargetKind, TurnTargetVerb } from './session.tables';
 
 const sessionSchema = pgSchema('session');
 
@@ -57,6 +57,35 @@ export const sessions = sessionSchema.table('sessions', {
   chat_id: uuid('chat_id'),
   task_id: uuid('task_id'),
   given_title: text('given_title'),
+});
+
+/** session.turn_targets */
+export const turnTargets = sessionSchema.table('turn_targets', {
+  turn_id: uuid('turn_id').notNull(),
+  session_id: uuid('session_id').notNull(),
+  kind: text('kind').$type<TurnTargetKind>().notNull(),
+  key: text('key').notNull(),
+  verb: text('verb').$type<TurnTargetVerb>().notNull(),
+  weight: integer('weight').notNull(),
+  hits: integer('hits').notNull(),
+  failed: integer('failed').notNull(),
+  first_seq: integer('first_seq').notNull(),
+});
+
+/** session.turns */
+export const turns = sessionSchema.table('turns', {
+  id: uuid('id').notNull(),
+  session_id: uuid('session_id').notNull(),
+  n: integer('n').notNull(),
+  seq_from: integer('seq_from').notNull(),
+  seq_to: integer('seq_to').notNull(),
+  start_at: timestamp('start_at', { withTimezone: true }),
+  end_at: timestamp('end_at', { withTimezone: true }),
+  ask: text('ask'),
+  decision: text('decision'),
+  errors: integer('errors').notNull(),
+  ended_failed: boolean('ended_failed').notNull(),
+  interrupted: boolean('interrupted').notNull(),
 });
 
 /** session.unknowns */

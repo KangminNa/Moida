@@ -121,6 +121,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/sessions': 403,
   'GET /api/sessions/:id': 403,
   'GET /api/sessions/:id/lines': 400,
+  // 대상 이력 (C1): target 없이는 모양 오류가 먼저
+  'GET /api/sessions/trail': 400,
   'GET /api/schedules': 403,
   'GET /api/skills/:file': 403,
   'GET /api/stream': 403,

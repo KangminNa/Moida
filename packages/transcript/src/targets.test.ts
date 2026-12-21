@@ -91,5 +91,38 @@ test('같은 줄의 같은 대상은 한 번, 차례(seq)는 1부터', () => {
   const got = TargetExtractor.from([say('x'), tool('Bash', 'pnpm check; pnpm check')], {
     cwd: null,
   });
-  assert.deepEqual(got, [{ kind: 'command', key: 'pnpm check', weight: 1, seq: 2 }]);
+  assert.deepEqual(got, [
+    { kind: 'command', key: 'pnpm check', weight: 1, verb: 'run', failed: false, seq: 2 },
+  ]);
+});
+
+test('동사와 실패: 도구마다 동사, 실패 신호(<id>:error · :denied)는 그 도구 줄의 대상에', () => {
+  const edit: Line = { ...tool('Edit', '/w/app/src/a.ts'), ref: 'tool:e1' };
+  const run: Line = { ...tool('Bash', 'pnpm check'), ref: 'tool:b1' };
+  const fail: Line = {
+    role: 'signal',
+    kind: 'tool_error',
+    tool: 'Bash',
+    text: 'Bash 실패',
+    cut: false,
+    at: null,
+    ref: 'b1:error',
+  };
+  const got = TargetExtractor.from(
+    [say('고쳐 줘 src/b.ts'), edit, run, fail],
+    { cwd: '/w/app' },
+    10,
+  );
+  assert.deepEqual(
+    got.map((t) => `${t.verb} ${t.key} ${t.failed} ${t.seq}`),
+    ['say src/b.ts false 10', 'write src/a.ts false 11', 'run pnpm check true 12'],
+  );
+});
+
+test('apply_patch는 대상의 파일마다 쓰기 3', () => {
+  assert.deepEqual(keys([tool('apply_patch', 'src/a.ts docs/b.md')]), [
+    'file src/a.ts 3',
+    'file docs/b.md 3',
+  ]);
+  assert.deepEqual(keys([tool('apply_patch', '*** Begin Patch')]), []);
 });

@@ -6599,3 +6599,66 @@ label.ghost.disabled {
 .session-line.signal {
   border-left-color: var(--danger);
 }
+
+/* 세션의 회차 (C1): 판정 점은 해결 칠함 · 미해결 빨강 · 이어감 테두리 · 넘어감 옅음 · 진행 중 빈 칸. 대상 이력은 아래 칸 */
+.session-turns {
+  display: grid;
+  gap: 8px;
+}
+
+.session-turns h2 {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.turn-row {
+  display: grid;
+  gap: 4px;
+}
+
+.turn-row > .chips {
+  padding-left: 52px;
+}
+
+.turn-row .chip .pill {
+  margin-left: 4px;
+}
+
+.turn-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+}
+
+.turn-dot.resolved {
+  background: var(--fg);
+  border-color: var(--fg);
+}
+
+.turn-dot.unresolved {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.turn-dot.continued {
+  border-color: var(--fg);
+}
+
+.turn-dot.moved {
+  background: var(--line-strong);
+}
+
+.session-trail {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+.session-trail .row {
+  justify-content: space-between;
+}

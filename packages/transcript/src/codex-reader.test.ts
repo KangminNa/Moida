@@ -167,3 +167,30 @@ test('회차 가운데서 끊어 읽어도 이어 받는다', () => {
     ['반쪽', 'apply_patch *** Begin → Done'],
   );
 });
+
+test('apply_patch: 패치의 파일이 대상이 되고, 성공하면 파일마다 files_changed', () => {
+  const reader = new CodexReader();
+  const patch =
+    '*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** Add File: docs/b.md\n+x\n*** End Patch';
+  for (const r of [
+    meta(),
+    line('event_msg', { type: 'task_started' }),
+    line('response_item', {
+      type: 'custom_tool_call',
+      name: 'apply_patch',
+      input: patch,
+      call_id: 'p',
+    }),
+    line('response_item', { type: 'custom_tool_call_output', call_id: 'p', output: 'Done' }),
+    line('event_msg', { type: 'task_complete' }),
+  ])
+    reader.feed(r);
+  assert.deepEqual(
+    reader.finish().map((l) => [l.role, l.kind, l.text]),
+    [
+      ['tool', null, 'apply_patch src/a.ts docs/b.md → Done'],
+      ['signal', 'files_changed', 'apply_patch src/a.ts'],
+      ['signal', 'files_changed', 'apply_patch docs/b.md'],
+    ],
+  );
+});

@@ -6,7 +6,7 @@
 러너가 넣는 Moda 세션과 당겨 읽기 도구는 S1c(2026-12-16), 규칙 카드 · 이어 읽기는 S1d(같은 날, AI 요약은 만들지 않는다), CLI 옮기기 `moida session push` · Codex 제목은 S1e, 주인의 화면 API · 백업 zip · 원본 다시 잠그기는 S1f.
 
 ## 소유 데이터
-스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns
+스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음)
 
 ## 데이터 묶음
 - 받기 (`push/`): `Session`(엔티티, 파일 하나 = 세션 하나) · `SessionPushService` · MCP `session_push`(`Actor.SESSIONS` 기기, 또는 `Actor.RUN` 러너 + `task_id`).
@@ -16,10 +16,12 @@
   - 읽기는 `SessionParsePolicy` 한 곳: 앞 조각의 `parse_state`(파서 상태 + 끊긴 마지막 줄의 꼬리)에서 이어 읽는다. `finish`는 부르지 않는다
   - 정리본 줄의 글은 `SensitivePolicy`로 비밀값을 지운 뒤 넣는다. 같은 `source_ref`는 한 번만
   - 바깥 제목(S1e): `title`은 `Session.name`이 `given_title`에 둔다(파서가 건드리지 않아 다시 파싱해도 남는다). `data`가 비면 원본 자리는 그대로 제목만 (조각 저장 없음)
+  - 회차(C1, 2026-12-21): `SessionTurnPolicy.next`가 열린 마지막 회차(`openTurn`, 대상까지)에 새 줄을 이어 `TurnSplitter`로 나누고, `saveTurns`가 `(session_id, n)`마다 덮어쓰며 그 회차의 대상을 통째로 바꾼다. 다시 파싱은 처음부터 (`clearParsed`가 회차도 지운다)
   - 부모(하위 에이전트 · 포크)는 같은 기기 · 도구에서 `source_id`로 찾고, 부모가 늦게 오면 `adoptChildren`이 잇는다
 - 당겨 읽기 (`read/`, S1c): `SessionReadQuery`(`find` · `outline` · `read`) · MCP `session_find` · `session_outline` · `session_read`(작업 토큰 `Actor.AGENT`, 또는 `Actor.MEMORY` 기기(B1, 2026-12-20: 사람의 AI 도구. 자기 공간, `spaceOf`). `chat_read`는 작업 토큰만). `lines`만 읽는다. 찾기의 LIKE는 `\ % _`를 이스케이프한다
   - 제목은 `coalesce(given_title, title)`, 찾기의 LIKE도 둘 다 (S1e)
   - 주인의 화면 API (S1f, `session-read.api.ts`): `GET api/sessions`(30개씩, 기기 거르기, 커서 `SessionFindInput.cursorAfter`) · `:id` · `:id/lines`, 도구와 같은 Query. 공간은 `SessionReadQuery.spaceOf`(작업 토큰 또는 주인, 방문자 · 기기 403)
+  - 회차 · 대상(C1, `SessionTurnQuery`): `turnsOf`가 outline의 `turns`(200개, 대상 위 30개로 판정 `TurnState`), `match`가 `session_find`의 `target`(`SessionTarget`: file은 뒤 경로 일치), `trail`이 MCP `session_trail` · `GET api/sessions/trail`(Nest 순서 때문에 `:id` 앞). 판정은 읽을 때만 셈하고 표에 두지 않는다. 권한은 `session_find`와 같다
   - 규칙 카드(S1d): `cardOf`가 첫 · 마지막 사람 말, 마지막 compact 요약의 앞, 바꾼 파일, `resumeSeq`(마지막 compact 요약 줄)를 줄에서 바로 뽑는다(색인 `lines_marks`). `session_read`의 `from: "resume"`은 그 자리부터
 - 다시 파싱 (`SessionReparseService`): 시작할 때 `parse_rev < SessionParsePolicy.REV`인 세션을 원본에서 다시 만든다. 원본 열기는 트랜잭션 밖, 갈아 끼우기는 잠근 뒤 `raw_bytes`가 그대로일 때만
 - 백업 zip (`archive/`, S1f): `SessionArchiveQuery`가 `session/sessions.json`(`space_id` · `parse_state` 빼고)과 `session/raw/<id>.jsonl`(조각을 차례로 열어 잠그지 않은 바이트, 크기 `raw_bytes`)을 낸다. `SessionRestore`(`ArchiveTableSet`)는 원본 길이를 보고 256KB 조각으로 다시 잠가 넣고 세션은 `parse_rev 0` · 줄 0: 정리본은 다음 시작의 다시 파싱이 만든다

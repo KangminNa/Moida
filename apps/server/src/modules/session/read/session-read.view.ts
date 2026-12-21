@@ -1,4 +1,10 @@
-import type { LineRow, SessionRow } from '../session.tables';
+import type {
+  LineRow,
+  SessionRow,
+  TurnRow,
+  TurnTargetKind,
+  TurnTargetVerb,
+} from '../session.tables';
 
 // 당겨 읽기의 답 (S1c). 원본(raw_chunks)은 어디에도 싣지 않는다: 비밀값을 지운 정리본 줄만
 
@@ -33,6 +39,27 @@ export type SessionHitRow = Pick<
   signals: Record<string, number>;
   hits: Pick<LineRow, 'seq' | 'text'>[];
   card: SessionCard;
+  /** 대상으로 찾았을 때 그 대상에 손댄 회차 (C1, 세션마다 최근 3개) */
+  turns: { n: number; ask: string | null; at: Date | null }[];
+};
+
+/** 회차의 대상 하나 (같은 대상의 동사를 모은 것) */
+type TurnTargetSum = { kind: TurnTargetKind; key: string; verbs: TurnTargetVerb[]; failed: number };
+
+/** 목차의 회차 (C1): 사실 + 읽을 때 정한 판정 */
+export type TurnOutlineRow = Pick<
+  TurnRow,
+  'n' | 'seq_from' | 'seq_to' | 'start_at' | 'end_at' | 'ask' | 'decision' | 'errors'
+> & { targets: TurnTargetSum[]; state: string; why: string };
+
+/** 대상 이력의 한 줄 (C1): 그 대상에 손댄 회차 하나 */
+export type TrailEventRow = Pick<TurnRow, 'session_id' | 'n' | 'ask'> & {
+  at: Date | null;
+  title: string | null;
+  verbs: TurnTargetVerb[];
+  failed: number;
+  state: string;
+  why: string;
 };
 
 export class SessionFindView {
@@ -61,6 +88,7 @@ export class SessionFindView {
         signals: r.signals,
         hits: r.hits,
         card: r.card,
+        turns: r.turns,
       })),
       next: this.next,
     };
@@ -74,6 +102,7 @@ export class SessionOutlineView {
     private readonly children: readonly Pick<SessionRow, 'id' | 'parent_kind' | 'title'>[],
     private readonly marks: readonly Pick<LineRow, 'seq' | 'at' | 'role' | 'kind' | 'text'>[],
     private readonly more: boolean,
+    private readonly turns: readonly TurnOutlineRow[] = [],
   ) {}
 
   toJSON() {
@@ -89,6 +118,44 @@ export class SessionOutlineView {
         text: m.text,
       })),
       more: this.more,
+      turns: this.turns.map((t) => ({
+        n: t.n,
+        from: t.seq_from,
+        to: t.seq_to,
+        startAt: t.start_at,
+        endAt: t.end_at,
+        ask: t.ask,
+        decision: t.decision,
+        errors: t.errors,
+        state: t.state,
+        why: t.why,
+        targets: t.targets.slice(0, 5),
+      })),
+    };
+  }
+}
+
+/** 대상 하나의 이력 (C1, session_trail) */
+export class SessionTrailView {
+  constructor(
+    private readonly target: string,
+    private readonly events: readonly TrailEventRow[],
+  ) {}
+
+  toJSON() {
+    return {
+      target: this.target,
+      events: this.events.map((e) => ({
+        at: e.at,
+        sessionId: e.session_id,
+        title: e.title,
+        n: e.n,
+        verbs: e.verbs,
+        failed: e.failed > 0,
+        ask: e.ask,
+        state: e.state,
+        why: e.why,
+      })),
     };
   }
 }

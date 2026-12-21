@@ -11,7 +11,7 @@ export { Survey } from './survey';
 /**
  * 파서의 판. 정리본 줄을 만드는 규칙이 바뀌면 올린다: 서버가 옛 판으로 만든 세션의 정리본을 원본에서 다시 만든다
  */
-export const PARSE_REV = 1;
+export const PARSE_REV = 2;
 
 export function readerFor(tool: Tool): Reader {
   return tool === 'codex' ? new CodexReader() : new ClaudeReader();
@@ -25,5 +25,13 @@ export { type Pick, type PlanAnswer, type PlanSession, PlanSurvey } from './plan
 export { type Pushed, PushedFiles } from './pushed-files';
 export { type SessionFile, SessionFiles } from './session-files';
 export { type PushCaller, type PushReply, SessionUploader, UploadFailed } from './session-uploader';
-export { type Span, SpanSplitter } from './spans';
-export { type Target, TargetExtractor, type TargetKind } from './targets';
+
+export { type Target, TargetExtractor, type TargetKind, type TargetVerb } from './targets';
+export {
+  type Turn,
+  TurnSplitter,
+  TurnState,
+  type TurnStateKind,
+  type TurnStateView,
+  type TurnTarget,
+} from './turns';

@@ -47,7 +47,7 @@ export abstract class Actor {
    */
   static readonly SESSIONS = 'sessions';
   /**
-   * 기기: 공간에 모인 세션의 정리본 줄을 읽기만 한다 (MCP session_find · session_outline · session_read, B1 docs/세션.md 7b).
+   * 기기: 공간에 모인 세션의 정리본 줄을 읽기만 한다 (MCP session_find · session_outline · session_read · session_trail, B1 docs/세션.md 7b · C1).
    * 내 AI 도구가 지난 세션을 찾아 읽는 권한. 관리자가 기기 메뉴에서 켜거나 승인 화면의 "전부" 묶음으로 준다.
    * 작업 토큰(Moda)은 늘 갖는다 (AgentActor.can)
    */

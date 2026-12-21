@@ -12,6 +12,7 @@ import {
   SessionLinesView,
   SessionOutlineView,
 } from './session-read.view';
+import { SessionTurnQuery } from './session-turn.query';
 
 // 당겨 읽기 (S1c 2026-12-16, docs/세션.md 7장): Moda(작업 토큰)가 공간의 세션을 찾고 · 목차를 보고 · 줄 범위를 읽는다.
 // 주인의 세션 화면(S1f)도 같은 읽기를 쓴다 (spaceOf: 작업 토큰 · 주인 · memory 기기(B1)).
@@ -40,9 +41,15 @@ export class SessionReadQuery extends BaseQuery {
              coalesce(s.last_at, s.created_at) AS sort_at,
              s.chat_id, s.parent_id, s.parent_kind,
              ${SessionReadQuery.signalsOf(sql)} AS signals,
-             '[]'::jsonb AS hits, ${SessionReadQuery.cardOf(sql)} AS card
+             '[]'::jsonb AS hits, ${SessionReadQuery.cardOf(sql)} AS card, '[]'::jsonb AS turns
         FROM session.sessions s
        WHERE s.space_id = ${spaceId}
+         ${
+           req.target === null
+             ? sql``
+             : sql`AND EXISTS (SELECT 1 FROM session.turn_targets tt
+                    WHERE tt.session_id = s.id AND ${SessionTurnQuery.match(sql, req.target)})`
+         }
          ${req.tool === null ? sql`` : sql`AND s.tool = ${req.tool}`}
          ${req.origin === null ? sql`` : sql`AND s.origin = ${req.origin}`}
          ${req.chatId === null ? sql`` : sql`AND s.chat_id = ${req.chatId}`}
@@ -69,7 +76,19 @@ export class SessionReadQuery extends BaseQuery {
       last && rows.length === req.limit
         ? SessionFindInput.cursorAfter(last.sort_at, last.id)
         : null;
-    if (like === null || rows.length === 0) return new SessionFindView(rows, next);
+    if (rows.length === 0) return new SessionFindView(rows, next);
+    const turns =
+      req.target === null
+        ? []
+        : await this.turnHits(
+            rows.map((r) => r.id),
+            req,
+          );
+    const withTurns = rows.map((r) => ({
+      ...r,
+      turns: turns.filter((t) => t.session_id === r.id).map(({ n, ask, at }) => ({ n, ask, at })),
+    }));
+    if (like === null) return new SessionFindView(withTurns, next);
     const hits = await sql<(Pick<LineRow, 'session_id' | 'seq' | 'text'> & { n: number })[]>`
       SELECT session_id, seq, text, n FROM (
         SELECT session_id, seq,
@@ -80,7 +99,7 @@ export class SessionReadQuery extends BaseQuery {
          WHERE session_id = ANY(${rows.map((r) => r.id)}::uuid[]) AND text LIKE ${like}) h
        WHERE n <= ${SessionReadQuery.HITS} ORDER BY session_id, seq`;
     return new SessionFindView(
-      rows.map((r) => ({
+      withTurns.map((r) => ({
         ...r,
         hits: hits.filter((h) => h.session_id === r.id).map((h) => ({ seq: h.seq, text: h.text })),
       })),
@@ -104,7 +123,23 @@ export class SessionReadQuery extends BaseQuery {
       children,
       marks.slice(0, SessionReadQuery.MARKS),
       marks.length > SessionReadQuery.MARKS,
+      await SessionTurnQuery.turnsOf(this.sql, req.sessionId),
     );
+  }
+
+  /** 대상으로 찾은 세션마다 그 대상에 손댄 회차 (최근 3개) */
+  private turnHits(ids: readonly string[], req: SessionFindInput) {
+    const target = req.target;
+    if (target === null) return [];
+    return this.sql<{ session_id: string; n: number; ask: string | null; at: Date | null }[]>`
+      SELECT session_id, n, ask, at FROM (
+        SELECT t.session_id, t.n, t.ask, coalesce(t.start_at, t.end_at) AS at,
+               row_number() OVER (PARTITION BY t.session_id ORDER BY t.n DESC) AS r
+          FROM session.turns t
+         WHERE t.session_id = ANY(${ids as string[]}::uuid[])
+           AND EXISTS (SELECT 1 FROM session.turn_targets tt
+                        WHERE tt.turn_id = t.id AND ${SessionTurnQuery.match(this.sql, target)})) x
+       WHERE r <= ${SessionReadQuery.HITS} ORDER BY session_id, n DESC`;
   }
 
   async read(actor: Actor, req: SessionReadInput): Promise<SessionLinesView> {
@@ -144,7 +179,7 @@ export class SessionReadQuery extends BaseQuery {
     const [row] = await this.sql<SessionHitRow[]>`
       SELECT id, origin, tool, device_id, coalesce(given_title, title) AS title, coalesce(last_at, created_at) AS sort_at, cwd, branch, started_at, last_at, line_count, chat_id,
              parent_id, parent_kind, ${SessionReadQuery.signalsOf(this.sql)} AS signals, '[]'::jsonb AS hits,
-             ${SessionReadQuery.cardOf(this.sql)} AS card
+             ${SessionReadQuery.cardOf(this.sql)} AS card, '[]'::jsonb AS turns
         FROM session.sessions s WHERE space_id = ${spaceId} AND id = ${sessionId}`;
     if (!row) throw new NotFound('세션을 찾을 수 없어요');
     return row;
