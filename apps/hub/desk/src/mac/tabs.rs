@@ -78,17 +78,19 @@ fn strip(w: &Win) -> Result<Vec<(Tab, CFType)>, DeskError> {
     let mut seen = 0;
     while let Some(el) = queue.pop_front() {
         let role = word(&el, "AXRole");
-        if role == "AXTabGroup" {
+        if role == "AXWebArea" {
+            continue;
+        }
+        let kids = children(&el);
+        // Safari는 탭 막대가 AXTabGroup이 아니다 (AXTabGroup에는 웹 페이지가 있다): 탭 단추를 바로 가진 것도 본다
+        if role == "AXTabGroup" || kids.iter().any(tab_button) {
             let mut out = Vec::new();
             items(&el, 0, &mut out);
             if !out.is_empty() {
                 return Ok(out);
             }
         }
-        if role == "AXWebArea" {
-            continue;
-        }
-        for child in children(&el) {
+        for child in kids {
             seen += 1;
             if seen > tabs::SEEN {
                 return Ok(Vec::new());
@@ -105,7 +107,7 @@ fn items(el: &CFType, depth: usize, out: &mut Vec<(Tab, CFType)>) {
             return;
         }
         let role = word(&child, "AXRole");
-        if role == "AXRadioButton" || word(&child, "AXSubrole") == "AXTabButton" {
+        if role == "AXRadioButton" || tab_button(&child) {
             let title = ["AXTitle", "AXDescription"]
                 .iter()
                 .map(|n| word(&child, n))
@@ -120,6 +122,10 @@ fn items(el: &CFType, depth: usize, out: &mut Vec<(Tab, CFType)>) {
             items(&child, depth + 1, out);
         }
     }
+}
+
+fn tab_button(el: &CFType) -> bool {
+    word(el, "AXSubrole") == "AXTabButton"
 }
 
 /** 고른 탭인가: 탭의 값이 1이거나 AXSelected */

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -159,6 +159,37 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   assert.deepEqual(asked, []);
 });
 
+/** 탭 단추의 접근성 속성 그대로 (macOS, 원인을 볼 때) */
+function tabAttributes(app: string): string {
+  const script = `
+    const se = Application('System Events');
+    const out = [];
+    const say = (el, pad) => {
+      for (const a of el.attributes()) {
+        let v; try { v = a.value(); } catch (e) { v = '?'; }
+        let t; try { t = JSON.stringify(v); } catch (e) { t = String(v); }
+        out.push(pad + a.name() + ' = ' + String(t).slice(0, 160));
+      }
+    };
+    const walk = (el, path) => {
+      for (const c of el.uiElements()) {
+        const role = c.role();
+        if (role === 'AXWebArea') continue;
+        if (c.subrole() === 'AXTabButton') {
+          if (!out.length) { out.push('BAR ' + path); say(el, '  '); }
+          out.push('TAB'); say(c, '  ');
+        } else walk(c, path + '/' + role);
+      }
+    };
+    walk(se.processes.byName('${app}').windows[0], '');
+    out.join('\\n');`;
+  const done = spawnSync('osascript', ['-l', 'JavaScript', '-e', script], {
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  return `${done.stdout}\n${done.stderr}`;
+}
+
 async function tabsOf(t: TestContext, app: string, exe: string | null): Promise<void> {
   const path = DeskProcess.find();
   assert.ok(path, '손가락 실행 파일이 없어요 (MOIDA_HUB_DESK)');
@@ -217,6 +248,7 @@ async function tabsOf(t: TestContext, app: string, exe: string | null): Promise<
   }
   console.log('tabs', JSON.stringify(tabs));
   if (tabs.length < 2) console.log(String((await run('tree')).tree));
+  if (process.platform === 'darwin') console.log(tabAttributes(app));
   assert.ok(tabs.length >= 2, '연 탭이 목록에 없어요');
   assert.equal(tabs.filter((x) => x.active).length, 1, '보이는 탭은 하나예요');
   const other = tabs.find((x) => !x.active);
