@@ -87,6 +87,20 @@ describe('JobContext', () => {
     assert.deepEqual(asked[0]?.args.pins, [`${S}#4`, '0190a000-0000-7000-8000-00000000000b']);
   });
 
+  test('빠른 모델이 고른 회차는 chosen으로, 고르지 못했으면(null) 점수로 (C5a)', async () => {
+    asked.length = 0;
+    answer = () => ({ planId: 'p3', text: '## 지금 잇는 것' });
+    const given = job({ chat: { chatId: 'c1', turn: 4 } });
+    const chosen = [{ session_id: 's1', n: 3, role: 'now', why: '까닭' }];
+    await JobContext.before(given, url, stop, { choose: async () => chosen });
+    await JobContext.before(given, url, stop, { choose: async () => [] });
+    await JobContext.before(given, url, stop, { choose: async () => null });
+    assert.deepEqual(
+      asked.map((a) => a.args.chosen),
+      [chosen, [], undefined],
+    );
+  });
+
   test('고른 것이 없거나 서버가 실패하면 그대로', async () => {
     answer = () => ({ planId: null, text: '' });
     const given = job({ chat: { chatId: 'c1', turn: 1 } });

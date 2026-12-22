@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { api } from '../../_lib/client-api';
+import { useAction } from '../../_lib/use-action';
 import { usePlanStats } from '../../_session/live';
 import type { SessionPlanStats } from '../../_session/types';
 
@@ -17,11 +19,16 @@ const SECTION: Record<string, string> = {
   ref: '참고',
 };
 
+const METHOD = [
+  ['model', '빠른 모델', '세션마다 한 말을 읽고 골라요. 답이 몇 초 늦어져요'],
+  ['score', '점수', '낱말과 파일이 겹친 정도로 바로 골라요'],
+] as const;
+
 /** 막대의 끝: 몫은 기본의 2배를 크게 넘지 않는다 */
 const SCALE = 0.8;
 
 /**
- * 계획 성적 (C3c): Moda에게 붙인 지난 세션 묶음의 칸마다 몇 회차를 넣고 그 뒤 몇 회차를 더 읽었는지,
+ * 계획 성적 (C3c · C5a): 지난 세션을 고르는 방법(빠른 모델 · 점수)과 방법마다의 성적, Moda에게 붙인 지난 세션 묶음의 칸마다 몇 회차를 넣고 그 뒤 몇 회차를 더 읽었는지,
  * 그 비율로 고친 몫(기본 몫은 막대 위 금), 묶음에 없어서 따로 읽은 구간, 말 → 대상 사전
  */
 export function PlanStats() {
@@ -51,9 +58,58 @@ export function PlanStats() {
       {!stats.data ? (
         !stats.error && <p className="label-mono loading">불러오는 중…</p>
       ) : (
-        <Body stats={stats.data} />
+        <>
+          <Method stats={stats.data} onChanged={stats.reload} />
+          <Body stats={stats.data} />
+        </>
       )}
     </details>
+  );
+}
+
+/** 고르는 방법 바꾸기 (다음 말부터) */
+function Method({ stats, onChanged }: { stats: SessionPlanStats; onChanged: () => unknown }) {
+  const saving = useAction();
+  return (
+    <section className="plan-methods">
+      <h3 className="label-mono">고르는 방법</h3>
+      <div className="plan-method-list" role="radiogroup" aria-label="지난 세션을 고르는 방법">
+        {METHOD.map(([id, name, how]) => {
+          const m = stats.methods.find((x) => x.by === id);
+          return (
+            <label key={id} className={`plan-method${stats.choose === id ? ' on' : ''}`}>
+              <input
+                type="radio"
+                name="plan-method"
+                checked={stats.choose === id}
+                disabled={saving.busy !== null}
+                onChange={() =>
+                  void saving.run(
+                    id,
+                    () =>
+                      api('POST', '/api/sessions/plan-prefs', {
+                        requestId: crypto.randomUUID(),
+                        choose: id,
+                      }),
+                    { done: `다음 말부터 ${name}로 골라요`, reload: onChanged },
+                  )
+                }
+              />
+              <span>
+                <b>{name}</b>
+                <small className="note">{how}</small>
+                <small className="note">
+                  {!m || m.plans === 0
+                    ? '아직 기록 없음'
+                    : `${m.plans}번 고름 · 넣은 ${m.placed}회차 중 ${m.read} 읽음 · 따로 찾아 읽음 ${m.extra}${m.empty > 0 ? ` · 볼 것 없음 ${m.empty}번` : ''}`}
+                </small>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {saving.problem && <p className="error">{saving.problem}</p>}
+    </section>
   );
 }
 
@@ -62,9 +118,10 @@ function Body({ stats }: { stats: SessionPlanStats }) {
   const extra = stats.reads.missed + stats.reads.outside;
   return (
     <>
+      <h3 className="label-mono">점수로 고를 때의 칸 몫</h3>
       <p className="note">
         {stats.plans === 0
-          ? '아직 계획 기록이 없어요. 기본 몫으로 묶어요'
+          ? '아직 점수로 고른 기록이 없어요. 기본 몫으로 묶어요'
           : stats.learned
             ? `최근 계획 ${stats.plans}개 · 넣은 회차 ${placed}개에서 배운 몫으로 묶어요`
             : `최근 계획 ${stats.plans}개 · 넣은 회차가 ${placed}개라 아직 기본 몫이에요 (40개부터 배워요)`}

@@ -8,9 +8,11 @@ import {
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
 import { SessionMarkQuery } from '../mark/session-mark.query';
+import { SessionPrefQuery } from '../pref/session-pref.query';
+import type { PlanPrefChoose } from '../session.tables';
 import { SessionLexiconQuery } from './session-lexicon.query';
 import type { SessionPlanStatsInput } from './session-plan.input';
-import { type PlanStatsRow, SessionPlanStatsView } from './session-plan.view';
+import { type PlanMethodRow, type PlanStatsRow, SessionPlanStatsView } from './session-plan.view';
 
 /** 칸 · 넣었는지마다 회차 수와 그 뒤 같은 일에서 읽힌 수 */
 type CountRow = {
@@ -34,7 +36,8 @@ export class SessionLearnQuery extends BaseQuery {
   async stats(actor: Actor, req: SessionPlanStatsInput): Promise<SessionPlanStatsView> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
-    const got = await SessionLearnQuery.countsOf(this.sql, spaceId, req.kind);
+    const got = await SessionLearnQuery.countsOf(this.sql, spaceId, req.kind, 'score');
+    const model = await SessionLearnQuery.countsOf(this.sql, spaceId, req.kind, 'model');
     const { shares, learned } = PlanLearn.shares(got.counts);
     const row: PlanStatsRow = {
       kind: req.kind,
@@ -50,19 +53,42 @@ export class SessionLearnQuery extends BaseQuery {
       })),
       reads: got.reads,
       lexicon: await SessionLexiconQuery.top(this.sql, spaceId),
+      choose: await SessionPrefQuery.chooseOf(this.sql, spaceId),
+      methods: [SessionLearnQuery.method('model', model), SessionLearnQuery.method('score', got)],
     };
     return new SessionPlanStatsView(row);
   }
 
-  /** 계획에 쓸 몫: 표본이 모자라면 기본 */
-  static async sharesOf(sql: BaseQuery['sql'], spaceId: string, kind: PackFor) {
-    return PlanLearn.shares((await SessionLearnQuery.countsOf(sql, spaceId, kind)).counts);
+  private static method(
+    by: PlanPrefChoose,
+    got: Awaited<ReturnType<typeof SessionLearnQuery.countsOf>>,
+  ): PlanMethodRow {
+    const all = Object.values(got.counts);
+    return {
+      by,
+      plans: got.plans,
+      empty: got.empty,
+      placed: all.reduce((n, c) => n + c.placed, 0),
+      read: all.reduce((n, c) => n + c.read, 0),
+      extra: got.reads.missed + got.reads.outside,
+    };
   }
 
-  private static async countsOf(sql: BaseQuery['sql'], spaceId: string, kind: PackFor) {
+  /** 계획에 쓸 몫: 점수로 고른 계획에서만 배운다 (빠른 모델은 칸도 스스로 정한다). 표본이 모자라면 기본 */
+  static async sharesOf(sql: BaseQuery['sql'], spaceId: string, kind: PackFor) {
+    return PlanLearn.shares((await SessionLearnQuery.countsOf(sql, spaceId, kind, 'score')).counts);
+  }
+
+  private static async countsOf(
+    sql: BaseQuery['sql'],
+    spaceId: string,
+    kind: PackFor,
+    by: PlanPrefChoose,
+  ) {
     const recent = sql`
       SELECT id, task_id, chat_id, created_at, picks FROM session.plans
-       WHERE space_id = ${spaceId} AND coalesce(signals->'pack'->>'for', 'chat') = ${kind}
+       WHERE space_id = ${spaceId} AND task_id IS NOT NULL AND coalesce(signals->'pack'->>'for', 'chat') = ${kind}
+         AND coalesce(signals->>'by', 'score') = ${by}
          AND created_at > now() - make_interval(days => ${SessionLearnQuery.DAYS})
        ORDER BY created_at DESC LIMIT ${SessionLearnQuery.PLANS}`;
     const rows = await sql<CountRow[]>`
@@ -84,14 +110,15 @@ export class SessionLearnQuery extends BaseQuery {
                SELECT 1 FROM dm WHERE dm.chat_id = pk.chat_id AND dm.session_id = pk.sid
                   AND (dm.n IS NULL OR dm.n = pk.tn) AND dm.created_at >= pk.created_at))::int AS dropped
         FROM pk GROUP BY section, placed`;
-    const [reads] = await sql<{ plans: number; total: number; outside: number }[]>`
+    const [reads] = await sql<{ plans: number; empty: number; total: number; outside: number }[]>`
       WITH r AS (${recent}),
       first AS (SELECT task_id, min(created_at) AS at FROM r GROUP BY task_id),
       picked AS (
         SELECT DISTINCT r.task_id, (e->>'sessionId')::uuid AS sid
           FROM r CROSS JOIN LATERAL jsonb_array_elements(r.picks) AS e
       )
-      SELECT (SELECT count(*)::int FROM r) AS plans, count(u.id)::int AS total,
+      SELECT (SELECT count(*)::int FROM r) AS plans,
+             (SELECT count(*)::int FROM r WHERE jsonb_array_length(picks) = 0) AS empty, count(u.id)::int AS total,
              count(u.id) FILTER (WHERE NOT EXISTS (
                SELECT 1 FROM picked p WHERE p.task_id = u.task_id AND p.sid = u.session_id))::int AS outside
         FROM first f JOIN session.uses u
@@ -112,6 +139,7 @@ export class SessionLearnQuery extends BaseQuery {
     return {
       counts,
       plans: reads?.plans ?? 0,
+      empty: reads?.empty ?? 0,
       reads: { total: reads?.total ?? 0, missed, outside: reads?.outside ?? 0 },
     };
   }

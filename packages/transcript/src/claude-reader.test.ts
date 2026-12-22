@@ -228,3 +228,22 @@ test('하위 에이전트(포크)의 틀 글은 떼고 지시만 말과 제목�
   );
   assert.equal(reader.session.title, '웹 몫만 고쳐라');
 });
+
+test('앱이 첫 질문에 붙인 지난 세션(훅의 additionalContext, F1)은 다시 모으지 않는다', () => {
+  const content = ['# Moida가 붙인 지난 세션\n- 소식지 그만두자'];
+  const { lines } = read([
+    user('1', [{ type: 'text', text: '소식지 지금도 해?' }]),
+    {
+      ...base,
+      type: 'attachment',
+      uuid: '2',
+      attachment: { type: 'hook_additional_context', content, hookEvent: 'UserPromptSubmit' },
+    },
+    user('3', `<system-reminder>\n${content[0]}\n</system-reminder>`, { isMeta: true }),
+    assistant('4', [{ type: 'text', text: '그만뒀어요' }]),
+  ]);
+  assert.deepEqual(
+    lines.map((l) => l.text),
+    ['소식지 지금도 해?', '그만뒀어요'],
+  );
+});

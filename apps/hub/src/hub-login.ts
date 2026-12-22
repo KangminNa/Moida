@@ -7,16 +7,31 @@ import { dirname } from 'node:path';
 
 // 허브 기기 로그인 (H1): 서버의 OAuth(PKCE)로 scope "hub"를 요청한다 (packages/cli의 DeviceLogin과 같은 흐름).
 // 스스로 등록 → 브라우저의 승인 화면 → 이 컴퓨터(127.0.0.1)로 돌아온 코드 → 토큰.
-// 받은 권한이 허브 모양(hub sessions, T7부터 delegate까지)이 아니면 버린다: 옛 서버가 넓은 토큰을 주는 일을 막는다.
+// 지난 세션 붙이기(F1)는 같은 흐름으로 지난 세션 읽기(memory)만 하는 기기를 따로 만든다 (LoginProfile).
+// 받은 권한이 허브 모양(hub sessions, T7부터 delegate, M2부터 run까지)이 아니면 버린다: 옛 서버가 넓은 토큰을 주는 일을 막는다.
 // 열쇠는 이 컴퓨터의 파일(0600) 하나에 두고, 연결할 때마다 끝나 가면 새로 받는다.
 
-/** 서버가 허브 기기에 주는 권한 (account DeviceScopes.PROFILES.hub). delegate는 T7부터, 옛 서버는 없다 */
-const GRANTED = new Set(['hub', 'sessions', 'delegate']);
-/** 받은 권한이 허브 모양인가: hub · sessions가 있고 그 밖에는 delegate뿐 */
+/** 서버가 허브 기기에 주는 권한 (account DeviceScopes.PROFILES.hub). delegate는 T7부터, run은 M2부터, 옛 서버는 없다 */
+const GRANTED = new Set(['hub', 'sessions', 'delegate', 'run']);
+/** 받은 권한이 허브 모양인가: hub · sessions가 있고 그 밖에는 delegate · run뿐 */
 const hubShaped = (scope: unknown): boolean => {
   if (typeof scope !== 'string') return false;
   const got = scope.split(' ');
   return got.includes('hub') && got.includes('sessions') && got.every((s) => GRANTED.has(s));
+};
+
+/** 어떤 기기를 만드나: 요청할 권한 이름, 받은 권한이 맞는지, 화면에 쓸 이름 */
+export interface LoginProfile {
+  readonly scope: string;
+  readonly fits: (scope: unknown) => boolean;
+  readonly what: string;
+}
+export const HUB_PROFILE: LoginProfile = { scope: 'hub', fits: hubShaped, what: '허브' };
+/** 지난 세션 읽기만 하는 기기 (F1, docs/세션.md 11장) */
+export const MEMORY_PROFILE: LoginProfile = {
+  scope: 'memory',
+  fits: (scope) => scope === 'memory',
+  what: '지난 세션 읽기',
 };
 const WAIT_MS = 5 * 60_000;
 const TIMEOUT_MS = 10_000;
@@ -61,6 +76,7 @@ export class HubLogin {
     private readonly file: string,
     private readonly openBrowser: OpenBrowser = systemBrowser,
     private readonly waitMs = WAIT_MS,
+    private readonly profile = HUB_PROFILE,
   ) {}
 
   /** 서버에 허브 기기를 만든다. 승인 주소는 say로도 알린다 (브라우저가 안 열릴 때) */
@@ -72,7 +88,8 @@ export class HubLogin {
       if (typeof value !== 'string') throw new LoginError(`서버의 OAuth 안내에 ${key}가 없어요`);
       return value;
     };
-    const back = await Loopback.open();
+    const { what } = this.profile;
+    const back = await Loopback.open(what);
     try {
       const client = await send(
         endpoint('registration_endpoint'),
@@ -89,10 +106,10 @@ export class HubLogin {
         code_challenge: createHash('sha256').update(verifier).digest('base64url'),
         code_challenge_method: 'S256',
         state,
-        scope: 'hub',
+        scope: this.profile.scope,
       }))
         url.searchParams.set(key, value);
-      say(`브라우저에서 허브 "${device}"를 승인해 주세요. 열리지 않으면 이 주소: ${url}`);
+      say(`브라우저에서 ${what} "${device}"를 승인해 주세요. 열리지 않으면 이 주소: ${url}`);
       this.openBrowser(url.toString());
       const answer = await back.wait(this.waitMs);
       if (answer.get('state') !== state)
@@ -102,7 +119,7 @@ export class HubLogin {
         throw new LoginError('다른 서버가 보낸 승인 응답이에요');
       if (answer.get('error'))
         throw new LoginError(
-          `허브를 만들지 못했어요: ${answer.get('error_description') ?? answer.get('error')}`,
+          `${what} 기기를 만들지 못했어요: ${answer.get('error_description') ?? answer.get('error')}`,
         );
       const token = await send(
         endpoint('token_endpoint'),
@@ -114,8 +131,8 @@ export class HubLogin {
           code_verifier: verifier,
         }),
       );
-      if (!hubShaped(token.scope))
-        throw new LoginError('서버가 허브를 모르는 버전이에요. 서버를 새 버전으로 올려 주세요');
+      if (!this.profile.fits(token.scope))
+        throw new LoginError(`서버가 ${what}를 모르는 버전이에요. 서버를 새 버전으로 올려 주세요`);
       const credential = this.credentialOf(token, {
         site: origin,
         tokenEndpoint: endpoint('token_endpoint'),
@@ -142,7 +159,7 @@ export class HubLogin {
   /** 연결에 쓸 토큰: 끝나 가면 새로 받아 저장한다. 열쇠가 없거나 거절되면 LoginError (다시 로그인) */
   async token(now = Date.now()): Promise<string> {
     const saved = this.read();
-    if (!saved) throw new LoginError('허브 로그인이 없어요');
+    if (!saved) throw new LoginError(`${this.profile.what} 로그인이 없어요`);
     if (Date.parse(saved.expiresAt) - now > EARLY_MS) return saved.accessToken;
     const token = await send(
       saved.tokenEndpoint,
@@ -195,7 +212,7 @@ class Loopback {
     private readonly answer: Promise<URLSearchParams>,
   ) {}
 
-  static async open(): Promise<Loopback> {
+  static async open(what: string): Promise<Loopback> {
     let deliver: (query: URLSearchParams) => void = () => {};
     const answer = new Promise<URLSearchParams>((done) => {
       deliver = done;
@@ -209,7 +226,7 @@ class Loopback {
       const ok = url.searchParams.has('code');
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end(
-        `<!doctype html><meta charset="utf-8"><title>Moida</title><p>${ok ? '허브를 연결했어요. 이 창을 닫아도 돼요.' : '연결하지 못했어요. 허브 앱을 봐 주세요.'}</p>`,
+        `<!doctype html><meta charset="utf-8"><title>Moida</title><p>${ok ? `${what} 연결이 끝났어요. 이 창을 닫아도 돼요.` : '연결하지 못했어요. Moida 앱을 봐 주세요.'}</p>`,
       );
       deliver(url.searchParams);
     });
@@ -267,7 +284,7 @@ async function send(url: string, init: RequestInit): Promise<Record<string, unkn
   if (res.status >= 500) throw new Error(`서버가 답하지 못했어요 (${res.status})`);
   if (!res.ok) {
     const why = body.error_description ?? body.message ?? body.error ?? res.status;
-    throw new LoginError(`허브 로그인이 거절됐어요: ${String(why)}`);
+    throw new LoginError(`로그인이 거절됐어요: ${String(why)}`);
   }
   return body;
 }

@@ -1,0 +1,190 @@
+import {
+  type CardSession,
+  type CardTurn,
+  PlanCards,
+  type PlanQuestion,
+  PlanQuestionReader,
+  PlanScore,
+} from '@moida/transcript';
+import { Injectable } from '@nestjs/common';
+import { type Actor, AgentActor, BaseQuery } from '../../platform';
+import { SessionMarkQuery, type Steer } from '../mark/session-mark.query';
+import { SessionPrefQuery } from '../pref/session-pref.query';
+import { SessionReadQuery } from '../read/session-read.query';
+import { SessionTurnQuery } from '../read/session-turn.query';
+import type { TurnTargetKind } from '../session.tables';
+import type { ClientSession } from './client-session';
+import type { SessionCardsInput } from './session-cards.input';
+import { type CardsSkip, SessionCardsView } from './session-cards.view';
+import { SessionEdgeQuery } from './session-edge.query';
+
+type SessionRow = { id: string; parent_id: string | null; chat_id: string | null };
+type TurnCardRow = { session_id: string; n: number; at: Date | null; ask: string | null } & {
+  decision: string | null;
+};
+
+// context 계획 C5a의 카드 (docs/세션.md 10장). 빠른 모델은 러너에 있고, 서버는 그 모델이 볼 목록만 만든다 (AI 없음):
+// 세션 줄(그 세션에서 사람이 한 말들) → 고른 세션의 회차 줄. 글의 모양은 PlanCards(@moida/transcript) 한 곳.
+// 이 대화의 세션(Moda가 이미 이어받는다) · 사람의 도구가 지금 하는 세션(F1) · 하위 에이전트의 세션(사람의 말이 아니다) · 사람이 뺀 것은 싣지 않는다
+@Injectable()
+export class SessionCardsQuery extends BaseQuery {
+  private static readonly ASK_CUT = 2000;
+  private static readonly TOUCHED = 3;
+
+  async cards(
+    actor: Actor,
+    req: SessionCardsInput,
+    chatId: string | null,
+  ): Promise<SessionCardsView> {
+    const spaceId = SessionReadQuery.spaceOf(actor);
+    const now = Date.now();
+    const none = (skip: CardsSkip) => new SessionCardsView(PlanCards.clock(now), '', [], 0, skip);
+    const agent = actor instanceof AgentActor;
+    if ((agent || req.client) && PlanCards.isApproval(req.request)) return none('approval');
+    if (agent) {
+      if ((await SessionPrefQuery.chooseOf(this.sql, spaceId)) === 'score') return none('off');
+    }
+    const question = PlanQuestionReader.read({ q: req.request }, now);
+    const terms = [...new Set([...req.terms, ...question.terms])];
+    const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, []);
+    if (req.sessions.length > 0) {
+      const kept = PlanCards.keep(
+        await this.load(spaceId, await this.rowsOf(spaceId, req.sessions), steer),
+        terms,
+      );
+      const { text, refs } = PlanCards.turns(await this.detail(spaceId, kept), now);
+      return new SessionCardsView(PlanCards.clock(now), text, refs, 0, null);
+    }
+    const { rows, left } = await this.listed(spaceId, chatId, req.client, terms, question.window);
+    const list = (await this.load(spaceId, rows, steer)).filter((s) => s.turns.length > 0);
+    if (list.length === 0) return none('empty');
+    const { text, refs } = PlanCards.sessions(list, terms, now, undefined, left);
+    return new SessionCardsView(PlanCards.clock(now), text, refs, left, null);
+  }
+
+  /** 목록에 실을 세션: 말한 날에 일한 것, 낱말이 사람 말이나 제목에 나온 것부터 자리의 절반까지, 나머지는 최근 것 */
+  private async listed(
+    spaceId: string,
+    chatId: string | null,
+    client: ClientSession | null,
+    terms: readonly string[],
+    window: PlanQuestion['window'],
+  ) {
+    const since = window && new Date(window.since);
+    const until = window && new Date(window.until);
+    const likes = terms
+      .filter((t) => t.length >= 2)
+      .map((t) => `%${t.replace(/[\\%_]/g, '\\$&')}%`);
+    const rows = await this.sql<(SessionRow & { hit: boolean; within: boolean })[]>`
+      SELECT s.id, s.parent_id, s.chat_id,
+             (coalesce(s.given_title, s.title) ILIKE ANY(${likes}::text[])
+              OR EXISTS (SELECT 1 FROM session.turns t
+                          WHERE t.session_id = s.id AND t.ask ILIKE ANY(${likes}::text[]))) IS TRUE AS hit,
+             EXISTS (SELECT 1 FROM session.turns t
+                      WHERE t.session_id = s.id AND coalesce(t.end_at, t.start_at) >= ${since}
+                        AND coalesce(t.end_at, t.start_at) < ${until}) AS within
+        FROM session.sessions s
+       WHERE s.space_id = ${spaceId} AND s.parent_kind IS DISTINCT FROM 'subagent'
+         ${chatId === null ? this.sql`` : this.sql`AND s.chat_id IS DISTINCT FROM ${chatId}`}
+         ${client === null ? this.sql`` : this.sql`AND (s.tool, coalesce(s.source_id, '')) <> (${client.tool}, ${client.sourceId})`}
+         AND EXISTS (SELECT 1 FROM session.turns t WHERE t.session_id = s.id AND t.ask IS NOT NULL)
+       ORDER BY coalesce(s.last_at, s.created_at) DESC, s.id DESC`;
+    const first = [...rows.filter((r) => r.within), ...rows.filter((r) => r.hit)];
+    const keep = new Set(first.slice(0, PlanCards.SESSIONS / 2));
+    for (const r of rows) if (keep.size < PlanCards.SESSIONS) keep.add(r);
+    return { rows: rows.filter((r) => keep.has(r)).reverse(), left: rows.length - keep.size };
+  }
+
+  /** 고른 세션 (넘긴 차례대로). 공간에 없는 id는 조용히 빠진다 */
+  private async rowsOf(spaceId: string, ids: readonly string[]): Promise<SessionRow[]> {
+    const rows = await this.sql<SessionRow[]>`
+      SELECT id, parent_id, chat_id FROM session.sessions
+       WHERE space_id = ${spaceId} AND id = ANY(${ids}::uuid[])`;
+    return ids.flatMap((id) => rows.find((r) => r.id === id) ?? []);
+  }
+
+  private async load(
+    spaceId: string,
+    rows: readonly SessionRow[],
+    steer: Steer,
+  ): Promise<CardSession[]> {
+    if (rows.length === 0) return [];
+    const found = await this.sql<TurnCardRow[]>`
+      SELECT t.session_id, t.n, coalesce(t.end_at, t.start_at) AS at,
+             left(t.ask, ${SessionCardsQuery.ASK_CUT}) AS ask, t.decision
+        FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
+       WHERE s.space_id = ${spaceId} AND t.session_id = ANY(${rows.map((r) => r.id)}::uuid[])
+       ORDER BY t.session_id, t.n`;
+    const by = SessionCardsQuery.group(found, (t) => t.session_id);
+    return rows.map((r) => {
+      const turns = by.get(r.id) ?? [];
+      const times = turns.flatMap((t) => (t.at ? [t.at.getTime()] : []));
+      return {
+        sessionId: r.id,
+        startAt: times[0] ?? null,
+        endAt: times.at(-1) ?? null,
+        count: turns.length,
+        turns: turns
+          .filter((t) => !SessionMarkQuery.dropped(steer, t))
+          .map((t) => ({ n: t.n, at: t.at?.getTime() ?? null, ask: t.ask, decision: t.decision })),
+        links: SessionCardsQuery.linksOf(r, rows),
+      };
+    });
+  }
+
+  private static group<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
+    const out = new Map<string, T[]>();
+    for (const r of rows) {
+      const had = out.get(keyOf(r));
+      if (had) had.push(r);
+      else out.set(keyOf(r), [r]);
+    }
+    return out;
+  }
+
+  /** 확실한 이음만: 갈라져 나온 세션 · 같은 대화 (같은 파일로 이은 것은 고르기에 도움이 되지 않았다, 세션.md 10장) */
+  private static linksOf(r: SessionRow, rows: readonly SessionRow[]) {
+    return rows
+      .filter((o) => o.id !== r.id)
+      .flatMap((o) => {
+        if (o.id === r.parent_id || o.parent_id === r.id)
+          return [{ sessionId: o.id, why: '갈라짐' }];
+        return r.chat_id && o.chat_id === r.chat_id ? [{ sessionId: o.id, why: '같은 대화' }] : [];
+      });
+  }
+
+  /** 추린 회차에 판정 · 만진 것(드문 대상 셋)을 채운다 */
+  private async detail(spaceId: string, list: readonly CardSession[]): Promise<CardSession[]> {
+    const keys = list.flatMap((s) => s.turns.map((t) => [s.sessionId, t.n] as const));
+    if (keys.length === 0) return [...list];
+    const states = await SessionTurnQuery.statesOf(this.sql, keys);
+    const hits = await this.sql<
+      { session_id: string; n: number; kind: TurnTargetKind; key: string; weight: number }[]
+    >`
+      SELECT t.session_id, t.n, tt.kind, tt.key, sum(tt.weight)::int AS weight
+        FROM session.turns t JOIN session.turn_targets tt ON tt.turn_id = t.id
+        JOIN unnest(${keys.map((k) => k[0])}::uuid[], ${keys.map((k) => k[1])}::int[]) AS k(sid, n)
+          ON t.session_id = k.sid AND t.n = k.n
+       WHERE tt.kind <> 'command'
+       GROUP BY t.session_id, t.n, tt.kind, tt.key`;
+    const df = await SessionEdgeQuery.dfOf(this.sql, spaceId, hits);
+    const total = Math.max(2, ...df.values());
+    const by = SessionCardsQuery.group(hits, (h) => `${h.session_id}:${h.n}`);
+    const touched = (key: string) =>
+      (by.get(key) ?? [])
+        .map((h) => ({
+          name: h.key.split('/').slice(-2).join('/'),
+          rank: h.weight * PlanScore.idf(total, df.get(`${h.kind}:${h.key}`) ?? 1),
+        }))
+        .sort((a, b) => b.rank - a.rank)
+        .slice(0, SessionCardsQuery.TOUCHED)
+        .map((h) => h.name);
+    return list.map((s) => ({
+      ...s,
+      turns: s.turns.map((t): CardTurn => {
+        const key = `${s.sessionId}:${t.n}`;
+        return { ...t, state: states.get(key) ?? null, touched: touched(key) };
+      }),
+    }));
+  }
+}

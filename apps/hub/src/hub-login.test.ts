@@ -5,14 +5,16 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { HubLogin, LoginError } from './hub-login';
+import { HubLogin, LoginError, MEMORY_PROFILE } from './hub-login';
 
 // 허브 로그인: 가짜 서버(OAuth)로 등록 → 승인 → 토큰 → 새로 받기를 본다
 
 let server: Server;
 let site = '';
 /** 가짜 서버가 줄 권한 (옛 서버를 흉내 내려면 바꾼다) */
-let scope = 'hub sessions delegate';
+let scope = 'hub sessions delegate run';
+/** 앱이 요청해야 하는 권한 */
+let asked = 'hub';
 let refreshCount = 0;
 let refreshRefused = false;
 
@@ -34,7 +36,7 @@ before(async () => {
       });
     if (url.pathname === '/oauth/register') return reply(201, { client_id: 'client-1' });
     if (url.pathname === '/oauth/authorize') {
-      assert.equal(url.searchParams.get('scope'), 'hub');
+      assert.equal(url.searchParams.get('scope'), asked);
       const back = new URL(url.searchParams.get('redirect_uri') ?? '');
       back.searchParams.set('code', 'code-1');
       back.searchParams.set('state', url.searchParams.get('state') ?? '');
@@ -100,10 +102,31 @@ test('받은 권한이 허브 모양이 아니면 버린다', async () => {
   scope = 'hub sessions';
   await login.login(site, '내 맥', () => {});
   assert.notEqual(login.read(), null);
-  scope = 'hub sessions delegate';
+  scope = 'hub sessions delegate run';
 });
 
 test('열쇠가 없으면 LoginError', async () => {
   const login = new HubLogin(join(tmpdir(), 'no-such-dir-hub', 'hub.json'), browser);
   await assert.rejects(login.token(), LoginError);
+});
+
+test('지난 세션 읽기 기기 (F1): memory만 요청하고, 다른 권한이 섞이면 버린다', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'hub-login-')), 'share.json');
+  const login = new HubLogin(file, browser, 5000, MEMORY_PROFILE);
+  const was = scope;
+  asked = 'memory';
+  try {
+    scope = 'memory sessions';
+    await assert.rejects(
+      login.login(site, '내 맥', () => {}),
+      LoginError,
+    );
+    assert.equal(login.read(), null);
+    scope = 'memory';
+    assert.equal((await login.login(site, '내 맥', () => {})).device, '내 맥');
+    assert.equal(statSync(file).mode & 0o777, 0o600);
+  } finally {
+    scope = was;
+    asked = 'hub';
+  }
 });

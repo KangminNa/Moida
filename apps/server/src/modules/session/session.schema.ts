@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { LineKind, LineRole, PlanMarkMark, SessionOrigin, SessionParentKind, SessionTool, TurnTargetKind, TurnTargetVerb, UseVia } from './session.tables';
+import type { LineKind, LineRole, PlanMarkMark, PlanPrefChoose, SessionOrigin, SessionParentKind, SessionTool, TurnTargetKind, TurnTargetVerb, UseVia } from './session.tables';
 
 const sessionSchema = pgSchema('session');
 
@@ -31,17 +31,28 @@ export const planMarks = sessionSchema.table('plan_marks', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** session.plan_prefs */
+export const planPrefs = sessionSchema.table('plan_prefs', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  choose: text('choose').$type<PlanPrefChoose>().notNull(),
+  request_id: text('request_id').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
 /** session.plans */
 export const plans = sessionSchema.table('plans', {
   id: uuid('id').notNull(),
   space_id: uuid('space_id').notNull(),
-  task_id: uuid('task_id').notNull(),
+  task_id: uuid('task_id'),
   chat_id: uuid('chat_id'),
   request: text('request').notNull(),
   signals: jsonb('signals').notNull(),
   picks: jsonb('picks').notNull(),
   ms: integer('ms').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  device_id: uuid('device_id'),
+  client_session: text('client_session'),
 });
 
 /** session.raw_chunks */
@@ -126,7 +137,7 @@ export const uses = sessionSchema.table('uses', {
   id: uuid('id').notNull(),
   space_id: uuid('space_id').notNull(),
   plan_id: uuid('plan_id'),
-  task_id: uuid('task_id').notNull(),
+  task_id: uuid('task_id'),
   chat_id: uuid('chat_id'),
   session_id: uuid('session_id').notNull(),
   seq_from: integer('seq_from').notNull(),

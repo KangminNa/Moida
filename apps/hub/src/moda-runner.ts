@@ -1,6 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
 
 /** 러너를 띄우는 길 (시험이 바꿔 끼운다) */
 export type RunnerSpawn = (
@@ -19,6 +22,7 @@ export interface RunnerFiles {
 // 로그인하면 함께 실은 러너(apps/runner)를 이 컴퓨터에서 띄운다. 러너는 이 허브 기기의 토큰(run)으로 서버에서
 // 이 컴퓨터를 대상으로 한 대화의 일만 빌려 이 컴퓨터의 AI CLI(claude)로 한다. 다른 일은 서버 러너가 한다 (서버의 lockNext).
 // 토큰은 1시간마다 바뀌어 표준 입력으로 "token <값>"을 보내고(러너의 TokenFeed), 러너가 끝나면 조금 기다려 다시 띄운다.
+// 지난 세션 붙이기(F1, docs/세션.md 11장)의 고르기도 이 러너에 맡긴다: "context <JSON>" 줄로 묻고 같은 모양의 줄로 답을 받는다.
 // 러너의 출력은 앱 화면 통로(표준 출력)를 더럽히지 않게 core의 표준 오류로 돌린다
 export class ModaRunner {
   /** 토큰을 다시 보내는 간격. 앱의 로그인은 끝나기 5분 전에 새 토큰을 받는다 (HubLogin) */
@@ -34,6 +38,9 @@ export class ModaRunner {
   private localLine: string | null = null;
   /** 작업 폴더의 쓰기 권한 (L1): "folders <JSON>" 줄. 바뀔 때만 다시 보낸다 */
   private foldersLine = 'folders []\n';
+  /** 답을 기다리는 부탁 (F1) */
+  private readonly asks = new Map<string, (answer: RunnerAnswer) => void>();
+  private static readonly FAILED: RunnerAnswer = { state: 'failed', text: '' };
 
   constructor(
     private readonly files: RunnerFiles | null,
@@ -66,6 +73,44 @@ export class ModaRunner {
     this.child?.stdin?.write(line);
   }
 
+  /** 사람의 질문에 붙일 지난 세션을 고르게 한다 (F1). 러너가 없거나 끝나면 failed */
+  context(ask: RunnerAsk): Promise<RunnerAnswer> {
+    const stdin = this.child?.stdin;
+    if (!stdin) return Promise.resolve(ModaRunner.FAILED);
+    const id = randomUUID();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => this.settle(id, ModaRunner.FAILED), ask.ms);
+      this.asks.set(id, (answer) => {
+        clearTimeout(timer);
+        resolve(answer);
+      });
+      stdin.write(`context ${JSON.stringify({ id, ...ask })}\n`);
+    });
+  }
+
+  private settle(id: string, answer: RunnerAnswer): void {
+    const done = this.asks.get(id);
+    this.asks.delete(id);
+    done?.(answer);
+  }
+
+  private failAsks(): void {
+    for (const id of [...this.asks.keys()]) this.settle(id, ModaRunner.FAILED);
+  }
+
+  /** 러너의 표준 출력 한 줄: 부탁의 답이면 건네고, 아니면 로그 */
+  private heard(line: string): void {
+    if (!line.startsWith('context ')) {
+      if (line.trim()) this.log(line);
+      return;
+    }
+    try {
+      const got = JSON.parse(line.slice('context '.length)) as Record<string, unknown>;
+      const state = got.state === 'attached' || got.state === 'none' ? got.state : 'failed';
+      this.settle(String(got.id), { state, text: typeof got.text === 'string' ? got.text : '' });
+    } catch {}
+  }
+
   get running(): boolean {
     return this.child !== null;
   }
@@ -85,6 +130,7 @@ export class ModaRunner {
     this.feeder = null;
     this.child?.kill('SIGTERM');
     this.child = null;
+    this.failAsks();
   }
 
   private spawn(): void {
@@ -97,16 +143,15 @@ export class ModaRunner {
       MOIDA_SKILLS_DIR: files.skills,
     });
     this.child = child;
-    const relay = (chunk: Buffer) => {
-      for (const line of chunk.toString('utf8').split('\n')) if (line.trim()) this.log(line);
-    };
-    child.stdout?.on('data', relay);
-    child.stderr?.on('data', relay);
+    if (child.stdout) createInterface({ input: child.stdout }).on('line', (l) => this.heard(l));
+    if (child.stderr)
+      createInterface({ input: child.stderr }).on('line', (l) => l.trim() && this.log(l));
     if (this.localLine) child.stdin?.write(this.localLine);
     child.stdin?.write(this.foldersLine);
     child.on('exit', (code) => {
       if (this.child !== child) return;
       this.child = null;
+      this.failAsks();
       if (this.feeder) clearInterval(this.feeder);
       this.feeder = null;
       if (this.stopped) return;

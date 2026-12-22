@@ -23,7 +23,7 @@ const LEVELS: Record<string, string> = { raw: '원문', summary: '요약', card:
 
 /**
  * 회차의 계획 칩 (C2 · C4a): 시작 전 계획이 고른 회차를 칸마다, 넣은 단계와 Moda가 읽었는지와 함께.
- * 줄마다 ⋯에서 빼기 · 늘 넣기 · 되돌리기 (그 대화의 다음 말부터). 계획 밖에서 Moda가 읽은 구간은 아래 칩으로
+ * 빠른 모델이 고른 회차는 까닭 한 줄을 함께 보인다 (C5a). 줄마다 ⋯에서 빼기 · 늘 넣기 · 되돌리기 (그 대화의 다음 말부터). 계획 밖에서 Moda가 읽은 구간은 아래 칩으로
  */
 export function ChatPlan({
   chatId,
@@ -116,6 +116,9 @@ export function ChatPlan({
                     >
                       {p.title ?? '제목 없음'} · {p.n}회차
                     </Link>
+                    {p.via === 'choose' && p.why[0] && (
+                      <small className="plan-why">{p.why[0]}</small>
+                    )}
                     {p.via === 'pin' && <span className="pill">넣음</span>}
                     {mark === 'pin' && p.via !== 'pin' && (
                       <span className="pill">다음부터 넣음</span>

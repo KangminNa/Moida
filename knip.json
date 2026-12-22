@@ -21,6 +21,7 @@
         "app/acting.js",
         "app/talk.js",
         "app/commands.js",
+        "app/share.js",
         "app/bar.js"
       ],
       "project": ["src/**/*.ts", "app/**/*.js"]

@@ -98,3 +98,13 @@ test('사람이 넣은 회차 (C4a): 지금 칸 맨 위에 적어도 요약, 예
   );
   assert.equal(roomy.placed[0]?.level, 'raw');
 });
+
+test('빠른 모델이 고른 회차 (C5a): 정해 준 칸에 들어가고, 몫은 고른 칸끼리 나눠 모두 쓴다', () => {
+  assert.equal(PlanPack.sectionOf(pick(1, { via: 'choose', role: 'ref', state: 'open' })), 'ref');
+  assert.equal(PlanPack.sectionOf(pick(1, { via: 'choose', role: null })), 'ref');
+  const picks = Array.from({ length: 8 }, (_, i) => pick(i, { via: 'choose', role: 'ref' }));
+  const shares = PlanPack.sharesFor(['ref']);
+  assert.deepEqual(shares, { now: 0, decided: 0, similar: 0, ref: 1 });
+  assert.equal(PlanPack.pack(picks, 3000, shares).placed.length, 8);
+  assert.deepEqual(PlanPack.sharesFor([]), { now: 0, decided: 0, similar: 0, ref: 0 });
+});

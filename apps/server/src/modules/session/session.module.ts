@@ -5,11 +5,16 @@ import { SessionArchiveQuery } from './archive/session-archive.query';
 import { SessionMarkController } from './mark/session-mark.api';
 import { SessionMarkQuery } from './mark/session-mark.query';
 import { SessionMarkService } from './mark/session-mark.service';
+import { SessionCardsQuery } from './plan/session-cards.query';
+import { SessionChooseQuery } from './plan/session-choose.query';
 import { SessionLearnQuery } from './plan/session-learn.query';
 import { SessionLinkQuery } from './plan/session-link.query';
 import { SessionPlanController } from './plan/session-plan.api';
 import { SessionPlanQuery } from './plan/session-plan.query';
 import { SessionPlanService } from './plan/session-plan.service';
+import { SessionPrefController } from './pref/session-pref.api';
+import { SessionPrefQuery } from './pref/session-pref.query';
+import { SessionPrefService } from './pref/session-pref.service';
 import { SessionQuery } from './push/session.query';
 import { SessionPushService } from './push/session-push.service';
 import { SessionReparseService } from './push/session-reparse.service';
@@ -23,7 +28,12 @@ import { SessionTools } from './session-tools';
 // 원본은 바이트 자리로 이어 붙이기만 하고(잠가서 파일 저장소에), 정리본은 서버가 원본에서 만든다 (파서 @moida/transcript)
 @Module({
   imports: [TaskModule],
-  controllers: [SessionPlanController, SessionMarkController, SessionReadController],
+  controllers: [
+    SessionPlanController,
+    SessionMarkController,
+    SessionPrefController,
+    SessionReadController,
+  ],
   providers: [
     SessionQuery,
     SessionPushService,
@@ -35,6 +45,10 @@ import { SessionTools } from './session-tools';
     SessionPlanQuery,
     SessionLinkQuery,
     SessionLearnQuery,
+    SessionCardsQuery,
+    SessionChooseQuery,
+    SessionPrefQuery,
+    SessionPrefService,
     SessionPlanService,
     SessionMarkQuery,
     SessionMarkService,

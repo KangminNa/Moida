@@ -105,3 +105,37 @@ test('러너가 끝나면 다시 띄운다. 멈춘 뒤에는 띄우지 않는다
   t.mock.timers.tick(60_000);
   assert.equal(children.length, 2);
 });
+
+test('지난 세션 붙이기의 부탁 (F1): 답은 부탁한 쪽에, 다른 출력은 로그로. 러너가 끝나면 failed', async () => {
+  const child = new FakeChild();
+  const logs: string[] = [];
+  const runner = new ModaRunner(
+    { main: '/app/runner/main.js', skills: '/app/skills' },
+    'https://moida.example',
+    () => Promise.resolve('tok-1'),
+    (line) => logs.push(line),
+    () => child as unknown as ReturnType<RunnerSpawn>,
+    '/app/node',
+  );
+  const ask = { request: '이어서', client: 'codex:c1', cwd: null, token: 'mem', ms: 5000 };
+  assert.equal((await runner.context(ask)).state, 'failed', '띄우기 전');
+  runner.start();
+  const waiting = runner.context(ask);
+  await tick();
+  const line = child.written
+    .join('')
+    .split('\n')
+    .find((l) => l.startsWith('context '));
+  const sent = JSON.parse((line ?? '').slice('context '.length));
+  assert.deepEqual({ ...sent, id: undefined }, { ...ask, id: undefined });
+  const answer = `context ${JSON.stringify({ id: sent.id, state: 'attached', text: '지난 글' })}\n`;
+  child.stdout.write(`일하는 중\n${answer.slice(0, 30)}`);
+  child.stdout.write(answer.slice(30));
+  assert.deepEqual(await waiting, { state: 'attached', text: '지난 글' });
+  assert.deepEqual(logs, ['일하는 중'], '답은 로그에 남기지 않는다');
+  assert.equal((await runner.context({ ...ask, ms: 10 })).state, 'failed', '늦음');
+  const cut = runner.context(ask);
+  child.emit('exit', 1);
+  assert.equal((await cut).state, 'failed');
+  runner.stop();
+});

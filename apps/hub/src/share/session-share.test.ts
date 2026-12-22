@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeEach, test } from 'node:test';
+import type { Tool } from '@moida/transcript';
+import { type HubCredential, LoginError } from '../hub-login';
+import { SessionShare, type ShareView } from './session-share';
+import { HookError } from './tool-hook';
+
+// 지난 세션 붙이기의 스위치 (F1): 승인 한 번 · 도구마다 켜기 · 끄기 · 다시 켠 앱 · 로그아웃
+const SITE = 'https://moida.example';
+let file: string;
+let key: HubCredential | null;
+let logins: string[];
+let refuse: Error | null;
+let expired: boolean;
+let installed: Set<Tool>;
+let broken: Tool | null;
+let opened: number;
+let views: ShareView[];
+
+beforeEach(() => {
+  file = join(mkdtempSync(join(tmpdir(), 'share-')), 'hub-share.json');
+  key = null;
+  logins = [];
+  refuse = null;
+  expired = false;
+  installed = new Set();
+  broken = null;
+  opened = 0;
+  views = [];
+});
+
+function share(): SessionShare {
+  return new SessionShare(file, {
+    login: {
+      login: async (site, device) => {
+        logins.push(device);
+        if (refuse) throw refuse;
+        key = { site, device } as HubCredential;
+        return key;
+      },
+      read: () => key,
+      token: async () => {
+        if (expired) throw new LoginError('거절');
+        return 'mem';
+      },
+      forget: () => {
+        key = null;
+      },
+    },
+    hooks: SessionShare.TOOLS.map((tool) => ({
+      tool,
+      has: () => installed.has(tool),
+      install: () => {
+        if (broken === tool) throw new HookError('읽을 수 없는 설정');
+        installed.add(tool);
+      },
+      remove: () => void installed.delete(tool),
+    })),
+    files: { write: () => {}, remove: () => {} },
+    window: {
+      open: async () => {
+        opened = 1;
+      },
+      close: () => {
+        opened = 0;
+      },
+    },
+    changed: (view) => views.push(view),
+  });
+}
+
+test('처음 켜면 한 번 승인받고 고른 도구에 훅을 넣는다. 다시 켤 때는 묻지 않는다', async () => {
+  const s = share();
+  s.attach(SITE, '내 맥');
+  assert.deepEqual([s.view().on, installed.size, opened], [false, 0, 0], '기본은 꺼짐');
+  await s.set(['claude_code', 'codex']);
+  assert.deepEqual(logins, ['내 맥 · 지난 세션']);
+  assert.ok(views.some((v) => v.waiting));
+  assert.deepEqual([s.view().on, s.view().waiting, opened], [true, false, 1]);
+  assert.deepEqual([...installed], ['claude_code', 'codex']);
+  await s.set(['codex']);
+  assert.deepEqual([...installed], ['codex'], '도구 하나만 끈다');
+  assert.deepEqual([s.has('claude_code'), s.has('codex')], [false, true]);
+  await s.set([]);
+  assert.deepEqual([installed.size, opened, existsSync(file)], [0, 0, false]);
+  await s.set(['codex']);
+  assert.equal(logins.length, 1);
+});
+
+test('승인하지 않으면 켜지지 않고 까닭을 보인다', async () => {
+  refuse = new LoginError('연결을 거절했어요');
+  const s = share();
+  s.attach(SITE, '내 맥');
+  await s.set(['codex']);
+  assert.deepEqual(
+    [s.view().on, s.view().error, s.view().waiting, installed.size],
+    [false, '연결을 거절했어요', false, 0],
+  );
+});
+
+test('설정 하나를 못 고치면 그 도구만 빼고 켠다', async () => {
+  broken = 'claude_code';
+  const s = share();
+  s.attach(SITE, '내 맥');
+  await s.set(['claude_code', 'codex']);
+  assert.deepEqual(s.view().tools, ['codex']);
+  assert.equal(s.view().error, '읽을 수 없는 설정');
+});
+
+test('앱을 다시 켜면 잇는다. 사람이 손으로 뺀 훅은 다시 넣지 않는다', async () => {
+  const s = share();
+  s.attach(SITE, '내 맥');
+  await s.set(['claude_code', 'codex']);
+  s.halt();
+  assert.deepEqual([installed.size, opened], [2, 0], '앱을 꺼도 훅은 둔다');
+  installed.delete('claude_code');
+  const again = share();
+  again.attach(SITE, '내 맥');
+  assert.deepEqual([again.view().tools, opened], [['codex'], 1]);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { tools: ['codex'] });
+});
+
+test('로그아웃 · 다른 서버 · 끝난 승인이면 훅을 빼고 끈다', async () => {
+  const s = share();
+  s.attach(SITE, '내 맥');
+  await s.set(['codex']);
+  expired = true;
+  await assert.rejects(s.token());
+  assert.deepEqual([s.view().on, installed.size, key], [false, 0, null]);
+  assert.match(s.view().error ?? '', /다시 켜 주세요/);
+  expired = false;
+  await s.set(['codex']);
+  assert.equal(logins.length, 2, '다시 켜면 다시 묻는다');
+  s.attach('https://other.example', '내 맥');
+  assert.deepEqual([s.view().on, installed.size], [false, 0]);
+  s.attach(SITE, '내 맥');
+  await s.set(['codex']);
+  s.forget();
+  assert.deepEqual([s.view().on, installed.size, key, opened], [false, 0, null, 0]);
+  await s.set(['codex']);
+  assert.equal(s.view().on, false, '로그아웃한 뒤에는 켜지 못한다');
+});

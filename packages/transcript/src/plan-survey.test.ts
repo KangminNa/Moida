@@ -39,6 +39,18 @@ test('질문 읽기: 조사 · 뜻 없는 말을 빼고, 주소 · 파일 · 저
   );
   assert.ok(q.window && q.window.since < NOW && q.window.until > NOW);
   assert.equal(PlanQuestionReader.read({ q: 'penpot 지운 것' }, NOW).window, null);
+  const now = new Date(2026, 11, 22, 9).getTime();
+  const dayOf = (text: string, at = now) => {
+    const w = PlanQuestionReader.read({ q: text }, at).window;
+    return w && [new Date(w.since).toDateString(), w.until - w.since];
+  };
+  const DAY = 86_400_000;
+  assert.deepEqual(dayOf('12월 6일 시간로그'), ['Sun Dec 06 2026', DAY]);
+  assert.deepEqual(dayOf('2026-12-06에 뭐 했지'), ['Sun Dec 06 2026', DAY]);
+  assert.deepEqual(dayOf('그저께 한 일'), ['Sun Dec 20 2026', DAY]);
+  assert.deepEqual(dayOf('12월 6일', new Date(2027, 0, 5).getTime()), ['Sun Dec 06 2026', DAY]);
+  assert.equal(dayOf('12월 25일까지 해줘'), null, '앞날은 기간이 아니다');
+  assert.equal(dayOf('2월 31일'), null);
   assert.throws(() => PlanQuestionReader.read({ q: ' ' }, NOW), /비었어요/);
 });
 

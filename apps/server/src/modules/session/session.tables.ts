@@ -38,19 +38,34 @@ export interface PlanMarkRow {
 }
 export type PlanMarkNew = Partial<PlanMarkRow> & Pick<PlanMarkRow, 'id' | 'space_id' | 'chat_id' | 'session_id' | 'mark' | 'request_id' | 'created_at'>;
 
+/** session.plan_prefs.choose (값 목록 CHECK) */
+export const PLAN_PREF_CHOOSE = ['model', 'score'] as const;
+export type PlanPrefChoose = (typeof PLAN_PREF_CHOOSE)[number];
+/** session.plan_prefs */
+export interface PlanPrefRow {
+  id: string;
+  space_id: string;
+  choose: PlanPrefChoose;
+  request_id: string;
+  created_at: Date;
+}
+export type PlanPrefNew = Partial<PlanPrefRow> & Pick<PlanPrefRow, 'id' | 'space_id' | 'choose' | 'request_id' | 'created_at'>;
+
 /** session.plans */
 export interface PlanRow {
   id: string;
   space_id: string;
-  task_id: string;
+  task_id: string | null;
   chat_id: string | null;
   request: string;
   signals: unknown;
   picks: unknown;
   ms: number;
   created_at: Date;
+  device_id: string | null;
+  client_session: string | null;
 }
-export type PlanNew = Partial<PlanRow> & Pick<PlanRow, 'id' | 'space_id' | 'task_id' | 'request' | 'signals' | 'picks' | 'ms' | 'created_at'>;
+export type PlanNew = Partial<PlanRow> & Pick<PlanRow, 'id' | 'space_id' | 'request' | 'signals' | 'picks' | 'ms' | 'created_at'>;
 
 /** session.raw_chunks */
 export interface RawChunkRow {
@@ -157,7 +172,7 @@ export interface UseRow {
   id: string;
   space_id: string;
   plan_id: string | null;
-  task_id: string;
+  task_id: string | null;
   chat_id: string | null;
   session_id: string;
   seq_from: number;
@@ -165,4 +180,4 @@ export interface UseRow {
   via: UseVia;
   at: Date;
 }
-export type UseNew = Partial<UseRow> & Pick<UseRow, 'id' | 'space_id' | 'task_id' | 'session_id' | 'seq_from' | 'seq_to' | 'via' | 'at'>;
+export type UseNew = Partial<UseRow> & Pick<UseRow, 'id' | 'space_id' | 'session_id' | 'seq_from' | 'seq_to' | 'via' | 'at'>;

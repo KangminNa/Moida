@@ -41,6 +41,10 @@ const state = {
   ready: null,
   /** 이 컴퓨터의 세션 (T6): {tools, recent, busy, last} */
   sessions: null,
+  /** 지난 세션 붙이기 (F1). 러너가 없는 빌드면 null */
+  share: null,
+  /** 켜기를 눌러 안내를 보는 중 */
+  shareAsk: false,
   /** 저절로 모으기를 처음 켤 때 범위(지금부터 · 전부)를 고르는 중 (B1) */
   autoPick: false,
   /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
@@ -146,6 +150,7 @@ function take(line) {
   if (msg.type === 'undos') state.undos = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'osPerm') state.osPerm = msg;
   if (msg.type === 'sessions') state.sessions = msg;
+  if (msg.type === 'share') state.share = msg;
   if (msg.type === 'ready') state.ready = msg;
   if (msg.type === 'talk') state.talk = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
@@ -904,6 +909,7 @@ function sessionsView() {
       'div',
       { class: 'body' },
       autoView(),
+      shareView(),
       h('div', { class: 'lab' }, '이 컴퓨터의 세션'),
       h(
         'div',

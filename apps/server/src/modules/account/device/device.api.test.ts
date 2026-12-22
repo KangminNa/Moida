@@ -462,6 +462,16 @@ describe('소식 기기 (scope=news)', () => {
   const requestOf = (res: { location: string | null }) =>
     new URL(res.location ?? '').searchParams.get('request') ?? '';
 
+  test('scope=memory: 지난 세션 읽기 하나만 가진 기기가 생긴다 (앱의 지난 세션 붙이기, F1)', async () => {
+    const clientId = await register();
+    const { challenge } = pkce();
+    const request = requestOf(await ask(clientId, challenge, 'memory'));
+    const shown = await api.get(`/api/connect?request=${encodeURIComponent(request)}`, owner);
+    assert.deepEqual(shown.json().scopes, ['memory']);
+    const mixed = await ask(clientId, challenge, 'memory hub');
+    assert.equal(new URL(mixed.location ?? '').searchParams.get('request'), null, '섞지 못한다');
+  });
+
   test('승인 화면은 요청한 권한(news)만 보이고, 승인하면 news 하나만 가진 기기와 토큰이 생긴다', async () => {
     const clientId = await register();
     const { verifier, challenge } = pkce();

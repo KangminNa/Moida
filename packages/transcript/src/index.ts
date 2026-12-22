@@ -18,12 +18,20 @@ export function readerFor(tool: Tool): Reader {
   return tool === 'codex' ? new CodexReader() : new ClaudeReader();
 }
 export {
+  type CardRef,
+  type CardSession,
+  type CardText,
+  type CardTurn,
+  PlanCards,
+} from './plan-cards';
+export {
   type Lexeme,
   type PairCount,
   PlanLearn,
   type SectionCount,
 } from './plan-learn';
 export {
+  type ChooseRole,
   type PackExcerpt,
   type PackFor,
   type PackLevel,

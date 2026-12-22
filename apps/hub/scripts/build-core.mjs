@@ -54,4 +54,6 @@ execFileSync(
   { cwd: runner, stdio: 'inherit' },
 );
 cpSync(join(root, '../../skills'), join(dist, 'skills'), { recursive: true });
+// 지난 세션 붙이기의 훅 스크립트 (F1, docs/세션.md 11장): 앱이 켤 때 ~/.moida/bin으로 옮긴다
+cpSync(join(root, 'hooks'), join(dist, 'hooks'), { recursive: true });
 console.log('core → dist/src/main.js, 러너 → dist/runner/main.js');
