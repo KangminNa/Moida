@@ -99,6 +99,11 @@ export class SessionCardsTool extends BaseTool {
         pattern: ClientSession.PATTERN,
         maxLength: ClientSession.MAX,
       },
+      budget: {
+        type: 'integer',
+        minimum: SessionCardsInput.BUDGET_MIN,
+        maximum: SessionCardsInput.BUDGET_MAX,
+      },
     },
     required: ['request'],
   };

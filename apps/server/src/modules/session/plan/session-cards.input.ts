@@ -4,16 +4,21 @@ import { ClientSession } from './client-session';
 import { SessionPlanInput } from './session-plan.input';
 
 /**
- * session_cards { request, terms?, sessions?, client_session? } (C5a, docs/세션.md 10장).
+ * session_cards { request, terms?, sessions?, client_session?, budget? } (C5a, docs/세션.md 10장).
  * sessions가 없으면 세션 카드 목록, 있으면(5개까지) 그 세션들의 회차 카드.
+ * budget(F2): 목록 글의 글자 예산. 줄이면 싣는 세션 수도 줄인다 (사람의 도구에 그대로 들어가는 글이라 기본의 3만 자는 너무 크다)
  * client_session(F1): 사람의 도구가 지금 하는 세션. 목록에서 빼고, 짧은 승인이면 고르지 않는다
  */
 export class SessionCardsInput extends BaseRequest {
+  static readonly BUDGET_MIN = 2_000;
+  static readonly BUDGET_MAX = PlanCards.SESSIONS_ROOM;
+
   private constructor(
     readonly request: string,
     readonly terms: readonly string[],
     readonly sessions: readonly string[],
     readonly client: ClientSession | null,
+    readonly budget: number | null,
   ) {
     super();
   }
@@ -34,6 +39,7 @@ export class SessionCardsInput extends BaseRequest {
         terms.map((t) => t.trim()).filter(Boolean),
         [...new Set(sessions)],
         ClientSession.read(f),
+        f.optionalInteger('budget', SessionCardsInput.BUDGET_MIN, SessionCardsInput.BUDGET_MAX),
       );
     });
   }

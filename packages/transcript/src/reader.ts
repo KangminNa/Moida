@@ -16,6 +16,9 @@ export const rec = (value: unknown): Rec | null =>
 export const str = (value: unknown): string | null =>
   typeof value === 'string' && value !== '' ? value : null;
 
+/** 지난 세션 찾기 MCP(moida-past)의 도구. Claude Code는 이름 앞에 mcp__moida-past__를 붙인다 */
+const PAST_TOOL = /(^|__)past_(find|read|trail)$/;
+
 /** 아직 결과를 받지 못한 도구 호출. 파일이 조각으로 들어오면 다음 조각까지 들고 간다 */
 export interface PendingCall {
   name: string;
@@ -158,7 +161,8 @@ export abstract class Reader {
   /** 도구 한 줄: "이름 대상 → 결과" */
   protected toolLine(id: string, call: PendingCall, result: string, at: string | null): void {
     const head = `${call.name} ${call.target}`.trim();
-    const shaped = TextShape.clip(result.trim(), LIMIT.result);
+    // 찾기 도구가 돌려준 옛 세션의 글은 싣지 않는다: 지난 글이 이 세션의 글로 불어난다 (F2)
+    const shaped = TextShape.clip(PAST_TOOL.test(call.name) ? '' : result.trim(), LIMIT.result);
     const text = shaped.text ? `${head} → ${shaped.text}` : head;
     this.emit('tool', text, Infinity, call.at ?? at, `tool:${id}`, {
       tool: call.name,

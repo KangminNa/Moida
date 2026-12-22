@@ -22,10 +22,14 @@ beforeEach(async () => {
   files.write();
   asked = [];
   answer = async () => '지난 글\n둘째 줄';
-  window = new ShareWindow(join(home, 'share-window.json'), (a) => {
-    asked.push(a);
-    return answer();
-  });
+  window = new ShareWindow(
+    join(home, 'share-window.json'),
+    (a) => {
+      asked.push(a);
+      return answer();
+    },
+    async () => ({ text: '', isError: false }),
+  );
   await window.open();
 });
 afterEach(() => window.close());

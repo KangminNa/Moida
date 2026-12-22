@@ -1,31 +1,55 @@
 import { join } from 'node:path';
 import { HubLogin, MEMORY_PROFILE } from '../hub-login';
+import { HubMcp } from '../sessions/hub-mcp';
 import { ContextMaker, type ContextParts } from './context-maker';
 import { HookFiles } from './hook-files';
+import { PastDesk } from './past-desk';
 import { SessionShare, type ShareView } from './session-share';
 import { ShareWindow } from './share-window';
 import { ToolHook } from './tool-hook';
+import { ToolMcp } from './tool-mcp';
 
-/** 지난 세션 붙이기의 조립 (F1): 훅 → 창구 → 첫 질문 보기 → 러너 */
+/** 지난 세션 붙이기의 조립. 붙이기(F1): 훅 → 창구 → 첫 질문 보기 → 러너 · 찾기(F2): MCP 스크립트 → 창구 → 서버의 읽기 도구 */
 export function openShare(
   hubHome: string,
   push: () => Promise<void>,
   runner: ContextParts['runner'],
   changed: (view: ShareView) => void,
 ): SessionShare {
-  const files = new HookFiles(hubHome, join(__dirname, '../../hooks/moida-context.mjs'));
+  const script = (name: string) => join(__dirname, '../../hooks', `${name}.mjs`);
+  const filesOf = (name: string) =>
+    new HookFiles(hubHome, script(name), undefined, undefined, undefined, name);
+  const hook = filesOf(ToolHook.NAME);
+  const past = filesOf(ToolMcp.NAME);
+  const login = new HubLogin(join(hubHome, 'share.json'), undefined, undefined, MEMORY_PROFILE);
+  const mcps = SessionShare.TOOLS.map((tool) => new ToolMcp(tool, past.bin));
+  const server = new HubMcp(
+    () => login.read()?.site ?? null,
+    () => share.token(),
+  );
+  const desk = new PastDesk({
+    on: (tool) => share.has(tool),
+    push,
+    server: (tool, args) => server.call(tool, args),
+  });
   const maker = new ContextMaker({
     on: (tool) => share.has(tool),
     push,
     token: () => share.token(),
     runner,
     done: (last) => share.note(last),
+    past: (tool) => mcps.some((m) => m.tool === tool && m.has()),
   });
   const share: SessionShare = new SessionShare(join(hubHome, 'hub-share.json'), {
-    login: new HubLogin(join(hubHome, 'share.json'), undefined, undefined, MEMORY_PROFILE),
-    hooks: SessionShare.TOOLS.map((tool) => new ToolHook(tool, files.bin)),
-    files,
-    window: new ShareWindow(join(hubHome, 'share-window.json'), (ask) => maker.make(ask)),
+    login,
+    hooks: SessionShare.TOOLS.map((tool) => new ToolHook(tool, hook.bin)),
+    mcps,
+    files: [hook, past],
+    window: new ShareWindow(
+      join(hubHome, 'share-window.json'),
+      (ask) => maker.make(ask),
+      (call) => desk.call(call),
+    ),
     changed,
   });
   return share;

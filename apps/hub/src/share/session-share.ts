@@ -6,11 +6,14 @@ import type { ShareLast } from './context-maker';
 import type { HookFiles } from './hook-files';
 import type { ShareWindow } from './share-window';
 import type { ToolHook } from './tool-hook';
+import type { ToolMcp } from './tool-mcp';
 
 /** 앱 세션 탭의 "지난 세션 붙이기" (core → 앱 share) */
 export interface ShareView {
   readonly on: boolean;
   readonly tools: readonly Tool[];
+  /** 지난 세션 찾기 MCP가 들어 있는 도구 (F2) */
+  readonly past: readonly Tool[];
   /** 브라우저의 승인을 기다리는 중 */
   readonly waiting: boolean;
   /** 막 실패한 까닭 한 줄 */
@@ -22,7 +25,9 @@ export interface ShareParts {
   /** 지난 세션 읽기(memory) 기기의 로그인 (~/.moida/share.json) */
   readonly login: Pick<HubLogin, 'login' | 'read' | 'token' | 'forget'>;
   readonly hooks: readonly Pick<ToolHook, 'tool' | 'has' | 'install' | 'remove'>[];
-  readonly files: Pick<HookFiles, 'write' | 'remove'>;
+  readonly mcps: readonly Pick<ToolMcp, 'tool' | 'has' | 'install' | 'remove'>[];
+  /** 훅 · MCP가 부르는 실행 파일 */
+  readonly files: readonly Pick<HookFiles, 'write' | 'remove'>[];
   readonly window: Pick<ShareWindow, 'open' | 'close'>;
   readonly changed: (view: ShareView) => void;
 }
@@ -30,7 +35,8 @@ export interface ShareParts {
 /**
  * 지난 세션 붙이기 (F1, docs/세션.md 11장): 스위치 하나가 다 한다.
  *   켜기: 승인 화면 한 번(지난 세션 읽기만 하는 기기) → 훅 파일 → 고른 도구의 설정에 훅 → 창구 열기
- *   끄기: 우리 훅만 빼고 창구를 닫는다. 승인은 남겨 다시 켤 때 묻지 않는다. 로그아웃하면 승인도 지운다
+ *         → 도구의 명령으로 지난 세션 찾기 MCP (F2, 뒤에서)
+ *   끄기: 우리 훅 · MCP만 빼고 창구를 닫는다. 승인은 남겨 다시 켤 때 묻지 않는다. 로그아웃하면 승인도 지운다
  * 기본은 꺼짐이고 앱에서 사람이 누를 때만 바뀐다 (서버 · 웹 · Moda에는 길이 없다)
  */
 export class SessionShare {
@@ -41,6 +47,8 @@ export class SessionShare {
   private waiting = false;
   private error: string | null = null;
   private last: ShareLast | null = null;
+  /** MCP 넣고 빼기는 도구의 명령이라 차례로 */
+  private tuning: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly file: string,
@@ -60,6 +68,8 @@ export class SessionShare {
         : [];
       this.apply(kept);
     }
+    // 꺼 둔 도구에 남은 것(끄는 중에 앱이 닫혔다)도 여기서 뺀다
+    void this.tune();
     this.changed();
   }
 
@@ -83,8 +93,26 @@ export class SessionShare {
       // 기다리는 동안 로그아웃했거나 다른 서버로 옮겼다
       if (this.site !== site) return;
     }
+    const before = this.tools;
     this.apply(tools);
     this.changed();
+    await this.tune(this.tools.filter((t) => !before.includes(t)));
+  }
+
+  /** 새로 켠 도구에 찾기 MCP를 넣고 끈 도구에서 뺀다. 켜 둔 도구에서 사람이 손으로 뺀 것은 다시 넣지 않는다 */
+  private tune(added: readonly Tool[] = []): Promise<void> {
+    this.tuning = this.tuning.then(async () => {
+      for (const mcp of this.parts.mcps) {
+        try {
+          if (!this.tools.includes(mcp.tool)) await mcp.remove();
+          else if (added.includes(mcp.tool)) await mcp.install();
+        } catch (error) {
+          this.error ??= (error as Error).message;
+        }
+      }
+      this.changed();
+    });
+    return this.tuning;
   }
 
   /** 앱을 끌 때: 훅은 두고 창구만 닫는다 (훅은 앱이 없으면 조용히 끝난다) */
@@ -94,7 +122,10 @@ export class SessionShare {
 
   /** 로그아웃: 훅 · 승인을 모두 지운다 */
   forget(): void {
-    if (this.tools.length > 0) this.apply([]);
+    if (this.tools.length > 0) {
+      this.apply([]);
+      void this.tune();
+    }
     this.parts.login.forget();
     this.site = null;
     this.last = null;
@@ -109,6 +140,7 @@ export class SessionShare {
       if (error instanceof LoginError) {
         this.parts.login.forget();
         this.apply([]);
+        void this.tune();
         this.error = '승인이 끝났어요. 다시 켜 주세요';
         this.changed();
       }
@@ -129,6 +161,7 @@ export class SessionShare {
     return {
       on: this.tools.length > 0,
       tools: this.tools,
+      past: this.parts.mcps.filter((m) => this.has(m.tool) && m.has()).map((m) => m.tool),
       waiting: this.waiting,
       error: this.error,
       last: this.last,
@@ -153,7 +186,7 @@ export class SessionShare {
         return false;
       }
     };
-    const ready = want.length > 0 && attempt(() => files.write());
+    const ready = want.length > 0 && files.every((f) => attempt(() => f.write()));
     for (const hook of hooks) {
       if (ready && want.includes(hook.tool)) {
         if (attempt(() => hook.install())) on.push(hook.tool);
@@ -162,7 +195,7 @@ export class SessionShare {
     this.tools = on;
     if (on.length === 0) {
       window.close();
-      attempt(() => files.remove());
+      for (const f of files) attempt(() => f.remove());
     } else
       window.open().catch((error: Error) => {
         this.error = `창구를 열지 못했어요: ${error.message}`;

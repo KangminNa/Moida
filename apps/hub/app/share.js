@@ -1,4 +1,4 @@
-// 지난 세션 붙이기 (F1, docs/세션.md 11장). core의 share{on, tools, waiting, error, last}.
+// 지난 세션 붙이기 (F1, docs/세션.md 11장). core의 share{on, tools, past, waiting, error, last}.
 // 켜면 Claude Code · Codex의 첫 질문에 이어지는 지난 세션을 붙인다. 켜기 앞에 무엇이 어디로 가는지 먼저 보인다. app.js보다 먼저 읽힌다
 const SHARE_TOOLS = [
   ['claude_code', 'Claude Code'],
@@ -14,7 +14,7 @@ function shareNote(s) {
   const at = new Date(s.last.at);
   const time = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
   const tool = s.last.tool === 'codex' ? 'Codex' : 'Claude Code';
-  const what = { attached: '붙였어요', none: '이어지는 세션 없음', late: '늦어서 건너뜀' };
+  const what = { attached: '붙였어요', none: '이어지는 세션 없음', late: '고르지 못해 건너뜀' };
   return `${time} ${tool} · ${what[s.last.result] ?? ''}`;
 }
 
@@ -62,7 +62,7 @@ function shareView() {
           h(
             'div',
             { class: 'long' },
-            'Claude 대화가 Codex(OpenAI)로, Codex 대화가 Claude(Anthropic)로도 갈 수 있어요. 첫 답이 12초까지 늦어질 수 있어요.',
+            'Claude 대화가 Codex(OpenAI)로, Codex 대화가 Claude(Anthropic)로도 갈 수 있어요. 도구가 일하다가 더 찾아 읽기도 해요. 첫 답은 12초까지 늦어질 수 있어요.',
           ),
         ),
         h(
@@ -106,6 +106,18 @@ function shareView() {
             },
             label,
           ),
+        ),
+      ),
+    s.on &&
+      s.past.length > 0 &&
+      shareRow(
+        '필요할 때 스스로 찾아요',
+        h(
+          'div',
+          { class: 'long' },
+          `${SHARE_TOOLS.filter(([tool]) => s.past.includes(tool))
+            .map(([, label]) => label)
+            .join(' · ')}에 지난 세션 찾기 도구를 넣었어요. 처음 쓸 때 허락을 물을 수 있어요.`,
         ),
       ),
     s.on &&

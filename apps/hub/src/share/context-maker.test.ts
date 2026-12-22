@@ -10,6 +10,7 @@ import {
   type RunnerAsk,
   type ShareLast,
 } from './context-maker';
+import { PastHint } from './past-hint';
 import type { ContextAsk } from './share-window';
 
 // 첫 질문에만 붙인다 · 늦거나 실패하면 빈 글이다 (F1)
@@ -39,6 +40,7 @@ function maker(over: Partial<ContextParts> = {}, ms?: number) {
         return { state: 'attached', text: '지난 글' };
       },
       done: (last) => lasts.push(last),
+      past: () => false,
       ...over,
     },
     ms,
@@ -118,4 +120,47 @@ test('올리기가 늦거나 실패해도 고르기는 한다', async () => {
   assert.ok(Date.now() - at >= ContextMaker.PUSH_MS - 50);
   const broken = maker({ push: () => Promise.reject(new Error('망')) });
   assert.equal(await broken.it.make(ask('e')), '지난 글');
+});
+
+test('"지난번"이라고 하면 뒤의 질문에도 안내 한 줄을 세 번까지 붙인다 (F2)', async () => {
+  const m = maker({ past: () => true });
+  assert.equal(await m.it.make(ask('f')), '지난 글');
+  assert.equal(await m.it.make(ask('f', { prompt: '아까 그거 다시' })), '');
+  const again = () => m.it.make(ask('f', { prompt: '지난번에 정한 대로 해줘' }));
+  const line = await again();
+  assert.match(line, /past_find/);
+  assert.equal(line.includes('\n'), false);
+  assert.deepEqual([await again(), await again(), await again()], [line, line, '']);
+  assert.equal(m.asked.length, 1, '고르기는 첫 질문에만');
+  const off = maker();
+  await off.it.make(ask('f'));
+  assert.equal(
+    await off.it.make(ask('f', { prompt: '지난번 그거' })),
+    '',
+    'MCP가 없으면 안내도 없다',
+  );
+});
+
+test('첫 질문에서 고르지 못하면 안내를 붙인다. 볼 것이 없다고 골랐으면 붙이지 않는다 (F2)', async () => {
+  const late = maker({ past: () => true, runner: () => never }, 60);
+  assert.match(await late.it.make(ask('g')), /past_find/);
+  const none = { past: () => true, runner: async () => ({ state: 'none', text: '' }) as const };
+  assert.equal(await maker(none).it.make(ask('g')), '');
+  assert.match(await maker(none).it.make(ask('g', { prompt: '어제 한 거 이어서' })), /past_find/);
+});
+
+test('지난 일을 가리키는 말만 잡는다 (F2)', () => {
+  for (const say of [
+    '지난번처럼',
+    '저번에 만든 것',
+    '예전에 했던',
+    '이전 세션 봐줘',
+    '어제 뭐 했지',
+    '12월 6일 작업',
+    '2026-12-06에',
+    'what did we do last time',
+  ])
+    assert.equal(PastHint.fits(say), true, say);
+  for (const say of ['아까 그거', '방금 고친 것', '이 파일 고쳐줘', 'the last line', '다음 주에'])
+    assert.equal(PastHint.fits(say), false, say);
 });

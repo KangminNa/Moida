@@ -17,6 +17,8 @@ let refuse: Error | null;
 let expired: boolean;
 let installed: Set<Tool>;
 let broken: Tool | null;
+let mcps: Set<Tool>;
+let mcpBroken: boolean;
 let opened: number;
 let views: ShareView[];
 
@@ -28,6 +30,8 @@ beforeEach(() => {
   expired = false;
   installed = new Set();
   broken = null;
+  mcps = new Set();
+  mcpBroken = false;
   opened = 0;
   views = [];
 });
@@ -59,7 +63,16 @@ function share(): SessionShare {
       },
       remove: () => void installed.delete(tool),
     })),
-    files: { write: () => {}, remove: () => {} },
+    mcps: SessionShare.TOOLS.map((tool) => ({
+      tool,
+      has: () => mcps.has(tool),
+      install: async () => {
+        if (mcpBroken) throw new HookError('넣지 못했어요');
+        mcps.add(tool);
+      },
+      remove: async () => void mcps.delete(tool),
+    })),
+    files: [{ write: () => {}, remove: () => {} }],
     window: {
       open: async () => {
         opened = 1;
@@ -142,4 +155,25 @@ test('로그아웃 · 다른 서버 · 끝난 승인이면 훅을 빼고 끈다'
   assert.deepEqual([s.view().on, installed.size, key, opened], [false, 0, null, 0]);
   await s.set(['codex']);
   assert.equal(s.view().on, false, '로그아웃한 뒤에는 켜지 못한다');
+});
+
+test('찾기 MCP(F2): 켠 도구에만 넣고 끄면 뺀다. 손으로 뺀 것은 다시 넣지 않고, 못 넣어도 붙이기는 켜진다', async () => {
+  const s = share();
+  s.attach(SITE, '내 맥');
+  await s.set(['claude_code', 'codex']);
+  assert.deepEqual(s.view().past, ['claude_code', 'codex']);
+  mcps.delete('claude_code');
+  await s.set(['claude_code']);
+  assert.deepEqual([...mcps], [], '손으로 뺀 Claude Code는 그대로, 끈 Codex는 뺀다');
+  assert.deepEqual([s.view().tools, s.view().past], [['claude_code'], []]);
+  mcpBroken = true;
+  await s.set(['claude_code', 'codex']);
+  assert.deepEqual(s.view().tools, ['claude_code', 'codex']);
+  assert.equal(s.view().error, '넣지 못했어요');
+  mcpBroken = false;
+  await s.set([]);
+  mcps.add('codex');
+  share().attach(SITE, '내 맥');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(mcps.size, 0, '끄는 중에 앱이 닫혀 남은 것');
 });

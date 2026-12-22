@@ -73,7 +73,14 @@ function make(opts: { ready?: () => boolean } = {}) {
   return { auto, server, clock, drawn: () => drawn };
 }
 
+/** 아무 일도 없는지 볼 때 */
 const settle = () => new Promise((r) => setTimeout(r, 20));
+
+/** 한 차례가 끝날 때까지 (바쁜 컴퓨터에서는 20ms를 넘는다) */
+async function sent(auto: SessionAuto): Promise<void> {
+  const until = Date.now() + 5_000;
+  while (auto.view().last === null && Date.now() < until) await settle();
+}
 
 test('처음은 꺼짐 · 묻지 않음, 붙어도 보내지 않는다', async () => {
   const { auto, server, clock } = make();
@@ -90,7 +97,7 @@ test('처음은 꺼짐 · 묻지 않음, 붙어도 보내지 않는다', async (
 test('지금부터 켜면 켠 뒤에 바뀐 세션만 바로 보내고 5분 차례를 건다', async () => {
   const { auto, server, clock } = make();
   auto.set(true, 'now', null);
-  await settle();
+  await sent(auto);
   assert.deepEqual(
     [...server.got].map((k) => k.includes('rollout')),
     [true],
@@ -109,13 +116,13 @@ test('지금부터 켜면 켠 뒤에 바뀐 세션만 바로 보내고 5분 차�
 test('전부로 켜면 옛 세션도, 도구를 고르면 그 도구만', async () => {
   const all = make();
   all.auto.set(true, 'all', null);
-  await settle();
+  await sent(all.auto);
   assert.equal(all.server.got.size, 2);
   rmSync(join(home, 'auto.json'));
   rmSync(join(home, 'hub-sessions-test.json'));
   const one = make();
   one.auto.set(true, 'all', ['claude_code']);
-  await settle();
+  await sent(one.auto);
   assert.deepEqual(
     [...one.server.got].map((k) => k.split('/')[0]),
     ['projects'],
@@ -131,7 +138,7 @@ test('붙어 있지 않으면 차례를 건너뛰고, 끄면 차례를 거둔다
   assert.equal(auto.view().nextAt, null);
   ready = true;
   clock.runs[0]?.();
-  await settle();
+  await sent(auto);
   assert.equal(server.got.size, 2);
   auto.set(false, null, null);
   assert.equal(clock.runs.length, 0);

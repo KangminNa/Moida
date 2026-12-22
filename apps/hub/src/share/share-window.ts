@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
 import type { Tool } from '@moida/transcript';
 import { PcMcp } from '../local/pc-mcp';
+import type { PastAnswer, PastCall } from './past-desk';
 
 /** 훅이 묻는 것 하나 */
 export interface ContextAsk {
@@ -16,7 +17,8 @@ export interface ContextAsk {
 }
 
 /**
- * 훅이 앱에 묻는 창구 (F1, docs/세션.md 11장): POST /context 하나뿐이고 답은 붙일 글({ text })뿐이다.
+ * 훅 · MCP 스크립트가 앱에 묻는 창구 (docs/세션.md 11장). 답은 글뿐이다.
+ *   POST /context (F1) 붙일 글 · POST /past (F2) 지난 세션 찾기 도구 하나
  * 앱의 손을 부르는 로컬 MCP(PcMcp)와 따로 둔다: 이 비밀은 파일에 남으므로 새어도 파일 · 셸에 닿지 못하게.
  * 127.0.0.1의 아무 포트이고, 켤 때마다 새 비밀을 사용자만 읽는 파일(0600)에 주소와 함께 적는다. 끄면 파일도 지운다.
  * 막는 것: 루프백 밖 · Origin이 붙은 요청(웹 페이지) · 틀린 비밀 · 큰 본문
@@ -30,6 +32,7 @@ export class ShareWindow {
     /** 훅이 읽는 자리 파일 (~/.moida/share-window.json) */
     private readonly file: string,
     private readonly answer: (ask: ContextAsk) => Promise<string>,
+    private readonly past: (call: PastCall) => Promise<PastAnswer>,
   ) {}
 
   async open(): Promise<void> {
@@ -67,11 +70,20 @@ export class ShareWindow {
     if (!PcMcp.loopback(req.socket.remoteAddress) || req.headers.origin !== undefined)
       return void res.writeHead(403).end();
     if (!this.authorized(req.headers.authorization)) return void res.writeHead(401).end();
-    if (req.method !== 'POST' || req.url !== '/context') return void res.writeHead(404).end();
-    const ask = ShareWindow.askOf(await ShareWindow.body(req));
-    if (!ask) return void res.writeHead(400).end();
-    const text = await this.answer(ask).catch(() => '');
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ text }));
+    if (req.method !== 'POST' || (req.url !== '/context' && req.url !== '/past'))
+      return void res.writeHead(404).end();
+    const body = await ShareWindow.body(req);
+    let reply: object;
+    if (req.url === '/past') {
+      const call = ShareWindow.callOf(body);
+      if (!call) return void res.writeHead(400).end();
+      reply = await this.past(call);
+    } else {
+      const ask = ShareWindow.askOf(body);
+      if (!ask) return void res.writeHead(400).end();
+      reply = { text: await this.answer(ask).catch(() => '') };
+    }
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(reply));
   }
 
   private authorized(header: string | undefined): boolean {
@@ -89,6 +101,17 @@ export class ShareWindow {
       chunks.push(chunk as Buffer);
     }
     return Buffer.concat(chunks).toString('utf8');
+  }
+
+  private static callOf(body: string): PastCall | null {
+    try {
+      const { tool, name, args } = JSON.parse(body) as Record<string, unknown>;
+      if (tool !== 'claude_code' && tool !== 'codex') return null;
+      if (typeof name !== 'string' || !args || typeof args !== 'object') return null;
+      return { tool, name, args: args as Record<string, unknown> };
+    } catch {
+      return null;
+    }
   }
 
   private static askOf(body: string): ContextAsk | null {

@@ -56,7 +56,8 @@
       "request": "사람의 요청 그대로",
       "terms": "더 찾을 낱말 (동의어 · 영어 이름, 12개까지)",
       "sessions": "회차를 볼 세션 id (5개까지). 없으면 세션 목록",
-      "client_session": "지금 하고 있는 도구의 세션 \"claude_code:<id>\" · \"codex:<id>\". 목록에서 뺀다. Moida 앱이 채운다"
+      "client_session": "지금 하고 있는 도구의 세션 \"claude_code:<id>\" · \"codex:<id>\". 목록에서 뺀다. Moida 앱이 채운다",
+      "budget": "목록 글의 글자 예산 (2000~30000, 기본 30000). 줄이면 싣는 세션도 줄고 left가 는다"
     }
   },
   "session_plan": {

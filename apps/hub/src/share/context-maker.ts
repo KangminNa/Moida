@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import type { Tool } from '@moida/transcript';
+import { PastHint } from './past-hint';
 import type { ContextAsk } from './share-window';
 
 /** 마지막으로 붙인 결과 (세션 탭의 한 줄). late: 늦었거나 고르지 못해 붙이지 않음 */
@@ -33,11 +34,14 @@ export interface ContextParts {
   readonly token: () => Promise<string>;
   readonly runner: (ask: RunnerAsk) => Promise<RunnerAnswer>;
   readonly done: (last: ShareLast) => void;
+  /** 이 도구에 지난 세션 찾기 MCP가 들어 있는가 (F2) */
+  readonly past: (tool: Tool) => boolean;
 }
 
 /**
  * 첫 질문에 붙일 글 만들기 (F1, docs/세션.md 11장):
  *   그 세션의 첫 질문인가 → 방금 바뀐 세션 올리기(1.5초까지) → 러너가 고르고 묶기 → 글
+ * 고르지 못했거나, 첫 질문이 아니어도 "지난번" 같은 말이면 찾는 도구가 있다는 한 줄만 붙인다 (F2, PastHint)
  * 모두 11.5초 안에 끝내고, 무엇이든 늦거나 실패하면 빈 글이다 (훅은 12초에 스스로 끝난다)
  */
 export class ContextMaker {
@@ -46,8 +50,8 @@ export class ContextMaker {
   /** 첫 질문인지 볼 때 읽는 세션 파일의 줄 수. 그 안에 답이 없으면 첫 질문으로 본다 */
   private static readonly LOOK_LINES = 2_000;
   private static readonly SEEN_MAX = 500;
-  /** 이 앱이 붙이기를 시작한 세션들 (같은 세션에 두 번 붙이지 않는다) */
-  private readonly seen = new Set<string>();
+  /** 이 앱이 본 세션과 안내를 붙인 수 (같은 세션에 두 번 고르지 않는다) */
+  private readonly seen = new Map<string, number>();
 
   constructor(
     private readonly parts: ContextParts,
@@ -60,13 +64,22 @@ export class ContextMaker {
     const prompt = ask.prompt.trim();
     // 빗금 명령은 도구에게 하는 말이다
     if (!this.parts.on(ask.tool) || !prompt || prompt.startsWith('/')) return '';
-    if (this.seen.has(client)) return '';
-    this.mark(client);
-    if (await ContextMaker.answered(ask)) return '';
+    const asksPast = PastHint.fits(prompt);
+    const first = !this.seen.has(client);
+    if (first) this.mark(client);
+    if (!first || (await ContextMaker.answered(ask))) return asksPast ? this.hint(ask, client) : '';
     const got = await ContextMaker.within(this.find(ask, client, until), until - Date.now());
     const result = got === null || got.state === 'failed' ? 'late' : got.state;
     this.parts.done({ at: new Date().toISOString(), tool: ask.tool, result });
-    return result === 'attached' ? (got?.text ?? '') : '';
+    if (result === 'attached') return got?.text ?? '';
+    return result === 'late' || asksPast ? this.hint(ask, client) : '';
+  }
+
+  private hint(ask: ContextAsk, client: string): string {
+    const given = this.seen.get(client) ?? 0;
+    if (given >= PastHint.MAX || !this.parts.past(ask.tool)) return '';
+    this.seen.set(client, given + 1);
+    return PastHint.line();
   }
 
   private async find(ask: ContextAsk, client: string, until: number): Promise<RunnerAnswer> {
@@ -84,9 +97,9 @@ export class ContextMaker {
   }
 
   private mark(client: string): void {
-    this.seen.add(client);
+    this.seen.set(client, 0);
     if (this.seen.size <= ContextMaker.SEEN_MAX) return;
-    const [oldest] = this.seen;
+    const [oldest] = this.seen.keys();
     if (oldest !== undefined) this.seen.delete(oldest);
   }
 

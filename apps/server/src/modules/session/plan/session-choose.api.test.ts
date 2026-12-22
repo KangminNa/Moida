@@ -119,6 +119,18 @@ describe('빠른 모델이 고르기 (C5a)', () => {
     assert.equal(refOf(got.body, child), undefined);
   });
 
+  test('글자 예산(F2): 줄이면 싣는 세션이 줄고 요청의 낱말이 나온 세션이 먼저다', async () => {
+    const extra = Array.from({ length: 12 }, (_, i) => `다른일${u}${i} 하자`);
+    for (const ask of extra) await push([ask]);
+    const got = await cards(reader, `소식지${u} 지금도 해?`, { budget: 2000 });
+    assert.equal(got.ok, true, got.body.text);
+    assert.equal((got.body.refs as Json[]).length, 10);
+    assert.ok(refOf(got.body, newsletter), '최근이 아니어도 낱말이 나온 세션');
+    assert.ok(got.body.left >= 3);
+    assert.match(got.body.text, /목록에 없는 옛 세션 \d+개/);
+    assert.equal((await cards(reader, 'x', { budget: 10 })).ok, false);
+  });
+
   test('날짜를 말하면 그날 일한 세션을 싣는다', async () => {
     const got = await cards(runToken, '12월 10일에 뭐 했지');
     assert.equal(got.ok, true, got.body.text);
