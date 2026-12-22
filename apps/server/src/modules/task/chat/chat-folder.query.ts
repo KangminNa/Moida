@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, HubFolders, RuleViolation } from '../../platform';
 import { ChatFolderListView, ChatFolderView } from './chat-folder.view';
+import { type ChatCopy, ChatPlace, type CopyWish } from './chat-place.policy';
 
 // 작업 폴더 (L1 2026-12-20, docs/허브.md 5k장): 대화가 고른 컴퓨터의 폴더 하나.
 // 권한은 hub의 표라 platform HubFolders로 묻는다 (사람이 그 컴퓨터에 준 파일 쓰기 권한이 덮어야 고를 수 있다)
@@ -32,6 +33,22 @@ export class ChatFolderQuery extends BaseQuery {
     if (HubFolders.modeOf(granted, path) !== 'write')
       throw new RuleViolation('그 폴더에 파일 쓰기 권한이 없어요').because('work_dir_not_granted');
     return path;
+  }
+
+  /** 새 대화의 폴더와, 청했으면 사본 (O2, docs/허브.md 5n). 사본의 수가 다 찼으면 422 workspace_limit */
+  async placeFor(
+    actor: Actor,
+    hubId: string | null,
+    raw: string | null,
+    wish: CopyWish | null,
+    now: Date,
+  ): Promise<{ workDir: string | null; copy: ChatCopy | null }> {
+    const workDir = await this.checked(actor, hubId, raw);
+    if (wish === null) return { workDir, copy: null };
+    if (workDir === null || hubId === null)
+      throw new RuleViolation('사본은 작업 폴더를 고른 대화에서만 써요').because('copy_needs_dir');
+    await this.folders.assertCopyRoom(actor, hubId);
+    return { workDir, copy: ChatPlace.copy(wish, now) };
   }
 
   /** GET /api/hubs/:id/folders: 그 컴퓨터에서 고를 수 있는 폴더 (받은 파일 권한 + 최근에 쓴 작업 폴더) */

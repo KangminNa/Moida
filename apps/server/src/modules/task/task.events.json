@@ -101,6 +101,9 @@
     "task.chat.changed": {
       "fields": ["chatId", "title", "turns"]
     },
+    "task.workspace.asked": {
+      "fields": ["chatId", "title", "workspaceId", "hubId", "source", "from", "branch"]
+    },
     "task.chat.answered": {
       "fields": ["chatId", "title", "text"]
     },

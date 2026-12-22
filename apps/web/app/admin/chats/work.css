@@ -410,6 +410,71 @@
   white-space: nowrap;
 }
 
+/* 사본의 브랜치 (O2): 아이콘은 글자 크기에 맞춘다 */
+.work-chip .menu-ico {
+  width: 11px;
+  height: 11px;
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+
+.work-copy-branch {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.work-copy-branch .menu-ico {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.work-copy {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.work-copy dt {
+  color: var(--muted);
+}
+
+.work-copy dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 사본을 기다리는 동안 입력 칸 위에 */
+.work-copy-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+}
+
+.work-copy-wait[data-stuck] {
+  border-color: var(--ask);
+}
+
+.work-copy-wait p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .work-chip.wait {
   color: var(--ask);
   font-weight: 600;

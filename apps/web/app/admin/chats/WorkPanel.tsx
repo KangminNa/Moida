@@ -7,19 +7,17 @@ import { useAction } from '../../_lib/use-action';
 import { useChats, usePendingApprovals, useProjects } from '../../_task/live';
 import type { Chat } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
-import { ModaFace } from '../../_ui/ModaFace';
-import type { ChatMessageBody } from './ChatForm';
-import { ChatNewPanel } from './ChatNewPanel';
 import { ChatThreadPanel } from './ChatThreadPanel';
 import { WorkBoard } from './WorkBoard';
 import { WorkComputer } from './WorkComputer';
+import { WorkFresh } from './WorkFresh';
 import { WorkInfo } from './WorkInfo';
 import { WorkPalette } from './WorkPalette';
 import { WorkRail } from './WorkRail';
 import { WorkStatus } from './WorkStatus';
 import { useWorkCommands } from './work-commands';
-import { computerName, type RailBy, railOrder } from './work-rail';
-import { pickComputer, readSlash, WORK_SLASH } from './work-slash';
+import { type RailBy, railOrder } from './work-rail';
+import { WORK_SLASH } from './work-slash';
 import { besideOf, closeTab, openTab, stepIn, type WorkTabs, writeTabs } from './work-tabs';
 import '../hubs/hubs.css';
 import './console-home.css';
@@ -128,18 +126,6 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
   }, [fresh, pick, board, order, tabs.at, current?.targetHubId]);
-
-  /** 새 세션 칸의 빗금 명령: /pc는 컴퓨터만 고르고, /new 글은 그 글로 시작 */
-  async function prepareNew(body: ChatMessageBody): Promise<ChatMessageBody | null> {
-    const slash = readSlash(body.message);
-    if (slash?.cmd === 'pc') {
-      const to = pickComputer(slash.name, hubList);
-      if (to) setNewTarget(to);
-      return null;
-    }
-    if (slash?.cmd === 'new') return slash.text ? { ...body, message: slash.text } : null;
-    return body;
-  }
 
   /** 컴퓨터 고르기(⌘K): 지금 세션이면 /pc와 같고, 없으면 새 세션의 컴퓨터 */
   function computer(target: string) {
@@ -266,26 +252,7 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
                 </div>
               ))
           ) : (
-            <div className="work-fresh">
-              <div className="work-hello">
-                <ModaFace size={56} />
-                <h1>무엇을 할까요?</h1>
-                <p>왼쪽에서 세션을 고르거나 아래에 적어 새로 시작해요</p>
-              </div>
-              <p className="note">
-                새 세션 · <b>{computerName(newTarget === 'server' ? null : newTarget, hubList)}</b>
-                에서
-                {' · '}/pc 이름으로 바꿔요
-              </p>
-              <ChatNewPanel
-                bare
-                target={newTarget}
-                slash={WORK_SLASH.filter((c) => c.cmd === 'new' || c.cmd === 'pc')}
-                placeholder="무엇을 할까요? (Enter로 시작)"
-                prepare={prepareNew}
-                onStarted={pick}
-              />
-            </div>
+            <WorkFresh hubs={hubList} target={newTarget} onTarget={setNewTarget} onStarted={pick} />
           )}
         </div>
       </main>

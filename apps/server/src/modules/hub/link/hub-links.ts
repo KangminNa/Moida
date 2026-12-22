@@ -23,6 +23,8 @@ export class HubLinks {
   private readonly idle = new Map<string, number>();
   /** 이보다 짧게 쉬었으면 사람이 쓰는 중 */
   static readonly IN_USE_S = 60;
+  /** 답을 기다리는 물음 (허브:메시지 id) */
+  private readonly asked = new Map<string, (value: unknown) => void>();
   /** 허브마다 앱의 세션 탭 마지막 상태 (sessions.state, L1 5k). 앱이 원본이라 끊기면 버린다 */
   private readonly sessions = new Map<string, { state: HubSessionsState; at: Date }>();
 
@@ -77,6 +79,34 @@ export class HubLinks {
     const link = this.links.get(hubId);
     if (!link) return false;
     return link.send(HubLinks.envelope(type, data));
+  }
+
+  /** 허브에 묻고 답을 기다린다 (O2: repo.look · workspace.remove). 연결이 없거나 ms 안에 답이 없으면 null */
+  ask<T>(
+    hubId: string,
+    type: string,
+    data: Readonly<Record<string, unknown>>,
+    ms: number,
+  ): Promise<T | null> {
+    const link = this.links.get(hubId);
+    if (!link) return Promise.resolve(null);
+    const message = HubLinks.envelope(type, data) as { id: string };
+    const key = `${hubId}:${message.id}`;
+    return new Promise((resolve) => {
+      const done = (value: unknown) => {
+        clearTimeout(timer);
+        this.asked.delete(key);
+        resolve(value as T | null);
+      };
+      const timer = setTimeout(() => done(null), ms);
+      this.asked.set(key, done);
+      if (!link.send(message)) done(null);
+    });
+  }
+
+  /** 허브의 답 (물은 메시지의 id로). 이미 기다리지 않으면 버린다 */
+  answer(hubId: string, re: string, value: unknown): void {
+    this.asked.get(`${hubId}:${re}`)?.(value);
   }
 
   /** 허브의 지금 상태(멈춤 · 권한)를 연결된 허브에 보낸다 (welcome 뒤로 바뀔 때마다) */

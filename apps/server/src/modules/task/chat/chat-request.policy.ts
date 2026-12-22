@@ -1,3 +1,7 @@
+import type { ChatRow } from '../task.tables';
+import type { ChatTurnExtra } from './chat-history.policy';
+import { ChatPlace } from './chat-place.policy';
+
 // 대화의 일을 찾는 request_id (작업 쪽에 대화를 가리키는 칸을 두지 않아서 이름으로 찾는다. 목표 실행과 같다):
 //   회차 chat:<대화>:<회차>, 그 덧붙인 말의 답 …:reply:<n>, 검토 …:review, 대표 확인 …:accept.
 //   2026-12-02 전의 결재마다 검수는 chat:<대화>:inspect:<결재>였다 (검토 루프 하나로 합치며 없앴다).
@@ -34,6 +38,30 @@ export class ChatRequest {
     const ids: string[] = [];
     for (let turn = Math.max(1, from); turn <= to; turn++) ids.push(ChatRequest.turn(chatId, turn));
     return ids;
+  }
+
+  /** 회차 작업이 싣는 payload.chat (Chat.send) */
+  static sent(
+    row: ChatRow,
+    turn: number,
+    requestId: string,
+    history: unknown,
+    extra: ChatTurnExtra,
+  ) {
+    const { deviceId = null, fix = false, fixBy, note, deliver, redirect } = extra;
+    return {
+      chatId: row.id,
+      turn,
+      requestId,
+      history,
+      ...(deviceId === null ? {} : { via: 'device', device: deviceId }),
+      ...(fix ? { fix: true, ...(fixBy ? { fixBy } : {}) } : {}),
+      ...(note ? { note } : {}),
+      ...(deliver ? { deliver } : {}),
+      ...(row.target_hub_id ? { targetHubId: row.target_hub_id } : {}),
+      ...ChatPlace.of(row),
+      ...(redirect ? { redirect } : {}),
+    };
   }
 
   /** 이 대화의 O-2 전 배정 일들의 앞부분 (토큰 합계) */

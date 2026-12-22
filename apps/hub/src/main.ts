@@ -19,7 +19,6 @@ import { Hands } from './hands';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
-import { Permits } from './permits';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { PreferLocalL2, ServerL2 } from './server-l2';
@@ -29,6 +28,7 @@ import { SessionImport } from './sessions/session-import';
 import { openShare } from './share/open-share';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
+import { Workspaces } from './workspace/workspaces';
 
 // 허브 core의 시작점. 허브 앱(Tauri, apps/hub/tauri)이 옆 프로세스로 띄운다 (H1b).
 //   login <서버 주소>: 브라우저로 허브 기기를 승인받아 열쇠 파일에 둔다 (scope hub, 터미널용)
@@ -136,6 +136,11 @@ function run(preview: boolean): void {
     () => hubId,
   );
   const shell = new ShellHand();
+  // 저장소의 사본 (O2, 5n): 새 사본이 준비되면 러너가 일할 폴더도 늘린다
+  const workspaces = new Workspaces(hubHome, () => {
+    const now = link?.status;
+    if (now) moda.useFolders(workspaces.folders(now.paused, now.grants));
+  });
   // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
   const deskPath =
     process.platform === 'win32' || process.platform === 'darwin' ? DeskProcess.find() : null;
@@ -224,13 +229,14 @@ function run(preview: boolean): void {
       onStatus: (status) => {
         hubId = status.hubId;
         bridge.status(status);
-        moda.useFolders(Permits.writableFolders(status.paused, status.grants));
+        moda.useFolders(workspaces.folders(status.paused, status.grants));
         ready();
       },
       observer: board,
       procs: shell.procs,
       onL2Answer: (re, body) => serverL2.answered(re, body),
       book,
+      workspaces,
       preview: previewMode,
       sessions: {
         set: (on, from, tools) => auto.set(on, from, tools),

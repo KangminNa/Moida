@@ -9,6 +9,10 @@ import type {
   ScriptListView,
 } from '../../../server/src/modules/hub/script/script.view';
 import type { HubSessionsView } from '../../../server/src/modules/hub/sessions/hub-sessions.view';
+import type {
+  RepoView,
+  WorkspaceListView,
+} from '../../../server/src/modules/hub/workspace/workspace.view';
 import type { ChatFolderListView } from '../../../server/src/modules/task/chat/chat-folder.view';
 
 // 허브(hub)의 응답 모양 (H1, 2026-12-17): 서버 view에서 그대로 가져온다
@@ -26,3 +30,6 @@ export type HubCommandRevisions = ReturnType<CommandRevisionsView['toJSON']>;
 export type HubCommandQueue = ReturnType<CommandQueueView['toJSON']>;
 export type HubSessions = ReturnType<HubSessionsView['toJSON']>;
 export type HubFolderList = ReturnType<ChatFolderListView['toJSON']>;
+export type HubRepo = ReturnType<RepoView['toJSON']>;
+export type HubCopyList = ReturnType<WorkspaceListView['toJSON']>;
+export type HubCopy = HubCopyList['workspaces'][number];

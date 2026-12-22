@@ -1,5 +1,5 @@
 import { RuleViolation } from '../../platform';
-import type { TaskWaitReason } from '../task.tables';
+import type { TaskRow, TaskWaitReason } from '../task.tables';
 import { SubtaskWait } from './subtask-wait.policy';
 
 /** payload.leadTalk의 모양: 지금 기다리는 질문과 지금까지 받은 답 (오래된 것부터) */
@@ -60,9 +60,11 @@ export class LeadTalk {
     return { ...payload };
   }
 
-  /** 지금 기다리는 질문 (깬 대표의 subtask_results에 결과 글 대신 실린다) */
-  static questionOf(payload: Readonly<Record<string, unknown>>): string | null {
-    return LeadTalk.of(payload).question;
+  /** 하위 작업의 결과 글(text). 대표의 답을 기다리는 일이면 그 질문 (깬 대표의 subtask_results에 실린다, waiting: lead) */
+  static saidOf(task: Pick<TaskRow, 'result' | 'payload'>): string | null {
+    const text = (task.result as { text?: unknown } | null)?.text;
+    if (typeof text === 'string' && text !== '') return text;
+    return LeadTalk.of((task.payload ?? {}) as Readonly<Record<string, unknown>>).question;
   }
 
   static askLine(question: string): string {

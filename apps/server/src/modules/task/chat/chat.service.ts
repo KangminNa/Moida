@@ -69,8 +69,9 @@ export class ChatService extends BaseService {
     const refs = await this.refsOf(actor, req.refs);
     // 대화의 프로젝트 (docs/운영.md 13.2): 고른 것은 이 공간의 보관하지 않은 프로젝트여야 한다
     if (req.projectId !== null) await this.projects.assertLive(actor, req.projectId);
-    const workDir = await this.folders.checked(actor, req.target ?? null, req.workDir);
     const now = new Date();
+    const hubId = req.target ?? null;
+    const place = await this.folders.placeFor(actor, hubId, req.workDir, req.copy, now);
     return this.transaction(async (tx) => {
       const before = await new ChatRepository(tx).findByRequest(spaceId, req.requestId);
       if (before) return before;
@@ -81,9 +82,9 @@ export class ChatService extends BaseService {
         deliver: ChatResult.deliverOf(req.deliver),
         pending_refs: refs.empty ? null : refs.lines,
         project_id: req.projectId,
-        target_hub_id: req.target ?? null,
+        target_hub_id: hubId,
       });
-      chat.aimAt(undefined, workDir, now);
+      chat.aimAt(undefined, place.workDir, now, place.copy);
       return new ChatTalk(tx).open(chat, now);
     });
   }
@@ -177,11 +178,11 @@ export class ChatService extends BaseService {
           ? undefined
           : await this.folders.checked(actor, hubId, req.workDir);
       chat.aimAt(req.targetHub, workDir, new Date());
-      if (req.targetHub !== undefined) {
-        // 기다리는 일도 함께 옮긴다 (M2: 꺼진 컴퓨터의 일을 서버로)
+      if (req.targetHub !== undefined || workDir !== undefined) {
+        // 기다리는 일도 함께 옮긴다 (M2: 꺼진 컴퓨터의 일을 서버로, O2: 사본을 기다리던 일을 원본으로)
         const tasks = new TaskRepository(tx);
         for (const task of await tasks.lockOpenInChat(spaceId, chat.id))
-          if (task.runOn(req.targetHub)) await tasks.save(task);
+          if (task.runOn(req.targetHub, chat.place)) await tasks.save(task);
       }
       await chats.save(chat);
       return chat;

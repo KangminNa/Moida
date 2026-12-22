@@ -6,6 +6,7 @@ import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import type { Action } from '../../_lib/use-action';
+import { HubCopies } from './HubCopies';
 import { HubGrants } from './HubGrants';
 import { HubNow } from './HubNow';
 import { HubProcs } from './HubProcs';
@@ -67,6 +68,7 @@ export function HubDetail({
       <HubProcs hub={hub} action={action} reload={reload} />
 
       <HubGrants hub={hub} action={action} reload={reload} />
+      <HubCopies hub={hub} action={action} />
 
       <details className="hub-more">
         <summary>최근 일</summary>

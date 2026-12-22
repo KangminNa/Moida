@@ -1,0 +1,80 @@
+import { Injectable } from '@nestjs/common';
+import { type Actor, BaseQuery, Conflict, Database, HubFolders, NotFound } from '../../platform';
+import { HubQuery } from '../computer/hub.query';
+import type { WorkspaceRow } from '../hub.tables';
+import { HubLinks } from '../link/hub-links';
+import { Workspace } from './workspace';
+import type { RepoLookInput } from './workspace.input';
+import { type RepoState, RepoView, WorkspaceListView, WorkspaceView } from './workspace.view';
+
+// 작업 공간 읽기 (O2 2026-12-22, docs/허브.md 5n). 표의 줄과, 켜진 컴퓨터의 앱에 물은 저장소 상태. 관리자만
+@Injectable()
+export class WorkspaceQuery extends BaseQuery {
+  /** 앱의 답을 기다리는 시간 (큰 저장소의 git status) */
+  private static readonly LOOK_MS = 10_000;
+
+  constructor(
+    db: Database,
+    private readonly hubs: HubQuery,
+    private readonly links: HubLinks,
+  ) {
+    super(db);
+  }
+
+  /** 고른 폴더가 사본을 만들 수 있는 저장소인가. 컴퓨터가 꺼져 있으면 409 offline */
+  async repo(actor: Actor, req: RepoLookInput): Promise<RepoView> {
+    actor.assertOwner();
+    const path = HubFolders.normalize(req.path);
+    Workspace.assertGranted(await this.hubs.folders(actor, req.hubId), path);
+    const repo = await this.look(req.hubId, path, null);
+    if (repo === null) throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
+    return new RepoView(path, repo);
+  }
+
+  async list(actor: Actor, hubId: string): Promise<WorkspaceListView> {
+    actor.assertOwner();
+    await this.hubs.gateOf(actor, hubId);
+    return new WorkspaceListView(
+      await this.sql<WorkspaceRow[]>`
+        SELECT * FROM hub.workspaces
+        WHERE space_id = ${actor.requireSpace()} AND hub_id = ${hubId} AND state <> 'removed'
+        ORDER BY created_at DESC, id DESC`,
+    );
+  }
+
+  /** 사본 하나. 컴퓨터가 켜져 있으면 바뀐 파일 수 · 새 커밋 수도 */
+  async one(actor: Actor, id: string): Promise<WorkspaceView> {
+    actor.assertOwner();
+    const row = await this.rowOf(actor.requireSpace(), id);
+    if (!row) throw new NotFound('사본을 찾을 수 없어요');
+    const live =
+      row.state === 'ready' && row.path !== null
+        ? await this.look(row.hub_id, row.path, row.base)
+        : null;
+    return new WorkspaceView(row, live?.git ? live : null);
+  }
+
+  /** 하나 더 둘 수 있는가 (platform HubFolders, 새 대화를 열기 전) */
+  async assertRoom(actor: Actor, hubId: string): Promise<void> {
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM hub.workspaces
+      WHERE space_id = ${actor.requireSpace()} AND hub_id = ${hubId} AND state <> 'removed'`;
+    Workspace.assertRoom(row?.n ?? 0);
+  }
+
+  /** 준비된 사본의 경로 (platform HubFolders, task의 처리기). 준비되지 않았으면 null */
+  async pathOf(spaceId: string, id: string): Promise<string | null> {
+    const row = await this.rowOf(spaceId, id);
+    return row?.state === 'ready' ? row.path : null;
+  }
+
+  private async rowOf(spaceId: string, id: string): Promise<WorkspaceRow | null> {
+    const [row] = await this.sql<WorkspaceRow[]>`
+      SELECT * FROM hub.workspaces WHERE space_id = ${spaceId} AND id = ${id}`;
+    return row ?? null;
+  }
+
+  private look(hubId: string, path: string, base: string | null): Promise<RepoState | null> {
+    return this.links.ask<RepoState>(hubId, 'repo.look', { path, base }, WorkspaceQuery.LOOK_MS);
+  }
+}

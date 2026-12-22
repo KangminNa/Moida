@@ -3,6 +3,9 @@
     "hub.computer.halted": {
       "fields": ["hubId", "reason"]
     },
+    "hub.workspace.changed": {
+      "fields": ["workspaceId", "chatId", "state"]
+    },
     "hub.script.ended": {
       "fields": ["scriptId", "hubId", "status", "taskId", "command", "revision"]
     }

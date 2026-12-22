@@ -1,5 +1,6 @@
 import { JobAfter } from './job-after';
 import { JobBrief } from './job-brief';
+import { JobCopy } from './job-copy';
 import { JobDecided } from './job-decided';
 import { JobHere } from './job-here';
 import { JobHooks } from './job-hooks';
@@ -37,6 +38,8 @@ export class JobNotes {
       JobProject.from(raw),
       // 지금 자리 (2026-12-07): Moda 회차의 프로젝트 · 저장소. 프로젝트 지도 다음, 할 일 앞
       JobHere.from(raw),
+      // 작업 폴더가 사본이면 (O2): 원본 · 브랜치
+      JobCopy.from(payload),
       JobBrief.from(payload),
       JobPlan.from(payload),
       JobAfter.from(payload),

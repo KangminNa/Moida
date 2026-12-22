@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, Database, Forbidden, type HubFolder, NotFound } from '../../platform';
+import {
+  Actor,
+  BaseQuery,
+  Database,
+  Forbidden,
+  type HubFolder,
+  HubFolders,
+  NotFound,
+} from '../../platform';
 import type { GrantRow, HubRow, ScriptRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import { Script } from '../script/script';
@@ -43,15 +51,25 @@ export class HubQuery extends BaseQuery {
     return row?.id ?? null;
   }
 
-  /** 맡기기 전에 볼 허브와 살아 있는 권한 (ScriptService) */
+  /** 맡기기 전에 볼 허브와 살아 있는 권한 (ScriptService). 준비된 사본(O2)은 원본의 파일 · 셸 권한을 그대로 갖는다 */
   async gateOf(actor: Actor, hubId: string): Promise<HubGateRows> {
     const hub = await this.rowOf(actor, hubId);
-    return { hub, grants: await this.liveGrants([hub.id]) };
+    const grants = await this.liveGrants([hub.id]);
+    const copies = await this.sql<{ source: string; path: string }[]>`
+      SELECT source, path FROM hub.workspaces WHERE hub_id = ${hub.id} AND state = 'ready'`;
+    const derived = copies.flatMap(({ source, path }) =>
+      grants
+        .filter((g) => g.hand === 'files' || g.hand === 'shell')
+        .filter((g) => g.target !== '' && HubFolders.covers(g.target, source))
+        .map((g) => ({ ...g, target: path })),
+    );
+    return { hub, grants: [...grants, ...derived] };
   }
 
   /** 그 허브의 살아 있는 파일 권한 (L1 작업 폴더, platform HubFolders). 그 컴퓨터에서 끈 것은 뺀다 */
   async folders(actor: Actor, hubId: string): Promise<HubFolder[]> {
-    const { grants } = await this.gateOf(actor, hubId);
+    const hub = await this.rowOf(actor, hubId);
+    const grants = await this.liveGrants([hub.id]);
     return grants
       .filter((g) => g.hand === 'files' && g.local_off_at === null)
       .map((g) => ({ path: g.target, mode: g.mode }));

@@ -14,6 +14,7 @@ import { TaskRefs } from '../task/task-refs.policy';
 import type { ChatNew, ChatRow, ChatUpdateKind, ChatUpdateNew, TaskNew } from '../task.tables';
 import { ChatView } from './chat.view';
 import { ChatHistory, type ChatTurnExtra, type ChatTurnRow } from './chat-history.policy';
+import { type ChatCopy, ChatPlace } from './chat-place.policy';
 import { ChatRequest } from './chat-request.policy';
 import { type ChatSaid, ChatUpdates, type SettledLine } from './chat-update.policy';
 import { TurnDeliver } from './turn-deliver.policy';
@@ -183,7 +184,6 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
      */
     extra: ChatTurnExtra = {},
   ): Task {
-    const { deviceId = null, fix = false, fixBy, note, deliver } = extra;
     const refs = extra.refs ?? TaskRefs.of(null);
     this.assertPartner(agent);
     if (ChatHistory.waiting(previous.at(-1)))
@@ -197,22 +197,10 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
       ChatRequest.turn(this.id, turn),
       {
         agent_id: agent.id,
-        title: `대화 · ${ChatHistory.firstLine(note ?? text, Chat.TASK_TITLE)}`,
+        title: `대화 · ${ChatHistory.firstLine(extra.note ?? text, Chat.TASK_TITLE)}`,
         instruction: text,
         payload: {
-          chat: {
-            chatId: this.id,
-            turn,
-            requestId,
-            history: ChatHistory.of(previous),
-            ...(deviceId === null ? {} : { via: 'device', device: deviceId }),
-            ...(fix ? { fix: true, ...(fixBy ? { fixBy } : {}) } : {}),
-            ...(note ? { note } : {}),
-            ...(deliver ? { deliver } : {}),
-            ...(this.row.target_hub_id ? { targetHubId: this.row.target_hub_id } : {}),
-            ...(this.row.work_dir ? { workDir: this.row.work_dir } : {}),
-            ...(extra.redirect ? { redirect: extra.redirect } : {}),
-          },
+          chat: ChatRequest.sent(this.row, turn, requestId, ChatHistory.of(previous), extra),
           ...refs.payload,
           ...(extra.plan ? { plan: extra.plan } : {}),
           ...AgentRuntime.turnPayload(agent.tool, this.row.model, this.row.effort),
@@ -224,15 +212,32 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
 
   /**
    * 일할 컴퓨터 (T3 2026-12-18)와 작업 폴더 (L1 2026-12-20). undefined는 그대로, hubId null이면 이 서버.
-   * 폴더는 그 컴퓨터의 것이라 컴퓨터를 바꾸면 비운다. 허브 · 권한은 hub의 표라 ChatFolderQuery가 먼저 본다
+   * 폴더는 그 컴퓨터의 것이라 컴퓨터를 바꾸면 비운다. copy면 그 폴더의 사본에서 일한다 (O2, 새 대화에만. 폴더를 다시 고르면 원본으로). 허브 · 권한은 hub의 표라 ChatFolderQuery가 먼저 본다
    */
-  aimAt(hubId: string | null | undefined, workDir: string | null | undefined, now: Date): void {
-    if (hubId !== undefined && hubId !== (this.row.target_hub_id ?? null)) {
-      this.put('target_hub_id', hubId);
-      this.put('work_dir', null);
-    }
-    if (workDir !== undefined) this.put('work_dir', workDir);
+  aimAt(
+    hubId: string | null | undefined,
+    workDir: string | null | undefined,
+    now: Date,
+    copy: ChatCopy | null = null,
+  ): void {
+    const next = ChatPlace.aim(this.row, hubId, workDir, copy);
+    for (const column of ChatPlace.COLUMNS) this.put(column, next[column]);
     this.touch(now);
+    if (copy !== null) this.announce('task.workspace.asked', ChatPlace.asked(next, copy));
+  }
+
+  /** 사본이 준비됐거나(path) 사라졌다(null). 이 대화가 지금 쓰는 사본이 아니거나 그대로면 false */
+  workAt(workspaceId: string, path: string | null, now: Date): boolean {
+    if (this.row.workspace_id !== workspaceId || path === (this.row.work_path ?? null))
+      return false;
+    this.put('work_path', path);
+    this.touch(now);
+    return true;
+  }
+
+  /** 이 대화의 일이 도는 폴더 (일의 payload에 싣는 모양) */
+  get place(): ReturnType<typeof ChatPlace.of> {
+    return ChatPlace.of(this.row);
   }
 
   /**

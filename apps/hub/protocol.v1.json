@@ -331,6 +331,105 @@
           }
         }
       }
+    },
+    "repo.state": {
+      "type": "object",
+      "required": ["re", "git", "reason", "branch", "branches", "changed", "ahead"],
+      "additionalProperties": false,
+      "properties": {
+        "re": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "git": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": ["string", "null"],
+          "maxLength": 20
+        },
+        "branch": {
+          "type": ["string", "null"],
+          "maxLength": 250
+        },
+        "branches": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "maxLength": 250
+          }
+        },
+        "changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ahead": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "workspace.state": {
+      "type": "object",
+      "required": ["workspaceId", "re", "state", "path", "base", "error", "refused"],
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "re": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["ready", "failed", "removed"]
+        },
+        "path": {
+          "type": ["string", "null"],
+          "maxLength": 600
+        },
+        "base": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "error": {
+          "type": ["string", "null"],
+          "maxLength": 500
+        },
+        "refused": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": ["code", "files", "count"],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": ["dirty", "copied_changed", "leftover", "detached", "in_use"]
+                },
+                "files": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        }
+      }
     }
   },
   "down": {
@@ -516,6 +615,65 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {}
+    },
+    "repo.look": {
+      "type": "object",
+      "required": ["path", "base"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "base": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        }
+      }
+    },
+    "workspace.make": {
+      "type": "object",
+      "required": ["workspaceId", "source", "branch", "from"],
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "from": {
+          "type": ["string", "null"],
+          "maxLength": 200
+        }
+      }
+    },
+    "workspace.remove": {
+      "type": "object",
+      "required": ["workspaceId", "path", "confirm"],
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "path": {
+          "type": ["string", "null"],
+          "maxLength": 600
+        },
+        "confirm": {
+          "type": "boolean"
+        }
+      }
     }
   },
   "refused": {
@@ -1248,6 +1406,100 @@
         "ts": "2026-12-20T09:00:00.000Z",
         "data": {}
       }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "repo.look",
+        "id": "0193e000-0000-7000-8000-000000000071",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "path": "/Users/me/code/app",
+          "base": null
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "workspace.make",
+        "id": "0193e000-0000-7000-8000-000000000072",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f1",
+          "source": "/Users/me/code/app",
+          "branch": "moida/1222-ab12",
+          "from": null
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "workspace.remove",
+        "id": "0193e000-0000-7000-8000-000000000073",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f1",
+          "path": "/Users/me/Moida/app/ab12",
+          "confirm": false
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "repo.state",
+        "id": "0193e000-0000-7000-8000-000000000074",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000071",
+          "git": true,
+          "reason": null,
+          "branch": "main",
+          "branches": ["main"],
+          "changed": 2,
+          "ahead": 0
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "workspace.state",
+        "id": "0193e000-0000-7000-8000-000000000075",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f1",
+          "re": "0193e000-0000-7000-8000-000000000072",
+          "state": "ready",
+          "path": "/Users/me/Moida/app/ab12",
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "error": null,
+          "refused": null
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "workspace.state",
+        "id": "0193e000-0000-7000-8000-000000000076",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f1",
+          "re": "0193e000-0000-7000-8000-000000000073",
+          "state": "ready",
+          "path": "/Users/me/Moida/app/ab12",
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "error": null,
+          "refused": {
+            "code": "dirty",
+            "files": ["a.ts"],
+            "count": 1
+          }
+        }
+      }
     }
   ],
   "invalid": [
@@ -1405,6 +1657,24 @@
             "nextAt": null,
             "cliToo": false
           }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "사본의 모르는 상태",
+      "message": {
+        "type": "workspace.state",
+        "id": "0193e000-0000-7000-8000-000000000077",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f1",
+          "re": "0193e000-0000-7000-8000-000000000072",
+          "state": "making",
+          "path": null,
+          "base": null,
+          "error": null,
+          "refused": null
         }
       }
     }

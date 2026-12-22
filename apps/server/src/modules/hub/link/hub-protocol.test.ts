@@ -8,6 +8,7 @@ import { GrantIdInput } from '../grant/hub-grant.input';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import { ScriptEventInput, ScriptLocalInput } from '../script/script.input';
 import { HubSessionsStateInput } from '../sessions/hub-sessions.input';
+import { RepoStateInput, WorkspaceStateInput } from '../workspace/workspace.input';
 import { HubMessageInput } from './hub-message.input';
 
 // 허브 core와 같은 예시(apps/hub/protocol.v1.json)로 서버의 입력을 시험한다: 허브가 보내는 것(up)은 받고, 틀린 것은 거절한다
@@ -36,6 +37,8 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'l2.ask') HubL2AskInput.from(msg.data);
   if (msg.type === 'script.local') ScriptLocalInput.from(msg.data);
   if (msg.type === 'sessions.state') HubSessionsStateInput.from(msg.data);
+  if (msg.type === 'repo.state') RepoStateInput.from(msg.data);
+  if (msg.type === 'workspace.state') WorkspaceStateInput.from(msg.data);
 }
 
 test('허브가 보내는 예시는 서버가 받는다', () => {

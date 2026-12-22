@@ -29,12 +29,21 @@ export function ChatNewPanel({
   onTyped,
   lead,
   target,
+  place,
+  waiting = false,
+  tools,
   slash,
 }: {
   /** 입력 칸에 / 를 치면 뜨는 명령 목록 (작업 화면) */
   slash?: readonly SlashItem[];
   /** 일할 컴퓨터 (작업 화면 C2): "server"나 허브 id. 없으면 서버가 정한 기본 */
   target?: string;
+  /** 그 컴퓨터의 작업 폴더와 사본 (작업 화면 O2) */
+  place?: { workDir?: string; copy?: { from?: string } };
+  /** 고른 것을 보는 중이라 아직 보내지 않는다 */
+  waiting?: boolean;
+  /** 입력 상자 도구 줄의 고르기 (컴퓨터 · 폴더) */
+  tools?: ReactNode;
   /** 첫 화면처럼 얼굴 · 인사를 바깥이 그리면 입력만 (2026-12-09 첫 화면) */
   bare?: boolean;
   placeholder?: string;
@@ -103,6 +112,7 @@ export function ChatNewPanel({
         ...body,
         projectId,
         ...(target ? { target } : {}),
+        ...place,
       }),
     );
     if (!reply?.ok) return;
@@ -113,7 +123,7 @@ export function ChatNewPanel({
 
   const form = (
     <ChatForm
-      busy={action.busy !== null}
+      busy={action.busy !== null || waiting}
       problem={action.problem ?? uploading.problem}
       blocked={null}
       hint={null}
@@ -125,6 +135,7 @@ export function ChatNewPanel({
       onTyped={onTyped}
       lead={lead}
       slash={slash}
+      tools={tools}
       initialMessage={draft.text}
       initialRefs={draft.refs.map((r) => ({
         kind: r.kind,

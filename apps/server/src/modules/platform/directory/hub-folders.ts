@@ -12,6 +12,10 @@ export interface HubFolder {
 export interface HubFolderDesk {
   /** 그 허브의 살아 있는 파일 권한 (거두거나 그 컴퓨터에서 끈 것 빼고). 없는 허브면 NotFound */
   granted(actor: Actor, hubId: string): Promise<HubFolder[]>;
+  /** 그 컴퓨터에 저장소 사본을 하나 더 둘 수 있는가 (O2). 넘으면 RuleViolation workspace_limit */
+  assertCopyRoom(actor: Actor, hubId: string): Promise<void>;
+  /** 준비된 사본의 경로 (O2). 만드는 중 · 실패 · 지움이면 null */
+  copyPath(spaceId: string, workspaceId: string): Promise<string | null>;
 }
 
 // 작업 폴더 (L1 2026-12-20, docs/허브.md 5k장): 대화가 고른 컴퓨터의 폴더 하나에서 앱 안의 Moda가 일한다.
@@ -26,8 +30,21 @@ export class HubFolders {
   }
 
   granted(actor: Actor, hubId: string): Promise<HubFolder[]> {
+    return this.open().granted(actor, hubId);
+  }
+
+  /** 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 새 대화를 열기 전에 사본의 수를 본다 */
+  assertCopyRoom(actor: Actor, hubId: string): Promise<void> {
+    return this.open().assertCopyRoom(actor, hubId);
+  }
+
+  copyPath(spaceId: string, workspaceId: string): Promise<string | null> {
+    return this.open().copyPath(spaceId, workspaceId);
+  }
+
+  private open(): HubFolderDesk {
     if (!this.desk) throw new Error('허브 폴더 창구를 등록한 모듈이 없어요');
-    return this.desk.granted(actor, hubId);
+    return this.desk;
   }
 
   /** 폴더 경로를 권한의 대상과 같은 모양으로: 절대 경로, \ → /, 끝 / 없이, .. 없이, 500자까지 */

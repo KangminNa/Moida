@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useChatSessionUses } from '../../_session/live';
 import type { ChatSummary } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
+import { WorkCopy } from './WorkCopy';
 import { WorkDot, WorkKids } from './WorkRow';
 import { WORK_STATE, workState } from './work-rail';
 
@@ -37,6 +38,7 @@ export function WorkInfo({ chat, onAnswer }: { chat: ChatSummary; onAnswer: () =
           </div>
         )}
       </section>
+      <WorkCopy chat={chat} when={`${chat.turns}:${chat.state}`} />
       {chat.kids.length > 0 && (
         <section className="work-info">
           <h3>나눈 일</h3>

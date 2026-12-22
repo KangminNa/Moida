@@ -20,6 +20,12 @@ export interface ScriptScope {
   readonly folders?: readonly string[];
 }
 
+/** 저장소의 사본 하나 (O2, docs/허브.md 5n): 원본 폴더의 권한을 그대로 따른다 */
+export interface CopyFolder {
+  readonly source: string;
+  readonly path: string;
+}
+
 /** 막힌 까닭 (사건 step.fail의 code) */
 export type Denial = 'paused' | 'out_of_scope' | 'no_grant';
 
@@ -27,7 +33,14 @@ export class Permits {
   constructor(
     readonly paused: boolean,
     private readonly grants: readonly Grant[],
+    /** 준비된 사본들. 물을 때마다 지금 것을 본다 */
+    private readonly copies: () => readonly CopyFolder[] = () => [],
   ) {}
+
+  /** 권한은 그대로 두고 멈춤만 바꾼 것 */
+  pausedAs(paused: boolean): Permits {
+    return new Permits(paused, this.grants, this.copies);
+  }
 
   static none(): Permits {
     return new Permits(true, []);
@@ -37,7 +50,7 @@ export class Permits {
   deny(scope: ScriptScope, hand: Hand, target: string | null, mode: Mode): Denial | null {
     if (this.paused) return 'paused';
     if (!Permits.inScope(scope, hand, target)) return 'out_of_scope';
-    const ok = this.grants.some(
+    const ok = Permits.withCopies(this.grants, this.copies()).some(
       (g) =>
         !g.localOff &&
         g.hand === hand &&
@@ -53,11 +66,26 @@ export class Permits {
   }
 
   /** 파일 쓰기 권한의 폴더들 (L1: 앱 안의 Moda가 작업 폴더에서 일해도 되는지). 멈춰 있으면 없다 */
-  static writableFolders(paused: boolean, grants: readonly Grant[]): string[] {
+  static writableFolders(
+    paused: boolean,
+    grants: readonly Grant[],
+    copies: readonly CopyFolder[] = [],
+  ): string[] {
     if (paused) return [];
-    return grants
+    return Permits.withCopies(grants, copies)
       .filter((g) => g.hand === 'files' && g.mode === 'write' && !g.localOff)
       .map((g) => g.target);
+  }
+
+  /** 원본을 덮는 파일 · 셸 권한은 그 사본에도 같은 모드로. 권한을 끄면 사본도 함께 막힌다 */
+  private static withCopies(grants: readonly Grant[], copies: readonly CopyFolder[]): Grant[] {
+    const more = copies.flatMap((copy) =>
+      grants
+        .filter((g) => (g.hand === 'files' || g.hand === 'shell') && !g.localOff)
+        .filter((g) => Permits.covers(g.hand, g.target, copy.source))
+        .map((g) => ({ ...g, target: Permits.targetOf(g.hand, copy.path) })),
+    );
+    return [...grants, ...more];
   }
 
   /** 이 컴퓨터에서 끈 권한 (사람이 허브 화면에서 끔 → grant.off) */

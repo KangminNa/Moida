@@ -102,8 +102,6 @@ function refsOf(raw: unknown) {
  * 대화의 토큰 한 묶음 (O-1): 회차(배정은 null) · 일한 에이전트(에이전트 없는 일은 null)마다의 합.
  * 수는 러너가 보고한 실행 기록의 tokens (입력 + 캐시 쓰기 + 출력, 설정 › AI 한도와 같은 수)
  */
-export type ChatTokenRow = Pick<TaskRow, 'agent_id'> &
-  Pick<ChatUpdateLine, 'agent'> & { turn: number | null; tokens: number | string };
 type TokenShare = { agentId: string | null; name: string | null; tokens: number };
 type TokenSum = { tokens: number; agents: TokenShare[] };
 /** 대화의 토큰 합계 · 에이전트별 몫 · 회차마다 (chat-tokens.policy.ts가 만든다) */
@@ -139,6 +137,10 @@ export class ChatView {
       targetHubId: r.target_hub_id ?? null,
       /** 작업 폴더 (L1 2026-12-20): 그 컴퓨터의 절대 경로. null이면 없음 */
       workDir: r.work_dir ?? null,
+      /** 사본에서 일하는 대화 (O2): 준비되면 ready. null이면 원본에서 */
+      copy: r.workspace_id
+        ? { id: r.workspace_id, branch: r.work_branch, ready: !!r.work_path }
+        : null,
       /** 멈춤 기준 (L3): all 판단마다 · confirm 확인 필요 판단만 · end 끝에서만 */
       stopMode: r.stop_mode,
       /** 고정한 때 (Moida 2 S6). null이면 고정하지 않은 대화 */
@@ -358,9 +360,8 @@ export class ChatCardView {
 
 /** 이 대화에 회차를 쌓는 자동화 (O-3, 대화 레시피의 chat_id). 매일이면 시각 "HH:MM" (at_time) */
 export type ChatAutomationRow = Pick<ScheduleRow, 'id' | 'title' | 'enabled' | 'trigger'> &
-  Pick<ScheduleRow, 'mode' | 'weekdays' | 'every_hours' | 'every_minutes' | 'next_run_at'> & {
-    at_time: string | null;
-  };
+  Pick<ScheduleRow, 'mode' | 'weekdays' | 'every_hours' | 'every_minutes' | 'next_run_at'> &
+  Record<'at_time', string | null>;
 
 /**
  * 대화 하나와 회차들 (오래된 것부터, 최근 ChatQuery.TURNS개), 상태 · 최근 소식(과정), 결과 카드 (2차 2단계),

@@ -34,6 +34,10 @@ import { HubSessionsService } from './sessions/hub-sessions.service';
 import { HubTransferController } from './transfer/hub-transfer.api';
 import { HubTransferQuery } from './transfer/hub-transfer.query';
 import { HubTransferService } from './transfer/hub-transfer.service';
+import { WorkspaceController } from './workspace/workspace.api';
+import { WorkspaceHandler } from './workspace/workspace.handler';
+import { WorkspaceQuery } from './workspace/workspace.query';
+import { WorkspaceService } from './workspace/workspace.service';
 
 // 허브 (H1 2026-12-17, docs/허브.md): 사람 컴퓨터마다 깐 Moida 앱. 서버는 허브 · 권한 · 맡긴 스크립트를 들고,
 // 허브는 웹소켓 /api/hub(Bearer 기기 토큰, 허브 프로필)로 붙는다. 연결은 이 프로세스 메모리(HubLinks)에만 있다
@@ -46,6 +50,7 @@ import { HubTransferService } from './transfer/hub-transfer.service';
     HubTransferController,
     CommandController,
     HubSessionsController,
+    WorkspaceController,
   ],
   providers: [
     HubLinks,
@@ -64,6 +69,9 @@ import { HubTransferService } from './transfer/hub-transfer.service';
     CommandQuery,
     CommandService,
     CommandEndHandler,
+    WorkspaceQuery,
+    WorkspaceService,
+    WorkspaceHandler,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
@@ -88,6 +96,9 @@ export class HubModule implements OnModuleInit {
     private readonly commandEnd: CommandEndHandler,
     private readonly commands: CommandQuery,
     private readonly sessions: HubSessionsService,
+    private readonly workspaces: WorkspaceService,
+    private readonly copies: WorkspaceQuery,
+    private readonly copyAsked: WorkspaceHandler,
   ) {}
 
   onModuleInit(): void {
@@ -101,7 +112,13 @@ export class HubModule implements OnModuleInit {
     // 허브 앱에서 바로 시키기 (T7): 허브 기기가 연 대화의 대상 컴퓨터
     this.devices.register({ hubOf: (actor) => this.query.ownId(actor) });
     // 작업 폴더 (L1): 대화가 고른 폴더를 그 컴퓨터의 파일 권한이 덮는지
-    this.folders.register({ granted: (actor, hubId) => this.query.folders(actor, hubId) });
+    this.folders.register({
+      granted: (actor, hubId) => this.query.folders(actor, hubId),
+      assertCopyRoom: (actor, hubId) => this.copies.assertRoom(actor, hubId),
+      copyPath: (spaceId, id) => this.copies.pathOf(spaceId, id),
+    });
+    // 작업 공간 (O2): 새 대화가 청한 사본
+    this.workers.on(WorkspaceHandler.TOPIC, this.copyAsked);
     const services = {
       hubs: this.hubs,
       grants: this.grants,
@@ -110,6 +127,7 @@ export class HubModule implements OnModuleInit {
       l2: this.l2,
       commands: this.commands,
       sessions: this.sessions,
+      workspaces: this.workspaces,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);

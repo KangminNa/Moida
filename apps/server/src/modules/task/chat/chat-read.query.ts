@@ -64,6 +64,20 @@ export class ChatReadQuery extends BaseQuery {
     return { open: ['running', 'waiting'].includes(row.status), runsOn: row.runs_on };
   }
 
+  /** 그 대화의 일이 지금 도는가 (O2, platform ChatTargets.busy) */
+  async busy(spaceId: string, chatId: string): Promise<boolean> {
+    const [row] = await this.sql<{ one: number }[]>`
+      WITH RECURSIVE tree AS (
+        SELECT id FROM task.tasks
+        WHERE space_id = ${spaceId} AND request_id LIKE ${`${ChatRequest.TURN_PREFIX}${chatId}:%`}
+        UNION ALL
+        SELECT t.id FROM task.tasks t JOIN tree ON t.parent_id = tree.id
+      )
+      SELECT 1 AS one FROM tree JOIN task.tasks t ON t.id = tree.id
+      WHERE t.status IN ('running', 'waiting') LIMIT 1`;
+    return row !== undefined;
+  }
+
   /** 일의 맨 위 작업이 가리키는 대화 (대화의 일이 아니면 null) */
   private async chatOfTask(spaceId: string, taskId: string): Promise<string | null> {
     const [row] = await this.sql<{ chat_id: string | null }[]>`

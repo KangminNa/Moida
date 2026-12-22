@@ -32,6 +32,12 @@ export class TaskEngine {
     return TaskEngine.chosen(payload) ?? agentTool;
   }
 
+  /** 에이전트 일(agentTool)은 돌릴 엔진, 에이전트 없는 일은 payload.tool */
+  static toolOf(payload: Readonly<Record<string, unknown>>, agentTool: string | null) {
+    if (agentTool !== null) return TaskEngine.effective(payload, agentTool);
+    return typeof payload.tool === 'string' ? payload.tool : null;
+  }
+
   /** 빌려 줄 때 엔진을 바꾼 일의 payload (바깥 요청의 일): 다른 엔진의 모델 · 강도는 맞지 않아 엔진만 남긴다 */
   static runOn(
     payload: Readonly<Record<string, unknown>>,
