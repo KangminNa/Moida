@@ -22,6 +22,20 @@ export interface LineRow {
 }
 export type LineNew = Partial<LineRow> & Pick<LineRow, 'session_id' | 'seq' | 'role' | 'kind' | 'text' | 'source_ref'>;
 
+/** session.plan_budgets.kind (값 목록 CHECK) */
+export const PLAN_BUDGET_KIND = ['chat', 'code', 'browser'] as const;
+export type PlanBudgetKind = (typeof PLAN_BUDGET_KIND)[number];
+/** session.plan_budgets */
+export interface PlanBudgetRow {
+  id: string;
+  space_id: string;
+  kind: PlanBudgetKind;
+  budget: number;
+  request_id: string;
+  created_at: Date;
+}
+export type PlanBudgetNew = Partial<PlanBudgetRow> & Pick<PlanBudgetRow, 'id' | 'space_id' | 'kind' | 'budget' | 'request_id' | 'created_at'>;
+
 /** session.plan_marks.mark (값 목록 CHECK) */
 export const PLAN_MARK_MARK = ['drop', 'pin', 'undo'] as const;
 export type PlanMarkMark = (typeof PLAN_MARK_MARK)[number];

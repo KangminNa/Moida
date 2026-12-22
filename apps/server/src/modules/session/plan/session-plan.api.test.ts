@@ -162,7 +162,7 @@ describe('context 계획 (C2)', () => {
     assert.deepEqual([top?.n, top?.from, top?.to, top?.state], [1, 1, 3, 'resolved']);
     assert.ok(((top?.why ?? []) as string[]).some((w) => w.startsWith('file:src/rare')));
     assert.match(String(plan.body.text), /session_id=/);
-    assert.ok(String(plan.body.text).length <= 3000);
+    assert.ok(String(plan.body.text).length <= 4000);
 
     const words = await tool(reader, 'session_plan', {
       request: '그거 어떻게 했지',
@@ -286,9 +286,9 @@ describe('context 계획 (C2)', () => {
   test('칸 · 분량으로 묶기 (C3b): 칸 머리, 원문 발췌, 일 종류 예산, 예산 밖은 기록하지 않음', async () => {
     const plan = await tool(reader, 'session_plan', { request: `${rare} 이어서` });
     assert.equal(plan.ok, true, plan.body.text);
-    assert.deepEqual([plan.body.pack.for, plan.body.pack.budget], ['chat', 3000]);
+    assert.deepEqual([plan.body.pack.for, plan.body.pack.budget], ['chat', 4000]);
     const text = String(plan.body.text);
-    assert.ok(text.length <= 3000);
+    assert.ok(text.length <= 4000);
     assert.match(text, /^## (지금 잇는 것|정한 것|비슷한 것|참고)$/m);
     const picks = plan.body.picks as Json[];
     assert.ok(picks.every((p) => ['now', 'decided', 'similar', 'ref'].includes(p.section)));

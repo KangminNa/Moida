@@ -28,8 +28,8 @@ const METHOD = [
 const SCALE = 0.8;
 
 /**
- * 계획 성적 (C3c · C5a): 지난 세션을 고르는 방법(빠른 모델 · 점수)과 방법마다의 성적, Moda에게 붙인 지난 세션 묶음의 칸마다 몇 회차를 넣고 그 뒤 몇 회차를 더 읽었는지,
- * 그 비율로 고친 몫(기본 몫은 막대 위 금), 묶음에 없어서 따로 읽은 구간, 말 → 대상 사전
+ * 계획 성적 (C3c · C4b · C5a): 지난 세션을 고르는 방법(빠른 모델 · 점수)과 방법마다의 성적, Moda에게 붙인 지난 세션 묶음의 칸마다 몇 회차를 넣고 그 뒤 몇 회차를 더 읽었는지,
+ * 붙이는 글의 글자 예산과 모자랐던 계획, 그 비율로 고친 몫(기본 몫은 막대 위 금), 묶음에 없어서 따로 읽은 구간, 말 → 대상 사전
  */
 export function PlanStats() {
   const [kind, setKind] = useState<string>('chat');
@@ -60,6 +60,7 @@ export function PlanStats() {
       ) : (
         <>
           <Method stats={stats.data} onChanged={stats.reload} />
+          <Budget stats={stats.data} onChanged={stats.reload} />
           <Body stats={stats.data} />
         </>
       )}
@@ -111,6 +112,65 @@ function Method({ stats, onChanged }: { stats: SessionPlanStats; onChanged: () =
       {saving.problem && <p className="error">{saving.problem}</p>}
     </section>
   );
+}
+
+/** 붙이는 글의 길이 (C4b, 다음 말부터). 짧게 넣은 회차를 Moda가 자꾸 다시 읽으면 다음 단계를 권한다 */
+function Budget({ stats, onChanged }: { stats: SessionPlanStats; onChanged: () => unknown }) {
+  const saving = useAction();
+  const b = stats.budget;
+  const put = (budget: number) =>
+    void saving.run(
+      String(budget),
+      () =>
+        api('POST', '/api/sessions/plan-budgets', {
+          requestId: crypto.randomUUID(),
+          for: stats.for,
+          budget,
+        }),
+      { done: `다음 말부터 ${chars(budget)}까지 붙여요`, reload: onChanged },
+    );
+  return (
+    <section className="plan-budget">
+      <h3 className="label-mono">붙이는 글의 길이</h3>
+      <div className="row">
+        {b.steps.map((n) => (
+          <button
+            key={n}
+            type="button"
+            className="chip"
+            aria-pressed={b.now === n}
+            disabled={saving.busy !== null}
+            onClick={() => b.now !== n && put(n)}
+          >
+            {chars(n)}
+            {n === b.base && ' (기본)'}
+          </button>
+        ))}
+      </div>
+      <p className="note">
+        {b.plans === 0
+          ? '길면 지난 답을 더 자세히 붙이고, 대화마다 토큰을 더 써요'
+          : `이 길이로 ${b.plans}번 붙였고, ${b.short}번은 짧게 넣은 회차를 Moda가 다시 읽었어요`}
+      </p>
+      {b.suggest !== null && (
+        <div className="row">
+          <button
+            type="button"
+            className="cta small fit"
+            disabled={saving.busy !== null}
+            onClick={() => b.suggest !== null && put(b.suggest)}
+          >
+            {chars(b.suggest)}로 올리기
+          </button>
+        </div>
+      )}
+      {saving.problem && <p className="error">{saving.problem}</p>}
+    </section>
+  );
+}
+
+function chars(n: number): string {
+  return `${n.toLocaleString('ko-KR')}자`;
 }
 
 function Body({ stats }: { stats: SessionPlanStats }) {

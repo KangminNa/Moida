@@ -7,6 +7,7 @@ import {
 } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
+import { SessionBudgetQuery } from '../budget/session-budget.query';
 import { SessionMarkQuery, type Steer } from '../mark/session-mark.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
@@ -111,7 +112,7 @@ export class SessionPlanQuery extends BaseQuery {
     if (ids.length === 0 && window) ids = await SessionHitQuery.inWindow(this.sql, spaceId, window);
     const pack = {
       for: req.kind,
-      budget: req.budget,
+      budget: req.budget ?? (await SessionBudgetQuery.nowOf(this.sql, spaceId, req.kind)),
       ...(await SessionLearnQuery.sharesOf(this.sql, spaceId, req.kind)),
     };
     if (ids.length === 0 && steer.pins.length === 0)
@@ -144,7 +145,7 @@ export class SessionPlanQuery extends BaseQuery {
     const { picks, text } = await SessionPackQuery.pack(
       this.sql,
       [...pinned, ...capped.picks].map((p) => ({ ...p, section: 'ref' as const, level: null })),
-      req.budget,
+      pack.budget,
       pack.shares,
     );
     return new SessionPlanView(signals, picks, capped.more, text, pack);

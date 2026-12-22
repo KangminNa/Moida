@@ -20,9 +20,9 @@ export type PlanPickRow = Pick<
   link: { session_id: string; n: number; kind: string } | null;
   /** 같은 드문 대상을 나중에 다시 쓴 회차 (C3a) */
   stale_by: { session_id: string; n: number } | null;
-  /** 묶음의 칸 · 단계 (C3b). 예산 밖으로 빠졌으면 level null */
+  /** 묶음의 칸 · 단계 (C3b, 긴 답 full은 C4b). 예산 밖으로 빠졌으면 level null */
   section: 'now' | 'decided' | 'similar' | 'ref';
-  level: 'raw' | 'summary' | 'card' | null;
+  level: 'full' | 'raw' | 'summary' | 'card' | null;
 };
 
 /** ⓪ 신호: 질문에서 읽은 것과 Moda가 늘린 것 */
@@ -42,11 +42,11 @@ export type PlanSignals = {
 
 /** 칸 이름 (C3b) */
 type Section = 'now' | 'decided' | 'similar' | 'ref';
-/** 묶음의 일 종류 · 예산 · 몫 (C3c: 배운 몫이면 learned) */
+/** 묶음의 일 종류 · 예산 · 몫 (C3c: 배운 몫이면 learned). 빠른 모델이 고른 계획은 몫을 쓰지 않는다(null, C4b) */
 export type PlanPackRow = {
   for: string;
   budget: number;
-  shares: Record<Section, number>;
+  shares: Record<Section, number> | null;
   learned: boolean;
 };
 
@@ -118,6 +118,18 @@ export type PlanStatsRow = {
   /** 지금 고르는 방법과 방법마다의 성적 (C5a) */
   choose: PlanPrefChoose;
   methods: PlanMethodRow[];
+  /** 묶음의 글자 예산 (C4b) */
+  budget: PlanBudgetStats;
+};
+
+/** 지금 예산 · 기본 · 고를 수 있는 값, 지금 예산으로 묶은 계획 수와 그중 모자랐던 수, 올릴 값 (C4b) */
+export type PlanBudgetStats = {
+  now: number;
+  base: number;
+  steps: number[];
+  plans: number;
+  short: number;
+  suggest: number | null;
 };
 
 /** 고르는 방법 하나의 성적: 계획 수 · 볼 것이 없다고 한 수 · 넣은 회차 · 그중 읽힌 것 · 묶음 밖에서 읽은 수 */
@@ -144,6 +156,7 @@ export class SessionPlanStatsView {
       lexicon: r.lexicon,
       choose: r.choose,
       methods: r.methods,
+      budget: r.budget,
     };
   }
 }

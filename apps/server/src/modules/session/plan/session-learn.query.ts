@@ -7,6 +7,7 @@ import {
 } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
+import { SessionBudgetQuery } from '../budget/session-budget.query';
 import { SessionMarkQuery } from '../mark/session-mark.query';
 import { SessionPrefQuery } from '../pref/session-pref.query';
 import type { PlanPrefChoose } from '../session.tables';
@@ -55,6 +56,7 @@ export class SessionLearnQuery extends BaseQuery {
       lexicon: await SessionLexiconQuery.top(this.sql, spaceId),
       choose: await SessionPrefQuery.chooseOf(this.sql, spaceId),
       methods: [SessionLearnQuery.method('model', model), SessionLearnQuery.method('score', got)],
+      budget: await SessionBudgetQuery.statsOf(this.sql, spaceId, req.kind),
     };
     return new SessionPlanStatsView(row);
   }

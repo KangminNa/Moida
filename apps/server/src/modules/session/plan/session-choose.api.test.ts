@@ -167,8 +167,8 @@ describe('빠른 모델이 고르기 (C5a)', () => {
     assert.deepEqual(
       (plan.body.picks as Json[]).map((p) => [p.n, p.section, p.via, p.why, p.level]),
       [
-        [3, 'now', 'choose', ['그만둔 결정'], 'raw'],
-        [1, 'ref', 'choose', ['처음 만든 때'], 'raw'],
+        [3, 'now', 'choose', ['그만둔 결정'], 'full'],
+        [1, 'ref', 'choose', ['처음 만든 때'], 'full'],
       ],
     );
     assert.equal(plan.body.signals.by, 'model');
