@@ -40,7 +40,12 @@ async function main(): Promise<void> {
     if (token === null) return;
     const tokened = config.withToken(token);
     current = new Runner(
-      feed ? tokened.withFolders((path) => feed.folderOk(path)) : tokened,
+      feed
+        ? tokened.inApp(
+            (path) => feed.folderOk(path),
+            (line) => void process.stdout.write(line),
+          )
+        : tokened,
       feed ? () => feed.current : null,
       feed ? (taskId) => feed.pcFor(taskId) : null,
     );

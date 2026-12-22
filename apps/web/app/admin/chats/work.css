@@ -818,8 +818,61 @@
   display: flex;
 }
 
-.work-panes.two > .chat-pane + .chat-pane {
+/* globals.css의 .two(설정의 두 칸)가 넣는 사이 · 위 맞춤을 되돌린다 */
+.work-panes.two {
+  gap: 0;
+  align-items: stretch;
+}
+
+.work-panes.two > .work-session + .work-session {
   border-left: 1px solid var(--line);
+}
+
+/* 세션 하나 (O3): 위에 대화 · 변경 · 파일, 아래에 고른 것. 대화는 숨기기만 한다 (쓰던 글이 남게) */
+.work-session {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.work-session > .chat-pane {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.work-session > .chat-pane[data-hidden] {
+  display: none;
+}
+
+.work-session-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.work-session-tabs button {
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.work-session-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--fg);
+  color: var(--fg);
+  font-weight: 600;
 }
 
 .work-fresh {
@@ -958,7 +1011,7 @@
     display: flex;
   }
 
-  .work-panes.two > .chat-pane + .chat-pane {
+  .work-panes.two > .work-session + .work-session {
     display: none;
   }
 

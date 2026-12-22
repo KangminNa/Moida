@@ -17,6 +17,7 @@ export class HubMessageInput extends BaseRequest {
     'sessions.state',
     'repo.state',
     'workspace.state',
+    'code.state',
   ] as const;
   private static readonly KEYS = ['type', 'id', 'ts', 'data'];
 

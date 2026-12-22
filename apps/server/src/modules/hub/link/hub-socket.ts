@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { DomainError, type SocketChannel, type SocketLink } from '../../platform';
+import { CodeStateInput } from '../code/code.input';
 import type { CommandQuery } from '../command/command.query';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import type { HubService } from '../computer/hub.service';
@@ -29,7 +30,7 @@ export interface HubSocketServices {
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
-// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2). 잘못된 메시지는 error로 답하고 연결은 둔다
+// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3). 잘못된 메시지는 error로 답하고 연결은 둔다
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
@@ -116,6 +117,10 @@ export class HubSocket implements SocketChannel {
       }
       case 'workspace.state':
         return this.services.workspaces.settled(actor, hubId, WorkspaceStateInput.from(msg.data));
+      case 'code.state': {
+        const state = CodeStateInput.from(msg.data);
+        return this.services.links.answer(hubId, state.re, state);
+      }
       case 'l2.ask':
         return this.services.l2.ask(hubId, msg.id, HubL2AskInput.from(msg.data));
       case 'hello':

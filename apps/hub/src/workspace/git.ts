@@ -38,13 +38,19 @@ export class Git {
   }
 
   /** 폴더에서 git을 부르고 나온 글을 준다 */
-  run(cwd: string, args: readonly string[], input?: string): Promise<string> {
+  async run(cwd: string, args: readonly string[], input?: string): Promise<string> {
+    return (await this.bytes(cwd, args, input)).toString('utf8');
+  }
+
+  /** 나온 것을 바이트 그대로 (파일의 내용) */
+  bytes(cwd: string, args: readonly string[], input?: string): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const child = execFile(
         'git',
         [...this.fixed, ...args],
         {
           cwd,
+          encoding: 'buffer',
           env: this.env,
           timeout: Git.TIMEOUT_MS,
           maxBuffer: Git.BUFFER,
@@ -52,13 +58,19 @@ export class Git {
         },
         (error, stdout, stderr) => {
           if (!error) return resolve(stdout);
-          const said = stderr.trim().split('\n').slice(-3).join(' ').slice(0, 300);
-          reject(new GitError(said || error.message.slice(0, 300), error.code === 'ENOENT'));
+          // 원격 주소에 든 자격은 오류 글에 남기지 않는다
+          const said = Git.clean(stderr.toString('utf8'));
+          reject(new GitError(said || Git.clean(error.message), error.code === 'ENOENT'));
         },
       );
       child.stdin?.on('error', () => {});
       child.stdin?.end(input ?? '');
     });
+  }
+
+  private static clean(text: string): string {
+    const last = text.trim().split('\n').slice(-3).join(' ');
+    return last.replace(/:\/\/[^/\s@]+@/g, '://').slice(0, 300);
   }
 
   /** 실패하면 null (있는지 묻는 명령). git이 없으면 그대로 실패한다 */

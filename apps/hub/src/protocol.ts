@@ -22,7 +22,8 @@ export type DownType =
   | 'sessions.import'
   | 'repo.look'
   | 'workspace.make'
-  | 'workspace.remove';
+  | 'workspace.remove'
+  | 'code.ask';
 /** 허브 → 서버 메시지 종류 */
 export type UpType =
   | 'hello'
@@ -35,7 +36,8 @@ export type UpType =
   | 'script.local'
   | 'sessions.state'
   | 'repo.state'
-  | 'workspace.state';
+  | 'workspace.state'
+  | 'code.state';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;

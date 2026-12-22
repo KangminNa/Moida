@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, ChangeStream, Database, Forbidden, RuleViolation } from '../../platform';
+import {
+  Actor,
+  BaseQuery,
+  ChangeStream,
+  Database,
+  Forbidden,
+  HubDevices,
+  RuleViolation,
+} from '../../platform';
 import { Approval } from '../approval/approval';
 import { JobChatView } from '../task/job-parts.view';
 import { Task } from '../task/task';
@@ -10,8 +18,14 @@ import type { AgentUpdatesInput } from './chat-update.input';
 import { ChatUpdates } from './chat-update.policy';
 import { AgentUpdatesView } from './chat-update.view';
 
+/** 기기의 범위: 연 기기와, Moida 앱이면 그 컴퓨터 */
+interface DeviceScope {
+  readonly id: string;
+  readonly hubId: string | null;
+}
+
 // 대화의 소식 읽기 (MCP agent_updates, 2차 1-1). 기기의 권한으로 범위를 정한다:
-//   delegate → 그 기기가 연 대화만, news(소식 기기, 훅 · 상태 줄) → 공간의 모든 대화 (읽기만)
+//   delegate → 그 기기가 연 대화만 (Moida 앱이면 그 컴퓨터를 대상으로 한 대화도: 앱의 O.D가 답을 기다리는지 본다, V2), news(소식 기기, 훅 · 상태 줄) → 공간의 모든 대화 (읽기만)
 // 커서(n)는 커밋 순서와 다를 수 있어서, 아직 끝나지 않은 트랜잭션보다 앞선 줄만 읽는다 (tx < pg_snapshot_xmin): 건너뛰지 않게.
 // 새 소식이 없으면 wait_seconds까지 변경 신호를 기다린다 (트랜잭션 밖).
 @Injectable()
@@ -29,6 +43,7 @@ export class ChatUpdateQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly changes: ChangeStream,
+    private readonly hubDevices: HubDevices,
   ) {
     super(db);
   }
@@ -38,7 +53,9 @@ export class ChatUpdateQuery extends BaseQuery {
     if (!actor.can(Actor.NEWS)) actor.assertCan(Actor.DELEGATE);
     const spaceId = actor.spaceId;
     // delegate 기기는 자기가 연 대화만, news 기기는 모든 대화
-    const device = actor.can(Actor.NEWS) ? null : actor.id;
+    const device = actor.can(Actor.NEWS)
+      ? null
+      : { id: actor.id, hubId: await this.hubDevices.hubOf(actor) };
     const project = ChatProject.of(req.project);
     const scope = [spaceId, device, req.chatId, project] as const;
     const last = await this.lastNumber(spaceId);
@@ -76,7 +93,8 @@ export class ChatUpdateQuery extends BaseQuery {
   ): Promise<AgentUpdatesView> {
     actor.assertCan(Actor.DELEGATE);
     const spaceId = actor.requireSpace();
-    const scope = [spaceId, actor.id, chatId, null] as const;
+    const device = actor.id === null ? null : { id: actor.id, hubId: null };
+    const scope = [spaceId, device, chatId, null] as const;
     const deadline = Date.now() + waitSeconds * 1000;
     for (;;) {
       const news = await this.news(...scope, after);
@@ -153,7 +171,7 @@ export class ChatUpdateQuery extends BaseQuery {
   /** 범위(공간 · 기기 · 대화 · 프로젝트) 안의 after 다음 소식. after가 없으면 최근 것 */
   private async news(
     spaceId: string,
-    device: string | null,
+    device: DeviceScope | null,
     chatId: string | null,
     project: string | null,
     after: number | null,
@@ -165,7 +183,7 @@ export class ChatUpdateQuery extends BaseQuery {
       JOIN task.chats c ON c.id = u.chat_id
       LEFT JOIN task.agents a ON a.id = u.agent_id
       WHERE u.space_id = ${spaceId} AND c.deleted_at IS NULL
-        ${device === null ? sql`` : sql`AND c.device_id = ${device}`}
+        ${this.opened(device)}
         ${chatId === null ? sql`` : sql`AND c.id = ${chatId}`}
         ${project === null ? sql`` : sql`AND c.project = ${project}`}
         AND u.tx < pg_snapshot_xmin(pg_current_snapshot())
@@ -182,7 +200,7 @@ export class ChatUpdateQuery extends BaseQuery {
    */
   private async board(
     spaceId: string,
-    device: string | null,
+    device: DeviceScope | null,
     chatId: string | null,
     project: string | null,
     limit = ChatUpdateQuery.BOARD,
@@ -234,12 +252,20 @@ export class ChatUpdateQuery extends BaseQuery {
       LEFT JOIN task.tasks last
         ON last.space_id = c.space_id AND last.request_id = ${prefix} || c.id || ':' || c.turns
       WHERE c.space_id = ${spaceId} AND c.deleted_at IS NULL
-        ${device === null ? sql`` : sql`AND c.device_id = ${device}`}
+        ${this.opened(device)}
         ${chatId === null ? sql`` : sql`AND c.id = ${chatId}`}
         ${project === null ? sql`` : sql`AND c.project = ${project}`}
         ${q === null ? sql`` : this.matching(q)}
         ${projectId === null ? sql`` : sql`AND c.project_id = ${projectId}`}
       ORDER BY c.pinned_at DESC NULLS LAST, c.updated_at DESC, c.id DESC LIMIT ${limit}`;
+  }
+
+  /** 그 기기가 연 대화. Moida 앱이면 그 컴퓨터를 대상으로 한 대화까지 */
+  private opened(device: DeviceScope | null) {
+    const sql = this.sql;
+    if (device === null) return sql``;
+    if (device.hubId === null) return sql`AND c.device_id = ${device.id}`;
+    return sql`AND (c.device_id = ${device.id} OR c.target_hub_id = ${device.hubId})`;
   }
 
   /** 찾기: 제목이나 관리자가 보낸 회차의 메시지에 q가 든다 (대소문자 무시, LIKE 무늬 없이 그대로) */

@@ -1,0 +1,711 @@
+/* 코드 화면 (O3 2026-12-22): 왼쪽 파일 목록 · 오른쪽 편집기 · 아래 모은 메모. 색은 globals.css의 토큰만 */
+
+.code-desk {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: code-desk / inline-size;
+}
+
+.code-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+}
+
+.code-side {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  border-right: 1px solid var(--line);
+  font-size: 0.8125rem;
+}
+
+.code-side .error,
+.code-side .note,
+.code-side .loading {
+  margin: 6px 8px;
+}
+
+/* 변경 화면의 왼쪽: 파일 목록 아래에 커밋 · 올리기 · PR (O3b) */
+.code-left {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+}
+
+.code-left > .code-side {
+  flex: 1;
+  border-right: 0;
+}
+
+.code-ship {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 60%;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
+}
+
+.code-ship:empty {
+  display: none;
+}
+
+.code-ship form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.code-ship :is(textarea, input[type="text"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}
+
+.code-ship :is(textarea, input[type="text"]):focus-visible {
+  outline: none;
+  border-color: var(--fg);
+}
+
+.code-ship :is(.note, .error) {
+  margin: 0;
+}
+
+.code-ship :is(.cta, .ghost) {
+  justify-content: center;
+}
+
+.code-ship summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.code-ship ul {
+  max-height: 180px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.code-ship label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.code-ship-row {
+  display: flex;
+  gap: 6px;
+}
+
+.code-ship-pull {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.code-ship-pull a {
+  overflow-wrap: anywhere;
+}
+
+.code-span {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.code-span button {
+  flex: 1;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.code-span button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.code-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 4px 0 8px;
+  color: var(--muted);
+}
+
+.code-side-head .menu-ico {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.code-find {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px -8px 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--faint);
+}
+
+.code-find .menu-ico {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.code-find input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+
+.code-find:focus-within {
+  border-bottom-color: var(--fg);
+}
+
+.code-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.code-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.code-row:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+.code-row[aria-current] {
+  background: var(--hover);
+}
+
+.code-row:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.code-row .menu-ico {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+
+.code-row[aria-expanded="true"] .menu-ico {
+  transform: rotate(90deg);
+}
+
+.code-row[data-depth="1"] {
+  padding-left: 22px;
+}
+.code-row[data-depth="2"] {
+  padding-left: 36px;
+}
+.code-row[data-depth="3"] {
+  padding-left: 50px;
+}
+.code-row[data-depth="4"] {
+  padding-left: 64px;
+}
+.code-row[data-depth="5"] {
+  padding-left: 78px;
+}
+.code-row[data-depth="6"] {
+  padding-left: 92px;
+}
+.code-row[data-depth="7"] {
+  padding-left: 106px;
+}
+.code-row[data-depth="8"] {
+  padding-left: 120px;
+}
+
+.code-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-row-name[data-kind="deleted"] {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.code-row-name small {
+  margin-left: 6px;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.code-row-sum {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  color: var(--faint);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.code-row-sum b {
+  color: var(--ok);
+  font-weight: 500;
+}
+
+.code-row-sum i {
+  color: var(--danger);
+  font-style: normal;
+}
+
+.code-unsaved {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--ask);
+  vertical-align: 1px;
+}
+
+.code-main {
+  container: code-main / inline-size;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.code-back {
+  display: none;
+}
+
+/* 길면 앞을 줄이고 파일 이름을 보인다 */
+.code-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.code-main > .error,
+.code-main > .loading,
+.code-why {
+  margin: 12px 16px;
+}
+
+.code-why {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.code-clash {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--subtle);
+  font-size: 0.875rem;
+}
+
+.code-clash p {
+  margin: 0;
+}
+
+.code-clash p::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--ask);
+  vertical-align: 1px;
+}
+
+/* 편집기 (CodeMirror). 기본 모양보다 앞서게 .cm-editor를 두 번 적는다 */
+.code-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+.code-editor .cm-editor.cm-editor {
+  height: 100%;
+  outline: none;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.8125rem;
+}
+
+.code-editor .cm-editor .cm-scroller {
+  font-family: var(--mono);
+  line-height: 1.6;
+}
+
+.code-editor .cm-editor .cm-content {
+  padding-bottom: 64px;
+  caret-color: var(--fg);
+}
+
+.code-editor .cm-editor.cm-editor .cm-cursor {
+  border-left-color: var(--fg);
+}
+
+.code-editor .cm-editor.cm-editor .cm-gutters {
+  border-right: 0;
+  background: var(--bg);
+  color: var(--faint);
+}
+
+.code-editor .cm-editor .cm-lineNumbers .cm-gutterElement {
+  min-width: 40px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.code-editor .cm-editor .cm-lineNumbers .cm-gutterElement:hover {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.code-editor .cm-editor.cm-editor :is(.cm-activeLine, .cm-activeLineGutter) {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+
+.code-editor
+  .cm-editor.cm-editor
+  :is(.cm-selectionBackground, .cm-focused > .cm-scroller .cm-selectionBackground) {
+  background: color-mix(in srgb, var(--moda) 26%, transparent);
+}
+
+.code-editor .cm-editor.cm-editor .cm-foldPlaceholder,
+.code-editor .cm-editor.cm-editor .cm-collapsedLines {
+  border: 0;
+  background: var(--subtle);
+  color: var(--muted);
+  font-family: var(--ui);
+  font-size: 0.75rem;
+}
+
+.code-editor .cm-editor.cm-editor :is(.cm-changedLine, .cm-insertedLine) {
+  background: var(--diff-add);
+}
+
+.code-editor .cm-editor.cm-editor .cm-changedText {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+
+.code-editor .cm-editor.cm-editor .cm-deletedChunk {
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+}
+
+.code-editor .cm-editor.cm-editor .cm-deletedChunk .cm-deletedText {
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+}
+
+.code-editor .cm-editor.cm-editor .cm-changedLineGutter {
+  background: var(--ok);
+}
+
+.code-editor .cm-editor.cm-editor .cm-deletedLineGutter {
+  background: var(--danger);
+}
+
+.code-editor .cm-editor.cm-editor .cm-panels {
+  border-color: var(--line);
+  background: var(--subtle);
+  color: var(--fg);
+}
+
+.code-editor .cm-editor.cm-editor .cm-panel :is(.cm-textfield, .cm-button) {
+  height: 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.75rem;
+}
+
+.code-editor .cm-editor.cm-editor .cm-tooltip {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: var(--float-2);
+}
+
+.code-editor :is(.tok-keyword, .tok-modifier, .tok-operatorKeyword) {
+  color: var(--code-key);
+}
+
+.code-editor :is(.tok-string, .tok-string2, .tok-inserted) {
+  color: var(--code-str);
+}
+
+.code-editor :is(.tok-number, .tok-bool, .tok-atom, .tok-literal) {
+  color: var(--code-num);
+}
+
+.code-editor
+  :is(.tok-typeName, .tok-className, .tok-propertyName, .tok-labelName, .tok-definition) {
+  color: var(--code-name);
+}
+
+.code-editor .tok-comment {
+  color: var(--faint);
+}
+
+.code-editor :is(.tok-heading, .tok-strong) {
+  font-weight: 700;
+}
+
+.code-note-here {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  z-index: 2;
+  background: var(--bg);
+  box-shadow: var(--float-2);
+}
+
+/* 줄 아래의 메모와 쓰는 칸. 바깥 여백(margin)은 편집기가 높이로 세지 못해 줄 번호가 어긋난다: 안쪽 여백으로.
+   긴 줄 때문에 옆으로 밀려도 보이는 자리에 남는다 */
+.code-note-host {
+  position: sticky;
+  left: 64px;
+  width: min(640px, 100cqw - 80px);
+  padding: 6px 0 8px 8px;
+  box-sizing: border-box;
+}
+
+.code-note,
+.code-note-form {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--float-2);
+  font-family: var(--ui);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.code-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.code-note p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code-note-form {
+  display: grid;
+  gap: 8px;
+}
+
+.code-note .ghost {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 0.75rem;
+}
+
+.code-note-form textarea,
+.code-notes input {
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.code-note-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+:is(.code-note-form textarea, .code-notes input):focus-visible {
+  outline: none;
+  border-color: var(--fg);
+}
+
+.code-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--subtle);
+  font-size: 0.8125rem;
+}
+
+.code-notes details[open] {
+  flex-basis: 100%;
+}
+
+.code-notes summary {
+  padding: 4px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.code-notes ul {
+  max-height: 30vh;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.code-notes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.code-notes li > .clamp-1 {
+  flex: 1;
+  min-width: 0;
+}
+
+.code-notes-at {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.code-notes input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.code-notes .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* 좁으면 목록과 파일을 한 화면씩 */
+@container code-desk (max-width: 720px) {
+  .code-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.code-side, .code-left) {
+    border-right: 0;
+  }
+
+  .code-row {
+    min-height: 40px;
+  }
+
+  .code-ship label {
+    min-height: 40px;
+  }
+
+  .code-split:not([data-open]) > .code-main,
+  .code-split[data-open] > :is(.code-side, .code-left) {
+    display: none;
+  }
+
+  .code-split:not([data-open]) .code-row[aria-current] {
+    background: none;
+  }
+
+  .code-back {
+    display: grid;
+  }
+}

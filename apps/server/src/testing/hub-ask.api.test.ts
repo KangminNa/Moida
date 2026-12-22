@@ -127,6 +127,40 @@ describe('허브 앱에서 Moda에게 맡기기 (T7)', () => {
     assert.equal(other.ok, false, '다른 기기가 연 대화');
   });
 
+  test('Moida 앱은 웹에서 연 대화도 그 컴퓨터가 대상이면 상태판에서 본다. 다른 컴퓨터 · 서버의 대화는 못 본다 (V2)', async () => {
+    const open = async (target: string | null) =>
+      String(
+        ok(
+          await api.request('POST', '/api/chats', owner, {
+            requestId: randomUUID(),
+            message: '바탕화면 정리',
+            ...(target ? { target } : {}),
+          }),
+          201,
+        ).id,
+      );
+    const mine = await open(hubId);
+    const server = await open(null);
+    const board = async (token: string, chatId: string) => {
+      const got = await tool(token, 'agent_updates', { chat_id: chatId, wait_seconds: 0 });
+      assert.ok(got.ok, got.body.text);
+      return got.body.board as Json[];
+    };
+    const [row] = await board(hubToken, mine);
+    assert.equal(row?.chat_id, mine);
+    assert.equal(row?.state, 'working');
+    assert.equal(row?.ask, null);
+    assert.deepEqual(await board(hubToken, server), []);
+
+    const otherToken = await TestHub.device(api, owner, 'ask 다른 노트북');
+    const other = await TestHub.ready(api, otherToken, { name: '다른 노트북' });
+    try {
+      assert.deepEqual(await board(otherToken, mine), []);
+    } finally {
+      other.close();
+    }
+  });
+
   test('허브 프로필은 hub · sessions · delegate, 방문자는 기기 목록을 못 본다', async () => {
     const { devices } = ok(await api.get('/api/devices', owner));
     const mine = (devices as Json[]).find((d) => d.name === 'ask 노트북');

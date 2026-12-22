@@ -7,9 +7,10 @@ import { AppBridge, type AppCommands, type HubReady } from './app-bridge';
 import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
 import { HubTalk } from './ask/hub-talk';
+import { openBuddy } from './buddy/open-buddy';
 import { CommandBook } from './command-book';
 import { ConsoleEntry } from './console-entry';
-import { DeskProcess } from './desktop/desk-client';
+import { AsideDesk } from './desktop/desk-aside';
 import { ClaudeEyes } from './desktop/desk-eyes';
 import { DeskPermit } from './desktop/desk-permit';
 import { DesktopHand } from './desktop/desktop-hand';
@@ -80,7 +81,7 @@ function run(preview: boolean): void {
   let server: string | null = null;
   let loggingIn = false;
   let token: (() => Promise<string>) | null = null;
-  const moda = new AppModa();
+  const moda = new AppModa((body) => (body === null ? od.buddy.clear() : od.buddy.heard(body)));
   const undo = new FileUndo();
   void undo.prune();
   const transfers = new HubTransfers(
@@ -137,14 +138,12 @@ function run(preview: boolean): void {
   );
   const shell = new ShellHand();
   // 저장소의 사본 (O2, 5n): 새 사본이 준비되면 러너가 일할 폴더도 늘린다
-  const workspaces = new Workspaces(hubHome, () => {
+  const workspaces = new Workspaces(hubHome, undo, () => {
     const now = link?.status;
     if (now) moda.useFolders(workspaces.folders(now.paused, now.grants));
   });
   // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
-  const deskPath =
-    process.platform === 'win32' || process.platform === 'darwin' ? DeskProcess.find() : null;
-  const desk = deskPath ? new DeskProcess(deskPath) : null;
+  const desk = AsideDesk.open((on, ms) => bridge.aside(on, ms));
   // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
   // 화면의 흐름을 보고 다루는 모델 (V1): 빠른 모델이 두 번 막히면 sonnet. 이 컴퓨터의 claude가 있을 때만
   const eyes = new ClaudeEyes([model, 'sonnet'], () => local?.ready === true);
@@ -159,15 +158,17 @@ function run(preview: boolean): void {
     setInterval(() => {
       void desktop.quiet.humanIdle().then((s) => s !== null && link?.noteIdle(s));
     }, 15_000).unref();
-  const bridge = new AppBridge({
+  const bridge: AppBridge = new AppBridge({
     thumb: () => hands.thumb(),
     web: (id) => `${(server ?? '').replace(/\/+$/, '')}/admin?pc=${id}`,
   });
+  // 따라다니는 O.D (V2, 5p): 지금 하는 일 · 생각 · 답을 기다리는 세션
+  const od = openBuddy(hubHome, mcp, bridge);
   const previewMode = new PreviewMode((on, skipped) => bridge.preview(on, skipped));
   previewMode.set(false);
   const board = new RunBoard({
     thumb: () => hands.thumb(),
-    changed: (what) => (what === 'run' ? bridge.run(board.run) : bridge.today(board.today)),
+    changed: (what) => (what === 'run' ? od.ran(board.run) : bridge.today(board.today)),
   });
   // 오래 도는 명령 · 되돌리기 목록 (H3b): 바뀌면 앱 화면과 서버에
   shell.procs.onChange(() => {
@@ -309,14 +310,16 @@ function run(preview: boolean): void {
     ask: (text, redirect) => void talk.send(text, redirect),
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
     halt: (reason) => {
-      const stopped = (link?.halt(reason) ?? 0) + shell.procs.list().length;
+      link?.halt(reason);
       shell.procs.stopAll();
-      bridge.halted(stopped);
+      od.buddy.halted();
     },
     preview: (on) => previewMode.set(on),
     askNew: () => talk.reset(),
-    console: () => {
-      void entry.url().then((url) => {
+    ...od.commands,
+    console: (chatId) => {
+      od.buddy.opened(chatId);
+      void entry.url(chatId).then((url) => {
         if (url) bridge.consoleAt(url);
       });
     },

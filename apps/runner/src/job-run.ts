@@ -45,7 +45,6 @@ export class JobRun {
   private static readonly STOP_RETRY_MS = 5_000;
   private static readonly STOPPING = '러너가 멈춰요';
   private static readonly PAUSED = '에이전트가 멈췄어요';
-  private static readonly WAITING = '결재나 하위 작업을 기다려요';
 
   private readonly redactor: Redactor;
   private readonly reporter: ProgressReporter;
@@ -81,7 +80,7 @@ export class JobRun {
       (r, secret) => r.with(secret),
       redactor.with(job.runToken).with(login.token),
     );
-    this.reporter = new ProgressReporter(server, job.taskId, this.redactor, job.leaseUntil);
+    this.reporter = ProgressReporter.of(server, job, this.redactor, config.tellApp);
     this.reporter.method = login.method;
     this.credentials = new CredentialWriteBack(server, job.taskId, log, login.version);
     const store = new LineageStore(config.lineagesDir);
@@ -210,7 +209,7 @@ export class JobRun {
       ? ((await this.flush()) ?? decided)
       : ((await this.flushForSubmit()) ?? this.fromExit(exit, stream, child));
     // 다음 실행이 재개해도 되는 세션: 스스로 잘 끝났거나, 승인 · 위임으로 기다리게 되어 러너가 껐다
-    const ok = ending.note === JobRun.WAITING || (!decided && exit.code === 0 && !stream.failure);
+    const ok = ending.waits || (!decided && exit.code === 0 && !stream.failure);
     return { ending, stream, ok };
   }
 
@@ -366,6 +365,7 @@ export class JobRun {
     } catch (error) {
       this.log.info(`${this.job.taskId}: 끝을 알리지 못했어요: ${(error as Error).message}`);
     }
+    this.reporter.ended(ending);
   }
 
   /** 닿지 못하면 임대가 살아 있는 동안 같은 요청을 다시 보낸다. 임대가 끝나면 서버가 어차피 거절한다 */
@@ -389,7 +389,7 @@ export class JobRun {
   /** 서버의 답으로 끝낼지 정한다. 계속해도 되면 null */
   private static decide(state: ProgressState): RunEnding | null {
     if (state.cancelled) return RunEnding.quiet('주인이 취소했어요');
-    if (state.status === ProgressState.WAITING) return RunEnding.quiet(JobRun.WAITING);
+    if (state.status === ProgressState.WAITING) return RunEnding.waiting();
     if (state.status !== ProgressState.RUNNING)
       return RunEnding.quiet(`이미 ${state.status} 상태예요`);
     return state.paused ? RunEnding.release(JobRun.PAUSED) : null;

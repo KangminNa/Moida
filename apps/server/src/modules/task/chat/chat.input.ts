@@ -2,6 +2,7 @@ import { BaseRequest, type RequestFields, ValueList } from '../../platform';
 import { type RefPick, type ScreenArea, TaskRefs } from '../task/task-refs.policy';
 import { CHAT_STOP_MODE, type ChatStopMode } from '../task.tables';
 import { Chat } from './chat';
+import { ChatNotes, type CodeNote } from './chat-notes.policy';
 import type { CopyWish } from './chat-place.policy';
 
 // 대화 입력의 모양. 뜻(상대가 대표인지, 덧붙인 말의 한도)은 Chat이 검사한다.
@@ -86,6 +87,27 @@ function copyOf(f: RequestFields, body: Record<string, unknown>): CopyWish | nul
   const copy = f.nested('copy');
   const text = (name: string) => copy.optionalText(name, 200)?.trim() || null;
   return { from: text('from'), branch: text('branch') };
+}
+
+/** 줄 메모 (O3): [{ path, line, to?, quote?, body }] */
+function notesOf(f: RequestFields): readonly CodeNote[] {
+  return f.optionalNestedList('notes', ChatNotes.MAX).map((n) => ({
+    path: n.text('path', 1000),
+    line: n.integer('line', 1, 10_000_000),
+    to: n.optionalInteger('to', 1, 10_000_000),
+    quote: n.optionalText('quote', ChatNotes.QUOTE_MAX) ?? '',
+    body: n.text('body', ChatNotes.BODY_MAX),
+  }));
+}
+
+/** 보낼 말. 줄 메모가 있으면 말은 비워도 되고, 묶은 글이 한도를 넘으면 받지 않는다 */
+function saidOf(f: RequestFields): string {
+  const notes = notesOf(f);
+  if (notes.length === 0) return f.text('message', Chat.MESSAGE_MAX);
+  const said = ChatNotes.join(f.optionalText('message', Chat.MESSAGE_MAX), notes);
+  if (said.length > Chat.MESSAGE_MAX)
+    f.reject('notes', `메모와 코드를 더해 ${Chat.MESSAGE_MAX}자까지예요. 나눠서 보내 주세요`);
+  return said;
 }
 
 /**
@@ -186,7 +208,7 @@ export class ArrangeChatInput extends BaseRequest {
 }
 
 /**
- * POST /api/chats/:id/messages { requestId, version, message, refs? }. 같은 requestId는 한 번만 보낸다.
+ * POST /api/chats/:id/messages { requestId, version, message, refs?, notes? }. 같은 requestId는 한 번만 보낸다.
  * POST /api/chats/:id/redirect { requestId, version, message }: 도는 회차를 멈추고 이 말로 지시를 바꾼다 (H4h, 끝난 대화면 새 회차)
  */
 export class SendChatInput extends BaseRequest {
@@ -211,7 +233,7 @@ export class SendChatInput extends BaseRequest {
           f.uuid('id'),
           f.requestId(),
           f.version(),
-          f.text('message', Chat.MESSAGE_MAX),
+          saidOf(f),
           redirect ? [] : refsOf(f, body),
           redirect,
         ),

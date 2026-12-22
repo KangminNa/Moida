@@ -22,7 +22,9 @@
         "app/talk.js",
         "app/commands.js",
         "app/share.js",
-        "app/bar.js"
+        "app/bar.js",
+        "app/buddy.js",
+        "app/od.js"
       ],
       "project": ["src/**/*.ts", "app/**/*.js"]
     },

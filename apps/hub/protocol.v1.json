@@ -430,6 +430,155 @@
           ]
         }
       }
+    },
+    "code.state": {
+      "type": "object",
+      "required": ["re", "refused", "message", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "re": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "refused": {
+          "type": ["string", "null"],
+          "maxLength": 20
+        },
+        "message": {
+          "type": ["string", "null"],
+          "maxLength": 300
+        },
+        "value": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": ["branch", "files", "more"],
+              "additionalProperties": false,
+              "properties": {
+                "branch": {
+                  "type": ["string", "null"],
+                  "maxLength": 250
+                },
+                "files": {
+                  "type": "array",
+                  "maxItems": 500,
+                  "items": {
+                    "$ref": "#/$defs/codeChange"
+                  }
+                },
+                "more": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["before", "after"],
+              "additionalProperties": false,
+              "properties": {
+                "before": {
+                  "$ref": "#/$defs/codeSide"
+                },
+                "after": {
+                  "$ref": "#/$defs/codeSide"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["entries", "more"],
+              "additionalProperties": false,
+              "properties": {
+                "entries": {
+                  "type": "array",
+                  "maxItems": 500,
+                  "items": {
+                    "$ref": "#/$defs/codeEntry"
+                  }
+                },
+                "more": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["file"],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "$ref": "#/$defs/codeSide"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["ship"],
+              "additionalProperties": false,
+              "properties": {
+                "ship": {
+                  "type": "object",
+                  "required": ["branch", "head", "subject", "ahead", "pushed", "repo", "base"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "branch": {
+                      "type": ["string", "null"],
+                      "maxLength": 250
+                    },
+                    "head": {
+                      "type": ["string", "null"],
+                      "maxLength": 64
+                    },
+                    "subject": {
+                      "type": ["string", "null"],
+                      "maxLength": 200
+                    },
+                    "ahead": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pushed": {
+                      "type": "boolean"
+                    },
+                    "repo": {
+                      "type": ["object", "null"],
+                      "required": ["host", "name"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "host": {
+                          "type": "string",
+                          "maxLength": 250
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 250
+                        }
+                      }
+                    },
+                    "base": {
+                      "type": ["string", "null"],
+                      "maxLength": 250
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["done"],
+              "additionalProperties": false,
+              "properties": {
+                "done": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        }
+      }
     }
   },
   "down": {
@@ -672,6 +821,51 @@
         },
         "confirm": {
           "type": "boolean"
+        }
+      }
+    },
+    "code.ask": {
+      "type": "object",
+      "required": ["op", "dir", "path", "paths", "since", "find", "sha", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": ["changes", "pair", "tree", "read", "save", "discard", "ship", "commit", "push"]
+        },
+        "dir": {
+          "type": "string",
+          "maxLength": 600,
+          "minLength": 1
+        },
+        "path": {
+          "type": ["string", "null"],
+          "maxLength": 4096
+        },
+        "paths": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1
+          }
+        },
+        "since": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "find": {
+          "type": ["string", "null"],
+          "maxLength": 200
+        },
+        "sha": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "text": {
+          "type": ["string", "null"],
+          "maxLength": 300000
         }
       }
     }
@@ -946,6 +1140,69 @@
         },
         "template": {
           "type": "object"
+        }
+      }
+    },
+    "codeSide": {
+      "type": "object",
+      "required": ["text", "sha", "why"],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": ["string", "null"],
+          "maxLength": 300000
+        },
+        "sha": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "why": {
+          "type": ["string", "null"],
+          "maxLength": 20
+        }
+      }
+    },
+    "codeEntry": {
+      "type": "object",
+      "required": ["path", "type", "secret"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "type": {
+          "type": "string",
+          "enum": ["file", "dir", "link", "other"]
+        },
+        "secret": {
+          "type": "boolean"
+        }
+      }
+    },
+    "codeChange": {
+      "type": "object",
+      "required": ["path", "kind", "plus", "minus", "secret"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["added", "modified", "deleted"]
+        },
+        "plus": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "minus": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "secret": {
+          "type": "boolean"
         }
       }
     }
@@ -1498,6 +1755,223 @@
             "files": ["a.ts"],
             "count": 1
           }
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "code.ask",
+        "id": "0193e000-0000-7000-8000-000000000080",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "op": "pair",
+          "dir": "/Users/me/Moida/app/ab12",
+          "path": "src/a.ts",
+          "paths": [],
+          "since": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "find": null,
+          "sha": null,
+          "text": null
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "code.ask",
+        "id": "0193e000-0000-7000-8000-000000000081",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "op": "discard",
+          "dir": "/Users/me/Moida/app/ab12",
+          "path": null,
+          "paths": ["src/a.ts"],
+          "since": null,
+          "find": null,
+          "sha": null,
+          "text": null
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "code.state",
+        "id": "0193e000-0000-7000-8000-000000000082",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000080",
+          "refused": null,
+          "message": null,
+          "value": {
+            "branch": "main",
+            "files": [
+              {
+                "path": "src/a.ts",
+                "kind": "modified",
+                "plus": 2,
+                "minus": 1,
+                "secret": false
+              },
+              {
+                "path": "그림.png",
+                "kind": "added",
+                "plus": null,
+                "minus": null,
+                "secret": false
+              }
+            ],
+            "more": false
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "code.state",
+        "id": "0193e000-0000-7000-8000-000000000083",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000080",
+          "refused": null,
+          "message": null,
+          "value": {
+            "before": {
+              "text": null,
+              "sha": null,
+              "why": "missing"
+            },
+            "after": {
+              "text": "한 줄\n",
+              "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "why": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "code.state",
+        "id": "0193e000-0000-7000-8000-000000000084",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000080",
+          "refused": null,
+          "message": null,
+          "value": {
+            "entries": [
+              {
+                "path": "src",
+                "type": "dir",
+                "secret": false
+              },
+              {
+                "path": ".env",
+                "type": "file",
+                "secret": true
+              }
+            ],
+            "more": false
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "code.state",
+        "id": "0193e000-0000-7000-8000-000000000085",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000080",
+          "refused": null,
+          "message": null,
+          "value": {
+            "file": {
+              "text": "한 줄\n",
+              "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "why": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "code.state",
+        "id": "0193e000-0000-7000-8000-000000000086",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000080",
+          "refused": null,
+          "message": null,
+          "value": {
+            "done": true
+          }
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "code.ask",
+        "id": "0193e000-0000-7000-8000-000000000088",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "op": "commit",
+          "dir": "/Users/me/Moida/app/ab12",
+          "path": null,
+          "paths": ["src/a.ts"],
+          "since": null,
+          "find": null,
+          "sha": null,
+          "text": "이름을 고침"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "code.state",
+        "id": "0193e000-0000-7000-8000-000000000089",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000088",
+          "refused": null,
+          "message": null,
+          "value": {
+            "ship": {
+              "branch": "moida/1222-ab12",
+              "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "subject": "이름을 고침",
+              "ahead": 1,
+              "pushed": false,
+              "repo": {
+                "host": "github.com",
+                "name": "me/app"
+              },
+              "base": "main"
+            }
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "code.state",
+        "id": "0193e000-0000-7000-8000-000000000087",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000080",
+          "refused": "file_changed",
+          "message": null,
+          "value": null
         }
       }
     }

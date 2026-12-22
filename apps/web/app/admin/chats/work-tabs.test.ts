@@ -5,10 +5,11 @@ import { besideOf, closeTab, openTab, readTabs, stepIn, TABS_MAX, writeTabs } fr
 const A = '01900000-0000-7000-8000-00000000000a';
 const B = '01900000-0000-7000-8000-00000000000b';
 const C = '01900000-0000-7000-8000-00000000000c';
+const CHAT = { pane: 'chat', file: null } as const;
 
 test('주소의 탭: 대화 id만 · 겹침 없이 · 보던 것이 없으면 마지막', () => {
   const tabs = readTabs(new URLSearchParams(`open=${A},nope,${B},${A}&at=${C}&split=1`));
-  assert.deepEqual(tabs, { open: [A, B], at: B, split: true, board: false });
+  assert.deepEqual(tabs, { open: [A, B], at: B, split: true, board: false, ...CHAT });
   const back = writeTabs(new URLSearchParams('q=x'), tabs);
   assert.equal(back.get('q'), 'x');
   assert.deepEqual(readTabs(back), tabs);
@@ -17,11 +18,12 @@ test('주소의 탭: 대화 id만 · 겹침 없이 · 보던 것이 없으면 �
     at: null,
     split: false,
     board: false,
+    ...CHAT,
   });
 });
 
 test('열기 · 닫기 · 나란히', () => {
-  let tabs = openTab({ open: [], at: null, split: false, board: false }, A);
+  let tabs = openTab({ open: [], at: null, split: false, board: false, ...CHAT }, A);
   tabs = openTab(tabs, B);
   tabs = openTab(tabs, A);
   assert.deepEqual(tabs.open, [A, B]);
@@ -29,8 +31,14 @@ test('열기 · 닫기 · 나란히', () => {
   assert.equal(besideOf({ ...tabs, split: true }), B);
   assert.equal(besideOf(tabs), null);
   const closed = closeTab({ ...tabs, split: true }, A);
-  assert.deepEqual(closed, { open: [B], at: B, split: false, board: false });
-  let many = { open: [] as string[], at: null as string | null, split: false, board: false };
+  assert.deepEqual(closed, { open: [B], at: B, split: false, board: false, ...CHAT });
+  let many = {
+    open: [] as string[],
+    at: null as string | null,
+    split: false,
+    board: false,
+    ...CHAT,
+  };
   for (let i = 0; i < TABS_MAX + 2; i++) many = { ...openTab(many, `${i}`) } as typeof many;
   assert.equal(many.open.length, TABS_MAX);
 });
@@ -49,4 +57,16 @@ test('Alt ↑↓: 목록 차례로 앞 · 뒤, 끝에서 멈춤', () => {
   assert.equal(stepIn([A, B, C], A, -1), A);
   assert.equal(stepIn([A, B, C], null, 1), A);
   assert.equal(stepIn([], A, 1), null);
+});
+
+test('코드 화면: 연 파일까지 주소에 남고, 다른 세션으로 옮기면 대화로', () => {
+  const at = `open=${A},${B}&at=${A}`;
+  const code = readTabs(new URLSearchParams(`${at}&pane=changes&file=src/%ED%95%9C%EA%B8%80.ts`));
+  assert.deepEqual([code.pane, code.file], ['changes', 'src/한글.ts']);
+  assert.deepEqual(readTabs(writeTabs(new URLSearchParams(), code)), code);
+  assert.equal(readTabs(new URLSearchParams(`${at}&pane=nope`)).pane, 'chat');
+  assert.equal(openTab(code, A).file, 'src/한글.ts');
+  assert.deepEqual([openTab(code, B).pane, openTab(code, B).file], ['chat', null]);
+  assert.equal(closeTab(code, B).pane, 'changes');
+  assert.equal(closeTab(code, A).pane, 'chat');
 });

@@ -5,8 +5,6 @@
 // 단축키는 사람이 그 컴퓨터에서 누른 것이라 서버 · Moda는 이 길을 쓰지 못한다
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use std::thread;
-use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition};
 use tauri_plugin_global_shortcut::{
@@ -14,9 +12,6 @@ use tauri_plugin_global_shortcut::{
 };
 
 use crate::Core;
-
-/** 멈춘 뒤 알약에 "멈췄어요"를 두는 시간 */
-const HALTED_HOLD: Duration = Duration::from_secs(2);
 
 #[cfg(target_os = "macos")]
 fn primary() -> Modifiers {
@@ -82,20 +77,6 @@ pub fn halt(core: &Core, reason: &str) {
         r#"{"type":"halt","reason":"hotkey"}"#
     };
     let _ = core.write(line);
-}
-
-/** core가 멈췄다고 알리면(halted): 알약을 2초 띄운다. 그사이 새 일이 시작되면 그대로 둔다 */
-pub fn halted(app: &AppHandle, core: Arc<Core>) {
-    let Some(pill) = app.get_webview_window("pill") else {
-        return;
-    };
-    let _ = pill.show();
-    thread::spawn(move || {
-        thread::sleep(HALTED_HOLD);
-        if !core.acting.load(Ordering::SeqCst) {
-            let _ = pill.hide();
-        }
-    });
 }
 
 /** 입력 바: 보이면 숨기고, 숨어 있으면 화면 위쪽 3분의 1 자리에 띄워 입력 칸에 커서를 둔다 */

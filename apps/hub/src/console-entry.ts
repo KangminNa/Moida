@@ -11,13 +11,17 @@ export class ConsoleEntry {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
-  /** 열 주소. 서버를 모르면 null */
-  async url(): Promise<string | null> {
+  /** 열 주소. 서버를 모르면 null. chatId면 그 세션의 탭까지 (V2) */
+  async url(chatId: string | null = null): Promise<string | null> {
     const server = this.server();
     if (!server) return null;
     const base = server.replace(/\/+$/, '');
     const hubId = this.hubId();
-    const back = hubId ? `/admin?pc=${encodeURIComponent(hubId)}` : '/admin';
+    const query = new URLSearchParams({
+      ...(hubId ? { pc: hubId } : {}),
+      ...(chatId ? { open: chatId, at: chatId } : {}),
+    }).toString();
+    const back = query ? `/admin?${query}` : '/admin';
     try {
       const res = await this.fetcher(`${base}/api/auth/enter-tickets`, {
         method: 'POST',

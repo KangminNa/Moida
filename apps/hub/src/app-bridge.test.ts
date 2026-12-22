@@ -47,7 +47,9 @@ function commands(log: string[]): AppCommands {
     askNew: () => log.push('askNew'),
     halt: (reason) => log.push(`halt:${reason}`),
     preview: (on) => log.push(`preview:${on}`),
-    console: () => log.push('console'),
+    console: (chatId) => log.push(chatId ? `console:${chatId}` : 'console'),
+    buddyHide: () => log.push('buddyHide'),
+    buddyPrefs: (c) => log.push(`buddyPrefs:${JSON.stringify(c)}`),
   };
 }
 

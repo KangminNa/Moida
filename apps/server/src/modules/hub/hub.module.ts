@@ -8,6 +8,10 @@ import {
   HubFolders,
   SocketGate,
 } from '../platform';
+import { CodeController } from './code/code.api';
+import { CodeQuery } from './code/code.query';
+import { CodeService } from './code/code.service';
+import { CodeLink } from './code/code-link';
 import { CommandController } from './command/command.api';
 import { CommandQuery } from './command/command.query';
 import { CommandService } from './command/command.service';
@@ -51,6 +55,7 @@ import { WorkspaceService } from './workspace/workspace.service';
     CommandController,
     HubSessionsController,
     WorkspaceController,
+    CodeController,
   ],
   providers: [
     HubLinks,
@@ -72,6 +77,9 @@ import { WorkspaceService } from './workspace/workspace.service';
     WorkspaceQuery,
     WorkspaceService,
     WorkspaceHandler,
+    CodeLink,
+    CodeQuery,
+    CodeService,
     HubTools,
     ...HubTools.PROVIDERS,
   ],

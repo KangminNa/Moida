@@ -32,6 +32,11 @@
   --caret-6: #0891b2;
   --diff-add: color-mix(in srgb, #16a34a 14%, transparent);
   --diff-del: var(--raised);
+  /* 코드 편집기의 글자 (O3 2026-12-22, _code/code.css): 낱말의 종류를 가르는 색이라 강조색 규칙 밖 */
+  --code-key: light-dark(#6b3fa0, #c4a5f5);
+  --code-str: light-dark(#0f6b3c, #8fd19e);
+  --code-num: light-dark(#9a4a00, #f0b27a);
+  --code-name: light-dark(#1f5fae, #8ab8f5);
   --shadow: rgba(0, 0, 0, 0.12);
   --ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;

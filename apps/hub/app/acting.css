@@ -27,44 +27,6 @@ body {
     border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   }
 }
-.pill {
-  position: fixed;
-  inset: 4px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 6px 0 14px;
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--float);
-  font-size: 0.8125rem;
-}
-.pill .od {
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.pill .od b {
-  color: var(--accent);
-}
-.pill .step {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: #4a4f5c;
-}
-.pill button {
-  border: 0;
-  border-radius: 999px;
-  padding: 6px 12px;
-  background: var(--ink);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
 /* 커서 고리 (H4e): 고리 가운데가 창의 (28, 28)이고 그 자리가 커서다 */
 .ring {
   position: fixed;

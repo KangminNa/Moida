@@ -6,7 +6,12 @@ import type { ChatRow, ChatUpdateRow } from '../task.tables';
 /** 소식 한 줄 (chat.view.ts의 ChatUpdateLine과 같은 모양) */
 type UpdateLine = ChatUpdateRow & { agent: string | null };
 /** 상태판의 대화 한 줄 (chat.view.ts의 ChatBoardRow와 같은 모양) */
-type BoardLine = ChatRow & { partner: string | null; state: string; active: number };
+type BoardLine = ChatRow & {
+  partner: string | null;
+  state: string;
+  active: number;
+  ask: string | null;
+};
 
 export class ChatUpdateView {
   constructor(private readonly row: Readonly<UpdateLine>) {}
@@ -40,6 +45,8 @@ export class ChatBoardView {
       /** 맡은 에이전트 (맡기 전이면 null, state는 routing · asking) */
       partner: r.partner,
       state: r.state,
+      /** 끝난 회차가 사람에게 물은 것 (목표 확인 · 시안 고르기 …). 없으면 null */
+      ask: r.ask,
       active: Number(r.active),
       turns: r.turns,
       updated_at: r.updated_at.toISOString(),

@@ -35,14 +35,15 @@
         "resizable": false,
         "focus": false,
         "shadow": false,
-        "contentProtected": true
+        "contentProtected": true,
+        "visibleOnAllWorkspaces": true
       },
       {
-        "label": "pill",
-        "title": "Moda 작업 중",
-        "url": "acting.html#pill",
-        "width": 340,
-        "height": 48,
+        "label": "buddy",
+        "title": "O.D",
+        "url": "buddy.html",
+        "width": 600,
+        "height": 400,
         "visible": false,
         "transparent": true,
         "decorations": false,
@@ -50,6 +51,8 @@
         "skipTaskbar": true,
         "resizable": false,
         "focus": false,
+        "focusable": false,
+        "acceptFirstMouse": true,
         "shadow": false,
         "contentProtected": true
       },
@@ -67,7 +70,8 @@
         "resizable": false,
         "focus": false,
         "shadow": false,
-        "contentProtected": true
+        "contentProtected": true,
+        "visibleOnAllWorkspaces": true
       },
       {
         "label": "mark",
@@ -83,7 +87,8 @@
         "resizable": false,
         "focus": false,
         "shadow": false,
-        "contentProtected": true
+        "contentProtected": true,
+        "visibleOnAllWorkspaces": true
       },
       {
         "label": "bar",

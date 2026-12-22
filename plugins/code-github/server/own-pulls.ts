@@ -1,0 +1,95 @@
+import {
+  type Actor,
+  Command,
+  Operation,
+  type OwnCall,
+  Read,
+  RuleViolation,
+  type Work,
+} from '../../../apps/server/src/plugin-api';
+import { ForgeRefused, type ForgeSource } from './forge.gateway';
+import { ForgePullGateway } from './forge-pull.gateway';
+import { checkBranch, keepPull, registered, type TakenPull } from './outside-pulls';
+import { PullView } from './views';
+
+// 사람이 웹의 변경 탭에서 여는 PR (O3b 2026-12-22, docs/허브.md 5o). 브랜치는 그 컴퓨터의 앱이 이미 올렸다.
+// GitHub를 부르는 동안 트랜잭션을 열지 않게 읽기 동작에서 부르고, 적기는 자기 동작 keepOpened로 한다.
+// 바깥 PR과 같은 줄(task_id 없음)이라 머지는 지금의 길 그대로다: code.pr.merge 승인 → MergeJob
+
+type OpenInput = { repo: string; branch: string; title: string; body: string };
+
+/** POST /api/p/code-github/pulls { repo: "owner/이름", branch, title, body? } (주인): 저장소의 기준 브랜치로 PR 하나 */
+export class OpenPullRequest extends Read<OpenInput> {
+  readonly name = 'openPull';
+  readonly allow = Operation.OWNER;
+
+  constructor(
+    private readonly forges: ForgeSource,
+    private readonly own: OwnCall,
+  ) {
+    super();
+  }
+
+  input(raw: unknown): OpenInput {
+    return this.fields(raw, (f) => ({
+      repo: f.text('repo', 140).trim(),
+      branch: f.text('branch', 255),
+      title: f.text('title', 250).trim(),
+      body: f.optionalText('body', 60_000) ?? '',
+    }));
+  }
+
+  async run(work: Work, actor: Actor, input: OpenInput): Promise<PullView> {
+    const spaceId = actor.requireSpace();
+    checkBranch(input.branch);
+    const repo = await registered(
+      work,
+      spaceId,
+      input.repo,
+      'Moda에게 이 저장소를 이어 달라고 한 뒤 다시 눌러 주세요',
+    );
+    if (input.branch === repo.base)
+      throw new RuleViolation('기준 브랜치에서는 PR을 만들 수 없어요').because('base_branch');
+    const forge = await ForgePullGateway.of(this.forges, spaceId);
+    if (!forge)
+      throw new RuleViolation(
+        'GitHub 토큰이 없어요. 설정 › 연결 › MCP의 GitHub에 넣어 주세요',
+      ).because('code_credential');
+    const { branch, title, body } = input;
+    const pull = await forge
+      .ensure(repo.url, branch, repo.base, title, body)
+      .catch((error: unknown) => {
+        if (error instanceof ForgeRefused)
+          throw new RuleViolation(error.message).because('forge_refused');
+        throw error;
+      });
+    return (await this.own('keepOpened', {
+      spaceId,
+      repo: input.repo,
+      branch,
+      ...pull,
+    })) as PullView;
+  }
+}
+
+/** 자기 동작 (openPull의 적기) */
+export class KeepOpened extends Command<TakenPull & { spaceId: string }> {
+  readonly name = 'keepOpened';
+  readonly allow = Operation.SYSTEM;
+
+  input(raw: unknown): TakenPull & { spaceId: string } {
+    return this.fields(raw, (f) => ({
+      spaceId: f.uuid('spaceId'),
+      repo: f.text('repo', 140),
+      number: f.integer('number', 1, 2_147_483_647),
+      headSha: f.text('headSha', 40),
+      branch: f.text('branch', 255),
+      title: f.optionalText('title', 300) ?? '',
+    }));
+  }
+
+  async run(work: Work, _actor: Actor, input: TakenPull & { spaceId: string }): Promise<PullView> {
+    const repo = await registered(work, input.spaceId, input.repo);
+    return new PullView(await keepPull(work, input.spaceId, repo, input), repo.name);
+  }
+}
