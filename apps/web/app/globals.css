@@ -102,6 +102,140 @@
   --float-2: 0 0 0 1px var(--line-strong);
 }
 
+/* 콘솔의 색 (O1 2026-12-22, Orca를 참고): 회색 바탕 · 얇은 선 · 촘촘한 목록. 주 동작은 무채색이고 색은 상태에만 쓴다
+   (--ask 답을 기다림 · --run 일하는 중 · --ok 끝남 · --danger 실패). 남색(--moda)은 Moda 얼굴에만.
+   로그인 · 소개 화면은 위의 토큰 그대로라 콘솔이 있는 화면(body:has(.console))에서만 바꾼다 */
+body:has(.console) {
+  --bg: #ffffff;
+  --subtle: #f5f5f5;
+  --raised: #f0f0f0;
+  --hover: #e6e6e6;
+  --line: #e3e3e3;
+  --line-strong: #cfcfcf;
+  --fg: #0a0a0a;
+  --muted: #525252;
+  --faint: #6b6b6b;
+  --accent: #171717;
+  --accent-hover: #333333;
+  --accent-soft: #e6e6e6;
+  --accent-ink: #171717;
+  --on-accent: #fafafa;
+  --canvas: #f5f5f5;
+  --moda: #4f5bd5;
+  --moda-soft: #eef0fc;
+  --moda-ink: #3a45b8;
+  --ask: #c2410c;
+  --run: #b07d00;
+  --ok: #16803c;
+  --radius: 8px;
+  --radius-card: 12px;
+  --radius-sheet: 0px;
+  --radius-dock: 0px;
+  --edge: 0px;
+  --lift: none;
+  --float-1: 0 0 0 1px var(--line);
+  --float-2: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:has(.console) {
+    --bg: #0f0f0f;
+    --subtle: #191919;
+    --raised: #242424;
+    --hover: #2e2e2e;
+    --line: #2a2a2a;
+    --line-strong: #474747;
+    --fg: #f0f0f0;
+    --muted: #b4b4b4;
+    --faint: #929292;
+    --accent: #e8e8e8;
+    --accent-hover: #ffffff;
+    --accent-soft: #333333;
+    --accent-ink: #f0f0f0;
+    --on-accent: #171717;
+    --canvas: #191919;
+    --moda: #8f98ff;
+    --moda-soft: rgba(102, 112, 232, 0.2);
+    --moda-ink: #b3b9ff;
+    --ask: #ff8a3d;
+    --run: #eab308;
+    --ok: #3fbf6b;
+  }
+}
+
+:root[data-theme="dark"] body:has(.console) {
+  --bg: #0f0f0f;
+  --subtle: #191919;
+  --raised: #242424;
+  --hover: #2e2e2e;
+  --line: #2a2a2a;
+  --line-strong: #474747;
+  --fg: #f0f0f0;
+  --muted: #b4b4b4;
+  --faint: #929292;
+  --accent: #e8e8e8;
+  --accent-hover: #ffffff;
+  --accent-soft: #333333;
+  --accent-ink: #f0f0f0;
+  --on-accent: #171717;
+  --canvas: #191919;
+  --moda: #8f98ff;
+  --moda-soft: rgba(102, 112, 232, 0.2);
+  --moda-ink: #b3b9ff;
+  --ask: #ff8a3d;
+  --run: #eab308;
+  --ok: #3fbf6b;
+}
+
+.console .moda-face {
+  --accent: var(--moda);
+  --accent-soft: var(--moda-soft);
+  --accent-ink: var(--moda-ink);
+}
+
+.console .dot.run {
+  background: var(--run);
+}
+
+.console :is(.cta, .ghost, .icon-button, .dock-item) {
+  border-radius: 8px;
+}
+
+.console .bubble.mine {
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+
+.console .result-card .result-actions .cta,
+.console .result-card > .cta {
+  height: 40px;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+}
+
+.console .brief-card :is(h1, h2, h3) {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.console .result-card {
+  padding: 16px;
+  border-radius: 12px;
+  box-shadow: none;
+  border: 1px solid var(--line-strong);
+}
+
+.console .chat-box {
+  border-radius: 12px;
+  box-shadow: var(--float-1);
+}
+
+/* 물음 카드: 답을 기다리는 색으로 두른다 */
+.console :is(.brief-card, .offer-card) {
+  border: 1px solid var(--ask);
+  box-shadow: none;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -195,7 +329,7 @@ a {
   display: none;
 }
 
-/* 독 (B2 2026-12-05, 왼쪽 막대 2026-12-18): 데스크톱은 창 왼쪽의 세로 막대 (아이콘 + 작은 이름, 끝에 알림 · 설정).
+/* 독 (B2 2026-12-05, 왼쪽 막대 2026-12-18, 아이콘만 O1 2026-12-22): 데스크톱은 창 왼쪽의 세로 막대 (끝에 알림 · 설정).
    입력 칸과 대화가 세로 공간을 다 쓰게 아래에서 옮겼다. 고른 칸은 회색 면 + 굵게. 폰은 아래에 붙은 가로 막대 */
 /* z-index: 알림 목록이 독 안에서 떠도 창 위에 보이게 (독은 화면 전환 이름이 있어 따로 쌓인다) */
 .dock {
@@ -206,13 +340,12 @@ a {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: 64px;
+  width: 52px;
   padding: 8px 0;
   overflow-y: auto;
-  border-radius: var(--radius-sheet);
-  background: var(--bg);
-  color: var(--faint);
-  box-shadow: var(--float-1);
+  border-right: 1px solid var(--line);
+  background: var(--subtle);
+  color: var(--muted);
   view-transition-name: console-dock;
 }
 
@@ -239,11 +372,11 @@ a {
   justify-content: center;
   gap: 4px;
   flex: none;
-  width: 52px;
-  height: 52px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: transparent;
   color: var(--faint);
   font-size: 0.625rem;
@@ -271,9 +404,20 @@ a {
 }
 
 .dock-item[aria-current="page"] {
-  background: var(--raised);
+  background: var(--hover);
   color: var(--fg);
   font-weight: 700;
+}
+
+/* 데스크톱의 독은 아이콘만 (O1): 이름은 화면 읽기와 올려 두면 뜨는 글로 */
+@media (min-width: 761px) {
+  .dock-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
 }
 
 /* 기다리는 승인 · 안 읽은 알림 수 */
@@ -963,8 +1107,8 @@ html:active-view-transition-type(flip-down)::view-transition-new(console-card) {
     position: fixed;
     top: auto;
     right: auto;
-    bottom: var(--edge);
-    left: calc(var(--edge) * 2 + 64px);
+    bottom: 8px;
+    left: 60px;
   }
 }
 

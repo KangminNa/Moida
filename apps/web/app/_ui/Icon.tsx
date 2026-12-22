@@ -24,6 +24,7 @@ const PATHS: Readonly<Record<string, string>> = {
   calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
   clock: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM12 6v6l4 2',
   task: 'M9 3h6v4H9zM9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M8 12h8M8 16h5',
+  board: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v7h-4z',
   apps: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   store: 'M4 4h16l1 5H3zM3 9v11h18V9M9 20v-6h6v6',
   post: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6',

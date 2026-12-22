@@ -16,6 +16,13 @@ import { ChatMore } from './ChatMore';
 import { ChatPauseButton } from './ChatPauseButton';
 import { ChatRuntimeForm } from './ChatRuntimeForm';
 
+/** 끝난 마지막 회차가 물은 것이 남았는가 (ChatAskPanel의 카드가 보이는 때, O1): "다 했어요" 대신 답을 기다린다고 보인다 */
+function asksMe(d: ChatDetail): boolean {
+  const last = d.turns.at(-1);
+  if (d.state !== 'done' || !last) return false;
+  return Boolean(last.brief || last.drafts || (last.projectOffer && !d.chat.projectId));
+}
+
 /** 도는 상태 (멈추기가 보인다) */
 const RUNNING = ['working'];
 
@@ -72,7 +79,7 @@ export function ChatTop({
       <header className="chat-top">
         <ChatHead
           chat={d.chat}
-          state={d.state}
+          state={asksMe(d) ? 'asking' : d.state}
           since={d.turns.at(-1)?.createdAt ?? null}
           onChanged={reload}
         />

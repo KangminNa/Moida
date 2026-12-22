@@ -14,7 +14,7 @@ import { HubProcs } from '../hubs/HubProcs';
 import { HubScripts } from '../hubs/HubScripts';
 import { HubSessions } from '../hubs/HubSessions';
 import { BROWSER_HREF, HUBS_HREF } from '../menu';
-import { folderName } from './ChatFolderPick';
+import { folderName } from './work-rail';
 
 /** 허브 칸의 탭 (다시 그리기 2026-12-18, L1 2026-12-20): 지금 하는 일 · 맡긴 스크립트 기록 · 오래 도는 명령 · 세션 모으기 · 권한.
  *  ⌘(Ctrl) 1~5로 바꾼다 */
@@ -22,7 +22,7 @@ const TABS = { now: '지금', log: '기록', shell: '셸', sessions: '세션', g
 type Tab = keyof typeof TABS;
 const TAB_KEYS = Object.keys(TABS) as Tab[];
 
-// 작업 화면의 오른쪽 컴퓨터 칸 (C2 2026-12-18): 보고 있는 세션이 일하는 컴퓨터. ⌘J로 접고 편다.
+// 작업 화면의 오른쪽 칸 아래쪽, 컴퓨터 (C2 2026-12-18, 위쪽은 WorkInfo): 보고 있는 세션이 일하는 컴퓨터. ⌘J로 접고 편다.
 // 허브면 탭 셋: 지금(켜짐 · 지금 하는 단계 HubNow · 확인 기다림 · 멈추기) · 기록(맡긴 스크립트) · 셸(오래 도는 명령).
 // 서버면 세션 상태와 서버 브라우저로 가는 길.
 // 화면 사진은 그 컴퓨터의 앱에서만 본다 (Moda의 hub_look 그림은 서버 메모리에 10분만 남고 웹에 내보내지 않는다)
@@ -54,15 +54,15 @@ export function WorkComputer({
   const hubId = chat ? chat.targetHubId : fallback;
   if (!chat && !hubs.some((h) => h.id === fallback))
     return (
-      <aside className="work-pc" aria-label="컴퓨터">
+      <section className="work-pc-box" aria-label="컴퓨터">
         <p className="rows-empty">세션을 고르면 그 컴퓨터가 보여요</p>
-      </aside>
+      </section>
     );
   const hub = hubId ? (hubs.find((h) => h.id === hubId) ?? null) : null;
 
   if (chat && !chat.targetHubId)
     return (
-      <aside className="work-pc" aria-label="컴퓨터">
+      <section className="work-pc-box" aria-label="컴퓨터">
         <h2>
           <span className={chat.state === 'working' ? 'hub-dot work' : 'hub-dot on'} aria-hidden />
           이 서버
@@ -72,14 +72,14 @@ export function WorkComputer({
           서버 브라우저 보기
         </Link>
         <p className="note">/pc 이름으로 다른 컴퓨터에 맡겨요</p>
-      </aside>
+      </section>
     );
 
   if (!hub)
     return (
-      <aside className="work-pc" aria-label="컴퓨터">
+      <section className="work-pc-box" aria-label="컴퓨터">
         <p className="error">없는 컴퓨터예요. /pc로 다시 골라요</p>
-      </aside>
+      </section>
     );
 
   const stop = () => {
@@ -126,7 +126,7 @@ export function WorkComputer({
   };
 
   return (
-    <aside className="work-pc" aria-label="컴퓨터">
+    <section className="work-pc-box" aria-label="컴퓨터">
       <h2>
         <span
           className={hub.online && hub.now ? 'hub-dot work' : hub.online ? 'hub-dot on' : 'hub-dot'}
@@ -152,6 +152,6 @@ export function WorkComputer({
       </div>
       {panes[tab]}
       {action.problem && <p className="error">{action.problem}</p>}
-    </aside>
+    </section>
   );
 }

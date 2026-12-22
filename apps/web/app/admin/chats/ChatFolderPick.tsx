@@ -7,16 +7,11 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import type { Chat } from '../../_task/types';
 import { HUBS_HREF } from '../menu';
+import { folderName } from './work-rail';
 
 /** 고르기의 특별한 값 (폴더 경로는 늘 /로 시작해 겹치지 않는다) */
 const NONE = '';
 const OTHER = 'other';
-
-/** 경로의 마지막 이름 (세션 줄 · 칩에 보인다) */
-export function folderName(path: string | null): string | null {
-  if (!path) return null;
-  return path.split('/').filter(Boolean).pop() ?? path;
-}
 
 /**
  * 작업 폴더 (L1 2026-12-20, docs/허브.md 5k): 컴퓨터를 고른 대화에서 그 컴퓨터의 폴더 하나를 고른다.

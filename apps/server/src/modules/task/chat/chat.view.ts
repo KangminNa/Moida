@@ -57,18 +57,20 @@ export type ChatApprovalRow = Pick<ApprovalRow, 'id' | 'action'> & { root: strin
 export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
 /**
  * 상태판의 대화 한 줄: 상대 이름(맡기 전이면 null), 상태(SQL이 정한다: 맡기 전 routing · asking, 맡은 뒤 마지막 회차로
- * working · waiting_approval · done · failed), 지금 도는 작업 수 (마지막 회차와 그 덧붙인 말의 답 아래 전부)
+ * working · waiting_approval · done · failed), 지금 도는 작업 수 (마지막 회차와 그 덧붙인 말의 답 아래 전부).
+ * ask는 끝난 마지막 회차가 관리자에게 물은 것 (O1). 묻지 않았으면 null
  */
-export type ChatBoardRow = ChatRow & {
-  partner: string | null;
-  state: string;
-  active: number;
-  /** 마지막 회차의 답 · 보낸 말 (400자, C2) */
-  last_text: string | null;
-  last_at: Date;
-  /** 대상 컴퓨터의 Moida 앱 러너 (M2): on · off, 앱 러너가 없으면(서버가 함) null */
-  computer_moda: 'on' | 'off' | null;
-};
+export type ChatBoardRow = ChatRow &
+  Record<'partner' | 'last_text' | 'ask', string | null> & {
+    state: string;
+    active: number;
+    /** 마지막 회차의 답 · 보낸 말 (last_text, 400자, C2)의 때 */
+    last_at: Date;
+    /** 대상 컴퓨터의 Moida 앱 러너 (M2): on · off, 앱 러너가 없으면(서버가 함) null */
+    computer_moda: 'on' | 'off' | null;
+    /** 마지막 회차가 나눈 일 (O1, 바로 아래 작업 6개까지). 없으면 null */
+    kids: Pick<TaskRow, 'title' | 'status'>[] | null;
+  };
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
 export type ChatTeamRow = Pick<ChatTurnTaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'kind'> &
   Pick<ChatTurnTaskRow, 'parent_id' | 'wait_reason' | 'wait_until' | 'created_at' | 'version'> &
@@ -173,6 +175,10 @@ export class ChatListView {
          * null이면 이 서버의 Moda가 한다 (대상이 없거나 그 컴퓨터의 앱에 Moda가 없음)
          */
         computerModa: r.computer_moda ?? null,
+        /** 답을 기다리는 물음 (O1 2026-12-22): 마지막 회차가 묻고 끝났으면 그 한 줄. 없으면 null */
+        ask: r.ask,
+        /** 마지막 회차가 나눈 일 (O1): 세션 줄 아래에 들여 보인다 */
+        kids: r.kids ?? [],
       })),
     };
   }
@@ -238,11 +244,9 @@ export class ChatTurnView {
 }
 
 /** 결재에 실린 바뀔 칸 (설정 바꾸기, 2026-11-15 C). approval.view.ts와 같은 모양 (view끼리 가져오지 못한다) */
-function changesOf(payload: unknown) {
-  const lines = (payload as { changes?: unknown } | null)?.changes;
-  type Line = { field: string; label?: string; before: unknown; after: unknown; grant: boolean };
-  return Array.isArray(lines) ? (lines as Line[]) : null;
-}
+const changesOf = (payload: unknown) =>
+  listOf<Line>((payload as { changes?: unknown } | null)?.changes);
+type Line = { field: string; label?: string; before: unknown; after: unknown; grant: boolean };
 
 /**
  * 회차에 서버가 적은 묶음 (목표 확인 질문 turn-brief.policy.ts · 디자인 시안 turn-drafts.policy.ts와 같은 모양,
@@ -259,6 +263,8 @@ type TurnDraft = Record<'name' | 'title' | 'note', string> &
 /** 프로젝트로 열기 제안의 작업 줄 (turn-project-offer.policy.ts와 같은 모양) */
 type ProjectOffer = { lanes: { kind: string; note: string }[] };
 
+/** 목록이면 그대로, 아니면 null (안의 모양은 넣은 쪽이 봤다) */
+const listOf = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : null);
 /** 글자면 그대로, 아니면 null */
 const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
 /** 바꾸는 설정 (agent · goal · notice …, 2026-11-15 D). 설정 바꾸기가 아니면 null */
@@ -266,9 +272,8 @@ const settingOf = (payload: unknown) => textOf((payload as { setting?: unknown }
 
 /** 작업 결과의 하네스 검사 (러너가 submit_result의 result.checks로 보냈고 서버가 모양을 봤다). 없으면 null */
 function checksOf(result: unknown) {
-  const checks = (result as { checks?: unknown } | null)?.checks;
   const pick = ({ name, ok, how, retried }: Check) => ({ name, ok, how, retried });
-  return Array.isArray(checks) ? (checks as Check[]).map(pick) : null;
+  return listOf<Check>((result as { checks?: unknown } | null)?.checks)?.map(pick) ?? null;
 }
 type Check = { name: string; ok: boolean; how: string; retried: boolean };
 

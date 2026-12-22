@@ -1,60 +1,96 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { railFind, railGroups, railOrder } from './work-rail.ts';
+import {
+  folderName,
+  kidState,
+  railFind,
+  railGroups,
+  railOrder,
+  railShown,
+  workState,
+} from './work-rail.ts';
 
-const chat = (id: string, state: string, targetHubId: string | null, title = id) => ({
+const chat = (id: string, state: string, targetHubId: string | null, more: object = {}) => ({
   id,
   state,
+  ask: null as string | null,
   targetHubId,
-  title,
+  projectId: null as string | null,
+  workDir: null as string | null,
+  title: id,
   last: null,
+  ...more,
 });
 const hubs = [{ id: 'h1', name: '회사 PC' }];
+const projects = [{ id: 'p1', name: '쇼핑몰' }];
 const list = [
   chat('a', 'done', null),
-  chat('b', 'working', 'h1'),
-  chat('c', 'waiting_approval', 'gone', '부산 맛집'),
+  chat('b', 'working', 'h1', { projectId: 'p1' }),
+  chat('c', 'waiting_approval', 'gone', { title: '부산 맛집' }),
+  chat('d', 'done', 'h1', { ask: '누가 보나요?', workDir: 'C:\\work\\shop' }),
+  chat('e', 'failed', 'h1'),
 ];
+const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 
-test('상태로 묶기: 일하는 중 → 기다림 → 끝남, 빈 묶음 빼기', () => {
-  assert.deepEqual(
-    railGroups(list, 'state', hubs).map((g) => [g.name, g.rows.map((r) => r.id)]),
-    [
-      ['일하는 중', ['b']],
-      ['기다림', ['c']],
-      ['끝남', ['a']],
-    ],
-  );
-  assert.deepEqual(
-    railOrder(list, 'state', hubs).map((c) => c.id),
-    ['b', 'c', 'a'],
-  );
+test('상태: 묻고 끝난 것은 답을 기다림, 승인은 검토할 것', () => {
+  assert.deepEqual(list.map(workState), ['ok', 'run', 'review', 'ask', 'fail']);
+  assert.equal(workState({ state: 'working', ask: '앞 물음' }), 'run');
+  assert.deepEqual(['done', 'cancelled', 'queued'].map(kidState), ['ok', 'fail', 'run']);
 });
 
-test('컴퓨터로 묶기: 서버 → 허브 → 없는 컴퓨터', () => {
+test('상태로 묶기: 답을 기다림 → 일하는 중 → 검토할 것 → 끝남, 빈 묶음 빼기', () => {
   assert.deepEqual(
-    railGroups(list, 'pc', hubs).map((g) => [g.name, g.rows.map((r) => r.id)]),
+    railGroups(list, 'state', hubs).map((g) => [g.name, ids(g.parts[0]?.rows ?? [])]),
     [
-      ['서버', ['a']],
-      ['회사 PC', ['b']],
-      ['없는 컴퓨터', ['c']],
+      ['답을 기다림', ['d']],
+      ['일하는 중', ['b']],
+      ['검토할 것', ['c']],
+      ['끝남', ['a', 'e']],
     ],
   );
+  assert.deepEqual(ids(railOrder(list.slice(0, 2), 'state', hubs)), ['b', 'a']);
+});
+
+test('컴퓨터 › 프로젝트로 묶기: 프로젝트 없는 것이 먼저, 없으면 작업 폴더 이름', () => {
+  assert.deepEqual(
+    railGroups(list, 'pc', hubs, projects).map((g) => [
+      g.name,
+      g.count,
+      g.parts.map((p) => [p.name, ids(p.rows)]),
+    ]),
+    [
+      ['서버', 1, [[null, ['a']]]],
+      [
+        '회사 PC',
+        3,
+        [
+          [null, ['e']],
+          ['쇼핑몰', ['b']],
+          ['shop', ['d']],
+        ],
+      ],
+      ['없는 컴퓨터', 1, [[null, ['c']]]],
+    ],
+  );
+  assert.deepEqual(ids(railOrder(list, 'pc', hubs, projects)), ['a', 'e', 'b', 'd', 'c']);
 });
 
 test('앱에서 연 이 컴퓨터(?pc=)는 맨 위로', () => {
-  const pc = hubs[0]?.id ?? '';
-  assert.deepEqual(
-    railGroups(list, 'pc', hubs, pc).map((g) => g.name),
-    ['회사 PC', '서버', '없는 컴퓨터'],
-  );
-  assert.deepEqual(railGroups(list, 'pc', hubs, 'nope').map((g) => g.name)[0], '서버');
+  const names = (first: string) => railGroups(list, 'pc', hubs, projects, first).map((g) => g.name);
+  assert.deepEqual(names('h1'), ['회사 PC', '서버', '없는 컴퓨터']);
+  assert.equal(names('nope')[0], '서버');
 });
 
-test('찾기: 이름으로 거르고 빈 글은 그대로', () => {
-  assert.deepEqual(
-    railFind(list, ' 맛집 ').map((c) => c.id),
-    ['c'],
+test('펴 둘 줄: 끝난 것만 접고 지금 보는 것은 남긴다', () => {
+  const rows = [chat('1', 'done', null), chat('2', 'working', null)].concat(
+    ['3', '4', '5'].map((id) => chat(id, 'done', null)),
   );
-  assert.equal(railFind(list, '').length, 3);
+  assert.deepEqual(ids(railShown(rows, '5', 2)), ['1', '2', '3', '5']);
+});
+
+test('찾기 · 폴더 이름', () => {
+  assert.deepEqual(ids(railFind(list, ' 맛집 ')), ['c']);
+  assert.equal(railFind(list, '').length, list.length);
+  assert.equal(folderName('/Users/me/shop/'), 'shop');
+  assert.equal(folderName(null), null);
 });

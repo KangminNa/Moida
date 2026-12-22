@@ -206,6 +206,14 @@ export class ChatUpdateQuery extends BaseQuery {
         left(regexp_replace(btrim(coalesce(nullif(last.result->>'text', ''),
           nullif(last.result->>'error', ''), last.instruction, c.pending)), '[[:space:]]+', ' ', 'g'), 120) AS last_text,
         coalesce(last.finished_at, last.created_at, c.updated_at) AS last_at,
+        -- 끝난 회차가 관리자에게 물은 것 (O1): 목표 확인 · 시안 고르기 · 프로젝트로 열기(프로젝트가 없을 때만)
+        CASE WHEN last.status = ${Task.DONE} THEN left(coalesce(last.payload->'chat'->'brief'->>'summary',
+          last.payload->'chat'->'drafts'->>'summary',
+          CASE WHEN c.project_id IS NULL THEN last.payload->'chat'->'projectOffer'->>'summary' END), 200) END AS ask,
+        -- 마지막 회차가 나눈 일 (O1): 바로 아래 작업을 만든 차례로 6개까지
+        (SELECT json_agg(json_build_object('title', k.title, 'status', k.status) ORDER BY k.created_at, k.id)
+         FROM (SELECT x.id, x.title, x.status, x.created_at FROM task.tasks x WHERE x.parent_id = last.id
+           ORDER BY x.created_at, x.id LIMIT 6) k) AS kids,
         -- 대상 컴퓨터의 Moda (M2): 그 컴퓨터의 앱 러너가 2분 안에 닿았으면 on, 아니면 off. 앱 러너가 없으면 서버가 해서 null
         (SELECT CASE WHEN r.last_seen_at > now() - interval '2 minutes' THEN 'on' ELSE 'off' END
          FROM task.runners r

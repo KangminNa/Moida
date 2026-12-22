@@ -167,6 +167,11 @@ describe('목표 확인 질문', () => {
       room.news.some((n: Json) => n.kind === 'question' && /확인할 것 2개를 물었어요/.test(n.text)),
       JSON.stringify(room.news),
     );
+    // 세션 줄 (O1): 끝났어도 답을 기다리는 물음이 보인다
+    const line = async () =>
+      ok(await api.request('GET', '/api/chats', owner)).chats.find((c: Json) => c.id === chat.id);
+    const asked = await line();
+    assert.deepEqual([asked.state, asked.ask, asked.kids], ['done', BRIEF.summary, []]);
 
     // 관리자의 답 = 다음 회차의 메시지. 그 회차는 다시 묻지 않고 맡긴다
     ok(
@@ -190,6 +195,9 @@ describe('목표 확인 질문', () => {
       ],
     });
     assert.equal((await detail(chat.id)).turns[1].brief, null);
+    const split = await line();
+    assert.equal(split.ask, null);
+    assert.deepEqual(split.kids, [{ title: '페이지', status: 'queued' }]);
   });
 
   test('대표가 아닌 에이전트 · 덧붙인 말의 답은 묻지 못한다', async () => {
