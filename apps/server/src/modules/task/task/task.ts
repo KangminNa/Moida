@@ -13,6 +13,7 @@ import {
 import type { Agent } from '../agent/agent';
 import { AiSigninRelayView, AiTestView } from '../ai/ai-login.view';
 import { Engines } from '../ai/engines';
+import { ChatPlace } from '../chat/chat-place.policy';
 import type { TaskEventRow, TaskNew, TaskRow, TaskRunNew } from '../task.tables';
 import { TASK_EVENT_KIND, type TaskWaitReason } from '../task.tables';
 import { CodeScope } from './code-scope';
@@ -459,12 +460,14 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 대화를 다른 컴퓨터로 옮긴다 (M2): 아직 아무도 빌리지 않은 일만 따라간다. 도는 일은 그 컴퓨터에서 끝까지 간다.
-   * 바뀌었으면 true
+   * 작업 폴더도 대화의 지금 폴더로 (O2). hubId undefined면 컴퓨터는 그대로. 바뀌었으면 true
    */
-  runOn(hubId: string | null): boolean {
-    const next = TaskKinds.runsOnOf(this.row.kind, hubId);
-    if (this.row.status !== Task.QUEUED || next === this.row.runs_on) return false;
+  runOn(hubId: string | null | undefined, place: ReturnType<typeof ChatPlace.of>): boolean {
+    const next = hubId === undefined ? this.row.runs_on : TaskKinds.runsOnOf(this.row.kind, hubId);
+    const moved = ChatPlace.move(this.payload, place);
+    if (this.row.status !== Task.QUEUED || (next === this.row.runs_on && !moved)) return false;
     this.put('runs_on', next);
+    if (moved) this.put('payload', moved);
     return true;
   }
 
@@ -590,11 +593,8 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /** 하위 작업 하나의 결과. 러너는 결과를 { text }로 낸다 */
-  private resultView(agentName: string | null): JobSubtaskResultView {
-    const text = this.result?.text;
-    // 대표의 답을 기다리는 일은 결과 글 대신 그 질문을 싣는다 (waiting: lead, LeadTalk)
-    const said = typeof text === 'string' && text !== '' ? text : LeadTalk.questionOf(this.payload);
-    return new JobSubtaskResultView(this.row, agentName, said, this.failure);
+  private resultView(name: string | null): JobSubtaskResultView {
+    return new JobSubtaskResultView(this.row, name, LeadTalk.saidOf(this.row), this.failure);
   }
 
   /** 커넥터 확인(tool_check)이면 확인할 도구, 아니면 null */
@@ -607,8 +607,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
    * 에이전트 없는 일(agentTool null: 연결 확인 · 웹 로그인 · 세션 노트)은 payload.tool
    */
   toolFor(agentTool: string | null): string | null {
-    if (agentTool !== null) return TaskEngine.effective(this.payload, agentTool);
-    return typeof this.payload.tool === 'string' ? this.payload.tool : null;
+    return TaskEngine.toolOf(this.payload, agentTool);
   }
 
   /**

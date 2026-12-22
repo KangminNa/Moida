@@ -6,8 +6,11 @@ import type {
   HubCommandBook,
   HubCommandQueue,
   HubCommandRevisions,
+  HubCopy,
+  HubCopyList,
   HubFolderList,
   HubList,
+  HubRepo,
   HubScriptDetail,
   HubScriptList,
   HubSessions,
@@ -90,6 +93,41 @@ export function useHubFolders(hubId: string) {
     `hub-folders:${hubId}`,
     () => api<HubFolderList>('GET', `/api/hubs/${hubId}/folders`),
     HUB_TOPICS,
+    hubId,
+  );
+}
+
+/** 고른 폴더가 사본을 만들 수 있는 저장소인가 (O2). 그 컴퓨터의 앱이 그때 git으로 본다: 신호로 다시 읽지 않는다 */
+export function useHubRepo(hubId: string | null, path: string | null) {
+  return useLiveValue<HubRepo | null>(
+    `hub-repo:${hubId ?? ''}:${path ?? ''}`,
+    async () =>
+      hubId && path
+        ? api<HubRepo>('GET', `/api/hubs/${hubId}/repo?path=${encodeURIComponent(path)}`)
+        : { ok: true, data: null },
+    null,
+  );
+}
+
+/** 변경 신호의 주제 (서버 WorkspaceRepository.SIGNAL, id = 허브 id): 사본을 만들고 지울 때 */
+const COPY_TOPICS = ['hub.workspace'];
+
+/** 사본 하나 (바뀐 파일 수 · 새 커밋 수는 그때 센다). when이 바뀌면 다시 센다: 회차가 끝날 때 · 컴퓨터가 켜질 때 */
+export function useHubCopy(id: string, hubId: string, when = '') {
+  return useLiveValue(
+    `hub-copy:${id}:${when}`,
+    () => api<HubCopy>('GET', `/api/workspaces/${id}`),
+    COPY_TOPICS,
+    hubId,
+  );
+}
+
+/** 그 컴퓨터에 남은 사본들 */
+export function useHubCopies(hubId: string) {
+  return useLiveValue(
+    `hub-copies:${hubId}`,
+    () => api<HubCopyList>('GET', `/api/hubs/${hubId}/workspaces`),
+    COPY_TOPICS,
     hubId,
   );
 }

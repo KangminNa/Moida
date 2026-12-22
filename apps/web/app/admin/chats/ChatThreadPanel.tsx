@@ -23,6 +23,7 @@ import { ChatTop } from './ChatTop';
 import { ChatTurns } from './ChatTurns';
 import { useFollowBottom } from './chat-scroll';
 import { useChatUpload } from './chat-upload';
+import { WorkCopyWait } from './WorkCopy';
 
 /** 도는 상태 (멈추기가 보인다) */
 const RUNNING = ['working'];
@@ -248,6 +249,7 @@ export function ChatThreadPanel({
         ) : (
           settled && <CardSettled key={settled.card.id} settled={settled} />
         )}
+        <WorkCopyWait chat={d.chat} />
         {chips}
         <ChatForm
           key={sent}

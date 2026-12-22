@@ -5,7 +5,7 @@
 허브 · 사람이 준 권한 · Moda가 맡긴 스크립트와 그 사건을 들고, 허브와 웹소켓 `/api/hub` 하나로 이야기한다. AI는 없다 (원칙 6).
 
 ## 소유 데이터
-스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8)
+스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8), workspaces(O2)
 
 ## 데이터 묶음
 - 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자 · Moda는 공간의 허브, 허브 앱은 자기 허브만) · `hub_list` · `api/hubs`
@@ -31,9 +31,10 @@
   - `HubModule.onModuleInit`이 platform `SocketGate.channel('/api/hub', 'bearer', …)`로 등록하고, 허브 프로필이 아닌 기기는 연결을 열 때 막는다 (`refused` + 4003)
 - 세션 탭 (`sessions/`, L1 2026-12-20, docs/허브.md 5k): `HubSessionsService`(앱이 `sessions.state`로 알린 세션 탭 상태를 이 프로세스 메모리에만, 웹 신호 `hub`는 일하는 동안 1.5초에 한 번까지 · `auto` · `importNow`는 앱에 `sessions.set` · `sessions.import`를 보내기만, 연결 없으면 409 `offline`) · `api/hubs/:id/sessions`(관리자)
 - 작업 폴더 (L1): platform `HubFolders`를 등록해 task가 "이 허브의 이 폴더에 파일 쓰기 권한이 있나 · 권한 준 폴더들"을 묻는다 (`HubQuery`)
+- 작업 공간 (`workspace/`, O2 2026-12-22, docs/허브.md 5n): `Workspace`(세션 하나의 저장소 사본: making → ready · failed → removing → removed, 20개까지) · `WorkspaceService`(make: 이벤트 `task.workspace.asked`를 `WorkspaceAskedHandler`가 · retry · remove: `HubLinks.ask`로 앱의 답을 기다려 거절이면 409 · settled · resend) · `WorkspaceQuery`(repo: 앱에 그때 물음 · list · one · `assertRoom` · `pathOf`는 platform `HubFolders`로 task가) · `api/hubs/:id/repo` · `api/hubs/:id/workspaces` · `api/workspaces/:id`(관리자). 사본의 권한은 `HubQuery`가 원본의 권한에서 만든다. git은 앱만 돌린다. 웹 신호 `hub.workspace`(id = 허브)
 
 ## 내보내는 이벤트 / 받는 이벤트
-`hub.script.ended`(T8, `hub.events.json`): 스크립트가 끝남 → 같은 모듈의 `CommandEndHandler`. 웹에는 변경 신호 `hub`(id = 허브 id, `Hub.SIGNAL`)를 허브 · 권한 · 스크립트 저장소의 `saveParts`가 보낸다 (H1d). 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로
+`hub.script.ended`(T8, `hub.events.json`): 스크립트가 끝남 → 같은 모듈의 `CommandEndHandler`. `hub.workspace.changed`(O2): 사본의 상태가 바뀜 → task의 `ChatCopyHandler`. 받는 것은 `task.workspace.asked`(대화가 사본을 청함). 웹에는 변경 신호 `hub`(id = 허브 id, `Hub.SIGNAL`)를 허브 · 권한 · 스크립트 저장소의 `saveParts`가 보낸다 (H1d). 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로
 
 ## 써도 되는 모듈
 platform, drive (H3b: 파일 메뉴의 파일 읽기 `DriveQuery.blobOf` · 남기기 `DriveFileService.adopt`)

@@ -221,6 +221,9 @@ export const chats = taskSchema.table('chats', {
   project_id: uuid('project_id'),
   target_hub_id: uuid('target_hub_id'),
   work_dir: text('work_dir'),
+  workspace_id: uuid('workspace_id'),
+  work_branch: text('work_branch'),
+  work_path: text('work_path'),
 });
 
 /** task.decision_outcomes */

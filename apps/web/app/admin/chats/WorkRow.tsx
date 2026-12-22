@@ -1,5 +1,6 @@
 import { ago } from '../../_lib/time-ago';
 import type { ChatSummary } from '../../_task/types';
+import { Icon } from '../../_ui/Icon';
 import { kidState, WORK_STATE, type WorkState, workState } from './work-rail';
 
 /** 상태 점 하나. 색은 상태에만 쓴다 (O1): 주황 답 · 노랑 일 · 초록 끝 · 빨강 실패 */
@@ -55,6 +56,12 @@ export function WorkRow({
       </span>
       <span className="work-row-sub">
         {place && <span className="work-chip">{place}</span>}
+        {chat.copy && (
+          <span className="work-chip" title={`사본의 브랜치 ${chat.copy.branch}`}>
+            <Icon name="branch" />
+            {chat.copy.branch}
+          </span>
+        )}
         {off && (
           <span className="work-chip wait" title="이 컴퓨터의 Moda가 꺼져 있어요">
             꺼짐

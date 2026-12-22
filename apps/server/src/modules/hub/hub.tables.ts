@@ -187,3 +187,25 @@ export interface TransferRow {
   version: number;
 }
 export type TransferNew = Partial<TransferRow> & Pick<TransferRow, 'id' | 'space_id' | 'hub_id' | 'direction' | 'name' | 'mime' | 'size_bytes' | 'blob_hash' | 'expires_at'>;
+
+/** hub.workspaces.state (값 목록 CHECK) */
+export const WORKSPACE_STATE = ['making', 'ready', 'failed', 'removing', 'removed'] as const;
+export type WorkspaceState = (typeof WORKSPACE_STATE)[number];
+/** hub.workspaces */
+export interface WorkspaceRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  chat_id: string;
+  source: string;
+  from_ref: string | null;
+  branch: string;
+  path: string | null;
+  base: string | null;
+  state: WorkspaceState;
+  error: string | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type WorkspaceNew = Partial<WorkspaceRow> & Pick<WorkspaceRow, 'id' | 'space_id' | 'hub_id' | 'chat_id' | 'source' | 'branch' | 'state' | 'created_at' | 'updated_at'>;

@@ -278,6 +278,9 @@ export interface ChatRow {
   project_id: string | null;
   target_hub_id: string | null;
   work_dir: string | null;
+  workspace_id: string | null;
+  work_branch: string | null;
+  work_path: string | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 

@@ -1,6 +1,7 @@
 import { Actor, Forbidden, RuleViolation } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { ModelTier } from '../agent/model-tier.policy';
+import { ChatPlace } from '../chat/chat-place.policy';
 import { TurnBrief } from '../chat/turn-brief.policy';
 import type { TaskNew, TaskRow } from '../task.tables';
 import { CodeScope } from './code-scope';
@@ -213,9 +214,7 @@ export class DelegationPolicy {
   /** 위 작업의 작업 폴더 (회차는 payload.chat.workDir, 나눈 일은 payload.workDir). 다른 곳에서 돌면 없음 */
   private static workDirOf(parent: TaskRow, runsOn: string | null): { workDir?: string } {
     if (runsOn === null || runsOn !== parent.runs_on) return {};
-    const payload = (parent.payload ?? {}) as { workDir?: unknown; chat?: { workDir?: unknown } };
-    const dir = payload.chat?.workDir ?? payload.workDir;
-    return typeof dir === 'string' && dir !== '' ? { workDir: dir } : {};
+    return ChatPlace.handed(parent.payload);
   }
 
   /** 하위 작업이 가리킨 설계의 단계 (payload.step). 설계 밖이면 없음 */

@@ -27,6 +27,8 @@ import { DecisionLapseJob } from './approval/decision-lapse.job';
 import { ChatController } from './chat/chat.api';
 import { ChatCardHandler } from './chat/chat-card.handler';
 import { ChatContinueHandler } from './chat/chat-continue.handler';
+import { ChatCopyHandler } from './chat/chat-copy.handler';
+import { ChatCopyService } from './chat/chat-copy.service';
 import { ChatFindQuery } from './chat/chat-find.query';
 import { ChatFolderController } from './chat/chat-folder.api';
 import { ChatFolderQuery } from './chat/chat-folder.query';
@@ -166,6 +168,8 @@ import { LinkPreviewController } from './web/link-preview.api';
     // 승인 뒤 이어서 (O-2): 대표가 continue로 올린 설정 바꾸기가 적용되어 끝난 회차 → 같은 대화의 다음 회차
     ChatContinueHandler,
     ChatHaltHandler,
+    ChatCopyService,
+    ChatCopyHandler,
     // 주소 읽기 (read_url) · 링크 미리보기 · 출처 장부 (Moida 2 찾기). 목록은 TaskSources
     ...TaskSources.PROVIDERS,
     // 자동화 레시피 (2차 5단계): 레시피의 일이 끝나면 그 뒤의 레시피 (계기 after)
@@ -249,6 +253,7 @@ export class TaskModule implements OnModuleInit {
     private readonly chatCards: ChatCardHandler,
     private readonly chatContinues: ChatContinueHandler,
     private readonly chatHalts: ChatHaltHandler,
+    private readonly chatCopies: ChatCopyHandler,
     private readonly library: LibraryQuery,
     private readonly finder: FindQuery,
     private readonly outputsFound: OutputFindQuery,
@@ -274,6 +279,7 @@ export class TaskModule implements OnModuleInit {
     for (const topic of ChatCardHandler.TOPICS) this.workers.on(topic, this.chatCards);
     this.workers.on(Task.CHANGED, this.chatContinues);
     this.workers.on(ChatHaltHandler.TOPIC, this.chatHalts);
+    this.workers.on(ChatCopyHandler.TOPIC, this.chatCopies);
     this.workers.on(Task.CHANGED, this.follows);
     for (const topic of ApprovalResultHandler.TOPICS) this.workers.on(topic, this.results);
     this.workers.due(this.leases, Task.CHANGED);

@@ -16,7 +16,6 @@ import {
   type ChatOutputRow,
   type ChatPartnerRow,
   type ChatTeamRow,
-  type ChatTokenRow,
   type ChatTurnTaskRow,
   ChatTurnView,
   type ChatUpdateLine,
@@ -24,7 +23,7 @@ import {
 import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
-import { ChatTokens } from './chat-tokens.policy';
+import { type ChatTokenRow, ChatTokens } from './chat-tokens.policy';
 import { ChatUpdateQuery } from './chat-update.query';
 import { ReviewLoop } from './review-loop.policy';
 import { TurnBudgetQuery } from './turn-budget.query';

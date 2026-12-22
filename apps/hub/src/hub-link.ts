@@ -14,6 +14,7 @@ import type { ScriptSpec, StepSpec } from './script';
 import type { SessionsScreen } from './sessions/session-auto';
 import { type SessionOrders, SessionState } from './sessions/session-state';
 import type { ShellProcs } from './shell/shell-procs';
+import type { Workspaces } from './workspace/workspaces';
 
 // 서버와의 연결 하나 (docs/허브.md 4장). wss://<서버>/api/hub에 기기 토큰으로 붙어 hello를 보내고,
 // grants · script · reply · stop · commands(명령 책, T8c)를 받아 ScriptRun에 넘긴다. 끊기면 1 · 2 · 4 … 30초 간격으로 다시 붙는다.
@@ -60,6 +61,8 @@ export interface HubLinkOptions {
   readonly preview?: PreviewMode;
   /** 웹의 세션 탭에서 누른 것 (L1: sessions.set · sessions.import) */
   readonly sessions?: SessionOrders;
+  /** 저장소의 사본 (O2, docs/허브.md 5n) */
+  readonly workspaces?: Pick<Workspaces, 'copies' | 'handle'>;
 }
 
 export interface HubStatus {
@@ -86,6 +89,7 @@ export class HubLink {
   private socket: Socket | null = null;
   private hubId: string | null = null;
   private permits = Permits.none();
+  private readonly copies = () => this.options.workspaces?.copies ?? [];
   private sessionsLast: Readonly<Record<string, unknown>> | null = null;
   /** 마지막으로 받은 권한: 끊겨도 둔다 (로컬 스크립트는 서버 없이도 돈다, M3). 받은 적 없으면 null */
   private known: Permits | null = null;
@@ -172,7 +176,7 @@ export class HubLink {
   pause(paused: boolean): void {
     if (paused) this.runs.stopAll('그 컴퓨터에서 멈췄어요');
     // 끊겨 있어도 이 컴퓨터의 멈춤은 바로 (서버가 grants로 다시 맞춘다)
-    if (this.known) this.known = new Permits(paused, this.known.list);
+    if (this.known) this.known = this.known.pausedAs(paused);
     this.send('pause', { paused });
   }
 
@@ -273,7 +277,7 @@ export class HubLink {
         if (this.sessionsLast) this.send('sessions.state', this.sessionsLast);
         break;
       case 'grants':
-        this.permits = new Permits(d.paused as boolean, d.grants as Grant[]);
+        this.permits = new Permits(d.paused as boolean, d.grants as Grant[], this.copies);
         this.known = this.permits;
         if (this.permits.paused) this.runs.stopAll('멈춰 있어요');
         break;
@@ -311,6 +315,11 @@ export class HubLink {
           d.from as 'now' | 'all' | null,
           d.tools as Tool[] | null,
         );
+        return;
+      case 'repo.look':
+      case 'workspace.make':
+      case 'workspace.remove':
+        void this.options.workspaces?.handle(msg, (type, data) => this.send(type, data));
         return;
       case 'sessions.import':
         this.options.sessions?.importNow();

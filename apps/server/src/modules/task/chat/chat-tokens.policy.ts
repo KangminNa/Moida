@@ -1,5 +1,5 @@
 /** 토큰 한 줄: 회차(배정은 null) · 일한 에이전트(없으면 null)와 그 수 */
-interface TokenLine {
+export interface ChatTokenRow {
   turn: number | null;
   agent_id: string | null;
   agent: string | null;
@@ -9,7 +9,7 @@ interface TokenLine {
 /** 대화의 토큰 합계와 에이전트별 몫 (O-1, 많은 순) */
 export class ChatTokens {
   /** 대화 상세의 usage (예산 몫 빼고): 대화 전체 · 에이전트별, 회차마다 (배정은 대화 합계에만) */
-  static usage(rows: readonly TokenLine[]) {
+  static usage(rows: readonly ChatTokenRow[]) {
     const turns = [...new Set(rows.flatMap((r) => (r.turn === null ? [] : [r.turn])))];
     return {
       ...ChatTokens.of(rows),
@@ -19,7 +19,7 @@ export class ChatTokens {
     };
   }
 
-  private static of(rows: readonly TokenLine[]) {
+  private static of(rows: readonly ChatTokenRow[]) {
     type Share = { agentId: string | null; name: string | null; tokens: number };
     const agents = new Map<string | null, Share>();
     for (const r of rows) {

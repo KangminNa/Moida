@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Grant, Permits } from './permits';
+import { type Grant, Permits, type ScriptScope } from './permits';
 
 const grant = (g: Partial<Grant> & Pick<Grant, 'hand'>): Grant => ({
   id: '0193e000-0000-7000-8000-000000000001',
@@ -39,6 +39,22 @@ test('앱은 대소문자 없이 같은 이름', () => {
   const scope = { hands: ['desktop' as const] };
   assert.equal(p.deny(scope, 'desktop', 'notes', 'read'), null);
   assert.equal(p.deny(scope, 'desktop', 'Notes Helper', 'read'), 'no_grant');
+});
+
+test('사본은 원본의 파일 · 셸 권한을 같은 모드로 따른다 (O2)', () => {
+  const copies = () => [{ source: '/Users/me/code/app', path: '/Users/me/Moida/app/ab12' }];
+  const all: ScriptScope = { hands: ['files', 'shell'] };
+  const at = '/Users/me/Moida/app/ab12/src/a.ts';
+  const files = grant({ hand: 'files', target: '/Users/me/code', mode: 'write' });
+  assert.equal(new Permits(false, [files], copies).deny(all, 'files', at, 'write'), null);
+  assert.equal(new Permits(false, [files], copies).deny(all, 'shell', at, 'write'), 'no_grant');
+  assert.equal(new Permits(false, [files]).deny(all, 'files', at, 'write'), 'no_grant');
+  const read = [{ ...files, mode: 'read' as const }];
+  assert.equal(new Permits(false, read, copies).deny(all, 'files', at, 'write'), 'no_grant');
+  const other = [{ ...files, target: '/Users/me/docs' }];
+  assert.equal(new Permits(false, other, copies).deny(all, 'files', at, 'read'), 'no_grant');
+  const next = '/Users/me/Moida/app/cd34/a.ts';
+  assert.equal(new Permits(false, [files], copies).deny(all, 'files', next, 'read'), 'no_grant');
 });
 
 test('빈 대상은 그 손 전체, 끈 권한은 없는 것', () => {

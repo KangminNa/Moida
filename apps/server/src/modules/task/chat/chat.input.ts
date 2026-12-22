@@ -2,6 +2,7 @@ import { BaseRequest, type RequestFields, ValueList } from '../../platform';
 import { type RefPick, type ScreenArea, TaskRefs } from '../task/task-refs.policy';
 import { CHAT_STOP_MODE, type ChatStopMode } from '../task.tables';
 import { Chat } from './chat';
+import type { CopyWish } from './chat-place.policy';
 
 // 대화 입력의 모양. 뜻(상대가 대표인지, 덧붙인 말의 한도)은 Chat이 검사한다.
 
@@ -79,8 +80,16 @@ function workDirOf(f: RequestFields, body: Record<string, unknown>): string | nu
   return f.optionalText('workDir', 600);
 }
 
+/** 사본 (O2): 시작할 브랜치 · 새 브랜치 이름은 비울 수 있다 (이름 규칙은 ChatPlace) */
+function copyOf(f: RequestFields, body: Record<string, unknown>): CopyWish | null {
+  if (body.copy === undefined || body.copy === null) return null;
+  const copy = f.nested('copy');
+  const text = (name: string) => copy.optionalText(name, 200)?.trim() || null;
+  return { from: text('from'), branch: text('branch') };
+}
+
 /**
- * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, target?, workDir? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
+ * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, target?, workDir?, copy?: { from?, branch? } }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
  * 상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다.
  * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만).
  */
@@ -99,6 +108,8 @@ export class CreateChatInput extends BaseRequest {
     readonly target: string | null | undefined,
     /** 작업 폴더 (L1): 대상 컴퓨터의 절대 경로. 주지 않거나 비우면 없음 */
     readonly workDir: string | null,
+    /** 그 폴더의 사본(git worktree)에서 일한다 (O2). 주지 않거나 null이면 원본에서 */
+    readonly copy: CopyWish | null,
   ) {
     super();
   }
@@ -118,6 +129,7 @@ export class CreateChatInput extends BaseRequest {
           body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
           targetOf(f, f.optionalText('target', 36)),
           workDirOf(f, body) ?? null,
+          copyOf(f, body),
         ),
     );
   }

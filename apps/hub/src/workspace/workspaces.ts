@@ -1,0 +1,116 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { type CopyFolder, type Grant, Permits } from '../permits';
+import type { Envelope, UpType } from '../protocol';
+import { Git, GitError } from './git';
+import { Repo } from './repo';
+import { WorkspaceBook } from './workspace-book';
+import { type MakeAsk, WorkspaceMaker } from './workspace-maker';
+
+type Reply = (type: UpType, data: Readonly<Record<string, unknown>>) => void;
+type Data = Readonly<Record<string, unknown>>;
+
+// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove를 받아 하고 답한다.
+// 사람이 파일 쓰기를 준 폴더의 저장소만 본다. git은 앱이 정해 둔 명령만 부르고 AI는 끼지 않는다. 한 번에 하나씩 차례로 한다
+export class Workspaces {
+  private readonly git: Git;
+  private readonly book: WorkspaceBook;
+  private readonly maker: WorkspaceMaker;
+  private line: Promise<unknown> = Promise.resolve();
+  private grants: { paused: boolean; list: readonly Grant[] } = { paused: true, list: [] };
+
+  /** changed: 준비된 사본이 늘거나 줄었다 (러너에 폴더를 다시 알린다) */
+  constructor(
+    home: string,
+    private readonly changed: () => void = () => {},
+    root: string = join(homedir(), 'Moida'),
+  ) {
+    this.git = new Git(home);
+    this.book = new WorkspaceBook(join(home, 'workspaces.json'));
+    this.maker = new WorkspaceMaker(this.git, this.book, root);
+  }
+
+  /** 준비된 사본들: 원본의 권한을 그대로 따른다 (Permits) */
+  get copies(): readonly CopyFolder[] {
+    return this.book.ready;
+  }
+
+  /** 러너가 일해도 되는 폴더: 파일 쓰기를 준 폴더와 그 안 저장소의 사본 */
+  folders(paused: boolean, list: readonly Grant[]): string[] {
+    this.grants = { paused, list };
+    return Permits.writableFolders(paused, list, this.copies);
+  }
+
+  handle(msg: Envelope, reply: Reply): Promise<void> {
+    const next = this.line.then(() => this.answer(msg, reply));
+    this.line = next.catch((error: Error) => console.warn(`작업 공간: ${error.message}`));
+    return this.line as Promise<void>;
+  }
+
+  private async answer({ type, id, data }: Envelope, reply: Reply): Promise<void> {
+    if (type === 'repo.look') reply('repo.state', { re: id, ...(await this.look(data)) });
+    if (type === 'workspace.make')
+      reply('workspace.state', { ...Workspaces.blank(data, id), ...(await this.make(data)) });
+    if (type === 'workspace.remove')
+      reply('workspace.state', { ...Workspaces.blank(data, id), ...(await this.remove(data)) });
+  }
+
+  private async look(data: Data): Promise<object> {
+    const path = data.path as string;
+    if (!this.allowed(path))
+      return {
+        git: false,
+        reason: 'not_granted',
+        branch: null,
+        branches: [],
+        changed: 0,
+        ahead: 0,
+      };
+    return new Repo(this.git, path).look(data.base as string | null);
+  }
+
+  private async make(data: Data): Promise<object> {
+    const ask = data as unknown as MakeAsk;
+    if (!this.allowed(ask.source))
+      return { state: 'failed', error: '파일 쓰기 권한이 없는 폴더예요' };
+    try {
+      const { path, base } = await this.maker.make(ask);
+      this.changed();
+      return { state: 'ready', path, base };
+    } catch (error) {
+      const none = error instanceof GitError && error.missing;
+      const said = none ? Repo.REASONS.no_git : (error as Error).message;
+      return { state: 'failed', error: (said ?? '').slice(0, 500) };
+    }
+  }
+
+  /** 앱이 만든 사본만 지운다. 장부에 없으면 만들지 못했거나 이미 지운 것이다 */
+  private async remove(data: Data): Promise<object> {
+    const entry = this.book.get(data.workspaceId as string);
+    if (!entry || entry.state === 'removed') {
+      const left = data.path as string | null;
+      return left && !entry
+        ? {
+            state: 'failed',
+            error: `이 앱의 기록에 없는 사본이에요. 필요 없으면 직접 지워 주세요: ${left}`,
+          }
+        : { state: 'removed' };
+    }
+    const refused = await this.maker.remove(entry, data.confirm as boolean);
+    if (refused) return { state: 'ready', path: entry.path, base: entry.base, refused };
+    this.changed();
+    return { state: 'removed' };
+  }
+
+  private allowed(path: string): boolean {
+    const { paused, list } = this.grants;
+    return Permits.writableFolders(paused, list, this.copies).some((f) =>
+      Permits.covers('files', f, path),
+    );
+  }
+
+  private static blank(data: Data, re: string) {
+    const { workspaceId } = data;
+    return { workspaceId, re, path: null, base: null, error: null, refused: null };
+  }
+}

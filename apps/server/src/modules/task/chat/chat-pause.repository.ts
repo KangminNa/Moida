@@ -22,7 +22,7 @@ export class ChatPauseRepository extends TableRepository<ChatPauseRow, ChatPause
     return row ? this.toEntity(row) : null;
   }
 
-  /** 멈춘 대화들의 끝나지 않은 일 (빌려주지 않을 것). 멈춘 대화가 없으면 빈 목록 */
+  /** 멈춘 대화 · 사본이 아직 준비되지 않은 대화(O2)의 끝나지 않은 일 (빌려주지 않을 것). 그런 대화가 없으면 빈 목록 */
   async heldTaskIds(spaceId: string): Promise<readonly string[]> {
     const rows = await this.sql<{ id: string }[]>`
       WITH RECURSIVE tree AS (
@@ -30,6 +30,11 @@ export class ChatPauseRepository extends TableRepository<ChatPauseRow, ChatPause
         JOIN task.chat_pauses p ON p.space_id = t.space_id AND p.ended_at IS NULL
           AND t.request_id LIKE 'chat:' || p.chat_id || ':%'
         WHERE p.space_id = ${spaceId}
+        UNION
+        SELECT t.id FROM task.tasks t
+        JOIN task.chats c ON c.space_id = t.space_id AND c.workspace_id IS NOT NULL
+          AND c.work_path IS NULL AND t.request_id LIKE 'chat:' || c.id || ':%'
+        WHERE c.space_id = ${spaceId}
         UNION ALL
         SELECT t.id FROM task.tasks t JOIN tree ON t.parent_id = tree.id
       )
