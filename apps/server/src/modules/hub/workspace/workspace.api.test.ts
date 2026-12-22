@@ -20,6 +20,8 @@ let hub: TestHub;
 let hubId: string;
 let runner: string;
 let ticking: NodeJS.Timeout;
+/** 아직 도는 처리. 닫기 전에 끝나기를 기다린다 (닫은 뒤의 쓰기는 CONNECTION_ENDED) */
+const ticks = new Set<Promise<unknown>>();
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -89,7 +91,10 @@ before(async () => {
   assert.ok(hubId);
   // 이벤트(outbox)를 worker처럼 계속 처리한다
   const worker = api.service(OutboxWorker);
-  ticking = setInterval(() => void worker.tick(), 50);
+  ticking = setInterval(() => {
+    const tick = worker.tick().finally(() => ticks.delete(tick));
+    ticks.add(tick);
+  }, 50);
   ok(
     await post(`/api/hubs/${hubId}/grants`, {
       hand: 'files',
@@ -100,9 +105,10 @@ before(async () => {
   );
 });
 
-after(() => {
+after(async () => {
   clearInterval(ticking);
   hub.close();
+  await Promise.all(ticks);
   return api.close();
 });
 
