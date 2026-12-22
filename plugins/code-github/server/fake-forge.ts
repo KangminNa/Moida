@@ -41,6 +41,10 @@ export class FakeForge {
   denyCreate = false;
   /** 만든 저장소의 본문 (POST /user/repos) */
   readonly created: Json[] = [];
+  /** 가지 → head 커밋. 여기 있는 가지로만 PR을 연다 (POST pulls) */
+  readonly branches = new Map<string, string>();
+  /** 연 PR들 (POST pulls의 본문과 번호) */
+  readonly opened: Json[] = [];
   private server: Server | null = null;
   url = '';
 
@@ -95,6 +99,8 @@ export class FakeForge {
     if (runs) return send(200, { check_runs: this.runs.get(runs[1] ?? '') ?? [] });
     const review = this.review(req.method ?? 'GET', path, String(req.headers.accept ?? ''));
     if (review) return send(review[0], review[1]);
+    const opened = this.openPulls(req.method ?? 'GET', path, address.searchParams, body);
+    if (opened) return send(opened[0], opened[1]);
     const pull = /\/pulls\/(\d+)(\/merge)?$/.exec(path);
     const found = pull ? this.pulls.get(Number(pull[1])) : undefined;
     if (!pull || !found) return send(404, { message: 'Not Found' });
@@ -166,6 +172,31 @@ export class FakeForge {
       return [200, { total_count: this.searchItems.length, items: this.searchItems }];
     }
     return null;
+  }
+
+  /** 열린 PR 목록 · 열기 (O3b). 아니면 null */
+  private openPulls(
+    method: string,
+    path: string,
+    query: URLSearchParams,
+    body: Json,
+  ): [number, unknown] | null {
+    if (!/^\/repos\/[^/]+\/[^/]+\/pulls$/.test(path)) return null;
+    const shown = (p: Json) => ({
+      number: p.number,
+      title: p.title,
+      head: { ref: p.head, sha: this.branches.get(String(p.head)) },
+    });
+    if (method === 'GET') {
+      const branch = (query.get('head') ?? '').split(':').slice(1).join(':');
+      return [200, this.opened.filter((p) => p.head === branch).map(shown)];
+    }
+    const sha = this.branches.get(String(body.head));
+    if (!sha) return [422, { message: 'Validation Failed', errors: [{ message: 'head invalid' }] }];
+    const made = { ...body, number: 500 + this.opened.length };
+    this.opened.push(made);
+    this.pulls.set(made.number, { sha, merged: false });
+    return [201, shown(made)];
   }
 
   /** PR 읽기 길: diff · 파일 · 줄 댓글. 아니면 null */

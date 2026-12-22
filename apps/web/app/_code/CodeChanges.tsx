@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { useCodeChanges } from '../_hub/live';
+import { useCodeChanges, useCodeShip } from '../_hub/live';
 import type { CodeChanges as Changes, CodeChange } from '../_hub/types';
 import { api } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { Icon } from '../_ui/Icon';
 import { CodeFile } from './CodeFile';
 import type { CodePlace } from './CodePanel';
+import { CodeShip } from './CodeShip';
 import { putDraft } from './code-notes';
 import { useCodeDesk } from './use-desk';
 import { useFresh } from './use-fresh';
@@ -22,9 +23,13 @@ const KIND: Readonly<Record<CodeChange['kind'], string>> = {
 // 되돌리기는 커밋 안 한 것만, Moda가 쉴 때만 (서버가 409 moda_working)
 export function CodeChanges({
   base,
+  chat,
+  onSent,
   ...place
 }: CodePlace & {
   base: string | null;
+  chat: { id: string; version: number };
+  onSent: () => void;
 }) {
   const { hubId, dir, file, onFile, working } = place;
   const [all, setAll] = useState(base !== null);
@@ -32,7 +37,11 @@ export function CodeChanges({
   const changes = useCodeChanges(hubId, dir, since);
   const { desk, change } = useCodeDesk(hubId, dir);
   const undo = useAction();
-  useFresh(changes.reload, working);
+  // 커밋 칸 (O3b): 보고 있는 목록과 따로 커밋 안 한 것을 읽는다
+  const left = useCodeChanges(hubId, dir, null);
+  const ship = useCodeShip(hubId, dir);
+  const reload = () => Promise.all([changes.reload(), left.reload(), ship.reload()]);
+  useFresh(reload, working);
 
   const found = changes.data;
   // 고르지 않았으면 첫 파일을 보인다 (좁은 화면에서는 목록만)
@@ -50,7 +59,7 @@ export function CodeChanges({
         () => api<Changes>('POST', `/api/hubs/${hubId}/changes/discard`, { dir, paths }),
         {
           done: '되돌렸어요',
-          reload: changes.reload,
+          reload,
         },
       )
       .then((reply) => {
@@ -68,59 +77,72 @@ export function CodeChanges({
 
   return (
     <div className="code-split" data-open={file !== null || undefined}>
-      <nav className="code-side" aria-label="바뀐 파일">
-        {base && (
-          <div className="code-span">
-            <button type="button" aria-pressed={all} onClick={() => setAll(true)}>
-              시작한 뒤 전부
-            </button>
-            <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>
-              커밋 안 한 것
-            </button>
-          </div>
-        )}
-        <div className="code-side-head">
-          <span className="clamp-1">
-            {found?.branch && <Icon name="branch" />}
-            {found?.branch ?? ''}
-          </span>
-          {found && !since && found.files.length > 1 && (
-            <button
-              type="button"
-              className="ghost small"
-              disabled={blocked !== undefined}
-              title={blocked}
-              onClick={() => discard(found.files)}
-            >
-              모두 되돌리기
-            </button>
+      <div className="code-left">
+        <nav className="code-side" aria-label="바뀐 파일">
+          {base && (
+            <div className="code-span">
+              <button type="button" aria-pressed={all} onClick={() => setAll(true)}>
+                시작한 뒤 전부
+              </button>
+              <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>
+                커밋 안 한 것
+              </button>
+            </div>
           )}
-        </div>
-        {undo.problem && <p className="error">{undo.problem}</p>}
-        {changes.error && <p className="error">{changes.error}</p>}
-        {!found && !changes.error && <p className="label-mono loading">불러오는 중…</p>}
-        {found?.files.length === 0 && <p className="rows-empty">바뀐 파일이 없어요</p>}
-        <ul className="code-list">
-          {found?.files.map((f) => (
-            <li key={f.path}>
-              <ChangeRow
-                file={f}
-                on={f.path === shown}
-                dirty={f.path in desk.drafts}
-                onPick={() => onFile(f.path)}
-              />
-            </li>
-          ))}
-        </ul>
-        {found?.more && <p className="note">바뀐 파일이 많아 500개까지만 보여요</p>}
-      </nav>
+          <div className="code-side-head">
+            <span className="clamp-1">
+              {found?.branch && <Icon name="branch" />}
+              {found?.branch ?? ''}
+            </span>
+            {found && !since && found.files.length > 1 && (
+              <button
+                type="button"
+                className="ghost small"
+                disabled={blocked !== undefined}
+                title={blocked}
+                onClick={() => discard(found.files)}
+              >
+                모두 되돌리기
+              </button>
+            )}
+          </div>
+          {undo.problem && <p className="error">{undo.problem}</p>}
+          {changes.error && <p className="error">{changes.error}</p>}
+          {!found && !changes.error && <p className="label-mono loading">불러오는 중…</p>}
+          {found?.files.length === 0 && <p className="rows-empty">바뀐 파일이 없어요</p>}
+          <ul className="code-list">
+            {found?.files.map((f) => (
+              <li key={f.path}>
+                <ChangeRow
+                  file={f}
+                  on={f.path === shown}
+                  dirty={f.path in desk.drafts}
+                  onPick={() => onFile(f.path)}
+                />
+              </li>
+            ))}
+          </ul>
+          {found?.more && <p className="note">바뀐 파일이 많아 500개까지만 보여요</p>}
+        </nav>
+        {found && (
+          <CodeShip
+            hubId={hubId}
+            dir={dir}
+            ship={ship}
+            changes={left}
+            chat={chat}
+            reload={reload}
+            onSent={onSent}
+          />
+        )}
+      </div>
       {shown ? (
         <CodeFile
           key={shown}
           {...place}
           path={shown}
           compare={{ since }}
-          onSaved={changes.reload}
+          onSaved={reload}
           extra={
             picked &&
             !since && (

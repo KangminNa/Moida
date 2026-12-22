@@ -6,10 +6,20 @@ import { type Git, GitError } from '../workspace/git';
 import { CodeError } from './code-error';
 import { CodeFiles } from './code-files';
 import { CodeRepo } from './code-repo';
+import { CodeShip } from './code-ship';
 
 /** 서버의 code.ask (protocol.v1) */
 interface CodeAsk {
-  readonly op: 'changes' | 'pair' | 'tree' | 'read' | 'save' | 'discard';
+  readonly op:
+    | 'changes'
+    | 'pair'
+    | 'tree'
+    | 'read'
+    | 'save'
+    | 'discard'
+    | 'ship'
+    | 'commit'
+    | 'push';
   readonly dir: string;
   readonly path: string | null;
   readonly paths: readonly string[];
@@ -23,11 +33,13 @@ type Answer = Readonly<Record<string, unknown>>;
 
 // 코드 화면의 물음에 답한다 (O3 2026-12-22, docs/허브.md 5o): 바뀐 것 · 앞뒤 내용 · 폴더 · 읽기 · 저장 · 되돌리기.
 // 웹에서 사람이 연 것만 오고 AI는 끼지 않는다. 파일 쓰기를 준 폴더와 그 안 저장소의 사본만 본다.
-// 읽기는 나란히, 쓰기(저장 · 되돌리기)는 하나씩
+// 커밋 · 올리기(O3b)도 여기로 온다. 읽기는 나란히, 쓰기(저장 · 되돌리기 · 커밋)는 하나씩.
+// 올리기는 오래 걸려도 저장을 막지 않게 줄 밖에서 하고, 같은 폴더에서 또 누르면 하던 것을 함께 기다린다
 export class CodeDesk {
   /** 답 하나의 크기 (서버 SocketGate.MESSAGE_MAX보다 작게: 넘으면 연결이 닫힌다) */
   private static readonly ANSWER_MAX = 1_900_000;
   private line: Promise<unknown> = Promise.resolve();
+  private readonly pushing = new Map<string, Promise<Answer>>();
 
   constructor(
     private readonly git: Git,
@@ -37,8 +49,8 @@ export class CodeDesk {
 
   async handle(msg: Envelope, reply: (data: Answer) => void): Promise<void> {
     const ask = msg.data as unknown as CodeAsk;
-    const writes = ask.op === 'save' || ask.op === 'discard';
-    const work = () => this.answer(ask);
+    const writes = ['save', 'discard', 'commit'].includes(ask.op);
+    const work = () => (ask.op === 'push' ? this.push(ask) : this.answer(ask));
     const going = writes ? this.line.then(work) : work();
     if (writes) this.line = going;
     let answer = await going;
@@ -47,11 +59,22 @@ export class CodeDesk {
     reply({ re: msg.id, ...answer });
   }
 
+  private push(ask: CodeAsk): Promise<Answer> {
+    const going = this.pushing.get(ask.dir);
+    if (going) return going;
+    const push = this.answer(ask).finally(() => this.pushing.delete(ask.dir));
+    this.pushing.set(ask.dir, push);
+    return push;
+  }
+
   private async answer(ask: CodeAsk): Promise<Answer> {
     try {
       return { refused: null, message: null, value: await this.act(ask) };
     } catch (error) {
-      if (error instanceof CodeError) return { refused: error.code, message: null, value: null };
+      if (error instanceof CodeError) {
+        const message = error.message === error.code ? null : error.message.slice(0, 300);
+        return { refused: error.code, message, value: null };
+      }
       const said = error instanceof GitError ? error.message : (error as Error).message;
       return { refused: 'failed', message: said.slice(0, 300), value: null };
     }
@@ -60,6 +83,7 @@ export class CodeDesk {
   private async act(ask: CodeAsk): Promise<Answer> {
     const files = new CodeFiles(this.git, await this.folder(ask.dir));
     const repo = new CodeRepo(this.git, files, this.undo);
+    const ship = new CodeShip(this.git, files, repo);
     const path = ask.path ?? '';
     switch (ask.op) {
       case 'changes':
@@ -75,6 +99,12 @@ export class CodeDesk {
       case 'discard':
         await repo.discard(ask.paths);
         return { done: true };
+      case 'ship':
+        return { ship: await ship.state() };
+      case 'commit':
+        return { ship: await ship.commit(ask.paths, ask.text ?? '') };
+      case 'push':
+        return { ship: await ship.push() };
     }
   }
 

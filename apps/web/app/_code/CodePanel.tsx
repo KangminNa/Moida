@@ -44,7 +44,11 @@ export function CodePanel({
   const place: CodePlace = { hubId, dir, file, onFile, working: chat.working };
   return (
     <div className="code-desk">
-      {view === 'changes' ? <CodeChanges {...place} base={base} /> : <CodeFiles {...place} />}
+      {view === 'changes' ? (
+        <CodeChanges {...place} base={base} chat={chat} onSent={onSent} />
+      ) : (
+        <CodeFiles {...place} />
+      )}
       {desk.notes.length > 0 && (
         <CodeNotes chat={chat} notes={desk.notes} change={change} onOpen={onFile} onSent={onSent} />
       )}

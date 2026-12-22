@@ -63,6 +63,8 @@ interface FakeForge {
   contents: Map<string, string>;
   searchItems: Json[];
   searched: string[];
+  branches: Map<string, string>;
+  opened: Json[];
   start(): Promise<string>;
   stop(): Promise<void>;
 }
@@ -1031,6 +1033,47 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     assert.deepEqual([moved.body.pull_id, moved.body.version], [second.body.pull_id, 2]);
     const withdrawn = ok(await api.get(`/api/approvals/${old.body.approval_id}`, owner));
     assert.equal(withdrawn.status, 'cancelled', '옛 커밋을 본 승인은 거둔다');
+  });
+
+  test('사람이 웹에서 여는 PR (O3b): 올린 브랜치로 하나만, 표에는 바깥 PR처럼 한 줄', async () => {
+    const repo = await newRepo();
+    const full = `me/${repo.name}`;
+    const branch = `moida/${randomUUID().slice(0, 8)}`;
+    const body = { repo: full, branch, title: '이름을 고침', body: '까닭' };
+    const open = (extra: Json = {}, who = owner) =>
+      api.request('POST', `${BASE}/pulls`, who, { ...body, ...extra });
+    const why = async (extra: Json) => {
+      const res = await open(extra);
+      return [res.status, (res.json() as Json).reason];
+    };
+    assert.equal((await api.request('POST', `${BASE}/pulls`, undefined, body)).status, 403);
+    assert.equal((await api.request('POST', `${BASE}/pulls`, undefined, body, writer)).status, 403);
+    assert.deepEqual(await why({ repo: 'me/unknown' }), [422, 'repo_unknown']);
+    assert.deepEqual(await why({ branch: 'main' }), [422, 'base_branch']);
+    assert.deepEqual(await why({}), [422, 'forge_refused'], '올리지 않은 브랜치');
+    assert.equal(forge.opened.length, 0);
+
+    const sha = randomUUID().replaceAll('-', '').padEnd(40, '0');
+    forge.branches.set(branch, sha);
+    const first = ok(await open());
+    assert.deepEqual(
+      [first.taskId, first.title, first.branch, first.headSha, first.status, first.version],
+      [null, '이름을 고침', branch, sha, 'open', 1],
+    );
+    assert.equal(first.url, `https://github.com/${full}/pull/${first.number}`);
+    assert.deepEqual(
+      forge.opened.map((p) => [p.head, p.base, p.body]),
+      [[branch, 'main', '까닭']],
+    );
+    // 커밋을 더 올리고 또 누르면 같은 PR이고, 승인은 새 커밋을 봐야 하게 버전이 오른다
+    const next = sha.replace(/^.{4}/, 'beef');
+    forge.branches.set(branch, next);
+    const again = ok(await open({ title: '다른 제목' }));
+    assert.deepEqual(
+      [again.id, again.title, again.headSha, again.version],
+      [first.id, '이름을 고침', next, 2],
+    );
+    assert.equal(forge.opened.length, 1);
   });
 
   test('요청 보기는 주인만 (방문자 · write 기기는 못 본다)', async () => {

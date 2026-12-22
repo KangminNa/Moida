@@ -22,10 +22,22 @@ const SHA = /^[0-9a-f]{40}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,255}$/;
 const FULL_NAME = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
-type TakeInput = { repo: string; number: number; headSha: string; branch: string; title: string };
+/** 표에 들일 PR (바깥 PR · 사람이 웹에서 연 PR) */
+export type TakenPull = {
+  repo: string;
+  number: number;
+  headSha: string;
+  branch: string;
+  title: string;
+};
 
 /** owner/이름 → 이 공간에 등록한 저장소 (보관한 것은 빼고). 주소 끝이 같은 것 */
-async function registered(work: Work, space: string, fullName: string): Promise<RepoRow> {
+export async function registered(
+  work: Work,
+  space: string,
+  fullName: string,
+  hint = 'repo_link로 먼저 이어 주세요',
+): Promise<RepoRow> {
   if (!FULL_NAME.test(fullName)) throw new RuleViolation('저장소는 owner/이름 모양이에요');
   const tail = `/${fullName.toLowerCase()}`;
   const rows = await work.rows(repos, { space_id: space, archived_at: null });
@@ -36,21 +48,79 @@ async function registered(work: Work, space: string, fullName: string): Promise<
       .endsWith(tail),
   );
   if (!repo)
-    throw new RuleViolation(
-      `등록하지 않은 저장소예요: ${fullName}. repo_link로 먼저 이어 주세요`,
-    ).because('repo_unknown');
+    throw new RuleViolation(`등록하지 않은 저장소예요: ${fullName}. ${hint}`).because(
+      'repo_unknown',
+    );
   return repo;
+}
+
+export function checkBranch(branch: string): void {
+  if (!BRANCH.test(branch) || branch.includes('..'))
+    throw new RuleViolation('브랜치 이름이 틀려요');
+}
+
+/**
+ * 연 PR을 표에 한 줄로. 이미 있는 줄이면 그 줄: Moida의 코드 작업이 연 PR은 그대로,
+ * 나머지는 head가 바뀌었으면 버전을 올리고 기다리던 승인을 거둔다
+ */
+export async function keepPull(
+  work: Work,
+  space: string,
+  repo: RepoRow,
+  input: TakenPull,
+): Promise<PullRow> {
+  const before = await work.row(pulls, { repo_id: repo.id, number: input.number });
+  if (before?.task_id) return before;
+  if (!before) {
+    await work.insertRows(pulls, {
+      space_id: space,
+      repo_id: repo.id,
+      branch: input.branch,
+      number: input.number,
+      url: `${repo.url.replace(/\.git$/, '')}/pull/${input.number}`,
+      head_sha: input.headSha,
+      title: input.title,
+    });
+  } else {
+    if (before.status === 'merged') throw new RuleViolation('이미 머지한 PR이에요');
+    const moved = before.head_sha !== input.headSha;
+    if (moved && before.status === 'merging')
+      throw new Conflict('머지하는 중이에요. 끝난 뒤 다시 읽어 주세요');
+    await work.updateRows(
+      pulls,
+      {
+        branch: input.branch,
+        title: input.title || before.title,
+        ...(moved
+          ? {
+              head_sha: input.headSha,
+              status: 'open',
+              version: before.version + 1,
+              merge_error: null,
+              ci: null,
+              preview_url: null,
+              ci_checked_at: null,
+            }
+          : {}),
+        updated_at: Rule.now,
+      },
+      { id: before.id },
+    );
+    // 옛 커밋을 본 승인 카드는 거둔다 (승인해도 머지로 남지 않는다)
+    if (moved) await work.withdrawApprovals(space, PULL_TARGET, before.id);
+  }
+  return (await work.row(pulls, { repo_id: repo.id, number: input.number })) as PullRow;
 }
 
 /**
  * MCP code_pr_take { repo, number, head_sha, branch, title? } (작업 토큰): 머지 승인을 올릴 PR 한 줄.
  * 이미 있는 줄이면 그 줄을 준다: Moida가 연 PR은 그대로, 바깥 PR은 head가 바뀌었으면 버전을 올리고 기다리던 승인을 거둔다
  */
-export class TakePull extends Command<TakeInput> {
+export class TakePull extends Command<TakenPull> {
   readonly name = 'takePull';
   readonly allow = Actor.AGENT;
 
-  input(raw: unknown): TakeInput {
+  input(raw: unknown): TakenPull {
     return this.fields(raw, (f) => ({
       repo: f.text('repo', 140),
       number: f.integer('number', 1, VERSION_MAX),
@@ -60,54 +130,11 @@ export class TakePull extends Command<TakeInput> {
     }));
   }
 
-  async run(work: Work, actor: Actor, input: TakeInput): Promise<PullTakenView> {
+  async run(work: Work, actor: Actor, input: TakenPull): Promise<PullTakenView> {
     const space = actor.requireSpace();
     if (!SHA.test(input.headSha)) throw new RuleViolation('head_sha는 커밋 해시 40자예요');
-    if (!BRANCH.test(input.branch) || input.branch.includes('..'))
-      throw new RuleViolation('브랜치 이름이 틀려요');
+    checkBranch(input.branch);
     const repo = await registered(work, space, input.repo.trim());
-    const before = await work.row(pulls, { repo_id: repo.id, number: input.number });
-    if (before?.task_id) return new PullTakenView(before);
-    if (!before) {
-      await work.insertRows(pulls, {
-        space_id: space,
-        repo_id: repo.id,
-        branch: input.branch,
-        number: input.number,
-        url: `${repo.url.replace(/\.git$/, '')}/pull/${input.number}`,
-        head_sha: input.headSha,
-        title: input.title,
-      });
-    } else {
-      if (before.status === 'merged') throw new RuleViolation('이미 머지한 PR이에요');
-      const moved = before.head_sha !== input.headSha;
-      if (moved && before.status === 'merging')
-        throw new Conflict('머지하는 중이에요. 끝난 뒤 다시 읽어 주세요');
-      await work.updateRows(
-        pulls,
-        {
-          branch: input.branch,
-          title: input.title || before.title,
-          ...(moved
-            ? {
-                head_sha: input.headSha,
-                status: 'open',
-                version: before.version + 1,
-                merge_error: null,
-                ci: null,
-                preview_url: null,
-                ci_checked_at: null,
-              }
-            : {}),
-          updated_at: Rule.now,
-        },
-        { id: before.id },
-      );
-      // 옛 커밋을 본 승인 카드는 거둔다 (승인해도 머지로 남지 않는다)
-      if (moved) await work.withdrawApprovals(space, PULL_TARGET, before.id);
-    }
-    return new PullTakenView(
-      (await work.row(pulls, { repo_id: repo.id, number: input.number })) as PullRow,
-    );
+    return new PullTakenView(await keepPull(work, space, repo, input));
   }
 }

@@ -72,6 +72,9 @@ describe('코드 화면 (api/hubs/:id/changes · tree · file)', () => {
       ['GET', at('file', { path: 'a.ts' })],
       ['PUT', `/api/hubs/${hubId}/file`, { dir: DIR, path: 'a.ts', sha: SHA, text: '' }],
       ['POST', `/api/hubs/${hubId}/changes/discard`, { dir: DIR, paths: ['a.ts'] }],
+      ['GET', at('ship')],
+      ['POST', `/api/hubs/${hubId}/commit`, { dir: DIR, paths: ['a.ts'], message: 'x' }],
+      ['POST', `/api/hubs/${hubId}/push`, { dir: DIR }],
     ];
     for (const headers of [{}, device])
       for (const [method, path, body] of calls) {
@@ -157,6 +160,14 @@ describe('코드 화면 (api/hubs/:id/changes · tree · file)', () => {
     const leased = await api.mcp(token, 'tools/call', { name: 'next_jobs', arguments: args });
     assert.equal((leased.json() as Json).result.structuredContent.jobs.length, 1, leased.text);
     assert.deepEqual(why(await discard()), [409, 'moda_working']);
+    const ships: [string, Json][] = [
+      ['commit', { dir: DIR, paths: ['a.ts'], message: 'x' }],
+      ['push', { dir: DIR }],
+    ];
+    for (const [path, asked] of ships) {
+      const res = await api.request('POST', `/api/hubs/${hubId}/${path}`, owner, asked);
+      assert.deepEqual(why(res), [409, 'moda_working'], path);
+    }
     const seeing = api.get(at('changes'), owner);
     await answer({ branch: null, files: [], more: false });
     assert.equal(ok(await seeing).working, true);
@@ -181,6 +192,45 @@ describe('코드 화면 (api/hubs/:id/changes · tree · file)', () => {
     assert.deepEqual((await answer({ done: true })).paths, ['a.ts']);
     await answer({ branch: 'main', files: [], more: false });
     assert.deepEqual(ok(await going), { branch: 'main', files: [], more: false, working: false });
+  });
+
+  test('커밋 · 올리기: 앱에 넘기고 브랜치의 지금을 준다. 거절은 까닭과 함께', async () => {
+    const ship = {
+      branch: 'moida/1222-ab12',
+      head: 'a'.repeat(40),
+      subject: '이름을 고침',
+      ahead: 1,
+      pushed: false,
+      repo: { host: 'github.com', name: 'me/app' },
+      base: 'main',
+    };
+    const seeing = api.get(at('ship'), owner);
+    assert.equal((await answer({ ship })).op, 'ship');
+    assert.deepEqual(ok(await seeing), ship);
+
+    const post = (path: string, body: Json) =>
+      api.request('POST', `/api/hubs/${hubId}/${path}`, owner, { dir: DIR, ...body });
+    assert.equal((await post('commit', { paths: [], message: 'x' })).status, 400);
+    assert.equal((await post('commit', { paths: ['a.ts'] })).status, 400);
+    const committing = post('commit', { paths: ['a.ts'], message: '이름을 고침' });
+    const asked = await answer({ ship });
+    assert.deepEqual([asked.op, asked.paths, asked.text], ['commit', ['a.ts'], '이름을 고침']);
+    assert.equal(ok(await committing).ahead, 1);
+
+    const pushed = { ...ship, ahead: 0, pushed: true, repo: { host: '', name: '' } };
+    const pushing = post('push', {});
+    assert.equal((await answer({ ship: pushed })).op, 'push');
+    assert.deepEqual(ok(await pushing), pushed);
+    for (const [code, status] of [
+      ['default_branch', 422],
+      ['push_login', 422],
+      ['push_refused', 422],
+      ['push_behind', 409],
+    ] as const) {
+      const refused = post('push', {});
+      await answer(null, code);
+      assert.deepEqual(why(await refused), [status, code]);
+    }
   });
 
   test('메모도 말도 없으면 400, 다 더해 한도를 넘으면 400', async () => {

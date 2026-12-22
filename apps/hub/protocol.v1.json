@@ -516,6 +516,58 @@
             },
             {
               "type": "object",
+              "required": ["ship"],
+              "additionalProperties": false,
+              "properties": {
+                "ship": {
+                  "type": "object",
+                  "required": ["branch", "head", "subject", "ahead", "pushed", "repo", "base"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "branch": {
+                      "type": ["string", "null"],
+                      "maxLength": 250
+                    },
+                    "head": {
+                      "type": ["string", "null"],
+                      "maxLength": 64
+                    },
+                    "subject": {
+                      "type": ["string", "null"],
+                      "maxLength": 200
+                    },
+                    "ahead": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pushed": {
+                      "type": "boolean"
+                    },
+                    "repo": {
+                      "type": ["object", "null"],
+                      "required": ["host", "name"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "host": {
+                          "type": "string",
+                          "maxLength": 250
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 250
+                        }
+                      }
+                    },
+                    "base": {
+                      "type": ["string", "null"],
+                      "maxLength": 250
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
               "required": ["done"],
               "additionalProperties": false,
               "properties": {
@@ -779,7 +831,7 @@
       "properties": {
         "op": {
           "type": "string",
-          "enum": ["changes", "pair", "tree", "read", "save", "discard"]
+          "enum": ["changes", "pair", "tree", "read", "save", "discard", "ship", "commit", "push"]
         },
         "dir": {
           "type": "string",
@@ -792,7 +844,7 @@
         },
         "paths": {
           "type": "array",
-          "maxItems": 200,
+          "maxItems": 500,
           "items": {
             "type": "string",
             "maxLength": 4096,
@@ -1860,6 +1912,51 @@
           "message": null,
           "value": {
             "done": true
+          }
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "code.ask",
+        "id": "0193e000-0000-7000-8000-000000000088",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "op": "commit",
+          "dir": "/Users/me/Moida/app/ab12",
+          "path": null,
+          "paths": ["src/a.ts"],
+          "since": null,
+          "find": null,
+          "sha": null,
+          "text": "이름을 고침"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "code.state",
+        "id": "0193e000-0000-7000-8000-000000000089",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000088",
+          "refused": null,
+          "message": null,
+          "value": {
+            "ship": {
+              "branch": "moida/1222-ab12",
+              "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "subject": "이름을 고침",
+              "ahead": 1,
+              "pushed": false,
+              "repo": {
+                "host": "github.com",
+                "name": "me/app"
+              },
+              "base": "main"
+            }
           }
         }
       }

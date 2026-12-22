@@ -1,6 +1,6 @@
 import { BaseRequest, type RequestFields } from '../../platform';
 import { HubMessageInput } from '../link/hub-message.input';
-import type { CodeChanges, CodePair, CodeSide, CodeTree } from './code.view';
+import type { CodeChanges, CodePair, CodeShip, CodeSide, CodeTree } from './code.view';
 
 const DIR_MAX = 600;
 const PATH_MAX = 4096;
@@ -138,7 +138,13 @@ export class CodeDiscardInput extends BaseRequest {
 }
 
 /** 앱의 답 가운데 하나 (물은 것에 따라) */
-export type CodeValue = CodeChanges | CodePair | CodeTree | { file: CodeSide } | { done: boolean };
+export type CodeValue =
+  | CodeChanges
+  | CodePair
+  | CodeTree
+  | { file: CodeSide }
+  | { ship: CodeShip }
+  | { done: boolean };
 
 /** 앱의 code.state { re, refused, message, value } */
 export class CodeStateInput extends BaseRequest {
@@ -202,7 +208,28 @@ export class CodeStateInput extends BaseRequest {
     }
     if (has('file'))
       return { file: CodeStateInput.sideOf(f.nested('file'), (raw as { file: unknown }).file) };
+    if (has('ship')) {
+      const ship = (raw as { ship: unknown }).ship;
+      return { ship: CodeStateInput.shipOf(f.nested('ship'), ship) };
+    }
     return { done: f.boolean('done') };
+  }
+
+  private static shipOf(f: RequestFields, raw: unknown): CodeShip {
+    const repo = (raw as { repo?: unknown } | null)?.repo ? f.nested('repo') : null;
+    return {
+      branch: f.optionalText('branch', 250),
+      head: f.optionalText('head', 64),
+      subject: f.optionalText('subject', 200),
+      ahead: f.integer('ahead', 0, 100_000_000),
+      pushed: f.boolean('pushed'),
+      // 로컬 폴더를 원격으로 둔 저장소는 호스트와 이름이 비어 온다: 올릴 수는 있어도 PR은 만들지 못한다
+      repo: repo && {
+        host: repo.optionalText('host', 250) ?? '',
+        name: repo.optionalText('name', 250) ?? '',
+      },
+      base: f.optionalText('base', 250),
+    };
   }
 
   private static sideOf(f: RequestFields, raw: unknown): CodeSide {

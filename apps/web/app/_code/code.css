@@ -29,6 +29,104 @@
   margin: 6px 8px;
 }
 
+/* 변경 화면의 왼쪽: 파일 목록 아래에 커밋 · 올리기 · PR (O3b) */
+.code-left {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+}
+
+.code-left > .code-side {
+  flex: 1;
+  border-right: 0;
+}
+
+.code-ship {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 60%;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
+}
+
+.code-ship:empty {
+  display: none;
+}
+
+.code-ship form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.code-ship :is(textarea, input[type="text"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}
+
+.code-ship :is(textarea, input[type="text"]):focus-visible {
+  outline: none;
+  border-color: var(--fg);
+}
+
+.code-ship :is(.note, .error) {
+  margin: 0;
+}
+
+.code-ship :is(.cta, .ghost) {
+  justify-content: center;
+}
+
+.code-ship summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.code-ship ul {
+  max-height: 180px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.code-ship label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.code-ship-row {
+  display: flex;
+  gap: 6px;
+}
+
+.code-ship-pull {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.code-ship-pull a {
+  overflow-wrap: anywhere;
+}
+
 .code-span {
   display: flex;
   gap: 2px;
@@ -586,7 +684,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .code-side {
+  :is(.code-side, .code-left) {
     border-right: 0;
   }
 
@@ -594,8 +692,12 @@
     min-height: 40px;
   }
 
+  .code-ship label {
+    min-height: 40px;
+  }
+
   .code-split:not([data-open]) > .code-main,
-  .code-split[data-open] > .code-side {
+  .code-split[data-open] > :is(.code-side, .code-left) {
     display: none;
   }
 

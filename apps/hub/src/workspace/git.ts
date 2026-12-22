@@ -58,13 +58,19 @@ export class Git {
         },
         (error, stdout, stderr) => {
           if (!error) return resolve(stdout);
-          const said = stderr.toString('utf8').trim().split('\n').slice(-3).join(' ').slice(0, 300);
-          reject(new GitError(said || error.message.slice(0, 300), error.code === 'ENOENT'));
+          // 원격 주소에 든 자격은 오류 글에 남기지 않는다
+          const said = Git.clean(stderr.toString('utf8'));
+          reject(new GitError(said || Git.clean(error.message), error.code === 'ENOENT'));
         },
       );
       child.stdin?.on('error', () => {});
       child.stdin?.end(input ?? '');
     });
+  }
+
+  private static clean(text: string): string {
+    const last = text.trim().split('\n').slice(-3).join(' ');
+    return last.replace(/:\/\/[^/\s@]+@/g, '://').slice(0, 300);
   }
 
   /** 실패하면 null (있는지 묻는 명령). git이 없으면 그대로 실패한다 */

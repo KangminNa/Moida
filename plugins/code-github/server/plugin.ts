@@ -9,6 +9,7 @@ import { MergeJob } from './merge.job';
 import { ClaimMerges, ConfirmMerge, ReportMerge } from './merges';
 import { ArchiveRepo, CreateRepo, ListRepos, RequestCode, UpdateRepo } from './operations';
 import { TakePull } from './outside-pulls';
+import { KeepOpened, OpenPullRequest } from './own-pulls';
 import { MapRequested } from './project-map';
 import { PullDiff } from './pull-diff';
 import { GetPull, ListPulls } from './pull-reads';
@@ -76,6 +77,9 @@ export default class CodeGithubPlugin extends BasePlugin {
     moida.onEvent('task.project.map_requested', new MapRequested());
     // 바깥 PR의 머지 승인 (2026-12-10): Moda가 MCP로 읽은 PR을 들이고 code.pr.merge를 올린다
     moida.addOperation(new TakePull());
+    // 사람이 웹의 변경 탭에서 여는 PR (O3b 2026-12-22)
+    moida.addOperation(new OpenPullRequest(forges, moida.own()));
+    moida.addOperation(new KeepOpened());
     moida.addOperation(new PullDiff(forges));
     for (const closed of ['rejected', 'revision_requested', 'cancelled']) {
       moida.onEvent(`task.approval.${closed}`, new DropAsked());

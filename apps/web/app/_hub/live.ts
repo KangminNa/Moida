@@ -6,6 +6,7 @@ import type {
   CodeChanges,
   CodeFile,
   CodePair,
+  CodeShip,
   CodeTree,
   HubCommandBook,
   HubCommandQueue,
@@ -143,12 +144,18 @@ function codeUrl(hubId: string, what: string, ask: Record<string, string | null>
   return `/api/hubs/${hubId}/${what}?${params}`;
 }
 
-// 아래 셋은 그 컴퓨터의 앱이 그때 읽는다 (O3, docs/허브.md 5o): 신호가 없어 화면이 reload로 다시 읽는다 (_code/use-fresh)
+// 아래 넷은 그 컴퓨터의 앱이 그때 읽는다 (O3, docs/허브.md 5o): 신호가 없어 화면이 reload로 다시 읽는다 (_code/use-fresh)
 
 /** 그 폴더에서 바뀐 파일들. since가 있으면 그 커밋 뒤로 전부, 없으면 커밋 안 한 것 */
 export function useCodeChanges(hubId: string, dir: string, since: string | null) {
   const url = codeUrl(hubId, 'changes', { dir, since });
   return useLiveValue(url, () => api<CodeChanges>('GET', url), null);
+}
+
+/** 브랜치를 어디까지 올렸는가 (O3b) */
+export function useCodeShip(hubId: string, dir: string) {
+  const url = codeUrl(hubId, 'ship', { dir });
+  return useLiveValue(url, () => api<CodeShip>('GET', url), null);
 }
 
 /** 폴더 한 층(path)이나 이름으로 찾은 파일(find) */

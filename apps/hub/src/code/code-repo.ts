@@ -109,7 +109,7 @@ export class CodeRepo {
   }
 
   /** 견줄 커밋. 커밋이 없는 저장소는 빈 나무 */
-  private async base(since: string | null): Promise<string> {
+  async base(since: string | null): Promise<string> {
     const verify = (ref: string) =>
       this.git.ask(this.dir, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
     try {
@@ -139,7 +139,7 @@ export class CodeRepo {
   }
 
   /** git에 아직 없는 파일 (무시하는 것 빼고). 안에 든 다른 저장소는 폴더째라 뺀다 */
-  private async fresh(): Promise<string[]> {
+  async fresh(): Promise<string[]> {
     const out = await this.run('ls-files', '-z', '--others', '--exclude-standard');
     return out.split('\0').filter((path) => path !== '' && !path.endsWith('/'));
   }

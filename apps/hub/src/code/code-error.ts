@@ -10,6 +10,14 @@ export type CodeRefusal =
   | 'too_large'
   | 'not_text'
   | 'file_changed'
+  | 'no_branch'
+  | 'nothing_to_commit'
+  | 'no_identity'
+  | 'no_remote'
+  | 'default_branch'
+  | 'push_login'
+  | 'push_behind'
+  | 'push_refused'
   | 'failed';
 
 export class CodeError extends Error {

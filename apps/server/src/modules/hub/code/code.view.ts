@@ -31,6 +31,21 @@ export type CodeChanges = {
 export type CodePair = { readonly before: CodeSide; readonly after: CodeSide };
 export type CodeTree = { readonly entries: readonly CodeEntry[]; readonly more: boolean };
 
+/** 브랜치를 어디까지 올렸는가 (O3b) */
+export type CodeShip = {
+  readonly branch: string | null;
+  readonly head: string | null;
+  /** 마지막 커밋의 제목 */
+  readonly subject: string | null;
+  /** 원격에 없는 커밋 수 */
+  readonly ahead: number;
+  /** 원격에 같은 이름의 브랜치가 있는가 */
+  readonly pushed: boolean;
+  readonly repo: { readonly host: string; readonly name: string } | null;
+  /** 원격의 기본 브랜치. 모르면 null */
+  readonly base: string | null;
+};
+
 /** 바뀐 파일들. working이면 Moda가 그 폴더에서 일하는 중이라 되돌리지 못한다 */
 export class CodeChangesView {
   constructor(
@@ -74,5 +89,14 @@ export class CodeFileView {
 
   toJSON() {
     return { path: this.path, ...this.side };
+  }
+}
+
+/** 커밋 · 올리기 칸의 지금 (O3b) */
+export class CodeShipView {
+  constructor(private readonly ship: CodeShip) {}
+
+  toJSON() {
+    return { ...this.ship };
   }
 }

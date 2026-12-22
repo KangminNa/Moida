@@ -7,11 +7,14 @@ import {
   CodeFileView,
   type CodePair,
   CodePairView,
+  type CodeShip,
+  CodeShipView,
   type CodeSide,
   type CodeTree,
   CodeTreeView,
 } from './code.view';
 import { CodeLink } from './code-link';
+import type { CodeShipInput } from './code-ship.input';
 
 // 코드 화면 읽기 (O3 2026-12-22, docs/허브.md 5o). 볼 때마다 그 컴퓨터의 앱이 읽고 서버에는 남기지 않는다. 관리자만
 @Injectable()
@@ -51,5 +54,12 @@ export class CodeQuery extends BaseQuery {
       path,
     });
     return new CodeFileView(path, file);
+  }
+
+  /** 브랜치 · 올리지 않은 커밋 · 원격 (O3b) */
+  async ship(actor: Actor, req: CodeShipInput): Promise<CodeShipView> {
+    const { hubId, dir } = req;
+    const { ship } = await this.link.ask<{ ship: CodeShip }>(actor, hubId, dir, { op: 'ship' });
+    return new CodeShipView(ship);
   }
 }

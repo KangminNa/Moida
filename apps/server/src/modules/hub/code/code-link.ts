@@ -14,7 +14,7 @@ import type { CodeStateInput, CodeValue } from './code.input';
 
 /** 앱의 code.ask에서 물은 것마다 채우는 칸 */
 type CodeAsk = {
-  op: 'changes' | 'pair' | 'tree' | 'read' | 'save' | 'discard';
+  op: 'changes' | 'pair' | 'tree' | 'read' | 'save' | 'discard' | 'ship' | 'commit' | 'push';
   path?: string | null;
   paths?: readonly string[];
   since?: string | null;
@@ -28,6 +28,7 @@ type CodeAsk = {
 @Injectable()
 export class CodeLink {
   private static readonly WAIT_MS = 20_000;
+  private static readonly LATE = '컴퓨터가 답하지 않아요. Moida 앱이 최신인지 확인해 주세요';
   private static readonly SAID: Readonly<Record<string, string>> = {
     not_granted: '그 폴더에 파일 쓰기 권한이 없어요',
     no_folder: '컴퓨터에 없는 폴더예요',
@@ -38,6 +39,12 @@ export class CodeLink {
     secret_file: '키 · 인증 정보 파일은 열지 않아요',
     too_large: '256KB보다 큰 파일이에요',
     not_text: '글로 읽을 수 없는 파일이에요',
+    no_branch: '브랜치 위에 있지 않은 폴더예요. 브랜치를 만든 뒤에 해 주세요',
+    nothing_to_commit: '커밋할 것이 없어요',
+    no_identity: '그 컴퓨터의 git에 이름과 메일이 없어요 (git config user.name · user.email)',
+    no_remote: '올릴 원격 저장소가 없어요 (origin)',
+    default_branch: '기본 브랜치에는 올리지 않아요. 사본이나 다른 브랜치에서 해 주세요',
+    push_login: '그 컴퓨터의 git이 원격 저장소에 로그인하지 못했어요',
   };
 
   constructor(
@@ -52,6 +59,7 @@ export class CodeLink {
     hubId: string,
     rawDir: string,
     ask: CodeAsk,
+    late = CodeLink.LATE,
   ): Promise<T> {
     actor.assertOwner();
     const dir = HubFolders.normalize(rawDir);
@@ -71,12 +79,17 @@ export class CodeLink {
       { ...empty, ...ask, dir },
       CodeLink.WAIT_MS,
     );
-    if (answer === null)
-      throw new Conflict('컴퓨터가 답하지 않아요. Moida 앱이 최신인지 확인해 주세요').because(
-        'no_answer',
-      );
+    if (answer === null) throw new Conflict(late).because('no_answer');
     if (answer.refused !== null) throw CodeLink.refusal(answer.refused, answer.message);
     return answer.value as T;
+  }
+
+  /** Moda가 일하는 폴더는 되돌리거나 커밋하거나 올리지 않는다 */
+  async assertIdle(actor: Actor, hubId: string, dir: string): Promise<void> {
+    if (await this.working(actor, hubId, dir))
+      throw new Conflict('Moda가 이 폴더에서 일하는 중이에요. 끝난 뒤에 해 주세요').because(
+        'moda_working',
+      );
   }
 
   /** Moda가 지금 그 폴더(겹치는 폴더)에서 일하는가 */
@@ -89,6 +102,10 @@ export class CodeLink {
   private static refusal(code: string, message: string | null): DomainError {
     if (code === 'file_changed')
       return new Conflict('그사이 바뀐 파일이에요. 바뀐 내용과 견줘 주세요').because(code);
+    if (code === 'push_behind')
+      return new Conflict(
+        '원격 브랜치에 이 컴퓨터에 없는 커밋이 있어요. 가져와 합친 뒤에 올려 주세요',
+      ).because(code);
     const said = CodeLink.SAID[code] ?? `컴퓨터에서 하지 못했어요. ${message ?? ''}`.trim();
     return new RuleViolation(said).because(code);
   }

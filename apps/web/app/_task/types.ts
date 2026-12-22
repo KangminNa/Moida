@@ -9,6 +9,7 @@ import type { LoginCardView } from '../../../../plugins/browser-tabs/server/logi
 import type { RepoAskView } from '../../../../plugins/code-github/server/repo-ask-views';
 import type {
   PullDiffView,
+  PullListView,
   PullView,
   RemoteRepoListView,
   RepoListView,
@@ -177,6 +178,7 @@ export type Engine = EngineList['engines'][number];
 export type AiTest = ReturnType<AiTestView['toJSON']>;
 /** code-github 패키지의 PR (승인 화면의 code.pr.merge 대상). 패키지의 view가 원본이다 */
 export type CodePull = ReturnType<PullView['toJSON']>;
+export type CodePullList = ReturnType<PullListView['toJSON']>;
 /** code-github 패키지의 PR 바뀐 코드 (대화의 코드 작업 카드 · 머지 승인, 2026-12-07) */
 export type CodePullDiff = ReturnType<PullDiffView['toJSON']>;
 /** code-github 패키지의 코드 작업 요청 (승인 화면의 code.task.start 대상, 2026-11-15 C) */
