@@ -35,7 +35,9 @@ const commands: AppCommands = {
   askNew: () => log.push('askNew'),
   halt: (reason) => log.push(`halt:${reason}`),
   preview: (on) => log.push(`preview:${on}`),
-  console: () => log.push('console'),
+  console: (chatId) => log.push(chatId ? `console:${chatId}` : 'console'),
+  buddyHide: () => log.push('buddyHide'),
+  buddyPrefs: (c) => log.push(`buddyPrefs:${JSON.stringify(c)}`),
 };
 const GRANT = '0193e000-0000-7000-8000-0000000000a1';
 const STATUS: HubStatus = {

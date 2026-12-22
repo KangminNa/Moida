@@ -58,6 +58,7 @@ const state = {
   commands: [],
   /** 미리 보기 (H4h): 쓰기를 하지 않고 누를 곳만 보여 준다. skipped는 미리 본 동작 수 */
   preview: { on: false, skipped: 0 },
+  buddyPrefs: null,
   /** 멈춤 단축키를 잡지 못했으면 true (H4h) */
   keysFailed: false,
   confirms: new Map(),
@@ -154,6 +155,8 @@ function take(line) {
   if (msg.type === 'osPerm') state.osPerm = msg;
   if (msg.type === 'sessions') state.sessions = msg;
   if (msg.type === 'share') state.share = msg;
+  if (msg.type === 'buddyPrefs')
+    state.buddyPrefs = { show: msg.show === true, thoughts: msg.thoughts === true };
   if (msg.type === 'ready') state.ready = msg;
   if (msg.type === 'talk') state.talk = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
@@ -464,6 +467,7 @@ function nowView() {
             ),
           ),
         ),
+      !run && buddyCard(),
       // 멈춤 단축키를 잡지 못했으면 (H4h) 트레이로 멈추는 길을 알린다
       state.keysFailed &&
         h('div', { class: 'note bad' }, '단축키를 잡지 못했어요 · 트레이에서 멈추세요'),

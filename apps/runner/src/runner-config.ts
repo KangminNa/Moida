@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { AgentUser } from './agent-user';
+import type { AppLiveWrite } from './app-live';
 import { DownloadPlace } from './cdp-downloads';
 import { type EngineAdapter, EngineAdapters } from './engine-adapter';
 
@@ -79,11 +80,14 @@ export class RunnerConfig {
      * 앱 밖의 러너는 null이라 작업 폴더를 받은 일을 하지 않는다
      */
     readonly folderOk: ((path: string) => boolean) | null = null,
+    /** 앱의 O.D에 지금 하는 일을 알리는 길 (V2, Moida 앱 안의 러너만. AppLive) */
+    readonly tellApp: AppLiveWrite | null = null,
   ) {}
 
-  /** 앱 안의 러너: 작업 폴더 권한을 묻는 곳을 붙인다 */
-  withFolders(folderOk: (path: string) => boolean): RunnerConfig {
-    return Object.assign(Object.create(RunnerConfig.prototype) as RunnerConfig, this, { folderOk });
+  /** 앱 안의 러너: 작업 폴더 권한을 묻는 곳과 앱에 알리는 길을 붙인다 */
+  inApp(folderOk: (path: string) => boolean, tellApp: AppLiveWrite): RunnerConfig {
+    const own = { folderOk, tellApp };
+    return Object.assign(Object.create(RunnerConfig.prototype) as RunnerConfig, this, own);
   }
 
   /** uid: 이 프로세스의 사용자 (시험이 바꿔 끼운다) */

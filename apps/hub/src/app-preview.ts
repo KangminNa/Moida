@@ -17,6 +17,7 @@ const FILES: Readonly<Record<string, string>> = {
   '/talk.js': 'talk.js',
   '/commands.js': 'commands.js',
   '/share.js': 'share.js',
+  '/od.js': 'od.js',
 };
 const TYPES: Readonly<Record<string, string>> = {
   html: 'text/html; charset=utf-8',

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import type { Tool } from '@moida/transcript';
 import type { TalkView } from './ask/hub-talk';
+import type { BuddyView } from './buddy/buddy';
+import type { BuddyChoice } from './buddy/buddy-prefs';
 import type { BookCommand } from './command-book';
 import type { DeskMark } from './desktop/desk-aim';
 import type { OsPerm } from './desktop/desk-permit';
@@ -19,12 +21,14 @@ import type { ProcInfo } from './shell/shell-procs';
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
 //             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last, auto}(T6 · B1) ·
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
-//             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) · halted{stopped}(H4h) ·
+//             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
+//             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김) · buddyPrefs{show, thoughts} · aside{on, id}(누르기 전에 비키기, V2)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
-//             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3)
+//             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
+//             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?} · console{chatId?}(V2)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
@@ -67,8 +71,12 @@ export interface AppCommands {
   preview(on: boolean): void;
   /** 새 대화로 시작 (T7) */
   askNew(): void;
-  /** 웹 콘솔을 로그인한 채로 열 주소를 만들어 달라 (5f). 답은 consoleAt */
-  console(): void;
+  /** 웹 콘솔을 로그인한 채로 열 주소를 만들어 달라 (5f). 답은 consoleAt. chatId면 그 세션을 연다 (V2) */
+  console(chatId: string | null): void;
+  /** O.D 숨기기: 지금 하는 일이 끝날 때까지 (V2) */
+  buddyHide(): void;
+  /** O.D 보이기 · 생각 보이기 (V2) */
+  buddyPrefs(choice: Partial<BuddyChoice>): void;
 }
 
 /** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
@@ -97,6 +105,10 @@ export class AppBridge implements Confirm {
   private readonly latest = new Map<string, Message>();
   private readonly open = new Map<string, { msg: Message; done: (ok: ConfirmAnswer) => void }>();
   private readonly sinks = new Set<Sink>();
+  /** 껍데기(Tauri)가 붙어 있나. 개발 화면(preview)에는 비킬 창이 없다 */
+  private shell = false;
+  private asides = 0;
+  private readonly waiting = new Map<number, (done: boolean) => void>();
 
   constructor(private readonly options: AppBridgeOptions = {}) {}
 
@@ -111,6 +123,7 @@ export class AppBridge implements Confirm {
   stdio(input: NodeJS.ReadableStream, output: NodeJS.WritableStream, commands: AppCommands): void {
     const sink: Sink = (line) => output.write(line);
     this.attach(sink);
+    this.shell = true;
     createInterface({ input }).on('line', (line) => {
       if (line.trim() === '{"type":"hello"}') this.replay(sink);
       else this.receive(line, commands);
@@ -201,9 +214,37 @@ export class AppBridge implements Confirm {
     this.post({ type: 'preview', on, skipped });
   }
 
-  /** 멈춤 단축키를 누른 뒤 (H4h): 지나가는 알림이라 남기지 않는다 */
-  halted(stopped: number): void {
-    this.send({ type: 'halted', stopped });
+  /** 따라다니는 O.D가 보일 것 (V2) */
+  buddy(view: BuddyView): void {
+    this.post({ type: 'buddy', ...view });
+  }
+
+  buddyPrefs(choice: BuddyChoice): void {
+    this.post({ type: 'buddyPrefs', ...choice });
+  }
+
+  /** 마우스를 받는 우리 창을 비키거나(on) 되돌린다. ms 안에 껍데기가 했다고 답하면 true. ms가 0이면 기다리지 않는다 */
+  aside(on: boolean, ms: number): Promise<boolean> {
+    if (!this.shell) return Promise.resolve(true);
+    const id = ++this.asides;
+    const done =
+      ms === 0
+        ? Promise.resolve(true)
+        : new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => this.cleared(id, false), ms);
+            this.waiting.set(id, (ok) => {
+              clearTimeout(timer);
+              resolve(ok);
+            });
+          });
+    this.send({ type: 'aside', on, id });
+    return done;
+  }
+
+  private cleared(id: number, ok: boolean): void {
+    const resolve = this.waiting.get(id);
+    this.waiting.delete(id);
+    resolve?.(ok);
   }
 
   osPerm(perm: OsPerm): void {
@@ -299,7 +340,18 @@ export class AppBridge implements Confirm {
     if (msg.type === 'halt') commands.halt(msg.reason === 'tray' ? 'tray' : 'hotkey');
     if (msg.type === 'preview' && on !== null) commands.preview(on);
     if (msg.type === 'askNew') commands.askNew();
-    if (msg.type === 'console') commands.console();
+    const chatId = str('chatId');
+    if (msg.type === 'console')
+      commands.console(chatId && /^[0-9a-f-]{36}$/.test(chatId) ? chatId : null);
+    if (msg.type === 'asideDone' && typeof msg.id === 'number') this.cleared(msg.id, true);
+    if (msg.type === 'buddyHide') commands.buddyHide();
+    const show = bool('show');
+    const thoughts = bool('thoughts');
+    if (msg.type === 'buddyPrefs')
+      commands.buddyPrefs({
+        ...(show === null ? {} : { show }),
+        ...(thoughts === null ? {} : { thoughts }),
+      });
   }
 
   private settle(id: string, ok: ConfirmAnswer): void {

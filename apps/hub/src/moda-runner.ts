@@ -50,6 +50,8 @@ export class ModaRunner {
     private readonly launch: RunnerSpawn = (node, args, env) =>
       spawn(node, [...args], { env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }),
     private readonly node: string = process.execPath,
+    /** 따라다니는 O.D(V2)에: 러너의 "live <JSON>" 줄의 본문. 러너가 끝나면 null */
+    private readonly live: (body: string | null) => void = () => {},
   ) {}
 
   /** 앱에 실은 러너 (core의 dist/src 옆). 개발 빌드처럼 없으면 null: Moda는 서버가 한다 */
@@ -98,8 +100,12 @@ export class ModaRunner {
     for (const id of [...this.asks.keys()]) this.settle(id, ModaRunner.FAILED);
   }
 
-  /** 러너의 표준 출력 한 줄: 부탁의 답이면 건네고, 아니면 로그 */
+  /** 러너의 표준 출력 한 줄: 부탁의 답 · O.D의 줄이면 건네고, 아니면 로그 */
   private heard(line: string): void {
+    if (line.startsWith('live ')) {
+      this.live(line.slice('live '.length));
+      return;
+    }
     if (!line.startsWith('context ')) {
       if (line.trim()) this.log(line);
       return;
@@ -131,6 +137,7 @@ export class ModaRunner {
     this.child?.kill('SIGTERM');
     this.child = null;
     this.failAsks();
+    this.live(null);
   }
 
   private spawn(): void {
@@ -152,6 +159,7 @@ export class ModaRunner {
       if (this.child !== child) return;
       this.child = null;
       this.failAsks();
+      this.live(null);
       if (this.feeder) clearInterval(this.feeder);
       this.feeder = null;
       if (this.stopped) return;

@@ -1,4 +1,6 @@
 import type { AiStream } from './ai-tool';
+import { AppLive, type AppLiveWrite } from './app-live';
+import type { Job } from './job';
 import { LiveDraft } from './live-draft';
 import type { MoidaServer } from './moida-server';
 import {
@@ -9,6 +11,7 @@ import {
   RunSession,
 } from './progress';
 import type { Redactor } from './redactor';
+import type { RunEnding } from './run-ending';
 import { RunUsage } from './run-usage';
 
 // 실행 기록을 모아 report_progress로 보낸다. 한 번에 한 묶음만 보내고,
@@ -43,9 +46,30 @@ export class ProgressReporter {
     private readonly taskId: string,
     private readonly redactor: Redactor,
     leaseUntil: Date | null,
+    private readonly app: AppLive | null = null,
   ) {
     this.lease = leaseUntil;
-    this.live = new LiveDraft((snapshot) => server.live(taskId, snapshot), redactor);
+    this.live = new LiveDraft((snapshot) => server.live(taskId, snapshot), redactor, app);
+  }
+
+  /** 일 하나의 보고. tellApp이 있으면(Moida 앱 안의 러너) 앱의 O.D에도 알린다 (V2) */
+  static of(
+    server: MoidaServer,
+    job: Job,
+    redactor: Redactor,
+    tellApp: AppLiveWrite | null,
+  ): ProgressReporter {
+    const app = tellApp && new AppLive(job, redactor, tellApp);
+    return new ProgressReporter(server, job.taskId, redactor, job.leaseUntil, app);
+  }
+
+  /** 끝을 서버에 알린 뒤: 앱의 O.D에도 */
+  ended(ending: RunEnding): void {
+    const { result } = ending;
+    if (ending.waits) this.app?.end('waiting');
+    else if (result === null) this.app?.end('gone');
+    else if (ending.succeeded) this.app?.end('done', result.text ?? '');
+    else this.app?.end('failed', result.error ?? '');
   }
 
   /** 출력 한 줄을 읽은 뒤: 구독 사용률 · 모델 · 세션 · 쪼갠 사용량을 다음 보고에 싣는다 */

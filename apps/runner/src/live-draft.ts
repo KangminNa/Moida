@@ -1,3 +1,4 @@
+import type { AppLive } from './app-live';
 import { Json } from './json';
 import { RunEvent } from './progress';
 import type { Redactor } from './redactor';
@@ -46,15 +47,19 @@ export class LiveDraft {
   constructor(
     private readonly send: LiveSend,
     private readonly redactor: Redactor,
+    /** 같은 모습을 앱의 O.D에도 (V2, Moida 앱 안의 러너만). 서버가 받지 않는 일(나눈 일)도 알린다 */
+    private readonly app: AppLive | null = null,
   ) {}
 
   /** 출력 한 줄과 그 줄에서 읽은 실행 기록 */
   read(line: string | null, events: readonly RunEvent[]): void {
-    if (this.off) return;
+    if (this.off && this.app === null) return;
     const before = this.key();
     if (line !== null) this.partial(line);
     for (const event of events) this.note(event);
-    if (this.key() !== before) this.schedule();
+    if (this.key() === before) return;
+    this.app?.changed(() => this.snapshot());
+    this.schedule();
   }
 
   /** AI가 끝났다: 기다리던 보냄을 거두고, 보낸 적이 있으면 빈 모습으로 화면의 말풍선을 거둔다 */

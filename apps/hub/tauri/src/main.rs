@@ -1,12 +1,15 @@
 // Moida 허브 앱 껍데기 (H1b, docs/허브.md 8h장).
 // 하는 일: 트레이 O.D · 창 하나(app/) · core(함께 실은 Node + core/src/main.js) 띄우기 · 둘 사이 줄 나르기,
-// 그리고 작업 중 표시(테두리 + 알약, T4) · 커서 고리(H4e)와 콘솔 창(서버의 웹 콘솔, T4).
-// 판단은 core와 서버에 있다. 여기서 읽는 JSON 칸은 type(confirm · login이면 창을 띄움, run이면 작업 중 표시)과 status의 web뿐이다.
-// 웹뷰는 hub_send(core에 한 줄) · hub_open(http(s) 주소 열기) · hub_console(콘솔 창)만 부른다. 프로그램 실행 · 파일 · 셸 권한은 웹뷰에 없다.
+// 그리고 작업 중 표시(테두리, T4) · 커서 고리(H4e) · 따라다니는 O.D(V2, buddy.rs)와 콘솔 창(서버의 웹 콘솔, T4).
+// 판단은 core와 서버에 있다. 여기서 읽는 JSON 칸은 type과 창을 놓고 켜고 끄는 데 드는 칸뿐이다. 글은 읽지 않는다.
+// 웹뷰는 hub_send(core에 한 줄) · hub_open(http(s) 주소 열기) · hub_console(콘솔 창) · buddy_*(O.D 창의 자리)만 부른다. 프로그램 실행 · 파일 · 셸 권한은 웹뷰에 없다.
 // 콘솔 창은 서버의 페이지라 어느 capability에도 넣지 않는다: 그 페이지는 위 명령도 부르지 못한다.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod buddy;
+mod glide;
 mod keys;
+mod overlay;
 
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -55,6 +58,8 @@ struct Core {
     opened: AtomicBool,
     /** 전역 단축키를 잡지 못했나 (H4h, 앱 화면에 알린다) */
     keys_failed: AtomicBool,
+    /** 따라다니는 O.D의 자리 (V2) */
+    buddy: buddy::Buddy,
 }
 
 impl Core {
@@ -151,26 +156,22 @@ fn spawn(app: &AppHandle) -> Result<Child, String> {
     cmd.spawn().map_err(|e| e.to_string())
 }
 
-/** 작업 중 알약의 크기 (논리 픽셀, tauri.conf.json과 같게) */
-const PILL_W: f64 = 340.0;
 /** 커서 고리 창(280x56)에서 고리 가운데의 자리 (점) */
 const RING_AT: f64 = 28.0;
 /** 커서 고리가 자리를 다시 잡는 사이 */
 const RING_TICK: Duration = Duration::from_millis(16);
-const PILL_TOP: f64 = 14.0;
 /** 누를 곳 표시(H4g): 요소 둘레의 여백 · 위 이름표 줄의 높이 (논리 픽셀, acting.css와 같게) */
 const MARK_PAD: f64 = 6.0;
 const MARK_LABEL: f64 = 26.0;
 /** 누를 곳 표시가 저절로 꺼지는 때 (core가 끄기를 보내기 전에 멈췄을 때도) */
 const MARK_HOLD: Duration = Duration::from_millis(1500);
 
-/** 작업 중 표시 (T4): Moda의 스크립트가 도는 동안 화면 가장자리 테두리 + 위 가운데 알약. 화면 찍기에는 안 찍힌다(contentProtected) */
+/** 작업 중 표시 (T4): Moda의 스크립트가 도는 동안 화면 가장자리 테두리와 커서 고리. 하는 일은 O.D가 말한다 (V2). 화면 찍기에는 안 찍힌다(contentProtected) */
 fn acting(app: &AppHandle, core: &Core, on: bool) {
     if core.acting.swap(on, Ordering::SeqCst) == on {
         return;
     }
     let border = app.get_webview_window("acting");
-    let pill = app.get_webview_window("pill");
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(if on {
             "Moida 허브 · Moda 작업 중"
@@ -181,7 +182,7 @@ fn acting(app: &AppHandle, core: &Core, on: bool) {
     let ring = app.get_webview_window("ring");
     if !on {
         let marker = app.get_webview_window("mark");
-        for w in [border, pill, ring, marker].into_iter().flatten() {
+        for w in [border, ring, marker].into_iter().flatten() {
             let _ = w.hide();
         }
         return;
@@ -193,20 +194,12 @@ fn acting(app: &AppHandle, core: &Core, on: bool) {
     }
     let Some(border) = border else { return };
     if let Ok(Some(m)) = border.primary_monitor() {
-        let (at, size, scale) = (m.position(), m.size(), m.scale_factor());
+        let (at, size) = (m.position(), m.size());
         let _ = border.set_position(PhysicalPosition::new(at.x, at.y));
         let _ = border.set_size(PhysicalSize::new(size.width, size.height));
-        if let Some(pill) = &pill {
-            let w = (PILL_W * scale) as i32;
-            let x = at.x + (size.width as i32 - w) / 2;
-            let _ = pill.set_position(PhysicalPosition::new(x, at.y + (PILL_TOP * scale) as i32));
-        }
     }
     let _ = border.set_ignore_cursor_events(true);
     let _ = border.show();
-    if let Some(pill) = pill {
-        let _ = pill.show();
-    }
 }
 
 /** 커서 고리 (H4e): Moda가 일하는 동안 커서를 따라다니며 지금 단계를 보여 준다. 마우스는 지나가고, 화면 찍기에 안 찍힌다 */
@@ -243,6 +236,7 @@ fn mark(app: &AppHandle, core: &Core, v: &serde_json::Value) {
     if w <= 0.0 || h <= 0.0 || w > 20000.0 || h > 20000.0 {
         return;
     }
+    buddy::aim(core, x, y, w, h);
     let (left, top) = (MARK_PAD, MARK_PAD + MARK_LABEL);
     let pt = v
         .get("box")
@@ -368,7 +362,7 @@ fn keep_console_bounds(window: &tauri::Window) {
 }
 
 /** core의 한 줄: 화면에 그대로 넘기고, 사람이 봐야 하는 때만 창을 띄운다 */
-fn on_line(app: &AppHandle, core: &Core, line: &str) {
+fn on_line(app: &AppHandle, core: &Arc<Core>, line: &str) {
     let _ = app.emit("hub", line);
     let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
         return;
@@ -379,7 +373,8 @@ fn on_line(app: &AppHandle, core: &Core, line: &str) {
         Some("run") => acting(app, core, v.get("run").is_some_and(|r| r.is_object())),
         Some("mark") => mark(app, core, &v),
         Some("markOff") => mark_off(app, core),
-        Some("halted") => keys::halted(app, app.state::<Arc<Core>>().inner().clone()),
+        Some("buddy") => buddy::show(app, core, v.get("mood").is_some_and(|m| m.is_string())),
+        Some("aside") => buddy::aside(app, core, &v),
         Some("console") => {
             // 1회용 입장권이 든 주소: 콘솔 창만 연다 (화면 웹뷰는 무시한다)
             if let Some(url) = v.get("url").and_then(|u| u.as_str()) {
@@ -443,6 +438,7 @@ fn supervise(app: AppHandle, core: Arc<Core>) {
                     *core.child.lock().unwrap() = None;
                     *core.stdin.lock().unwrap() = None;
                     acting(&app, &core, false);
+                    buddy::show(&app, &core, false);
                     log_line(&log, "[앱] core가 멈춤");
                 }
                 Err(e) => log_line(&log, &format!("[앱] core를 띄우지 못함: {e}")),
@@ -570,7 +566,13 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(keys::plugin())
         .manage(core.clone())
-        .invoke_handler(tauri::generate_handler![hub_send, hub_open, hub_console])
+        .invoke_handler(tauri::generate_handler![
+            hub_send,
+            hub_open,
+            hub_console,
+            buddy::buddy_box,
+            buddy::buddy_grab,
+        ])
         .setup(move |app| {
             tray(app.handle())?;
             keys::register(app.handle(), &core);

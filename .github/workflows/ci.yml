@@ -27,7 +27,7 @@ jobs:
       - run: pnpm audit --audit-level high
 
   hub-tauri:
-    name: 허브 앱 껍데기 (cargo check)
+    name: 허브 앱 껍데기 (cargo test)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -49,7 +49,7 @@ jobs:
       - run: pnpm --filter @moida/hub build:core
       - run: node apps/hub/scripts/fetch-node.mjs x86_64-unknown-linux-gnu
       - run: node apps/hub/scripts/build-desk.mjs x86_64-unknown-linux-gnu
-      - run: cargo check --locked
+      - run: cargo test --locked
         working-directory: apps/hub/tauri
 
   hub-desk:

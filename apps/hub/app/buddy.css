@@ -1,0 +1,243 @@
+/* 따라다니는 O.D (V2). 얼굴 색은 웹의 Moda 얼굴(--moda)과 같은 남색이고 상태는 점에만 */
+:root {
+  color-scheme: light dark;
+  --moda: #4f5bd5;
+  --eye: #3a45b8;
+  --face: #f3f4ff;
+  --under: #cdd2fa;
+  --ask: #c2410c;
+  --ok: #16803c;
+  --danger: #e5484d;
+  --ink: #17182a;
+  --soft: #5b607a;
+  --paper: #ffffff;
+  --chip: #eceefb;
+  --float: 0 6px 24px rgba(11, 14, 58, 0.33);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f1f2ff;
+    --soft: #b4b8d8;
+    --paper: #1d1f38;
+    --chip: #2d3054;
+    --say-eye: #b9c0ff;
+  }
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: "Pretendard", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+#buddy[hidden] {
+  display: none;
+}
+#buddy {
+  position: fixed;
+  inset: 0;
+  transition: opacity 0.12s;
+}
+/* 누르는 순간: 흐려지고 마우스는 창 전체가 지나간다 */
+#buddy.aside {
+  opacity: 0.35;
+}
+#od {
+  position: absolute;
+  left: calc(50% - 34px);
+  top: calc(50% - 34px);
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+#od:focus-visible {
+  outline: 3px solid var(--moda);
+  outline-offset: 4px;
+  border-radius: 22px;
+}
+#od svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#shade {
+  fill: #0b0e3a;
+  opacity: 0.28;
+}
+.under {
+  fill: var(--under);
+}
+.face {
+  fill: var(--face);
+}
+.edge {
+  fill: none;
+  stroke: var(--moda);
+  stroke-width: 2;
+}
+.eyes {
+  fill: none;
+  stroke: var(--eye);
+  stroke-width: 4.5;
+  stroke-linejoin: round;
+  transform-origin: 32px 32px;
+  animation: blink 4.4s infinite;
+}
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.12);
+  }
+}
+.dot {
+  fill: var(--moda);
+}
+.work .dot,
+.hand .dot {
+  animation: hop 0.9s ease-in-out infinite;
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.wait .dot {
+  fill: none;
+  stroke: var(--ask);
+  stroke-width: 2.2;
+  r: 4.2px;
+}
+.done .dot {
+  fill: var(--ok);
+}
+.fail .dot {
+  fill: var(--danger);
+}
+#more {
+  position: absolute;
+  right: -8px;
+  top: -6px;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: #17182a;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 22px;
+}
+#more[hidden] {
+  display: none;
+}
+/* 말풍선: O.D에서 12px 떨어져 넓은 쪽으로 (left · up은 껍데기가 알려 준다) */
+#say {
+  position: absolute;
+  left: calc(50% - 34px);
+  top: calc(50% + 50px);
+  width: max-content;
+  min-width: 168px;
+  max-width: 290px;
+  box-sizing: border-box;
+  padding: 10px 14px 11px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: var(--float);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  transition: opacity 0.25s;
+}
+.left #say {
+  left: auto;
+  right: calc(50% - 34px);
+}
+.up #say {
+  top: auto;
+  bottom: calc(50% + 46px);
+}
+.fold #say {
+  opacity: 0;
+  visibility: hidden;
+}
+#say small,
+#say b,
+#say q {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+}
+#say small {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+#say b {
+  font-weight: 600;
+}
+.wait #say b,
+.done #say b,
+.fail #say b {
+  -webkit-line-clamp: 3;
+}
+#say q {
+  -webkit-line-clamp: 2;
+  color: var(--say-eye, var(--eye));
+  quotes: "“" "”";
+}
+#say :empty {
+  display: none;
+}
+#menu {
+  display: none;
+  gap: 6px;
+  margin-top: 8px;
+}
+.hover #menu {
+  display: flex;
+}
+#menu button {
+  flex: 1;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#menu button:focus-visible {
+  outline: 2px solid var(--moda);
+}
+#menu button[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eyes,
+  .work .dot,
+  .hand .dot {
+    animation: none;
+  }
+  #buddy,
+  #say {
+    transition: none;
+  }
+}

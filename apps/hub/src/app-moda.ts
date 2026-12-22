@@ -10,9 +10,20 @@ export class AppModa {
   private runner: ModaRunner | null = null;
   private pc: PcMcp | null = null;
 
+  /** live: 앱 안의 Moda가 지금 하는 일 (V2, ModaRunner) */
+  constructor(private readonly live: (body: string | null) => void = () => {}) {}
+
   start(site: string, token: () => Promise<string>, scripts: LocalScripts): void {
     this.stop();
-    const runner = new ModaRunner(this.files, site, token, (l) => console.error(`[moda] ${l}`));
+    const runner = new ModaRunner(
+      this.files,
+      site,
+      token,
+      (l) => console.error(`[moda] ${l}`),
+      undefined,
+      undefined,
+      this.live,
+    );
     this.runner = runner;
     if (this.files) {
       const pc = new PcMcp(new PcTools(scripts));
