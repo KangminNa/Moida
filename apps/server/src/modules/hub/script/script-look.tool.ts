@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { ScriptService } from './script.service';
 import type { ScriptView } from './script.view';
+import { HubDoInput } from './script-do.input';
 import { HubActInput, HubLookInput } from './script-look.input';
 import { ScriptPlanInput } from './script-plan.input';
 
@@ -65,5 +66,35 @@ export class HubActTool extends BaseTool {
 
   handle(actor: Actor, raw: unknown): Promise<ScriptView> {
     return this.service.run(actor, HubActInput.fromTool(raw).run);
+  }
+}
+
+/** hub_do: 목표 하나를 그 컴퓨터의 앱이 화면을 보며 끝까지 한다 (V1 2026-12-22, docs/허브.md 5m장) */
+@Injectable()
+export class HubDoTool extends BaseTool {
+  readonly name = 'hub_do';
+  readonly scope = Actor.AGENT;
+  readonly readOnly = false;
+  readonly inputSchema = {
+    properties: {
+      hub_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
+      goal: { type: 'string', minLength: 1, maxLength: HubDoInput.GOAL_MAX },
+      app: { type: 'string', maxLength: 100 },
+      url: { type: 'string', maxLength: 500 },
+      until: { type: 'string', maxLength: 500 },
+      seconds: { type: 'integer', minimum: 10, maximum: HubDoInput.SECONDS_MAX },
+      monitor: MONITOR,
+      wait_seconds: { type: 'integer', minimum: 0, maximum: 120 },
+    },
+    required: ['request_id', 'goal'],
+  };
+
+  constructor(private readonly service: ScriptService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ScriptView> {
+    return this.service.run(actor, HubDoInput.fromTool(raw).run);
   }
 }

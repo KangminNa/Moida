@@ -195,11 +195,21 @@ pub fn glide(to: CGPoint, ms: i64) -> Result<(), DeskError> {
 
 /** 그 자리로 옮겨 왼쪽 누르기 */
 pub fn click(at: CGPoint) -> Result<(), DeskError> {
+    press(at, 1)
+}
+
+/** 두 번 누르기: 두 번째 누름에 "두 번째"라고 적어야 앱이 더블클릭으로 읽는다 (V1) */
+pub fn double(at: CGPoint) -> Result<(), DeskError> {
+    press(at, 2)
+}
+
+fn press(at: CGPoint, times: i64) -> Result<(), DeskError> {
     let source = Source::open()?;
-    for kind in [MOUSE_MOVED, MOUSE_DOWN, MOUSE_UP] {
+    let steps = (1..=times).flat_map(|n| [(MOUSE_DOWN, n), (MOUSE_UP, n)]);
+    for (kind, n) in std::iter::once((MOUSE_MOVED, 0)).chain(steps) {
         let event = unsafe { ffi::CGEventCreateMouseEvent(source.raw(), kind, at, 0) };
-        if kind != MOUSE_MOVED && !event.is_null() {
-            unsafe { ffi::CGEventSetIntegerValueField(event, CLICK_STATE, 1) };
+        if n > 0 && !event.is_null() {
+            unsafe { ffi::CGEventSetIntegerValueField(event, CLICK_STATE, n) };
         }
         source.post(event)?;
     }

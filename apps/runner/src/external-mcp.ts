@@ -60,6 +60,7 @@ export class ExternalMcp {
       { Authorization: `Bearer ${secret}`, 'X-Moida-Task': taskId },
       [
         'pc_look — 이 컴퓨터의 화면 전체 · 모든 창 보기 (hub_look과 같음, 서버를 거치지 않아 빠르다)',
+        'pc_do — 화면을 보며 하는 일 하나를 끝까지 맡기기 (hub_do와 같음, 화면 일은 이것부터)',
         'pc_act — 데스크톱 손으로 몇 단계 하고 바뀐 화면 받기 (hub_act와 같음)',
         'pc_run · pc_status · pc_reply · pc_stop — 스크립트 (hub_run · hub_status · hub_reply · hub_stop과 같음)',
       ],

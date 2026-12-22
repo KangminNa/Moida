@@ -85,8 +85,8 @@ export class ScriptIdInput extends BaseRequest {
 export class ScriptEventInput extends BaseRequest {
   /** 허브가 알리는 사건 (stop은 서버가 적는다. reply는 로컬 스크립트의 답만, M3: 엔티티가 본다) */
   private static readonly FROM_HUB = SCRIPT_EVENT_KIND.filter((k) => k !== 'stop');
-  /** 결과 본문의 한도 (JSON 글자 수) */
-  private static readonly RESULT_MAX = 128 * 1024;
+  /** 결과 본문의 한도 (JSON 글자 수). 화면 사진 하나가 들어가야 한다 (V1, 허브의 HubRuns.capped와 같은 값) */
+  private static readonly RESULT_MAX = 384 * 1024;
 
   private constructor(
     readonly scriptId: string,

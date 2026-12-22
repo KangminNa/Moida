@@ -61,8 +61,8 @@ pub(super) fn monitors_json() -> Value {
     Value::Array(list)
 }
 
-/** args: monitor(1부터, 기본 1) · max(바이트) · hide(가릴 창 id 목록) */
-pub(super) fn screen(args: &Value) -> DeskResult {
+/** args.monitor(1부터, 기본 1) → (번호, 자리, 가로, 세로) */
+fn monitor(args: &Value) -> Result<(usize, RECT, i32, i32), DeskError> {
     let list = monitors();
     let n = proto::number(args, "monitor", 1).max(1) as usize;
     let (mon, _) = *list.get(n - 1).ok_or_else(|| {
@@ -71,16 +71,33 @@ pub(super) fn screen(args: &Value) -> DeskResult {
             format!("{n}번 모니터가 없어요 (1~{})", list.len()),
         )
     })?;
+    let side = |v: i32| v.clamp(1, 16_000);
+    Ok((
+        n,
+        mon,
+        side(mon.right - mon.left),
+        side(mon.bottom - mon.top),
+    ))
+}
+
+/** 모니터 하나의 96x60 회색: 화면이 멈췄는지 보는 데만 쓴다 (V1). core 밖으로 나가지 않아 창을 가리지 않는다 */
+pub(super) fn thumb(args: &Value) -> DeskResult {
+    let (_, mon, w, h) = monitor(args)?;
+    let gray = picture::gray_thumb(&grab(mon, w, h)?, w as u32, h as u32);
+    Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
+}
+
+/** args: monitor(1부터, 기본 1) · max(바이트) · hide(가릴 창 id 목록) ·
+ * only(가리지 않을 창의 자리만 남긴다) · area(그림의 넓이 한도 px, V1) */
+pub(super) fn screen(args: &Value) -> DeskResult {
+    let (n, mon, w, h) = monitor(args)?;
     let max = proto::number(args, "max", 240_000).clamp(20_000, 2_000_000) as usize;
     let hide: HashSet<&str> = args
         .get("hide")
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
-    let (w, h) = (
-        (mon.right - mon.left).clamp(1, 16_000),
-        (mon.bottom - mon.top).clamp(1, 16_000),
-    );
+    let only = args.get("only").and_then(Value::as_bool).unwrap_or(false);
     let mut pixels = grab(mon, w, h)?;
     // 아래에서 위로: 지금 데스크톱에 떠 있는 창마다 (자리, 가릴까)
     let desks = Desktops::read();
@@ -88,19 +105,23 @@ pub(super) fn screen(args: &Value) -> DeskResult {
         .into_iter()
         .rev()
         .filter(|&hwnd| !unsafe { IsIconic(hwnd) }.as_bool() && desks.of(hwnd).1)
-        .map(|hwnd| {
-            let r = window::rect(hwnd);
-            let area = Area {
-                x: (r.left - mon.left) as i64,
-                y: (r.top - mon.top) as i64,
-                w: (r.right - r.left) as i64,
-                h: (r.bottom - r.top) as i64,
+        .flat_map(|hwnd| {
+            let hidden = hide.contains(window::id(hwnd).as_str());
+            // 바탕까지 칠할 때는 보일 창이 띄운 메뉴 · 목록도 남긴다 (창 목록에는 나오지 않는 창)
+            let menus = if only && !hidden {
+                window::popups(hwnd)
+            } else {
+                Vec::new()
             };
-            (area, hide.contains(window::id(hwnd).as_str()))
+            std::iter::once(hwnd)
+                .chain(menus)
+                .map(move |x| (area_in(window::rect(x), mon), hidden))
         })
         .collect();
-    picture::mask(&mut pixels, w as u32, h as u32, &layers);
-    let (jpeg, width, height) = picture::jpeg_fit(&pixels, w as u32, h as u32, max)
+    picture::mask(&mut pixels, w as u32, h as u32, &layers, only);
+    let area = proto::number(args, "area", 0).max(0) as u64;
+    let (pixels, sw, sh) = picture::shrink(pixels, w as u32, h as u32, area);
+    let (jpeg, width, height) = picture::jpeg_fit(&pixels, sw, sh, max)
         .ok_or_else(|| DeskError::new("too_large", "화면이 너무 커서 싣지 못했어요"))?;
     Ok(json!({
         "type": "image/jpeg",
@@ -109,6 +130,16 @@ pub(super) fn screen(args: &Value) -> DeskResult {
         "height": height,
         "monitor": { "n": n, "x": mon.left, "y": mon.top, "w": w, "h": h },
     }))
+}
+
+/** 화면의 네모 → 그 모니터 그림 안의 자리 */
+fn area_in(r: RECT, mon: RECT) -> Area {
+    Area {
+        x: (r.left - mon.left) as i64,
+        y: (r.top - mon.top) as i64,
+        w: (r.right - r.left) as i64,
+        h: (r.bottom - r.top) as i64,
+    }
 }
 
 /** 화면의 그 네모를 BGRA로 (위에서 아래로) */

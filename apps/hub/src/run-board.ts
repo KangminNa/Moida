@@ -110,7 +110,10 @@ export class RunBoard implements RunObserver {
       this.end(id, t, data.status);
       return;
     }
-    if (kind === 'l2.turn' || kind === 'queued' || kind.startsWith('confirm.')) return;
+    // 화면을 보며 하는 일(desktop.do)은 단계 하나가 길다: 턴마다 지금 하는 일로 이름을 바꾼다 (V1)
+    if (kind === 'l2.turn' && step && typeof data.say === 'string' && data.say)
+      step.label = data.say;
+    else if (kind === 'l2.turn' || kind === 'queued' || kind.startsWith('confirm.')) return;
     this.options.changed('run');
     if (kind !== 'step.start') this.snap(false);
   }

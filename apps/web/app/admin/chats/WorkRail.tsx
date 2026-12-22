@@ -2,24 +2,18 @@
 
 import { useState } from 'react';
 import type { Hub } from '../../_hub/types';
-import { ago } from '../../_lib/time-ago';
-import type { ChatSummary } from '../../_task/types';
+import type { ChatSummary, ProjectList } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
-import { folderName } from './ChatFolderPick';
-import { isWaiting, type RailBy, railFind, railGroups } from './work-rail';
+import { WorkRow } from './WorkRow';
+import { computerName, type RailBy, railFind, railGroups, railShown } from './work-rail';
 
-/** 세션의 컴퓨터 이름 (없는 허브면 "없는 컴퓨터") */
-export function computerName(targetHubId: string | null, hubs: readonly Hub[]): string {
-  if (!targetHubId) return '서버';
-  return hubs.find((h) => h.id === targetHubId)?.name ?? '없는 컴퓨터';
-}
-
-// 작업 화면의 왼쪽 세션 줄 (C2 2026-12-18, 다시 그리기 같은 날): 위에 찾기 칸 · 새 세션(＋),
-// 묶음(상태 또는 컴퓨터, 묶기 고르기)마다 상태 점 · 제목 · 지난 시간 · 컴퓨터 칩 · 마지막 한 줄.
-// 그 컴퓨터가 확인을 기다리면 칩을 칠한다 (확인은 그 컴퓨터 앞의 사람만 푼다)
+// 작업 화면의 왼쪽 세션 목록 (C2 2026-12-18, O1 2026-12-22): 찾기 · 새 세션 아래에 컴퓨터 › 프로젝트 › 세션.
+// 상태로 묶을 수도 있다. 끝난 세션은 묶음마다 몇 개만 펴 두고 나머지는 "더 보기".
+// 그 컴퓨터가 확인을 기다리면 컴퓨터 줄에 적는다 (확인은 그 컴퓨터 앞의 사람만 푼다)
 export function WorkRail({
   chats,
   hubs,
+  projects,
   at,
   open,
   by,
@@ -30,6 +24,7 @@ export function WorkRail({
 }: {
   chats: readonly ChatSummary[] | null;
   hubs: readonly Hub[];
+  projects: ProjectList['items'];
   at: string | null;
   open: readonly string[];
   /** 묶는 기준 (Alt ↑↓의 차례도 이것을 따른다) */
@@ -41,34 +36,45 @@ export function WorkRail({
   first?: string | null;
 }) {
   const [find, setFind] = useState('');
-  const confirming = new Set(
-    hubs
-      .filter((h) => (h.now?.waiting as { for?: unknown } | null)?.for === 'confirm')
-      .map((h) => h.id),
-  );
-  const groups = railGroups(railFind(chats ?? [], find), by, hubs, first);
+  /** 끝난 세션까지 편 묶음 */
+  const [more, setMore] = useState<readonly string[]>([]);
+  const groups = railGroups(railFind(chats ?? [], find), by, hubs, projects, first);
+  const confirming = (id: string) =>
+    (hubs.find((h) => h.id === id)?.now?.waiting as { for?: unknown } | null)?.for === 'confirm';
   return (
     <nav className="work-rail" aria-label="세션">
-      <button type="button" className="work-new" title="새 세션 · /new" onClick={onNew}>
-        <Icon name="plus" />
-        <span>새 세션</span>
-        <kbd>Alt N</kbd>
-      </button>
-      <input
-        className="input small"
-        type="search"
-        aria-label="세션 찾기"
-        placeholder="세션 찾기 · ⌘K"
-        value={find}
-        onChange={(e) => setFind(e.target.value)}
-      />
-      <label className="work-by">
-        묶기
-        <select className="pick" value={by} onChange={(e) => onBy(e.target.value as RailBy)}>
-          <option value="state">상태</option>
-          <option value="pc">컴퓨터</option>
+      <div className="work-find">
+        <Icon name="search" />
+        <input
+          type="search"
+          aria-label="세션 찾기"
+          placeholder="세션 찾기"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+        />
+        <kbd>⌘K</kbd>
+      </div>
+      <div className="work-rail-head">
+        <h2>세션</h2>
+        <select
+          className="work-by"
+          aria-label="묶는 기준"
+          value={by}
+          onChange={(e) => onBy(e.target.value as RailBy)}
+        >
+          <option value="pc">컴퓨터별</option>
+          <option value="state">상태별</option>
         </select>
-      </label>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="새 세션"
+          title="새 세션 · Alt N"
+          onClick={onNew}
+        >
+          <Icon name="plus" />
+        </button>
+      </div>
       {chats === null && <p className="label-mono loading">불러오는 중…</p>}
       {chats?.length === 0 && <p className="rows-empty">아직 세션 없음</p>}
       {chats && chats.length > 0 && groups.length === 0 && (
@@ -76,66 +82,50 @@ export function WorkRail({
       )}
       {groups.map((g) => (
         <section key={g.key} className="work-group">
-          <h2>
-            {g.name} <small>{g.rows.length}</small>
+          <h3 className={by === 'pc' ? 'work-pc-line' : undefined}>
+            {by === 'pc' && <Icon name={g.key === 'server' ? 'runner' : 'device'} />}
+            <span className="clamp-1">{g.name}</span>
             {first && g.key === first && <span className="work-chip">이 컴퓨터</span>}
-          </h2>
-          <ul>
-            {g.rows.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  className={
-                    c.id === at ? 'work-row on' : open.includes(c.id) ? 'work-row open' : 'work-row'
-                  }
-                  aria-current={c.id === at ? 'true' : undefined}
-                  onClick={() => onPick(c.id)}
-                >
-                  <span className="work-row-top">
-                    <span
-                      className={
-                        c.state === 'working'
-                          ? 'dot run'
-                          : isWaiting(c.state)
-                            ? 'dot wait'
-                            : 'dot off'
-                      }
-                      aria-hidden="true"
-                    />
-                    <b className="clamp-1">{c.title}</b>
-                    <time dateTime={c.last?.at ?? c.updatedAt}>
-                      {ago(c.last?.at ?? c.updatedAt)}
-                    </time>
-                  </span>
-                  <span className="work-row-sub">
-                    {by === 'state' && (
-                      <span
-                        className={
-                          (c.targetHubId && confirming.has(c.targetHubId)) ||
-                          c.computerModa === 'off'
-                            ? 'work-chip wait'
-                            : 'work-chip'
-                        }
-                        title={
-                          c.computerModa === 'off' ? '이 컴퓨터의 Moda가 꺼져 있어요' : undefined
-                        }
-                      >
-                        {computerName(c.targetHubId, hubs)}
-                        {c.workDir ? ` · ${folderName(c.workDir)}` : ''}
-                        {c.computerModa === 'off' ? ' · 꺼짐' : ''}
-                      </span>
-                    )}
-                    {by === 'pc' && c.workDir && (
-                      <span className="work-chip" title={c.workDir}>
-                        {folderName(c.workDir)}
-                      </span>
-                    )}
-                    <small className="clamp-1">{c.last?.text ?? ''}</small>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+            {by === 'pc' && confirming(g.key) && <span className="work-chip wait">확인 필요</span>}
+            <small>{g.count}</small>
+          </h3>
+          {g.parts.map((p) => {
+            const key = `${g.key}/${p.key}`;
+            const rows = more.includes(key) ? p.rows : railShown(p.rows, at);
+            const hidden = p.rows.length - rows.length;
+            return (
+              <div key={key}>
+                {p.name && (
+                  <h4 title={p.key}>
+                    <Icon name="folder" />
+                    <span className="clamp-1">{p.name}</span>
+                  </h4>
+                )}
+                <ul>
+                  {rows.map((c) => (
+                    <li key={c.id}>
+                      <WorkRow
+                        chat={c}
+                        place={by === 'state' ? computerName(c.targetHubId, hubs) : null}
+                        on={c.id === at}
+                        open={open.includes(c.id)}
+                        onPick={() => onPick(c.id)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+                {hidden > 0 && (
+                  <button
+                    type="button"
+                    className="work-more"
+                    onClick={() => setMore((m) => [...m, key])}
+                  >
+                    끝난 세션 {hidden}개 더 보기
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </section>
       ))}
     </nav>

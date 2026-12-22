@@ -55,6 +55,8 @@ export const AGENT_TOPICS = ['task.agent.changed', 'task.event.added'];
 const EXTERNAL_TOOL_TOPICS = ['task.external_tool.*', 'task.approval.*'];
 /** 구독 사용률이 오거나 실행 기록이 쌓이면 사용량이 바뀐다 */
 export const USAGE_TOPICS = ['task.usage.changed', 'task.event.added'];
+/** 구독 창의 사용률만 볼 때: 실행 기록마다 다시 읽지 않는다 */
+const PLAN_TOPICS = ['task.usage.changed'];
 /** 시간이 지나 창이 끝나는 일에는 신호가 없다. 쉬던 에이전트가 돌아온 것이 보이게 이 간격으로도 읽는다 */
 const USAGE_REREAD_MS = 60_000;
 
@@ -186,6 +188,13 @@ export function useLessons() {
     'task.lesson.changed',
     'task.approval.*',
   ]);
+}
+
+/** 구독 창마다 쓴 비율 (작업 화면의 상태 줄, O1). 러너가 새 사용률을 알릴 때만 다시 읽는다 */
+export function usePlanWindows(): Usage['plan'] {
+  return (
+    useLiveValue('usage:plan', () => api<Usage>('GET', '/api/usage'), PLAN_TOPICS).data?.plan ?? []
+  );
 }
 
 export function useUsage() {

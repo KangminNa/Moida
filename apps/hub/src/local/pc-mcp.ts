@@ -1,7 +1,8 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { PC_TOOLS, type PcTools } from './pc-tools';
+import { PC_TOOLS } from './pc-tool-list';
+import type { PcTools } from './pc-tools';
 
 // 앱의 로컬 MCP 서버 (M3, docs/허브.md 5j). 앱 안 러너의 Moda가 이 컴퓨터의 손을 서버를 거치지 않고 부른다.
 // 127.0.0.1의 아무 포트 · 앱이 켜질 때마다 새 비밀 (러너의 stdin으로만 건넨다). HTTP 하나에 JSON-RPC 하나(스트림 없음).

@@ -15,6 +15,7 @@
   - 같은 허브 · 같은 `request_id`는 처음 스크립트 (표의 유일 색인)
   - `browser` 손(H2)은 H4f(2026-12-18)에 없앴다: `ScriptPlanInput.HANDS`(값 목록에서 browser를 뺀 것) · `HubGrant.open` · `CommandInput`이 막고, 브라우저는 desktop 손의 앱이다. 표 · protocol의 값 목록에는 옛 값으로 남는다. `scope.sites`는 권한이 아니라 범위라 허브가 쓰기 전 창의 주소로 본다
   - `hub_look` · `hub_act`(H4e, `script-look.input.ts`): 데스크톱의 보기 · 몇 단계를 짧은 스크립트(`l2_turns: 0`: 막히면 묻지 않고 바로 실패로 끝남)로 만들어 `ScriptService.run`에 넘긴다. 끝 결과의 그림(`outputs[].image`)은 `ScriptView.images`가 MCP image로 떼어 낸다
+  - `hub_do`(V1, `script-do.input.ts`, docs/허브.md 5m): 목표 하나를 `desktop.do` 한 단계로. `retries: 0`(다시 하면 같은 메시지가 두 번 간다), 한도는 일하는 시간 + 확인을 기다릴 300초. 앱의 `pc_do`와 같은 모양이라 함께 고친다. 결과 본문 한도 384KB는 화면 사진 하나의 크기에서 왔다(`HubRuns.capped`와 같은 값)
   - 로컬 스크립트(M3, docs/허브.md 5j): 앱 안의 Moda가 앱의 로컬 MCP `pc_*`로 먼저 돌린 것. 허브가 `script.local`로 알리면 `ScriptService.local`이 그 일이 열려 있고 `runs_on`이 이 허브인지(platform `ChatTargets.hostOf`, 아니면 `not_my_task`) 보고 `origin = 'local'`로 남긴다 (`request_id = local:<id>`). 그 뒤 사건은 같은 길이고 `reply`는 로컬 스크립트만 허브가 보낸다. 다시 붙으면 `resend`가 `local: true`로 보내고 앱이 쥐지 않았으면 failed로 끝낸다
   - `waiting`(H3c): `queued`면 sent 그대로 `{for:'queue', ahead}`, `confirm.wait`면 `{for:'confirm', step, what, until}` + 알림 `hub.confirm`(`HubNotices`, 같은 트랜잭션), `confirm.done` · `step.start` · 끝이면 비우고 알림은 읽음
   - 사건의 data는 2KB로 줄여 남기고, 끝 결과 본문은 `HubLinks.keep`(메모리 10분 · 200개)에만

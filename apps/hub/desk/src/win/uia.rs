@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use serde_json::{json, Value};
 use windows::core::{Interface, BSTR};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
@@ -117,6 +117,16 @@ impl Uia {
                 .map(|b| b.to_string())
         };
         Ok(json!({ "url": url.filter(|u| proto::web_url(u)) }))
+    }
+
+    /** 그 점의 요소: 이름 · 비밀 칸인가 (좌표로 누르기 전에 core가 위험한 이름을 본다, V1). 못 읽으면 None */
+    pub fn at(&self, p: POINT) -> Option<(String, bool)> {
+        unsafe {
+            let el = self.auto.ElementFromPoint(p).ok()?;
+            let name = el.CurrentName().map(|b| b.to_string()).unwrap_or_default();
+            let secure = el.CurrentIsPassword().is_ok_and(|b| b.as_bool());
+            Some((name, secure))
+        }
     }
 
     /** 지금 키보드가 가 있는 칸이 비밀 칸인가 (글을 치기 직전에 본다, 원칙 8) */

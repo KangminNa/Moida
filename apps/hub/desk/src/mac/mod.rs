@@ -7,6 +7,7 @@ mod capture;
 mod ffi;
 mod guard;
 mod input;
+mod point;
 mod press;
 mod screen;
 mod tree;
@@ -256,6 +257,15 @@ impl Desk for MacDesk {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
                 let w = self.window(args)?;
                 capture::shot(w.number, w.bounds, max)
+            }
+            "thumb" if args.get("monitor").is_some() => screen::thumb(args),
+            "at" => {
+                let on = self.list(false);
+                point::at(args, &on)
+            }
+            "point" => {
+                let on = self.list(false);
+                point::point(args, &on)
             }
             "thumb" => capture::thumb(self.window(args)?.number),
             "idle" => Ok(json!({ "idle_s": input::idle() })),

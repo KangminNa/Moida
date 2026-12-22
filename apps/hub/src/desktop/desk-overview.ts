@@ -25,6 +25,8 @@ export interface DeskWindowFull extends DeskWindow {
   };
 }
 
+/** 화면 사진의 넓이 한도 (px): 모델이 줄이지 않고 그대로 보는 크기라야 사진의 좌표가 맞는다 (V1, desk-sight.ts) */
+export const PHOTO_AREA = 1_000_000;
 /** 화면 그림의 한도 (바이트) */
 const SCREEN_MAX = 240_000;
 /** 창 목록에서 가린 창의 제목 자리 */
@@ -53,7 +55,7 @@ export class DeskOverview {
     const monitor = Number.isInteger(args.monitor) ? Number(args.monitor) : 1;
     const shot = (await this.desk.call(
       'screen',
-      { monitor, max: SCREEN_MAX, hide },
+      { monitor, max: SCREEN_MAX, area: PHOTO_AREA, hide },
       ctx.signal,
     )) as Record<string, unknown>;
     const desks = await this.desktops(ctx);

@@ -8,6 +8,7 @@ export interface ScriptStepLine {
 
 // 스크립트의 사건에서 사람이 읽는 단계 줄을 만든다 (웹 컴퓨터 화면, H1d 2026-12-17, docs/허브.md 8e장).
 // step.start가 한 줄을 열고(이름은 허브의 StepLabel이 data.label에 싣는다) 같은 번호의 done · fail이 닫는다.
+// 화면을 보며 하는 단계(desktop.do, V1)는 하나가 몇 분이라, 모델이 차례마다 한 말(l2.turn의 say)을 줄로 쌓는다.
 // Moda의 답(reply) 뒤로는 번호가 다시 0부터라 새 줄로 이어 쓴다. 스크립트가 끝났는데 열린 줄은 끝 상태를 따른다
 export class ScriptSteps {
   /** 단계 이름 한도 (허브의 StepLabel과 같다) */
@@ -31,6 +32,14 @@ export class ScriptSteps {
         const line: ScriptStepLine = { label: label || `${step + 1}번째 단계`, state: 'run' };
         this.lines.push(line);
         open.set(step, line);
+      }
+      const said = e.kind === 'l2.turn' && typeof data.say === 'string' ? data.say : '';
+      const before = open.get(step);
+      if (said && before) {
+        before.state = 'done';
+        const next: ScriptStepLine = { label: said.slice(0, ScriptSteps.LABEL_MAX), state: 'run' };
+        this.lines.push(next);
+        open.set(step, next);
       }
       const line = open.get(step);
       if (line && e.kind === 'step.done') line.state = 'done';
