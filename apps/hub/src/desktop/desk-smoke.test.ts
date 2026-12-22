@@ -25,7 +25,7 @@ const BROWSERS: Readonly<Record<string, string | null>> =
 const PAGES = ['https://example.com/', 'https://example.org/'] as const;
 const LINE = 'Moida 손가락 시험 123';
 
-function ctx(asked: string[]): VerbContext {
+function ctx(asked: string[], over: Partial<VerbContext> = {}): VerbContext {
   return {
     signal: new AbortController().signal,
     scriptId: 'smoke',
@@ -35,6 +35,7 @@ function ctx(asked: string[]): VerbContext {
       asked.push(summary);
       return true;
     },
+    ...over,
   };
 }
 
@@ -163,8 +164,9 @@ async function tabsOf(t: TestContext, app: string, exe: string | null): Promise<
   assert.ok(path, '손가락 실행 파일이 없어요 (MOIDA_HUB_DESK)');
   const desk = new DeskProcess(path);
   const hand = new DesktopHand(desk);
-  const c = ctx([]);
-  const run = (verb: string, args: Record<string, unknown> = {}) => {
+  // 배경 창 모드는 스크립트마다 처음 한 번 정한다: 앞의 시험이 친 키를 사람의 것으로 보지 않게 정해 둔다
+  const front = ctx([], { background: 'off' });
+  const run = (verb: string, args: Record<string, unknown> = {}, c = front) => {
     const v = hand.verbs[verb];
     assert.ok(v, verb);
     return v.run(args, c) as Promise<Record<string, unknown>>;
@@ -222,6 +224,22 @@ async function tabsOf(t: TestContext, app: string, exe: string | null): Promise<
   console.log('tab', JSON.stringify(await run('tab', { n: other.n, title: other.title })));
   assert.equal((await read()).find((x) => x.active)?.n, other.n, '고른 탭이 보이지 않아요');
   await assert.rejects(run('tab', { n: 1, title: '그런 이름의 탭은 없다' }), /바뀌었어요/);
+
+  // 배경 창 모드: 다른 창을 앞에 두고 고르면 탭만 바뀌고 앞 창은 그대로다
+  const all = ((await desk.call('windows')) as { windows: { app: string; window: string }[] })
+    .windows;
+  const mine = all.find((w) => w.app !== app.toLowerCase() && w.app !== app);
+  if (!mine) return;
+  await desk.call('focus', { window: mine.window });
+  const before = (await desk.call('front')) as { window?: string } | null;
+  if (before?.window !== mine.window) return;
+  const quiet = ctx([], { background: 'on', scriptId: 'smoke-quiet' });
+  const back = (await read()).find((x) => !x.active);
+  assert.ok(back);
+  console.log('quiet', JSON.stringify(await run('tab', { n: back.n, title: back.title }, quiet)));
+  assert.equal((await read()).find((x) => x.active)?.n, back.n);
+  const now = (await desk.call('front')) as { window?: string } | null;
+  assert.equal(now?.window, mine.window, '사람이 쓰던 창이 앞에 있어야 해요');
 }
 
 for (const [app, exe] of Object.entries(BROWSERS))

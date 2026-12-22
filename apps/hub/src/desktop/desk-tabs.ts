@@ -61,10 +61,23 @@ export class DeskTabs {
     if (!DeskPolicy.browser(w.app, w.bundle))
       throw new HandError('not_found', `${w.app}은 브라우저가 아니에요`);
     // 사람이 보고 있는 창의 탭을 배경에서 바꾸지 않는다
-    if (quiet) {
-      const front = (await this.desk.call('front', {}, ctx.signal)) as DeskWindow | null;
-      if (front?.window === w.window) throw DeskQuiet.front('보고 있는 창의 탭 바꾸기');
+    const front = quiet ? await this.front(ctx) : null;
+    if (front?.window === w.window) throw DeskQuiet.front('보고 있는 창의 탭 바꾸기');
+    try {
+      return await this.change(w, want, ctx, quiet);
+    } finally {
+      // 접근성 동작만으로도 브라우저가 앞으로 나올 때가 있다: 사람이 쓰던 창을 다시 앞으로
+      if (front && (await this.front(ctx).catch(() => null))?.window === w.window)
+        await this.desk.call('focus', { window: front.window }, ctx.signal).catch(() => null);
     }
+  }
+
+  private async change(
+    w: DeskWindow,
+    want: { readonly n?: unknown; readonly title?: unknown },
+    ctx: VerbContext,
+    quiet: boolean,
+  ): Promise<string> {
     const before = await this.read(w, ctx);
     const tab = DeskTabs.choose(before, want);
     await this.select(w, tab, ctx, quiet);
@@ -110,6 +123,10 @@ export class DeskTabs {
         },
       },
     };
+  }
+
+  private async front(ctx: VerbContext): Promise<DeskWindow | null> {
+    return (await this.desk.call('front', {}, ctx.signal)) as DeskWindow | null;
   }
 
   private async read(w: DeskWindow, ctx: VerbContext): Promise<readonly DeskTab[]> {

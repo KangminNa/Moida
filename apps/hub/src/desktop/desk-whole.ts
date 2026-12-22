@@ -83,7 +83,9 @@ export class DeskWhole {
         },
         async (w, behind, ctx) => {
           this.attach(w);
-          if (!behind) await watch.mark(ctx);
+          if (behind) return;
+          await watch.mark(ctx);
+          quiet.touched();
         },
       ),
       apps: whole((args, ctx) => overview.apps(args, ctx)),

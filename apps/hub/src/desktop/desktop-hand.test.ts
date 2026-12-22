@@ -30,6 +30,8 @@ class FakeDesk implements DeskClient {
   cut = false;
   /** 브라우저 창의 지금 주소 (H4f) */
   url: string | null = 'https://login.ecount.com/ECERP';
+  /** 탭을 고르면 그 창이 앞으로 나온다 (V3a) */
+  tabFronts = false;
   /** 브라우저 창의 탭 (V3a) */
   tabs = [
     { n: 1, title: '이카운트', active: true },
@@ -141,6 +143,7 @@ class FakeDesk implements DeskClient {
       case 'tabs':
         return { tabs: this.tabs };
       case 'tab':
+        if (this.tabFronts) this.front = String(args.window);
         this.url = args.n === 2 ? 'https://evil.example/' : 'https://login.ecount.com/ECERP';
         return { title: args.title };
       case 'focus':
@@ -921,7 +924,10 @@ test('탭: 배경 창 모드에서는 사람이 보고 있는 창의 탭을 바�
   desk.windows.push({ window: '33', app: 'chrome', title: '이카운트' });
   const quiet = ctx(true, [], undefined, [], 'on');
   await run('open', { app: 'chrome' }, quiet);
+  desk.tabFronts = true;
+  const mine = desk.front;
   await run('tab', { n: 2 }, quiet);
+  assert.equal(desk.front, mine, '사람이 쓰던 창을 다시 앞으로');
   assert.equal(desk.did('tab').at(-1)?.quiet, true);
   desk.front = '33';
   await assert.rejects(run('tab', { n: 1 }, quiet), (e) => code(e) === 'needs_front');
