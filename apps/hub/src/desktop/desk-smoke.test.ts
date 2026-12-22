@@ -172,7 +172,15 @@ test('진짜 브라우저: 탭 읽기 · 고르기 (V3a)', { skip: !ON, timeout:
   type Tab = { n: number; title: string; active: boolean };
   const read = async (): Promise<Tab[]> => ((await run('tabs')).tabs as Tab[]) ?? [];
 
-  console.log('open', JSON.stringify(await run('open', { app: BROWSER, url: PAGES[0] })));
+  // 새 컴퓨터의 첫 실행은 창이 뜨기까지 오래 걸린다: 먼저 켜 두고 창을 기다린다
+  await desk.call('launch', { app: BROWSER, url: PAGES[0] });
+  let windows: unknown[] = [];
+  for (let i = 0; i < 45 && windows.length === 0; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    windows = ((await desk.call('windows', { app: BROWSER })) as { windows: unknown[] }).windows;
+  }
+  console.log('windows', JSON.stringify(windows));
+  if (windows.length === 0) console.log('all', JSON.stringify(await desk.call('windows')));
   await new Promise((r) => setTimeout(r, 5000));
   console.log('open', JSON.stringify(await run('open', { app: BROWSER, url: PAGES[1] })));
   let tabs: Tab[] = [];
