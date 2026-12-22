@@ -7,7 +7,9 @@ import type { DeskOpen } from './desk-open';
 import type { DeskOverview } from './desk-overview';
 import { DeskPilot } from './desk-pilot';
 import { DeskQuiet } from './desk-quiet';
+import { DeskShelf } from './desk-shelf';
 import { DeskSight } from './desk-sight';
+import { DeskTabs } from './desk-tabs';
 import { DeskTouch } from './desk-touch';
 import type { DeskWatch, DeskWindow } from './desk-watch';
 
@@ -19,6 +21,7 @@ type Args = Readonly<Record<string, unknown>>;
 export class DeskWhole {
   private readonly sight: DeskSight;
   private readonly pilot: DeskPilot;
+  private readonly tabs: DeskTabs;
 
   constructor(
     private readonly parts: {
@@ -34,9 +37,10 @@ export class DeskWhole {
       readonly marker: (mark: DeskMark) => void;
       readonly eyes: Eyes | null;
     },
-    attach: (w: DeskWindow) => void,
+    private readonly attach: (w: DeskWindow) => void,
   ) {
     const { desk, overview, browser, opener } = parts;
+    this.tabs = new DeskTabs(desk, browser, hand.wait);
     this.sight = new DeskSight(desk, overview, hand.wait);
     this.pilot = new DeskPilot(
       desk,
@@ -44,14 +48,15 @@ export class DeskWhole {
       this.sight,
       new DeskTouch(desk, this.sight, browser, hand.marker),
       overview,
-      opener,
+      new DeskShelf(overview, opener, this.tabs),
       hand.wait,
       attach,
     );
   }
 
-  verbs(here: () => string | null): Record<string, Verb> {
-    const { overview } = this.parts;
+  verbs(here: () => string | null, need: () => DeskWindow): Record<string, Verb> {
+    const { overview, opener } = this.parts;
+    const { tabs } = this;
     const { watch, quiet } = this.hand;
     const whole = (run: (args: Args, ctx: VerbContext) => Promise<unknown>): Verb => ({
       mode: 'read',
@@ -63,8 +68,26 @@ export class DeskWhole {
       screen: whole(async (args, ctx) => {
         const out = await overview.screen(args, ctx);
         this.sight.remember(out);
-        return out;
+        return { ...out, windows: await tabs.onto(out.windows, ctx) };
       }),
+      ...tabs.verbs(
+        here,
+        need,
+        async (args, ctx) => {
+          if (args.id !== undefined) {
+            const pick = await overview.pick(args, ctx);
+            await opener.use(pick, ctx);
+            this.attach(pick);
+          }
+          return { w: need(), quiet: await quiet.on(ctx) };
+        },
+        async (w, behind, ctx) => {
+          this.attach(w);
+          if (behind) return;
+          await watch.mark(ctx);
+          quiet.touched();
+        },
+      ),
       apps: whole((args, ctx) => overview.apps(args, ctx)),
       desktop: whole(async (args, ctx) => {
         if (await quiet.on(ctx)) throw DeskQuiet.front('데스크톱 옮기기');

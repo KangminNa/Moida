@@ -198,8 +198,12 @@ impl Walk {
                     node["value"] = json!(proto::cut(&value, NAME_MAX));
                 }
             }
-            // 체크 상자 · 라디오 · 스위치의 값은 0 · 1 · 2(섞임). 탭은 고른 것으로 적는다
-            let on = get(4).and_then(ffi::number).map(|n| n as i64);
+            // 체크 상자 · 라디오 · 스위치의 값은 0 · 1 · 2(섞임)이거나 참 · 거짓(Safari의 탭). 탭은 고른 것으로 적는다
+            let on = get(4).and_then(|v| {
+                ffi::number(v)
+                    .map(|n| n as i64)
+                    .or_else(|| ffi::flag(v).map(i64::from))
+            });
             if matches!(role, "checkbox" | "radio") || subrole == "AXSwitch" {
                 node["checked"] = json!(match on {
                     Some(1) => "on",

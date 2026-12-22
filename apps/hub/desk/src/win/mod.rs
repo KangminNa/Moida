@@ -9,6 +9,8 @@ mod input;
 mod point;
 mod press;
 mod screen;
+mod store;
+mod tabs;
 mod uia;
 mod walk;
 mod window;
@@ -80,6 +82,16 @@ impl Desk for WinDesk {
             "url" => {
                 let hwnd = window(args)?;
                 self.uia()?.url(hwnd)
+            }
+            "tabs" => {
+                let hwnd = window(args)?;
+                self.uia()?.tabs(hwnd)
+            }
+            "tab" => {
+                let hwnd = window(args)?;
+                let n = proto::number(args, "n", 0).max(0) as usize;
+                let quiet = args.get("quiet").and_then(Value::as_bool).unwrap_or(false);
+                self.uia()?.tab(hwnd, n, proto::text(args, "title")?, quiet)
             }
             "tree" => {
                 let hwnd = window(args)?;
@@ -170,7 +182,7 @@ fn launch(app: &str, url: Option<&str>) -> DeskResult {
     Ok(json!({}))
 }
 
-/** 이름으로 못 띄운 앱: 시작 메뉴 바로 가기 가운데 실행 파일 이름이나 보이는 이름이 같은 것으로 (H4e) */
+/** 이름으로 못 띄운 앱: 시작 메뉴 바로 가기 · 스토어 앱 가운데 실행 파일 이름이나 보이는 이름이 같은 것으로 (H4e) */
 fn shortcut(app: &str, params: PCWSTR) -> DeskResult {
     let want = app.to_lowercase();
     let found = apps::shortcuts()

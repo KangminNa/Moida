@@ -29,10 +29,14 @@ export interface DeskWindowFull extends DeskWindow {
 export const PHOTO_AREA = 1_000_000;
 /** 화면 그림의 한도 (바이트) */
 const SCREEN_MAX = 240_000;
+/** 깔린 앱 목록을 다시 읽지 않는 동안 (ms). 바로 가기를 하나씩 풀어 느리다 */
+const APPS_MS = 10 * 60_000;
 /** 창 목록에서 가린 창의 제목 자리 */
 const HIDDEN = '[가림]';
 
 export class DeskOverview {
+  private known: { at: number; apps: readonly { name: string; app: string }[] } | null = null;
+
   constructor(private readonly desk: DeskClient) {}
 
   /** 모든 창 (위에서 아래로) */
@@ -49,7 +53,7 @@ export class DeskOverview {
   }
 
   /** 화면 전체: 그림(가릴 창은 칠함) · 모든 창 · 데스크톱들 */
-  async screen(args: Args, ctx: VerbContext): Promise<Record<string, unknown>> {
+  async screen(args: Args, ctx: VerbContext) {
     const windows = await this.all(ctx);
     const hide = windows.filter((w) => DeskOverview.hidden(w, ctx)).map((w) => w.window);
     const monitor = Number.isInteger(args.monitor) ? Number(args.monitor) : 1;
@@ -104,6 +108,18 @@ export class DeskOverview {
         blocked: DeskPolicy.blocked(a.app),
       })),
     };
+  }
+
+  /** 깔린 앱 모두 (잠깐 기억한다). 읽지 못하면 빈 목록 */
+  async installed(ctx: VerbContext): Promise<readonly { name: string; app: string }[]> {
+    if (this.known && Date.now() - this.known.at < APPS_MS) return this.known.apps;
+    const out = (await this.desk.call('apps', { q: '' }, ctx.signal).catch(() => null)) as {
+      apps?: { name: string; app: string }[];
+    } | null;
+    ctx.signal.throwIfAborted();
+    if (!out?.apps) return [];
+    this.known = { at: Date.now(), apps: out.apps };
+    return out.apps;
   }
 
   /** 앱 띄우기 (url이면 그 브라우저로 그 주소, H4f). 못 띄우면 비슷한 앱 이름을 싣는다 */

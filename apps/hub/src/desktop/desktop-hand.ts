@@ -104,7 +104,7 @@ export class DesktopHand implements HandDriver {
         this.aim.show(await this.target.pick(this.need(), where, ctx.signal), ctx),
     });
     this.verbs = {
-      ...this.whole.verbs(here),
+      ...this.whole.verbs(here, () => this.need()),
       open: {
         mode: 'read',
         target: (args) => DeskPolicy.app(args.app),

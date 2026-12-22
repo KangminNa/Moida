@@ -25,9 +25,9 @@ const POPUPS: usize = 2;
 const VALUE_MAX: usize = 8000;
 
 pub struct Uia {
-    auto: IUIAutomation,
+    pub(super) auto: IUIAutomation,
     walker: IUIAutomationTreeWalker,
-    cache: IUIAutomationCacheRequest,
+    pub(super) cache: IUIAutomationCacheRequest,
     /** 마지막 나무의 ref → 요소 */
     refs: HashMap<String, IUIAutomationElement>,
     /** 마지막으로 나무를 읽은 창 (고르기가 그 앱의 떠 있는 목록을 찾을 때) */

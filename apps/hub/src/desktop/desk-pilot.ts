@@ -2,9 +2,9 @@ import { HandError, type Verb, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
 import type { Eyes } from './desk-eyes';
 import { DeskFlight, type FlightParts, type PilotTask } from './desk-flight';
-import type { DeskOpen } from './desk-open';
 import type { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
+import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
 import type { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
@@ -28,7 +28,7 @@ export class DeskPilot {
     private readonly sight: DeskSight,
     private readonly touch: DeskTouch,
     private readonly overview: DeskOverview,
-    private readonly opener: DeskOpen,
+    private readonly shelf: DeskShelf,
     private readonly wait: (ms: number) => Promise<unknown>,
     /** 지금 다루는 창 (앱 화면 · 확인 창의 그림) */
     private readonly attach: (w: DeskWindow) => void,
@@ -80,6 +80,7 @@ export class DeskPilot {
       goal,
       app: args.app === undefined ? null : DeskPolicy.app(args.app),
       url: args.url,
+      tab: text(args.tab, 200),
       until: text(args.until, 500),
       seconds: typeof args.seconds === 'number' ? args.seconds : SECONDS,
       monitor: Number.isInteger(args.monitor) ? Number(args.monitor) : null,
@@ -100,7 +101,7 @@ export class DeskPilot {
   }
 
   private parts(): FlightParts {
-    const { desk, sight, touch, overview, opener, wait, attach, now } = this;
-    return { desk, sight, touch, overview, opener, wait, attach, now };
+    const { desk, sight, touch, overview, shelf, wait, attach, now } = this;
+    return { desk, sight, touch, overview, shelf, wait, attach, now };
   }
 }

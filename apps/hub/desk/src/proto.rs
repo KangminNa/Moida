@@ -108,6 +108,28 @@ pub fn cut(text: &str, n: usize) -> String {
     text.chars().take(n).collect::<String>() + "…"
 }
 
+/** 꾸러미 선언서(AppxManifest.xml)에서 그 앱(Application Id)의 실행 파일 이름 (소문자, .exe 뺌). 없으면 None (V3a) */
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn exe_of_manifest(xml: &str, id: &str) -> Option<String> {
+    let value = |tag: &str, name: &str| {
+        let at = tag.find(&format!(" {name}=\""))? + name.len() + 3;
+        tag[at..].split('"').next().map(str::to_owned)
+    };
+    // 줄바꿈 · 탭으로 나눈 칸도 빈칸 하나로
+    let flat = xml.split_whitespace().collect::<Vec<_>>().join(" ");
+    let tag = flat
+        .split("<Application ")
+        .skip(1)
+        .filter_map(|rest| rest.split('>').next())
+        .map(|tag| format!(" {tag}"))
+        .find(|tag| value(tag, "Id").as_deref() == Some(id))?;
+    let path = value(&tag, "Executable")?.to_lowercase();
+    let file = path.rsplit(['\\', '/']).next()?;
+    file.strip_suffix(".exe")
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,5 +167,20 @@ mod tests {
     fn cuts_by_chars() {
         assert_eq!(cut("가나다라", 2), "가나…");
         assert_eq!(cut("ab", 2), "ab");
+    }
+
+    #[test]
+    fn reads_the_exe_of_a_store_app() {
+        let xml = "<Applications>\n<Application Id=\"Other\" Executable=\"other.exe\"/>\n<Application\n  Id=\"App\"\n  Executable=\"bin\\WindowsTerminal.exe\" EntryPoint=\"x\">";
+        assert_eq!(
+            exe_of_manifest(xml, "App").as_deref(),
+            Some("windowsterminal")
+        );
+        assert_eq!(exe_of_manifest(xml, "Other").as_deref(), Some("other"));
+        assert_eq!(exe_of_manifest(xml, "None"), None);
+        assert_eq!(
+            exe_of_manifest("<Application Id=\"App\" StartPage=\"https://x\">", "App"),
+            None
+        );
     }
 }
