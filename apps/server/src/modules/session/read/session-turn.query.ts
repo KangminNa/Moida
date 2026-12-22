@@ -2,6 +2,7 @@ import { TurnState, type TurnStateKind } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
 import type { TurnRow, TurnTargetKind } from '../session.tables';
+import { SessionShareQuery } from '../share/session-share.query';
 import type { SessionTarget, SessionTrailInput } from './session-read.input';
 import { SessionReadQuery } from './session-read.query';
 import { SessionTrailView, type TrailEventRow, type TurnOutlineRow } from './session-read.view';
@@ -23,6 +24,7 @@ export class SessionTurnQuery extends BaseQuery {
   async trail(actor: Actor, req: SessionTrailInput): Promise<SessionTrailView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
     const sql = this.sql;
+    const hidden = await SessionShareQuery.hiddenFrom(sql, actor, spaceId);
     const rows = await sql<Omit<TrailEventRow, 'state' | 'why'>[]>`
       SELECT t.session_id, t.n, coalesce(t.start_at, t.end_at) AS at, t.ask,
              coalesce(s.given_title, s.title) AS title,
@@ -30,7 +32,8 @@ export class SessionTurnQuery extends BaseQuery {
         FROM session.turn_targets tt
         JOIN session.turns t ON t.id = tt.turn_id
         JOIN session.sessions s ON s.id = t.session_id
-       WHERE s.space_id = ${spaceId} AND ${SessionTurnQuery.match(sql, req.target)}
+       WHERE s.space_id = ${spaceId} AND s.id <> ALL(${hidden}::uuid[])
+         AND ${SessionTurnQuery.match(sql, req.target)}
          ${req.verb === null ? sql`` : sql`AND tt.verb = ${req.verb}`}
          ${req.since === null ? sql`` : sql`AND coalesce(t.end_at, t.start_at) >= ${req.since}`}
        GROUP BY t.id, s.id

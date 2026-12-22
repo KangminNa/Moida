@@ -6875,6 +6875,35 @@ label.ghost.disabled {
   min-width: 0;
 }
 
+/* 보내지 않는 세션 (F3) */
+.withheld {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.withheld li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.withheld a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.withheld button {
+  flex: none;
+  background: var(--bg);
+}
+
 .plan-stats-rows {
   display: grid;
   gap: 8px;

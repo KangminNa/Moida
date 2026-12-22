@@ -45,6 +45,9 @@ const state = {
   share: null,
   /** 켜기를 눌러 안내를 보는 중 */
   shareAsk: false,
+  /** 최근에 붙인 것에서 펼친 질문 · 빼기를 누른 회차 (F3) */
+  shareOpen: null,
+  shareDrop: null,
   /** 저절로 모으기를 처음 켤 때 범위(지금부터 · 전부)를 고르는 중 (B1) */
   autoPick: false,
   /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
@@ -910,6 +913,7 @@ function sessionsView() {
       { class: 'body' },
       autoView(),
       shareView(),
+      sharedView(),
       h('div', { class: 'lab' }, '이 컴퓨터의 세션'),
       h(
         'div',

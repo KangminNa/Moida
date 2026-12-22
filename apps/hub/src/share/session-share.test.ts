@@ -21,6 +21,7 @@ let mcps: Set<Tool>;
 let mcpBroken: boolean;
 let opened: number;
 let views: ShareView[];
+let booked: string[];
 
 beforeEach(() => {
   file = join(mkdtempSync(join(tmpdir(), 'share-')), 'hub-share.json');
@@ -34,6 +35,7 @@ beforeEach(() => {
   mcpBroken = false;
   opened = 0;
   views = [];
+  booked = [];
 });
 
 function share(): SessionShare {
@@ -80,6 +82,17 @@ function share(): SessionShare {
       close: () => {
         opened = 0;
       },
+    },
+    book: {
+      add: (last) => void booked.push(`add:${last.result}`),
+      refresh: async () => void booked.push('refresh'),
+      mark: async (at) => void booked.push(`mark:${at.mark}`),
+      clear: () => void booked.push('clear'),
+      view: () => ({
+        counts: { attached: 0, none: 0, late: 0, ms: null },
+        items: null,
+        error: null,
+      }),
     },
     changed: (view) => views.push(view),
   });
@@ -176,4 +189,25 @@ test('찾기 MCP(F2): 켠 도구에만 넣고 끄면 뺀다. 손으로 뺀 것�
   share().attach(SITE, '내 맥');
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(mcps.size, 0, '끄는 중에 앱이 닫혀 남은 것');
+});
+
+test('붙인 것의 기록(F3): 켜 둔 동안만 서버에서 읽고, 붙였을 때 다시 읽는다. 로그아웃하면 지운다', async () => {
+  const s = share();
+  s.attach(SITE, '내 맥');
+  await s.mark({ planId: 'p', sessionId: 's', n: 1, mark: 'misfit' });
+  assert.deepEqual(booked, [], '꺼 두면 읽지도 고치지도 않는다');
+  await s.set(['codex']);
+  const last = { at: new Date().toISOString(), tool: 'codex', ms: 10 } as const;
+  s.note({ ...last, result: 'late' });
+  s.note({ ...last, result: 'attached' });
+  await s.mark({ planId: 'p', sessionId: 's', n: 1, mark: 'withhold' });
+  s.forget();
+  assert.deepEqual(booked, [
+    'refresh',
+    'add:late',
+    'add:attached',
+    'refresh',
+    'mark:withhold',
+    'clear',
+  ]);
 });

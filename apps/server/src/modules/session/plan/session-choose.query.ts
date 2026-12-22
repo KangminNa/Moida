@@ -5,6 +5,7 @@ import { SessionMarkQuery } from '../mark/session-mark.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnRow } from '../session.tables';
+import { SessionShareQuery } from '../share/session-share.query';
 import { SessionPackQuery } from './session-pack.query';
 import type { ChosenTurn, SessionPlanInput } from './session-plan.input';
 import { type PlanPickRow, type PlanSignals, SessionPlanView } from './session-plan.view';
@@ -26,8 +27,10 @@ export class SessionChooseQuery extends BaseQuery {
     chatId: string | null,
   ): Promise<SessionPlanView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
-    const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, req.pins);
-    const found = await this.turnsOf(spaceId, chosen);
+    const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
+    const given = req.pins.filter((p) => !hidden.includes(p.sessionId));
+    const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, given);
+    const found = await this.turnsOf(spaceId, chosen, hidden);
     // 먼저 고른 것이 먼저: 핀이 세션만 집으면 그 세션에서 가장 먼저 고른 회차
     const picked = chosen.flatMap((c, i) => {
       const row = found.find((t) => t.session_id === c.sessionId && t.n === c.n);
@@ -98,14 +101,18 @@ export class SessionChooseQuery extends BaseQuery {
     });
   }
 
-  private async turnsOf(spaceId: string, chosen: readonly ChosenTurn[]): Promise<ChosenRow[]> {
+  private async turnsOf(
+    spaceId: string,
+    chosen: readonly ChosenTurn[],
+    hidden: readonly string[],
+  ): Promise<ChosenRow[]> {
     if (chosen.length === 0) return [];
     return this.sql<ChosenRow[]>`
       SELECT ${this.columns()}
         FROM unnest(${chosen.map((c) => c.sessionId)}::uuid[], ${chosen.map((c) => c.n)}::int[]) AS q(sid, n)
         JOIN session.turns t ON t.session_id = q.sid AND t.n = q.n
         JOIN session.sessions s ON s.id = t.session_id
-       WHERE s.space_id = ${spaceId}`;
+       WHERE s.space_id = ${spaceId} AND s.id <> ALL(${hidden}::uuid[])`;
   }
 
   /** pinTurns가 이미 공간을 거른 회차 */

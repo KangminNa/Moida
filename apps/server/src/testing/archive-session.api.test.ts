@@ -150,7 +150,12 @@ after(async () => {
 });
 
 describe('백업의 세션 (S1f)', () => {
-  test('내려받기 → 빈 Moida에 복원 → 원본에서 정리본을 다시 만든다', async () => {
+  test('내려받기 → 빈 Moida에 복원 → 원본에서 정리본을 다시 만든다. 보내지 않기로 한 것도 지킨다 (F3)', async () => {
+    await source.api.service(Database).sql`
+      INSERT INTO session.share_marks (id, space_id, session_id, mark, n, plan_id, device_id, created_at)
+      SELECT gen_random_uuid(), space_id, id, m.mark, m.n, gen_random_uuid(), gen_random_uuid(), now()
+        FROM session.sessions, (VALUES ('withhold', NULL::int), ('misfit', 1)) AS m(mark, n)
+       WHERE id = ${first}`;
     const zip = await source.download();
     const files = new Map([...ZipReader.read(zip)].filter(([p]) => p.startsWith('session/')));
     const rows = JSON.parse(String(files.get('session/sessions.json'))) as Json[];
@@ -164,6 +169,11 @@ describe('백업의 세션 (S1f)', () => {
       const [row] = await target.api.service(Database)
         .sql`SELECT parse_rev, line_count FROM session.sessions WHERE id = ${first}`;
       assert.deepEqual([row?.parse_rev, row?.line_count], [0, 0], '정리본은 비운 채');
+      const held = ok(await target.api.get('/api/sessions/withheld', target.owner));
+      assert.deepEqual(
+        held.sessions.map((s: Json) => s.sessionId),
+        [first],
+      );
       target = await target.restart();
       const lines = await readLines(target, first);
       assert.deepEqual(

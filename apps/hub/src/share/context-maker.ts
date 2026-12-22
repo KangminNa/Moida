@@ -9,6 +9,8 @@ export interface ShareLast {
   readonly at: string;
   readonly tool: Tool;
   readonly result: 'attached' | 'none' | 'late';
+  /** 고르는 데 걸린 시간 */
+  readonly ms: number;
 }
 
 /** 앱 안의 러너에 부탁할 것 (러너의 ContextDesk와 같은 모양) */
@@ -59,7 +61,8 @@ export class ContextMaker {
   ) {}
 
   async make(ask: ContextAsk): Promise<string> {
-    const until = Date.now() + this.totalMs;
+    const start = Date.now();
+    const until = start + this.totalMs;
     const client = `${ask.tool}:${ask.sessionId}`;
     const prompt = ask.prompt.trim();
     // 빗금 명령은 도구에게 하는 말이다
@@ -70,7 +73,8 @@ export class ContextMaker {
     if (!first || (await ContextMaker.answered(ask))) return asksPast ? this.hint(ask, client) : '';
     const got = await ContextMaker.within(this.find(ask, client, until), until - Date.now());
     const result = got === null || got.state === 'failed' ? 'late' : got.state;
-    this.parts.done({ at: new Date().toISOString(), tool: ask.tool, result });
+    const now = Date.now();
+    this.parts.done({ at: new Date(now).toISOString(), tool: ask.tool, result, ms: now - start });
     if (result === 'attached') return got?.text ?? '';
     return result === 'late' || asksPast ? this.hint(ask, client) : '';
   }

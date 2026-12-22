@@ -5,6 +5,7 @@ import { ContextMaker, type ContextParts } from './context-maker';
 import { HookFiles } from './hook-files';
 import { PastDesk } from './past-desk';
 import { SessionShare, type ShareView } from './session-share';
+import { ShareBook } from './share-book';
 import { ShareWindow } from './share-window';
 import { ToolHook } from './tool-hook';
 import { ToolMcp } from './tool-mcp';
@@ -50,6 +51,7 @@ export function openShare(
       (ask) => maker.make(ask),
       (call) => desk.call(call),
     ),
+    book: new ShareBook(join(hubHome, 'share-log.json'), server),
     changed,
   });
   return share;

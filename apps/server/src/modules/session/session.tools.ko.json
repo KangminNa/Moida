@@ -87,5 +87,19 @@
       "session_id": "세션 id",
       "limit": "몇 개 (1~10, 기본 10)"
     }
+  },
+  "session_shared": {
+    "description": "Moida 앱이 이 컴퓨터의 Claude Code · Codex에 최근에 붙인 지난 세션 20번과, 30일 동안 붙인 회차 · 안 맞았다고 한 회차 수를 본다. 앱의 세션 탭이 쓴다. mark가 withhold면 사람의 AI 도구에 보내지 않기로 한 세션이다.",
+    "input": {}
+  },
+  "session_share_mark": {
+    "description": "이 컴퓨터가 붙인 회차 하나를 고친다: misfit은 그 질문에 안 맞았다는 기록(다음 고르기에는 영향이 없다), withhold는 그 세션과 하위 세션을 어느 기기의 AI 도구에도 다시 보내지 않기. 사람이 앱에서 누를 때만 부른다. 되돌리기는 관리자가 웹의 세션 화면에서 한다. 이 기기가 붙인 회차가 아니면 not_shared.",
+    "input": {
+      "request_id": "이 요청의 새 id. 같은 id로 다시 보내면 한 번만 적용",
+      "plan_id": "session_shared의 planId",
+      "session_id": "그 안의 sessionId",
+      "n": "그 안의 회차 번호 n",
+      "mark": "misfit(안 맞음) · withhold(보내지 않기)"
+    }
   }
 }

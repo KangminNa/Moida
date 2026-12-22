@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { LineKind, LineRole, PlanMarkMark, PlanPrefChoose, SessionOrigin, SessionParentKind, SessionTool, TurnTargetKind, TurnTargetVerb, UseVia } from './session.tables';
+import type { LineKind, LineRole, PlanMarkMark, PlanPrefChoose, SessionOrigin, SessionParentKind, SessionTool, ShareMarkMark, TurnTargetKind, TurnTargetVerb, UseVia } from './session.tables';
 
 const sessionSchema = pgSchema('session');
 
@@ -93,6 +93,18 @@ export const sessions = sessionSchema.table('sessions', {
   chat_id: uuid('chat_id'),
   task_id: uuid('task_id'),
   given_title: text('given_title'),
+});
+
+/** session.share_marks */
+export const shareMarks = sessionSchema.table('share_marks', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  session_id: uuid('session_id').notNull(),
+  mark: text('mark').$type<ShareMarkMark>().notNull(),
+  n: integer('n'),
+  plan_id: uuid('plan_id'),
+  device_id: uuid('device_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
 /** session.turn_targets */

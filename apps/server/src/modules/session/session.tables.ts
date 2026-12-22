@@ -118,6 +118,22 @@ export interface SessionRow {
 }
 export type SessionNew = Partial<SessionRow> & Pick<SessionRow, 'id' | 'space_id' | 'device_id' | 'tool' | 'file_key' | 'parse_rev'>;
 
+/** session.share_marks.mark (값 목록 CHECK) */
+export const SHARE_MARK_MARK = ['misfit', 'withhold', 'undo'] as const;
+export type ShareMarkMark = (typeof SHARE_MARK_MARK)[number];
+/** session.share_marks */
+export interface ShareMarkRow {
+  id: string;
+  space_id: string;
+  session_id: string;
+  mark: ShareMarkMark;
+  n: number | null;
+  plan_id: string | null;
+  device_id: string | null;
+  created_at: Date;
+}
+export type ShareMarkNew = Partial<ShareMarkRow> & Pick<ShareMarkRow, 'id' | 'space_id' | 'session_id' | 'mark' | 'created_at'>;
+
 /** session.turn_targets.kind (값 목록 CHECK) */
 export const TURN_TARGET_KIND = ['site', 'repo', 'file', 'command', 'pr', 'app'] as const;
 export type TurnTargetKind = (typeof TURN_TARGET_KIND)[number];
