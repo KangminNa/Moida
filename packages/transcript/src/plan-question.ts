@@ -1,7 +1,7 @@
 import { TargetExtractor, type TargetKind } from './targets';
 
 // 질문 읽기: context 계획의 ⓪ 신호 모으기 (C0, docs/세션.md 10장). AI 없이 질문 글에서
-// 대상(주소 · 경로 · 저장소 · 호스트), 찾을 낱말, 기간(오늘 · 어제 · 이번 주 · 지난주 · 최근)을 뽑는다.
+// 대상(주소 · 경로 · 저장소 · 호스트), 찾을 낱말, 기간(오늘 · 어제 · 그저께 · 12월 6일 · 이번 주 · 지난주 · 최근)을 뽑는다.
 // terms를 주면 ① 해석(빠른 모델이 늘린 낱말)을 흉내 낸다: 있을 때와 없을 때를 견줘 ①이 필요한지 본다.
 
 /** 질문 파일의 한 줄 */
@@ -132,9 +132,26 @@ export class PlanQuestionReader {
     const monday = today - ((d.getDay() + 6) % 7) * DAY;
     if (/지난\s?주/.test(text)) return { since: monday - 7 * DAY, until: monday };
     if (/이번\s?주/.test(text)) return { since: monday, until: now + 1 };
+    if (/그저께|그제/.test(text)) return { since: today - 2 * DAY, until: today - DAY };
     if (/어제/.test(text)) return { since: today - DAY, until: today };
     if (/오늘/.test(text)) return { since: today, until: now + 1 };
+    const day = PlanQuestionReader.day(text, d);
+    if (day !== null && day <= today) return { since: day, until: day + DAY };
     if (/최근|요즘/.test(text)) return { since: now - 7 * DAY, until: now + 1 };
     return null;
+  }
+
+  /** 글 속의 날짜 하나 ("12월 6일" · "2026-12-06"). 해가 없고 반년 넘게 앞이면 지난해다 (1월에 말한 12월) */
+  private static day(text: string, now: Date): number | null {
+    const m =
+      /(?:(\d{4})년\s?)?(\d{1,2})월\s?(\d{1,2})일/.exec(text) ??
+      /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+    if (!m) return null;
+    const [month, date] = [Number(m[2]) - 1, Number(m[3])];
+    let at = new Date(Number(m[1] ?? now.getFullYear()), month, date);
+    if (at.getMonth() !== month) return null;
+    if (!m[1] && at.getTime() - now.getTime() > 183 * DAY)
+      at = new Date(now.getFullYear() - 1, month, date);
+    return at.getTime();
   }
 }

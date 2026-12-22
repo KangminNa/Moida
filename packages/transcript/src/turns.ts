@@ -173,12 +173,17 @@ const FIX =
 export class TurnState {
   static readonly NEAR = 0.2;
 
+  /** 승인하는 말로 시작하는지 ("진행", "응 …") */
+  static approves(say: string): boolean {
+    return APPROVE.test(say);
+  }
+
   static of(turn: StateTurn, next: StateTurn | null): TurnStateView {
     if (!next) return { state: 'open', why: '마지막 회차', overlap: null };
     const overlap = TurnState.overlap(turn, next);
     const near = overlap >= TurnState.NEAR;
     const say = (next.ask ?? '').trim();
-    if (APPROVE.test(say)) return { state: 'resolved', why: '다음 말이 승인', overlap };
+    if (TurnState.approves(say)) return { state: 'resolved', why: '다음 말이 승인', overlap };
     if (near && FIX.test(say.slice(0, 60)))
       return { state: 'unresolved', why: '다음 말이 고침', overlap };
     if (near && turn.interrupted) return { state: 'unresolved', why: '멈추고 다시', overlap };

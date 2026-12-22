@@ -1,4 +1,4 @@
-import type { PlanMarkRow, TurnRow, UseVia } from '../session.tables';
+import type { PlanMarkRow, PlanPrefChoose, TurnRow, UseVia } from '../session.tables';
 
 // context 계획 C2 · C3a · C3b의 답 (docs/세션.md 10장). 고른 회차 · 까닭 · 칸 · 단계와, 러너가 지시문에 그대로 붙이는 묶음 글
 
@@ -12,8 +12,10 @@ export type PlanPickRow = Pick<
   state: string | null;
   score: number;
   why: string[];
-  /** 질문과 바로 맞음(direct) · 관계로만 닿음(spread, C3a) · 사람이 넣음(pin, C4a) */
-  via: 'direct' | 'spread' | 'pin';
+  /** 질문과 바로 맞음(direct) · 관계로만 닿음(spread, C3a) · 사람이 넣음(pin, C4a) · 빠른 모델이 고름(choose, C5a) */
+  via: 'direct' | 'spread' | 'pin' | 'choose';
+  /** 빠른 모델이 정한 칸 (C5a) */
+  role?: 'now' | 'decided' | 'ref';
   /** 퍼짐을 준 씨앗 회차와 관계 (C3a) */
   link: { session_id: string; n: number; kind: string } | null;
   /** 같은 드문 대상을 나중에 다시 쓴 회차 (C3a) */
@@ -25,6 +27,8 @@ export type PlanPickRow = Pick<
 
 /** ⓪ 신호: 질문에서 읽은 것과 Moda가 늘린 것 */
 export type PlanSignals = {
+  /** 고른 방법: 점수 · 빠른 모델 (C5a) */
+  by: PlanPrefChoose;
   terms: string[];
   targets: string[];
   window: { since: Date; until: Date } | null;
@@ -111,6 +115,19 @@ export type PlanStatsRow = {
   }[];
   reads: { total: number; missed: number; outside: number };
   lexicon: { word: string; target: string; lift: number; both: number }[];
+  /** 지금 고르는 방법과 방법마다의 성적 (C5a) */
+  choose: PlanPrefChoose;
+  methods: PlanMethodRow[];
+};
+
+/** 고르는 방법 하나의 성적: 계획 수 · 볼 것이 없다고 한 수 · 넣은 회차 · 그중 읽힌 것 · 묶음 밖에서 읽은 수 */
+export type PlanMethodRow = {
+  by: PlanPrefChoose;
+  plans: number;
+  empty: number;
+  placed: number;
+  read: number;
+  extra: number;
 };
 
 export class SessionPlanStatsView {
@@ -125,6 +142,8 @@ export class SessionPlanStatsView {
       sections: r.sections.map((s) => ({ ...s, rate: Math.round(s.rate * 100) / 100 })),
       reads: r.reads,
       lexicon: r.lexicon,
+      choose: r.choose,
+      methods: r.methods,
     };
   }
 }

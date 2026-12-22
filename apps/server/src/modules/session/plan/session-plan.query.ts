@@ -75,6 +75,7 @@ export class SessionPlanQuery extends BaseQuery {
       new Set(named),
     );
     const signals: PlanSignals = {
+      by: 'score',
       terms,
       targets: named,
       window,

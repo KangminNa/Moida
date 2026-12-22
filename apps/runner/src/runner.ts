@@ -12,7 +12,6 @@ import { CodeStage } from './code-stage';
 import { EngineAdapters } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
 import { HubCommandRelay } from './hub-command-relay';
-import { HubFastPick } from './hub-fast-pick';
 import { HubL2Relay } from './hub-l2-relay';
 import { IntegrationExec } from './integration-exec';
 import { IntegrationRunner } from './integration-runner';
@@ -26,6 +25,7 @@ import { AccessDenied, McpClient, ToolRefused } from './mcp-client';
 import { MoidaServer } from './moida-server';
 import { RunResult } from './progress';
 import { PromptPack } from './prompt-pack';
+import { QuickModels } from './quick-models';
 import { Redactor, RunLog } from './redactor';
 import { RunnerAbility } from './runner-ability';
 import type { RunnerConfig } from './runner-config';
@@ -92,8 +92,8 @@ export class Runner {
   private readonly jobTabs: JobTabs | null;
   /** 러너의 믿는 브라우저 연결 하나 (JobTabs · 일 전용 CDP 관문, 2026-11-30) */
   private readonly host: BrowserHost | null;
-  /** 대상 컴퓨터가 있는 대화의 빠른 고르기 (T8d). claude가 있는 러너만 */
-  private fastPick: HubFastPick | null = null;
+  /** Moda 앞의 빠른 모델: 명령 고르기(T8d) · 지난 세션 고르기(C5a). claude가 있는 러너만 */
+  private quick: QuickModels | null = null;
 
   /**
    * tokenOf: 바뀌는 기기 토큰 (Moida 앱 안의 러너, TokenFeed). 없으면 config의 토큰 그대로.
@@ -302,8 +302,8 @@ export class Runner {
       ).perform();
     if (this.ability.tools.includes('claude')) {
       // 한 번에 끝나는 짧은 동작이면 명령 하나로 끝낸다. 아니면 Moda가 생각하고 계획한다 (막힌 사정을 단락으로 받는다)
-      this.fastPick ??= new HubFastPick(this.server, PromptPack.read(this.config.skillsDir));
-      const fast = await this.fastPick.before(job, this.config.mcpUrl, this.stopper.signal);
+      this.quick ??= new QuickModels(this.server, this.config.skillsDir);
+      const fast = await this.quick.fastPick.before(job, this.config.mcpUrl, this.stopper.signal);
       if ('answer' in fast)
         return this.server.submit(job.taskId, RunResult.done(fast.answer, this.redactor));
       job = fast.job;
@@ -344,7 +344,7 @@ export class Runner {
     }
     const login = await this.logins.forJob(job);
     await new JobRun(
-      await JobContext.before(job, this.config.mcpUrl, this.stopper.signal),
+      await JobContext.before(job, this.config.mcpUrl, this.stopper.signal, this.quick?.chooser),
       login,
       this.server,
       this.config,

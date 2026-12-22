@@ -4,6 +4,10 @@ import { TaskQuery } from '../../task';
 import type { SessionReadInput } from '../read/session-read.input';
 import { SessionReadQuery } from '../read/session-read.query';
 import type { SessionLinesView } from '../read/session-read.view';
+import type { SessionCardsInput } from './session-cards.input';
+import { SessionCardsQuery } from './session-cards.query';
+import type { SessionCardsView } from './session-cards.view';
+import { SessionChooseQuery } from './session-choose.query';
 import { SessionPlan } from './session-plan';
 import type { SessionPlanInput } from './session-plan.input';
 import { SessionPlanQuery } from './session-plan.query';
@@ -18,6 +22,8 @@ export class SessionPlanService extends BaseService {
   constructor(
     db: Database,
     private readonly plans: SessionPlanQuery,
+    private readonly chooses: SessionChooseQuery,
+    private readonly cardList: SessionCardsQuery,
     private readonly reads: SessionReadQuery,
     private readonly tasks: TaskQuery,
   ) {
@@ -28,7 +34,10 @@ export class SessionPlanService extends BaseService {
     const started = Date.now();
     // 대화의 고치기(C4a)는 작업 토큰의 맨 위 대화에서. 사람의 AI 도구 · 주인 화면은 입력의 pins만
     const who = actor instanceof AgentActor ? await this.whoOf(actor) : null;
-    const view = await this.plans.plan(actor, req, who?.chatId ?? null);
+    const chatId = who?.chatId ?? null;
+    const view = req.chosen
+      ? await this.chooses.plan(actor, req, req.chosen, chatId)
+      : await this.plans.plan(actor, req, chatId);
     if (!who) return view;
     const answer = view.toJSON();
     const plan = SessionPlan.open(
@@ -40,6 +49,12 @@ export class SessionPlanService extends BaseService {
     );
     await this.transaction((tx) => new SessionPlanRepository(tx).add(plan));
     return view.recorded(plan.id);
+  }
+
+  /** session_cards (C5a): 빠른 모델이 볼 카드. 고른 결과만 session_plan이 남기고 카드 읽기는 남기지 않는다 */
+  async cards(actor: Actor, req: SessionCardsInput): Promise<SessionCardsView> {
+    const who = actor instanceof AgentActor ? await this.whoOf(actor) : null;
+    return this.cardList.cards(actor, req, who?.chatId ?? null);
   }
 
   /** session_read: 작업 토큰이면 읽은 구간을 한 줄 남긴다 */

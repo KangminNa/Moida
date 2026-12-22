@@ -37,6 +37,7 @@ export class SessionPackQuery extends BaseQuery {
       decision: p.decision,
       why: p.why,
       via: p.via,
+      role: p.role ?? null,
       edge: p.link?.kind ?? null,
       staleBy: p.stale_by && { sessionId: p.stale_by.session_id, n: p.stale_by.n },
       excerpt: excerpts.get(SessionPackQuery.key(p)) ?? null,

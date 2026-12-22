@@ -38,6 +38,19 @@ export interface PlanMarkRow {
 }
 export type PlanMarkNew = Partial<PlanMarkRow> & Pick<PlanMarkRow, 'id' | 'space_id' | 'chat_id' | 'session_id' | 'mark' | 'request_id' | 'created_at'>;
 
+/** session.plan_prefs.choose (값 목록 CHECK) */
+export const PLAN_PREF_CHOOSE = ['model', 'score'] as const;
+export type PlanPrefChoose = (typeof PLAN_PREF_CHOOSE)[number];
+/** session.plan_prefs */
+export interface PlanPrefRow {
+  id: string;
+  space_id: string;
+  choose: PlanPrefChoose;
+  request_id: string;
+  created_at: Date;
+}
+export type PlanPrefNew = Partial<PlanPrefRow> & Pick<PlanPrefRow, 'id' | 'space_id' | 'choose' | 'request_id' | 'created_at'>;
+
 /** session.plans */
 export interface PlanRow {
   id: string;

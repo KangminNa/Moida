@@ -6,6 +6,9 @@ export type PackSection = 'now' | 'decided' | 'similar' | 'ref';
 export type PackLevel = 'raw' | 'summary' | 'card';
 export type PackFor = 'chat' | 'code' | 'browser';
 
+/** 빠른 모델이 회차에 주는 칸 (C5a): 이어서 할 것 · 정한 것 · 참고 */
+export type ChooseRole = 'now' | 'decided' | 'ref';
+
 /** 회차 원문에서 뽑은 것 (줄에서 그대로, 비밀값은 이미 지운 글) */
 export interface PackExcerpt {
   /** 사람 말 전체 */
@@ -29,8 +32,10 @@ export interface PackPick {
   ask: string | null;
   decision: string | null;
   why: readonly string[];
-  /** 질문과 바로 맞음 · 관계로만 닿음(C3a) · 사람이 넣음(C4a: 입력의 @ · 칩의 늘 넣기) */
-  via: 'direct' | 'spread' | 'pin';
+  /** 질문과 바로 맞음 · 관계로만 닿음(C3a) · 사람이 넣음(C4a: 입력의 @ · 칩의 늘 넣기) · 빠른 모델이 고름(C5a) */
+  via: 'direct' | 'spread' | 'pin' | 'choose';
+  /** 빠른 모델이 정한 칸 (C5a, via choose일 때) */
+  role?: ChooseRole | null;
   /** 퍼짐을 준 관계 (C3a의 link.kind) */
   edge: string | null;
   staleBy: { sessionId: string; n: number } | null;
@@ -76,9 +81,10 @@ export class PlanPack {
   private static readonly FILES = 5;
   private static readonly OPEN = new Set(['open', 'unresolved', 'continued']);
 
-  /** 칸: 사람이 넣은 것은 지금, 나중에 바뀐 것은 참고, 안 끝났거나 나중에 고친 회차는 지금, 해결 + 결론은 정한 것, 관계로 닿은 것은 비슷한 것 */
+  /** 칸: 사람이 넣은 것은 지금, 빠른 모델이 고른 것은 그 칸(C5a), 나중에 바뀐 것은 참고, 안 끝났거나 나중에 고친 회차는 지금, 해결 + 결론은 정한 것, 관계로 닿은 것은 비슷한 것 */
   static sectionOf(p: PackPick): PackSection {
     if (p.via === 'pin') return 'now';
+    if (p.via === 'choose') return p.role ?? 'ref';
     if (p.staleBy) return 'ref';
     if (PlanPack.OPEN.has(p.state ?? 'open') || p.edge === 'later') return 'now';
     if (p.state === 'resolved' && p.decision) return 'decided';
@@ -147,6 +153,21 @@ export class PlanPack {
       return blocks.length > 0 ? [[PlanPack.HEAD[section], ...blocks].join('\n')] : [];
     });
     return { text: parts.join('\n'), placed };
+  }
+
+  /** 빠른 모델이 칸을 정한 계획의 몫 (C5a): 고른 것이 있는 칸에만, 기본 몫의 비로 나눠 모두 쓴다 */
+  static sharesFor(used: readonly PackSection[]): Record<PackSection, number> {
+    const total = PlanPack.ORDER.reduce(
+      (n, s) => n + (used.includes(s) ? PlanPack.SHARE[s] : 0),
+      0,
+    );
+    const share = (s: PackSection) => (used.includes(s) ? PlanPack.SHARE[s] / total : 0);
+    return {
+      now: share('now'),
+      decided: share('decided'),
+      similar: share('similar'),
+      ref: share('ref'),
+    };
   }
 
   /** 예산: 넘긴 값(500~8000) 또는 일 종류의 기본 */
