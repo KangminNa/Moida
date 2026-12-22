@@ -28,7 +28,8 @@ export class CodeShip {
   private static readonly LOGIN =
     /could not read (Username|Password)|Authentication failed|Permission denied|Host key verification failed|terminal prompts disabled/i;
   private static readonly BEHIND = /\[rejected\]|non-fast-forward|fetch first/i;
-  private static readonly WHO = /tell me who you are|empty ident|unable to auto-detect email/i;
+  private static readonly WHO =
+    /tell me who you are|empty ident|unable to auto-detect email|auto-detection is disabled/i;
 
   constructor(
     private readonly git: Git,

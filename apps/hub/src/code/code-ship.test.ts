@@ -17,6 +17,9 @@ type Json = Record<string, any>;
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'moida-ship-')));
 after(() => rmSync(root, { recursive: true, force: true }));
+// 시험을 돌리는 사람의 git 설정(이름 · 메일)을 읽지 않는다: 이름이 없는 컴퓨터도 여기서 같게 본다
+process.env.HOME = root;
+process.env.XDG_CONFIG_HOME = root;
 
 class Pc {
   readonly base = mkdtempSync(join(root, 'pc-')).replace(/\\/g, '/');
@@ -126,11 +129,8 @@ describe('커밋 (code.ask commit)', () => {
     assert.notEqual(await pc.no('commit', { paths: ['../밖.txt'], text: 'x' }), null);
     pc.git('config', 'user.useConfigOnly', 'true');
     pc.git('config', '--unset', 'user.email');
-    const hidden = pc.git('config', '--global', '--default', '', '--get', 'user.email');
-    if (hidden === '') {
-      assert.equal(await pc.no('commit', { paths: ['새.txt'], text: 'x' }), 'no_identity');
-      assert.match(pc.git('-c', 'core.quotePath=false', 'status', '--porcelain'), /\?\? 새\.txt/);
-    }
+    assert.equal(await pc.no('commit', { paths: ['새.txt'], text: 'x' }), 'no_identity');
+    assert.match(pc.git('-c', 'core.quotePath=false', 'status', '--porcelain'), /\?\? 새\.txt/);
     pc.git('config', 'user.email', 't@example.com');
     pc.git('switch', '-q', '--detach');
     assert.equal(await pc.no('commit', { paths: ['새.txt'], text: 'x' }), 'no_branch');
