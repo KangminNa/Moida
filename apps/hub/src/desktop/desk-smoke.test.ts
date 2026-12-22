@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { test } from 'node:test';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type TestContext, test } from 'node:test';
 import type { VerbContext } from '../hands';
 import { DeskProcess } from './desk-client';
 import { DesktopHand } from './desktop-hand';
@@ -12,7 +15,13 @@ import { DesktopHand } from './desktop-hand';
 
 const ON = process.env.MOIDA_DESK_SMOKE === '1';
 const APP = process.platform === 'win32' ? 'notepad' : 'TextEdit';
-const BROWSER = process.platform === 'win32' ? 'msedge' : 'Safari';
+const BROWSERS: Readonly<Record<string, string | null>> =
+  process.platform === 'win32'
+    ? {
+        msedge: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+        chrome: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      }
+    : { Safari: null };
 const PAGES = ['https://example.com/', 'https://example.org/'] as const;
 const LINE = 'Moida 손가락 시험 123';
 
@@ -149,7 +158,7 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   assert.deepEqual(asked, []);
 });
 
-test('진짜 브라우저: 탭 읽기 · 고르기 (V3a)', { skip: !ON, timeout: 120_000 }, async (t) => {
+async function tabsOf(t: TestContext, app: string, exe: string | null): Promise<void> {
   const path = DeskProcess.find();
   assert.ok(path, '손가락 실행 파일이 없어요 (MOIDA_HUB_DESK)');
   const desk = new DeskProcess(path);
@@ -162,7 +171,7 @@ test('진짜 브라우저: 탭 읽기 · 고르기 (V3a)', { skip: !ON, timeout:
   };
   t.after(() => {
     desk.close();
-    quit(BROWSER);
+    quit(app);
   });
   const perm = (await desk.call('perm')) as Record<string, unknown>;
   if (process.platform === 'darwin' && perm.accessibility !== true) {
@@ -172,17 +181,33 @@ test('진짜 브라우저: 탭 읽기 · 고르기 (V3a)', { skip: !ON, timeout:
   type Tab = { n: number; title: string; active: boolean };
   const read = async (): Promise<Tab[]> => ((await run('tabs')).tabs as Tab[]) ?? [];
 
-  // 새 컴퓨터의 첫 실행은 창이 뜨기까지 오래 걸린다: 먼저 켜 두고 창을 기다린다
-  await desk.call('launch', { app: BROWSER, url: PAGES[0] });
+  // CI는 관리자 권한으로 돈다: Chromium은 이때 일반 권한으로 자기를 다시 띄우려다 창을 내지 못한다.
+  // 그래서 Windows는 여는 길(launch)을 시험하지 않고 그 옵션을 끈 채로 탭 둘을 직접 띄운다
+  if (exe)
+    spawn(
+      exe,
+      [
+        '--do-not-de-elevate',
+        '--no-first-run',
+        '--no-default-browser-check',
+        `--user-data-dir=${mkdtempSync(join(tmpdir(), 'moida-tabs-'))}`,
+        ...PAGES,
+      ],
+      { detached: true, stdio: 'ignore' },
+    ).unref();
+  else await desk.call('launch', { app, url: PAGES[0] });
   let windows: unknown[] = [];
   for (let i = 0; i < 45 && windows.length === 0; i++) {
     await new Promise((r) => setTimeout(r, 1000));
-    windows = ((await desk.call('windows', { app: BROWSER })) as { windows: unknown[] }).windows;
+    windows = ((await desk.call('windows', { app })) as { windows: unknown[] }).windows;
   }
   console.log('windows', JSON.stringify(windows));
   if (windows.length === 0) console.log('all', JSON.stringify(await desk.call('windows')));
   await new Promise((r) => setTimeout(r, 5000));
-  console.log('open', JSON.stringify(await run('open', { app: BROWSER, url: PAGES[1] })));
+  console.log(
+    'open',
+    JSON.stringify(await run('open', { app, ...(exe ? {} : { url: PAGES[1] }) })),
+  );
   let tabs: Tab[] = [];
   for (let i = 0; i < 15 && tabs.length < 2; i++) {
     await new Promise((r) => setTimeout(r, 1000));
@@ -197,4 +222,9 @@ test('진짜 브라우저: 탭 읽기 · 고르기 (V3a)', { skip: !ON, timeout:
   console.log('tab', JSON.stringify(await run('tab', { n: other.n, title: other.title })));
   assert.equal((await read()).find((x) => x.active)?.n, other.n, '고른 탭이 보이지 않아요');
   await assert.rejects(run('tab', { n: 1, title: '그런 이름의 탭은 없다' }), /바뀌었어요/);
-});
+}
+
+for (const [app, exe] of Object.entries(BROWSERS))
+  test(`진짜 브라우저 ${app}: 탭 읽기 · 고르기 (V3a)`, { skip: !ON, timeout: 120_000 }, (t) =>
+    tabsOf(t, app, exe),
+  );
