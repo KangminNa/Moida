@@ -6,6 +6,7 @@ mod apps;
 mod capture;
 mod desktops;
 mod input;
+mod point;
 mod press;
 mod screen;
 mod uia;
@@ -105,7 +106,10 @@ impl Desk for WinDesk {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
                 capture::shot(window(args)?, max)
             }
+            "thumb" if args.get("monitor").is_some() => screen::thumb(args),
             "thumb" => capture::thumb(window(args)?),
+            "at" => point::at(self.uia.as_ref(), args),
+            "point" => point::point(args),
             "cursor" => cursor(),
             "idle" => input::idle(),
             _ => Err(DeskError::new("error", format!("모르는 동작이에요: {op}"))),

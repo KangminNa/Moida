@@ -3,6 +3,7 @@ import { DeskAim, type DeskMark } from './desk-aim';
 import { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import { DeskEffect } from './desk-effect';
+import type { Eyes } from './desk-eyes';
 import { DeskOpen } from './desk-open';
 import { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
@@ -10,6 +11,7 @@ import { DeskQuiet } from './desk-quiet';
 import { DeskTarget } from './desk-target';
 import { DeskTree } from './desk-tree';
 import { DeskWatch, type DeskWindow } from './desk-watch';
+import { DeskWhole } from './desk-whole';
 
 // 데스크톱 손 (H4, docs/허브.md 8j장). Windows 앱을 접근성 나무로 읽고 누른다. OS에 닿는 일은 손가락(moida-desk)이 한다.
 // 손은 "지금 창" 하나에 붙는다: open{app}이나 window{index | id}로 고른다. 대상(권한)은 그 창의 앱 이름이다.
@@ -45,6 +47,7 @@ export class DesktopHand implements HandDriver {
   private readonly overview: DeskOverview;
   private readonly browser: DeskBrowser;
   private readonly opener: DeskOpen;
+  private readonly whole: DeskWhole;
   /** 배경 창 모드를 정한다 · 사람이 쉰 초 (앱이 서버에 알린다) */
   readonly quiet: DeskQuiet;
   private current: DeskWindow | null = null;
@@ -54,6 +57,7 @@ export class DesktopHand implements HandDriver {
     private readonly desk: DeskClient,
     wait = (ms: number) => new Promise((r) => setTimeout(r, ms)),
     marker: (mark: DeskMark) => void = () => {},
+    eyes: Eyes | null = null,
   ) {
     this.watch = new DeskWatch(desk);
     this.overview = new DeskOverview(desk);
@@ -63,6 +67,11 @@ export class DesktopHand implements HandDriver {
     this.aim = new DeskAim(desk, this.watch, wait, marker);
     this.quiet = new DeskQuiet(desk);
     this.opener = new DeskOpen(desk, this.watch, this.overview, this.browser, this.quiet, wait);
+    this.whole = new DeskWhole(
+      { desk, overview: this.overview, browser: this.browser, opener: this.opener },
+      { watch: this.watch, quiet: this.quiet, wait, marker, eyes },
+      (w) => this.attach(w),
+    );
     const tree = this.target.tree;
     const here = () => this.current?.app ?? null;
     const read = (
@@ -94,22 +103,8 @@ export class DesktopHand implements HandDriver {
         DeskTarget.has(where) &&
         this.aim.show(await this.target.pick(this.need(), where, ctx.signal), ctx),
     });
-    const whole = (run: (args: Args, ctx: VerbContext) => Promise<unknown>): Verb => ({
-      mode: 'read',
-      target: () => null,
-      confirm: () => false,
-      run,
-    });
     this.verbs = {
-      // 화면 전체 · 설치된 앱 · 데스크톱 옮기기는 손 전체의 읽기 권한으로 (H4e)
-      screen: whole((args, ctx) => this.overview.screen(args, ctx)),
-      apps: whole((args, ctx) => this.overview.apps(args, ctx)),
-      desktop: whole(async (args, ctx) => {
-        if (await this.quiet.on(ctx)) throw DeskQuiet.front('데스크톱 옮기기');
-        const out = await this.overview.go(args, ctx);
-        this.watch.clear();
-        return out;
-      }),
+      ...this.whole.verbs(here),
       open: {
         mode: 'read',
         target: (args) => DeskPolicy.app(args.app),
@@ -307,6 +302,7 @@ export class DesktopHand implements HandDriver {
   settle(): void {
     this.current = null;
     this.lastThumb = null;
+    this.whole.forget();
     this.target.clear();
     this.watch.clear();
   }
@@ -314,9 +310,13 @@ export class DesktopHand implements HandDriver {
   /** 이 창을 지금 창으로 (배경 창 모드가 아니면 앞으로, desk-open.ts) */
   private async use(pick: DeskWindow, ctx: VerbContext): Promise<unknown> {
     const out = await this.opener.use(pick, ctx);
-    this.current = { window: pick.window, app: pick.app, title: pick.title, bundle: pick.bundle };
-    this.target.clear();
+    this.attach(pick);
     return out;
+  }
+
+  private attach(w: DeskWindow): void {
+    this.current = { window: w.window, app: w.app, title: w.title, bundle: w.bundle };
+    this.target.clear();
   }
 
   private need(): DeskWindow {

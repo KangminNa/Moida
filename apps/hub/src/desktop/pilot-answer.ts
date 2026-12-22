@@ -1,0 +1,117 @@
+// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck }. 모양은 prompts-hub-pilot.md.
+// 모르는 명령 · 틀린 자리는 버리지 않고 답 전체를 못 읽은 것으로 본다: 앞 명령만 하고 뒤가 빠지면 엉뚱한 화면이 된다
+
+export type PilotAct =
+  | { kind: 'click' | 'double'; x: number; y: number; on: string }
+  | { kind: 'scroll'; x: number; y: number; dy: number }
+  | { kind: 'type'; text: string }
+  | { kind: 'key'; key: string; why: string }
+  | { kind: 'wait'; ms: number }
+  /** 보내기: at이 null이면 Enter로, 아니면 그 자리를 눌러서 */
+  | { kind: 'send'; at: { x: number; y: number } | null; to: string; text: string };
+
+export interface PilotAnswer {
+  /** 지금 무엇을 왜 하는지 한 줄 (사람에게 보인다) */
+  readonly say: string;
+  readonly acts: readonly PilotAct[];
+  readonly done: boolean;
+  readonly stuck: string | null;
+}
+
+const ACTS_MAX = 6;
+const TEXT_MAX = 4000;
+const WAIT_MAX = 3000;
+
+type Raw = Readonly<Record<string, unknown>>;
+
+/** 답 글 → 명령. 못 읽으면 null */
+export function readPilot(text: string): PilotAnswer | null {
+  let raw: Raw;
+  try {
+    raw = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  } catch {
+    return null;
+  }
+  const list = raw.do === undefined ? [] : raw.do;
+  if (!Array.isArray(list)) return null;
+  const acts = list.slice(0, ACTS_MAX).map((one) => act((one ?? {}) as Raw));
+  if (acts.some((a) => a === null)) return null;
+  return {
+    say: word(raw.say, 80),
+    acts: acts as PilotAct[],
+    done: raw.done === true,
+    stuck: word(raw.stuck, 300) || null,
+  };
+}
+
+/** 기록 한 마디. 친 글은 싣지 않는다 (StepLabel과 같은 규칙) */
+export function actLabel(act: PilotAct): string {
+  switch (act.kind) {
+    case 'click':
+      return act.on ? `"${act.on}" 누르기` : `(${act.x}, ${act.y}) 누르기`;
+    case 'double':
+      return act.on ? `"${act.on}" 두 번 누르기` : `(${act.x}, ${act.y}) 두 번 누르기`;
+    case 'scroll':
+      return act.dy >= 0 ? '내리기' : '올리기';
+    case 'type':
+      return `글 ${act.text.length}자 쓰기`;
+    case 'key':
+      return `${act.key} 키`;
+    case 'wait':
+      return '기다리기';
+    case 'send':
+      return `${act.to || '지금 창'}에 보내기`;
+  }
+}
+
+function act(raw: Raw): PilotAct | null {
+  for (const kind of ['click', 'double'] as const) {
+    if (raw[kind] === undefined) continue;
+    const p = spot(raw[kind]);
+    return p && { kind, ...p, on: word(raw.on, 80) };
+  }
+  if (raw.scroll !== undefined) {
+    const p = spot(raw.scroll);
+    const dy = Array.isArray(raw.scroll) ? raw.scroll[2] : null;
+    return p && typeof dy === 'number' && Number.isFinite(dy) ? { kind: 'scroll', ...p, dy } : null;
+  }
+  if (typeof raw.type === 'string')
+    return raw.type.length > 0 && raw.type.length <= TEXT_MAX
+      ? { kind: 'type', text: raw.type }
+      : null;
+  if (typeof raw.key === 'string')
+    return { kind: 'key', key: keyName(raw.key), why: word(raw.for, 20) };
+  if (typeof raw.wait === 'number' && raw.wait >= 0)
+    return { kind: 'wait', ms: Math.min(raw.wait, WAIT_MAX) };
+  if (raw.send !== undefined) {
+    const at = typeof raw.send === 'string' ? null : spot(raw.send);
+    if (typeof raw.send !== 'string' && !at) return null;
+    return { kind: 'send', at, to: word(raw.to, 60), text: word(raw.text, 200) };
+  }
+  return null;
+}
+
+function spot(raw: unknown): { x: number; y: number } | null {
+  if (!Array.isArray(raw)) return null;
+  const [x, y] = raw;
+  const ok = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x + y);
+  return ok ? { x, y } : null;
+}
+
+/** 모델이 쓰는 키 이름(Control · ArrowDown)을 손가락의 이름으로 */
+function keyName(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/\bcontrol\b/, 'ctrl')
+    .replace(/\b(meta|command|super)\b/, 'cmd')
+    .replace(/\boption\b/, 'alt')
+    .replace(/\breturn\b/, 'enter')
+    .replace(/\besc\b/, 'escape')
+    .replace(/\barrow(up|down|left|right)\b/, '$1');
+}
+
+function word(raw: unknown, max: number): string {
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}

@@ -53,22 +53,8 @@ pub fn open_focus() -> Result<(), DeskError> {
 
 /** 그 점의 맨 위 요소가 이 요소의 앱 것인가. 다른 앱이 덮고 있으면 마우스를 보내지 않는다 */
 pub fn uncovered(el: &CFType, at: CGPoint) -> Result<(), DeskError> {
-    let (Some(own), Some(system)) = (pid_of(el), unsafe {
-        ffi::take(ffi::AXUIElementCreateSystemWide())
-    }) else {
-        return Ok(());
-    };
-    let mut raw = std::ptr::null();
-    let error = unsafe {
-        ffi::AXUIElementCopyElementAtPosition(
-            system.as_CFTypeRef(),
-            at.x as f32,
-            at.y as f32,
-            &mut raw,
-        )
-    };
     // 읽지 못한 것은 가린 것이 아니다 (앱이 바빠 답하지 않을 뿐일 수 있다)
-    let Some(hit) = (error == 0).then(|| unsafe { ffi::take(raw) }).flatten() else {
+    let (Some(own), Some(hit)) = (pid_of(el), hit(at)) else {
         return Ok(());
     };
     match pid_of(&hit) {
@@ -80,7 +66,22 @@ pub fn uncovered(el: &CFType, at: CGPoint) -> Result<(), DeskError> {
     }
 }
 
-fn pid_of(el: &CFType) -> Option<i32> {
+/** 그 점의 맨 위 요소. 못 읽으면 None */
+pub fn hit(at: CGPoint) -> Option<CFType> {
+    let system = unsafe { ffi::take(ffi::AXUIElementCreateSystemWide()) }?;
+    let mut raw = std::ptr::null();
+    let error = unsafe {
+        ffi::AXUIElementCopyElementAtPosition(
+            system.as_CFTypeRef(),
+            at.x as f32,
+            at.y as f32,
+            &mut raw,
+        )
+    };
+    (error == 0).then(|| unsafe { ffi::take(raw) }).flatten()
+}
+
+pub fn pid_of(el: &CFType) -> Option<i32> {
     let mut pid = 0i32;
     (unsafe { ffi::AXUIElementGetPid(el.as_CFTypeRef(), &mut pid) } == 0).then_some(pid)
 }

@@ -643,7 +643,12 @@ test('screen: 화면 전체 · 모든 창 · 데스크톱, 막는 앱 · 범위 
   };
   assert.equal(out.image, 'SCREEN');
   assert.equal(out.desktops.length, 2);
-  assert.deepEqual(desk.did('screen').at(-1), { monitor: 1, max: 240_000, hide: ['31', '32'] });
+  assert.deepEqual(desk.did('screen').at(-1), {
+    monitor: 1,
+    max: 240_000,
+    area: 1_000_000,
+    hide: ['31', '32'],
+  });
   const byId = Object.fromEntries(out.windows.map((w) => [w.id, w]));
   assert.equal(byId['11']?.hidden, false);
   assert.equal(byId['11']?.title, '제목 없음 - 메모장');

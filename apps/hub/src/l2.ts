@@ -1,7 +1,4 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { createInterface } from 'node:readline';
+import { ClaudeTalk } from './claude-talk';
 import type { Hand } from './permits';
 
 // L2: 허브의 빠른 모델 (docs/허브.md 1장). 늘 떠 있는 `claude -p --input-format stream-json` 하나로
@@ -72,13 +69,10 @@ export function readAnswer(text: string): L2Answer {
   }
 }
 
-/** claude CLI 하나를 띄워 두고 턴마다 한 줄 */
+/** claude CLI 하나를 띄워 두고 턴마다 한 줄 (claude-talk.ts) */
 export class ClaudeL2 implements L2 {
   static readonly STEPS_MAX = 6;
-  private static readonly PROMPT = ClaudeL2.prompt();
-  private child: ChildProcessWithoutNullStreams | null = null;
-  private waiting: ((text: string | null) => void) | null = null;
-  private queue: Promise<unknown> = Promise.resolve();
+  private talk: ClaudeTalk | null = null;
 
   constructor(
     readonly model: string,
@@ -87,90 +81,27 @@ export class ClaudeL2 implements L2 {
   ) {}
 
   get ready(): boolean {
-    return this.child !== null;
-  }
-
-  /** 지시문: 빌드한 앱은 dist/l2-prompt.md, 저장소에서는 skills의 원본. 틀 표시 앞의 설명은 뺀다 */
-  static prompt(): string {
-    const built = join(__dirname, '..', 'l2-prompt.md');
-    const source = join(__dirname, '../../../skills/moida-runner/references/prompts-hub-l2.md');
-    const text = readFileSync(existsSync(built) ? built : source, 'utf8');
-    const mark = '<!-- hub-l2 -->';
-    return text.includes(mark) ? text.slice(text.indexOf(mark) + mark.length).trim() : text;
+    return this.talk?.alive === true;
   }
 
   start(): void {
-    if (this.child) return;
-    const child = spawn(
-      this.command,
-      [
-        '-p',
-        '--input-format',
-        'stream-json',
-        '--output-format',
-        'stream-json',
-        '--verbose',
-        '--model',
-        this.model,
-        '--no-session-persistence',
-        '--system-prompt',
-        ClaudeL2.PROMPT,
-        '--tools',
-        '',
-      ],
-      { stdio: ['pipe', 'pipe', 'pipe'] },
+    if (this.ready) return;
+    this.talk = new ClaudeTalk(
+      this.model,
+      ClaudeTalk.prompt('l2-prompt.md', 'prompts-hub-l2.md', 'hub-l2'),
+      { command: this.command, onExit: () => this.onState(false) },
     );
-    this.child = child;
-    createInterface({ input: child.stdout }).on('line', (line) => this.line(line));
-    child.stderr.resume();
-    child.on('exit', () => {
-      this.child = null;
-      this.waiting?.(null);
-      this.waiting = null;
-      this.onState(false);
-    });
-    child.on('error', () => child.emit('exit'));
     this.onState(true);
   }
 
   stop(): void {
-    this.child?.kill();
+    this.talk?.close();
   }
 
-  /** 한 턴씩 차례로 (모델 하나에 두 물음을 겹치지 않는다) */
-  next(ask: L2Ask, signal: AbortSignal): Promise<L2Answer> {
-    const turn = this.queue.then(() => this.turn(ask, signal));
-    this.queue = turn.catch(() => {});
-    return turn;
-  }
-
-  private async turn(ask: L2Ask, signal: AbortSignal): Promise<L2Answer> {
-    const child = this.child;
-    if (!child) return { steps: [], done: false, stuck: 'L2가 꺼져 있어요' };
-    const text = await new Promise<string | null>((resolve) => {
-      this.waiting = resolve;
-      signal.addEventListener('abort', () => resolve(null), { once: true });
-      const content = JSON.stringify(ask);
-      child.stdin.write(
-        `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`,
-      );
-    });
-    this.waiting = null;
+  async next(ask: L2Ask, signal: AbortSignal): Promise<L2Answer> {
+    if (!this.talk || !this.ready) return { steps: [], done: false, stuck: 'L2가 꺼져 있어요' };
+    const text = await this.talk.ask(JSON.stringify(ask), signal);
     if (text === null) return { steps: [], done: false, stuck: 'L2가 답하지 못했어요' };
     return readAnswer(text);
-  }
-
-  /** stream-json의 한 줄: 턴 끝(result)의 글만 쓴다 */
-  private line(line: string): void {
-    let msg: { type?: unknown; result?: unknown; is_error?: unknown };
-    try {
-      msg = JSON.parse(line);
-    } catch {
-      return;
-    }
-    if (msg.type !== 'result') return;
-    const text = typeof msg.result === 'string' && msg.is_error !== true ? msg.result : null;
-    this.waiting?.(text);
-    this.waiting = null;
   }
 }

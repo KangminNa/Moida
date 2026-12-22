@@ -40,7 +40,7 @@ type ChannelOpen = (link: SocketLink) => Promise<SocketChannel>;
 export class SocketGate implements OnApplicationShutdown {
   static readonly PING_MS = 20_000;
   /** JSON 메시지 하나의 한도 */
-  static readonly MESSAGE_MAX = 256 * 1024;
+  static readonly MESSAGE_MAX = 512 * 1024;
   private readonly logger = new Logger('웹소켓');
   private readonly routes = new Map<string, { via: keyof UpgradeActors; route: UpgradeRoute }>();
   private readonly servers: WebSocketServer[] = [];

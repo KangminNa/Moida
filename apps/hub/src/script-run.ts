@@ -166,7 +166,8 @@ export class ScriptRun {
   /** exact: 해 보고, expect가 맞지 않으면 retries만큼 다시, 그다음 L2 */
   private async exact(i: number, step: Extract<StepSpec, { kind: 'exact' }>): Promise<void> {
     if (this.dryRun) return this.rehearsal.rehearse(step);
-    const tries = this.script.limits.retries + 1;
+    const once = this.deps.hands.verb(step.hand, step.verb)?.once === true;
+    const tries = once ? 1 : this.script.limits.retries + 1;
     let failed = `${step.hand}.${step.verb} 뒤 기대(${JSON.stringify(step.expect)})가 맞지 않아요`;
     let code: StepFail['code'] = 'expect';
     for (let t = 0; t < tries; t++) {
@@ -270,6 +271,8 @@ export class ScriptRun {
         site: (url) => Permits.siteIn(this.script.scope, url),
         ask: (what) => ask(what.slice(0, 200)),
         background: this.script.background ?? 'auto',
+        turn: ({ say, steps }) =>
+          this.deps.emit('l2.turn', { step: this.current, steps, say: brief(say, 80) }),
       });
       this.live();
       if (out !== undefined) this.outputs.push(out);

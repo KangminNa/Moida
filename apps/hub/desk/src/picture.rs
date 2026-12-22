@@ -92,16 +92,26 @@ pub struct Area {
     pub h: i64,
 }
 
+/** 칠하는 색 (BGRA) */
+const PAINT: [u8; 4] = [40, 40, 40, 255];
+
 /**
  * 화면 전체 그림에서 가릴 창을 검게 칠한다 (H4e). layers는 아래에서 위로 (창, 가릴까).
  * 가릴 창은 그 자리를 칠하고, 가리지 않을 창은 찍은 그림으로 되돌린다: 가릴 창 위에 올라온 창은 보이고,
- * 그 위에 또 가릴 창이 있으면 다시 칠해진다 (맨 위 것이 이긴다)
+ * 그 위에 또 가릴 창이 있으면 다시 칠해진다 (맨 위 것이 이긴다).
+ * only면 바탕부터 칠한다: 가리지 않을 창의 자리만 남는다 (앱 하나의 권한으로 볼 때, V1)
  */
-pub fn mask(bgra: &mut [u8], w: u32, h: u32, layers: &[(Area, bool)]) {
-    if w == 0 || h == 0 || bgra.len() < (w * h * 4) as usize || !layers.iter().any(|l| l.1) {
+pub fn mask(bgra: &mut [u8], w: u32, h: u32, layers: &[(Area, bool)], only: bool) {
+    let nothing = !only && !layers.iter().any(|l| l.1);
+    if w == 0 || h == 0 || bgra.len() < (w * h * 4) as usize || nothing {
         return;
     }
     let shot = bgra.to_vec();
+    if only {
+        for px in bgra.as_chunks_mut::<4>().0 {
+            *px = PAINT;
+        }
+    }
     for (area, hide) in layers {
         let (x0, y0) = (
             area.x.clamp(0, w as i64) as usize,
@@ -116,13 +126,53 @@ pub fn mask(bgra: &mut [u8], w: u32, h: u32, layers: &[(Area, bool)]) {
             let (a, b) = ((y * w as usize + x0) * 4, (y * w as usize + x1) * 4);
             if *hide {
                 for px in bgra[a..b].chunks_mut(4) {
-                    px.copy_from_slice(&[40, 40, 40, 255]);
+                    px.copy_from_slice(&PAINT);
                 }
             } else {
                 bgra[a..b].copy_from_slice(&shot[a..b]);
             }
         }
     }
+}
+
+/** 넓이가 area(px) · 긴 변이 LONG을 넘으면 칸마다 평균 내어 줄인다 (V1). 모델은 큰 그림을 스스로 줄여 보므로
+ * 미리 줄여야 모델이 말한 좌표가 이 그림의 좌표다. 평균이라 작은 글자도 읽힌다. area 0이면 그대로 */
+pub fn shrink(bgra: Vec<u8>, w: u32, h: u32, area: u64) -> (Vec<u8>, u32, u32) {
+    const LONG: f64 = 1500.0;
+    let fits = (w as u64) * (h as u64) <= area && f64::from(w.max(h)) <= LONG;
+    if area == 0 || w == 0 || h == 0 || fits || bgra.len() < (w * h * 4) as usize {
+        return (bgra, w, h);
+    }
+    let by_area = (area as f64 / (f64::from(w) * f64::from(h))).sqrt();
+    let scale = by_area.min(LONG / f64::from(w.max(h))).min(1.0);
+    let to = |v: u32| ((f64::from(v) * scale).round() as u32).max(1);
+    let (sw, sh) = (to(w), to(h));
+    // 이 칸이 덮는 원래 점들 (적어도 하나)
+    let span = |i: u32, from: u32, small: u32| {
+        let a = (u64::from(i) * u64::from(from) / u64::from(small)) as u32;
+        let b = (u64::from(i + 1) * u64::from(from)).div_ceil(u64::from(small)) as u32;
+        (a, b.min(from).max(a + 1))
+    };
+    let mut out = Vec::with_capacity((sw * sh * 4) as usize);
+    for y in 0..sh {
+        let (y0, y1) = span(y, h, sh);
+        for x in 0..sw {
+            let (x0, x1) = span(x, w, sw);
+            let mut sum = [0u32; 3];
+            for sy in y0..y1 {
+                for sx in x0..x1 {
+                    let i = ((sy * w + sx) * 4) as usize;
+                    for (c, s) in sum.iter_mut().enumerate() {
+                        *s += u32::from(bgra[i + c]);
+                    }
+                }
+            }
+            let n = (y1 - y0) * (x1 - x0);
+            out.extend(sum.iter().map(|s| (s / n) as u8));
+            out.push(255);
+        }
+    }
+    (out, sw, sh)
 }
 
 /** 가장 가까운 점으로 줄이며 BGRA → RGB */
@@ -186,6 +236,7 @@ mod tests {
             w,
             h,
             &[(area(0, 6), true), (area(4, 4), false), (area(7, 3), true)],
+            false,
         );
         let at = |x: usize| px[x * 4];
         assert_eq!((at(0), at(3)), (40, 40));
@@ -193,11 +244,34 @@ mod tests {
         assert_eq!((at(7), at(9)), (40, 40));
         // 가릴 창이 없으면 그대로, 그림 밖 네모는 잘라 낸다
         let mut same = vec![9u8; (w * h * 4) as usize];
-        mask(&mut same, w, h, &[(area(-5, 30), false)]);
+        mask(&mut same, w, h, &[(area(-5, 30), false)], false);
         assert!(same.iter().all(|&v| v == 9));
-        mask(&mut same, w, h, &[(area(-5, 7), true)]);
+        mask(&mut same, w, h, &[(area(-5, 7), true)], false);
         assert_eq!(same[0], 40);
         assert_eq!(same[2 * 4], 9);
+        // only: 가리지 않을 창의 자리만 남고 바탕은 칠한다
+        let mut one = vec![9u8; (w * h * 4) as usize];
+        mask(&mut one, w, h, &[(area(2, 3), false)], true);
+        assert_eq!((one[0], one[2 * 4], one[4 * 4], one[5 * 4]), (40, 9, 9, 40));
+    }
+
+    #[test]
+    fn shrink_averages_down_to_the_area() {
+        let (px, w, h) = shrink(vec![100u8; 1920 * 1080 * 4], 1920, 1080, 1_000_000);
+        assert_eq!((w, h), (1333, 750));
+        assert_eq!(px.len(), (w * h * 4) as usize);
+        assert_eq!(&px[..4], &[100, 100, 100, 255]);
+        // 가로로 긴 화면은 긴 변도 본다
+        let (_, w, h) = shrink(vec![0u8; 3000 * 100 * 4], 3000, 100, 1_000_000);
+        assert_eq!((w, h), (1500, 50));
+        // 작으면 그대로, 0이면 줄이지 않는다
+        assert_eq!(shrink(vec![1u8; 40], 5, 2, 1_000_000).1, 5);
+        assert_eq!(shrink(vec![1u8; 1920 * 1080 * 4], 1920, 1080, 0).1, 1920);
+        // 흑백 줄무늬는 회색이 된다
+        let stripes: Vec<u8> = (0..4u32 * 4)
+            .flat_map(|i| [if i % 2 == 0 { 0 } else { 200 }; 4])
+            .collect();
+        assert_eq!(shrink(stripes, 4, 4, 4).0[0], 100);
     }
 
     #[test]

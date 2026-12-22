@@ -119,7 +119,15 @@ test('비밀 · Origin · 일 id가 맞아야 부른다', async (t) => {
   const names = (
     (list.body as { result: unknown }).result as { tools: { name: string }[] }
   ).tools.map((t) => t.name);
-  assert.deepEqual(names, ['pc_look', 'pc_act', 'pc_run', 'pc_status', 'pc_reply', 'pc_stop']);
+  assert.deepEqual(names, [
+    'pc_look',
+    'pc_act',
+    'pc_do',
+    'pc_run',
+    'pc_status',
+    'pc_reply',
+    'pc_stop',
+  ]);
   const noTask = await call(
     'tools/call',
     { name: 'pc_look', arguments: {} },

@@ -186,6 +186,37 @@ describe('hub_look · hub_act', () => {
     assert.equal(many.ok, false);
   });
 
+  test('hub_do는 do 한 단계짜리 스크립트고, 앱을 적으면 그 앱만 · 다시 하지 않는다 · 큰 사진도 온다 (V1)', async () => {
+    const doing = call('hub_do', {
+      hub_id: hubId,
+      request_id: randomUUID(),
+      goal: '김민수에게 안녕 보내기',
+      app: 'kakaotalk',
+      seconds: 60,
+    });
+    const big = 'A'.repeat(320 * 1024);
+    const sent = await finish({
+      outputs: [{ done: true, turns: 3, type: 'image/jpeg', image: big }],
+    });
+    assert.deepEqual(sent.script.scope.apps, ['kakaotalk']);
+    assert.deepEqual(sent.script.steps, [
+      {
+        kind: 'exact',
+        hand: 'desktop',
+        verb: 'do',
+        args: { goal: '김민수에게 안녕 보내기', seconds: 60, app: 'kakaotalk' },
+      },
+    ]);
+    assert.equal(sent.script.limits.retries, 0);
+    assert.equal(sent.script.background, 'off');
+    const done = await doing;
+    assert.ok(done.ok, done.body.text);
+    assert.equal(done.body.result.outputs[0].done, true);
+    assert.equal(done.images[0]?.data.length, big.length);
+    const long = { hub_id: hubId, request_id: randomUUID(), goal: '무엇', seconds: 9999 };
+    assert.equal((await call('hub_do', long)).ok, false);
+  });
+
   test('배경 창 모드: background를 스크립트에 싣고, 사람이 쓰는 중인지는 hub_list의 inUse (5i)', async () => {
     const before = (await call('hub_list', {})).body;
     const mine = () => (before.hubs as Json[]).find((h) => h.id === hubId);

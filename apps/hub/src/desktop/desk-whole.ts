@@ -1,0 +1,86 @@
+import type { Verb, VerbContext } from '../hands';
+import type { DeskMark } from './desk-aim';
+import type { DeskBrowser } from './desk-browser';
+import type { DeskClient } from './desk-client';
+import type { Eyes } from './desk-eyes';
+import type { DeskOpen } from './desk-open';
+import type { DeskOverview } from './desk-overview';
+import { DeskPilot } from './desk-pilot';
+import { DeskQuiet } from './desk-quiet';
+import { DeskSight } from './desk-sight';
+import { DeskTouch } from './desk-touch';
+import type { DeskWatch, DeskWindow } from './desk-watch';
+
+// 창 하나에 붙지 않는 동작 (docs/허브.md 8k · 5m장): 화면 전체 · 설치된 앱 · 데스크톱 옮기기(H4e, 손 전체의 읽기 권한으로),
+// 화면의 흐름을 보며 하기 do · 좌표로 누르기 point (V1)
+
+type Args = Readonly<Record<string, unknown>>;
+
+export class DeskWhole {
+  private readonly sight: DeskSight;
+  private readonly pilot: DeskPilot;
+
+  constructor(
+    private readonly parts: {
+      readonly desk: DeskClient;
+      readonly overview: DeskOverview;
+      readonly browser: DeskBrowser;
+      readonly opener: DeskOpen;
+    },
+    private readonly hand: {
+      readonly watch: DeskWatch;
+      readonly quiet: DeskQuiet;
+      readonly wait: (ms: number) => Promise<unknown>;
+      readonly marker: (mark: DeskMark) => void;
+      readonly eyes: Eyes | null;
+    },
+    attach: (w: DeskWindow) => void,
+  ) {
+    const { desk, overview, browser, opener } = parts;
+    this.sight = new DeskSight(desk, overview, hand.wait);
+    this.pilot = new DeskPilot(
+      desk,
+      hand.eyes,
+      this.sight,
+      new DeskTouch(desk, this.sight, browser, hand.marker),
+      overview,
+      opener,
+      hand.wait,
+      attach,
+    );
+  }
+
+  verbs(here: () => string | null): Record<string, Verb> {
+    const { overview } = this.parts;
+    const { watch, quiet } = this.hand;
+    const whole = (run: (args: Args, ctx: VerbContext) => Promise<unknown>): Verb => ({
+      mode: 'read',
+      target: () => null,
+      confirm: () => false,
+      run,
+    });
+    return {
+      screen: whole(async (args, ctx) => {
+        const out = await overview.screen(args, ctx);
+        this.sight.remember(out);
+        return out;
+      }),
+      apps: whole((args, ctx) => overview.apps(args, ctx)),
+      desktop: whole(async (args, ctx) => {
+        if (await quiet.on(ctx)) throw DeskQuiet.front('데스크톱 옮기기');
+        const out = await overview.go(args, ctx);
+        watch.clear();
+        return out;
+      }),
+      // 커서 자리를 잊는다: 다음 동작이 이 손이 옮긴 커서를 사람 손으로 오해하지 않게
+      ...this.pilot.verbs(here, () => {
+        watch.clear();
+        quiet.touched();
+      }),
+    };
+  }
+
+  forget(): void {
+    this.sight.forget();
+  }
+}

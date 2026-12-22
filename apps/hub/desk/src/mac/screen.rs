@@ -54,8 +54,8 @@ pub fn monitors_json() -> Value {
     Value::Array(list)
 }
 
-/** args: monitor(1부터) · max · hide(가릴 창 id). on_screen은 지금 Space에 떠 있는 창 (앞에서 뒤로) */
-pub fn screen(args: &Value, on_screen: &[Win]) -> DeskResult {
+/** 디스플레이 하나를 찍어 점 크기의 BGRA로: (번호, 자리, 픽셀, 가로, 세로) */
+fn display(args: &Value) -> Result<(usize, CGRect, Vec<u8>, u32, u32), DeskError> {
     if !unsafe { ffi::CGPreflightScreenCaptureAccess() } {
         return Err(DeskError::new(
             "os_permission",
@@ -70,15 +70,30 @@ pub fn screen(args: &Value, on_screen: &[Win]) -> DeskResult {
             format!("{n}번 모니터가 없어요 (1~{})", list.len()),
         )
     })?;
+    let png = capture::screencapture(&["-D".into(), n.to_string()], &format!("screen-{n}"))?;
+    // 점 크기로 줄여 그린다: 창의 자리(점)와 그림의 자리가 같아진다
+    let (pixels, w, h) = capture::decode(&png, Some(display.size))?;
+    Ok((n, display, pixels, w, h))
+}
+
+/** 디스플레이 하나의 96x60 회색: 화면이 멈췄는지 보는 데만 쓴다 (V1). core 밖으로 나가지 않아 창을 가리지 않는다 */
+pub fn thumb(args: &Value) -> DeskResult {
+    let (_, _, pixels, w, h) = display(args)?;
+    let gray = picture::gray_thumb(&pixels, w, h);
+    Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
+}
+
+/** args: monitor(1부터) · max · hide(가릴 창 id) · only(가리지 않을 창의 자리만 남긴다) · area(그림의 넓이 한도 px, V1).
+ * on_screen은 지금 Space에 떠 있는 창 (앞에서 뒤로) */
+pub fn screen(args: &Value, on_screen: &[Win]) -> DeskResult {
+    let (n, display, mut pixels, w, h) = display(args)?;
     let max = proto::number(args, "max", 240_000).clamp(20_000, 2_000_000) as usize;
+    let only = args.get("only").and_then(Value::as_bool).unwrap_or(false);
     let hide: HashSet<&str> = args
         .get("hide")
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
-    let png = capture::screencapture(&["-D".into(), n.to_string()], &format!("screen-{n}"))?;
-    // 점 크기로 줄여 그린다: 창의 자리(점)와 그림의 자리가 같아진다
-    let (mut pixels, w, h) = capture::decode(&png, Some(display.size))?;
     let scale = w as f64 / display.size.width.max(1.0);
     let layers: Vec<(Area, bool)> = on_screen
         .iter()
@@ -94,7 +109,9 @@ pub fn screen(args: &Value, on_screen: &[Win]) -> DeskResult {
             (area, hide.contains(win.number.to_string().as_str()))
         })
         .collect();
-    picture::mask(&mut pixels, w, h, &layers);
+    picture::mask(&mut pixels, w, h, &layers, only);
+    let area = proto::number(args, "area", 0).max(0) as u64;
+    let (pixels, w, h) = picture::shrink(pixels, w, h, area);
     let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
         .ok_or_else(|| DeskError::new("too_large", "화면이 너무 커서 싣지 못했어요"))?;
     Ok(json!({

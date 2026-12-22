@@ -85,6 +85,7 @@ export interface StartOptions {
 // 손을 대는 스크립트는 한 번에 하나(ActingLock, 서버 것 · 로컬 것 함께). 끝난 것의 마지막 script.end는 200개까지 기억해
 // 끊긴 사이 끝나 서버가 다시 보내면 돌리지 않고 그 끝을 다시 알린다
 export class HubRuns {
+  private static readonly RESULT_MAX = 384 * 1024;
   private readonly runs = new Map<string, ScriptRun>();
   private readonly ended = new Map<string, Readonly<Record<string, unknown>>>();
   private readonly lock = new ActingLock();
@@ -165,7 +166,9 @@ export class HubRuns {
           scriptId: id,
           kind,
           ...(Object.keys(data).length ? { data } : {}),
-          ...(result === undefined ? {} : { result: HubRuns.capped(result) }),
+          ...(result === undefined
+            ? {}
+            : { result: HubRuns.capped(local ? HubRuns.withoutImages(result) : result) }),
         };
         if (kind === 'script.end') this.remember(id, event);
         if (kind === 'script.end') deps.preview?.skipped(HubRuns.previewed(result));
@@ -203,9 +206,21 @@ export class HubRuns {
     return Array.isArray(list) ? list.length : 0;
   }
 
-  /** 결과 본문은 128KB까지 (서버 한도). 넘으면 잘렸다고만 */
+  /**
+   * 결과 본문은 384KB까지 (서버 한도). 넘으면 잘렸다고만. 화면 사진 하나(240KB, base64로 320KB)가 들어가야 한다:
+   * 128KB였을 때는 복잡한 화면의 사진이 잘려 Moda가 화면을 못 보고 정했다 (V1 2026-12-22)
+   */
   static capped(result: unknown): unknown {
-    const text = JSON.stringify(result) ?? 'null';
-    return text.length <= 128 * 1024 ? result : { truncated: true, bytes: text.length };
+    const bytes = Buffer.byteLength(JSON.stringify(result) ?? 'null');
+    return bytes <= HubRuns.RESULT_MAX ? result : { truncated: true, bytes };
+  }
+
+  /** 로컬 스크립트(pc_*)의 그림은 앱 안의 Moda가 이미 받았다: 서버에는 보내지 않는다 */
+  static withoutImages(result: unknown): unknown {
+    return JSON.parse(
+      JSON.stringify(result, (key, value) =>
+        key === 'image' && typeof value === 'string' ? '[그림]' : value,
+      ),
+    );
   }
 }

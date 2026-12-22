@@ -27,6 +27,8 @@ export interface Verb {
   describe?(args: Readonly<Record<string, unknown>>): string;
   /** 실행. 결과는 사건에 2KB로 줄여 실린다. 못 하면 HandError(까닭) */
   run(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
+  /** 한 번 하면 다시 하지 않는다 (retries를 쓰지 않는다): 도중에 끊긴 긴 일을 처음부터 하면 같은 메시지가 두 번 간다 (V1) */
+  readonly once?: true;
   /** 미리 보기 모드(H4h): 손대지 않고 대상만 화면에 표시한다. 없으면 표시 없이 건너뛴다 */
   show?(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
 }
@@ -49,6 +51,8 @@ export interface VerbContext {
   site(url: string | null): boolean;
   /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
   ask(summary: string): Promise<boolean>;
+  /** 화면을 보는 모델이 한 턴 생각했다 (desktop.do, V1): 지금 무엇을 왜 하는지 한 줄. 앱의 작업 중 표시와 서버의 사건으로 */
+  turn?(info: { readonly say: string; readonly steps: number }): void;
   /** 배경 창 모드 (스크립트의 background, 없으면 auto, docs/허브.md 5i) */
   readonly background?: 'auto' | 'on' | 'off';
 }
