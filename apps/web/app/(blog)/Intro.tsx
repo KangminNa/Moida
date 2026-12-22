@@ -55,8 +55,8 @@ export function Intro() {
         </svg>
         <h1>나만의 모이다</h1>
         <p className="intro-lead">
-          Moda는 Moida의 O와 D 사이에 선 점이에요. 말을 받으면 뛰기 시작해요. 코드 · 브라우저 ·
-          컴퓨터 일을 끝내면 승인할 것만 들고 와요.
+          흩어진 AI 세션을 내 서버 한곳에 모아요. Moda가 그 세션을 이어받아 코드 · 브라우저 · 컴퓨터
+          일을 하고 승인할 것만 들고 와요.
         </p>
         <div className="intro-actions">
           <a className="intro-primary" href="#start">
@@ -86,8 +86,8 @@ export function Intro() {
           <div className="intro-copy">
             <h2>모이다 → Moida</h2>
             <p>
-              흩어진 AI 세션이 내 서버 한곳에 모여요. Moda는 그 세션을 읽고 이어서 일해요.
-              컴퓨터마다 Moida 앱을 깔면 그 컴퓨터의 파일 · 셸 · 앱으로도 일해요.
+              Moda는 Moida의 O와 D 사이에 선 점이에요. 컴퓨터마다 Moida 앱을 깔면 그 컴퓨터의 파일 ·
+              셸 · 앱으로도 일해요.
             </p>
             <p>
               서버 본체에는 AI가 없어요. 발행 · 전송 · 삭제는 AI가 직접 하지 못하고 비밀번호도 AI를
