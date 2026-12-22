@@ -12,6 +12,10 @@ import type {
 } from '../../../server/src/modules/hub/command/command.view';
 import type { HubListView, HubView } from '../../../server/src/modules/hub/computer/hub.view';
 import type {
+  AppNoteListView,
+  AppNoteRevisionsView,
+} from '../../../server/src/modules/hub/note/app-note.view';
+import type {
   ScriptDetailView,
   ScriptListView,
 } from '../../../server/src/modules/hub/script/script.view';
@@ -35,6 +39,9 @@ export type HubCommandBook = ReturnType<CommandBookView['toJSON']>;
 export type HubCommand = HubCommandBook['commands'][number];
 export type HubCommandRevisions = ReturnType<CommandRevisionsView['toJSON']>;
 export type HubCommandQueue = ReturnType<CommandQueueView['toJSON']>;
+export type AppNoteList = ReturnType<AppNoteListView['toJSON']>;
+export type AppNote = AppNoteList['notes'][number];
+export type AppNoteRevisions = ReturnType<AppNoteRevisionsView['toJSON']>;
 export type HubSessions = ReturnType<HubSessionsView['toJSON']>;
 export type HubFolderList = ReturnType<ChatFolderListView['toJSON']>;
 export type HubRepo = ReturnType<RepoView['toJSON']>;

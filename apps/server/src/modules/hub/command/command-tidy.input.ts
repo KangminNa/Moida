@@ -53,7 +53,7 @@ export class CommandTidyAnswerInput extends BaseRequest {
   }
 
   /** 답 글 안의 JSON 하나 (앞뒤 글 · 코드 울타리는 버린다) */
-  private static jsonOf(text: string): Record<string, unknown> {
+  static jsonOf(text: string): Record<string, unknown> {
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');
     try {

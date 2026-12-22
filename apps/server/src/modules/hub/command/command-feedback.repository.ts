@@ -21,6 +21,14 @@ export class CommandFeedbackRepository extends TableRepository<
     return (await this.findOne({ script_id: scriptId })) !== null;
   }
 
+  /** 화면을 보며 하는 일(desktop.do)인가: 정해진 단계가 없어 명령이 되지 않고, 앱별 사용법이 배운다 (V3b) */
+  async byScreen(scriptId: string): Promise<boolean> {
+    const rows = await this.sql`
+      SELECT 1 FROM hub.scripts s, jsonb_array_elements(s.script->'steps') step
+      WHERE s.id = ${scriptId} AND step->>'verb' = 'do' LIMIT 1`;
+    return rows.length > 0;
+  }
+
   /**
    * 같은 일(task)에서 since 뒤에 명령으로 돌다 실패한 스크립트의 명령 이름 · 판 (가장 최근 것).
    * 이벤트 차례와 상관없게 피드백이 아니라 스크립트를 본다

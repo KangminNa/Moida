@@ -47,7 +47,7 @@ export class DesktopHand implements HandDriver {
   private readonly overview: DeskOverview;
   private readonly browser: DeskBrowser;
   private readonly opener: DeskOpen;
-  private readonly whole: DeskWhole;
+  readonly whole: DeskWhole;
   /** 배경 창 모드를 정한다 · 사람이 쉰 초 (앱이 서버에 알린다) */
   readonly quiet: DeskQuiet;
   private current: DeskWindow | null = null;

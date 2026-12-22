@@ -2,9 +2,60 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptOrigin, ScriptStatus, TransferDirection, WorkspaceState } from './hub.tables';
+import type { AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptOrigin, ScriptStatus, TransferDirection, WorkspaceState } from './hub.tables';
 
 const hubSchema = pgSchema('hub');
+
+/** hub.app_note_queue */
+export const appNoteQueue = hubSchema.table('app_note_queue', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  hub_id: uuid('hub_id').notNull(),
+  script_id: uuid('script_id').notNull(),
+  os: text('os').$type<AppNoteQueueOs>().notNull(),
+  app: text('app').notNull(),
+  site: text('site').notNull(),
+  kind: text('kind').$type<AppNoteQueueKind>().notNull(),
+  note_revision: integer('note_revision'),
+  turns: integer('turns').notNull(),
+  ms: integer('ms').notNull(),
+  trail: jsonb('trail').notNull(),
+  state: text('state').$type<AppNoteQueueState>().notNull(),
+  taken_at: timestamp('taken_at', { withTimezone: true }),
+  result_revision: integer('result_revision'),
+  result_note: text('result_note').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  settled_at: timestamp('settled_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+});
+
+/** hub.app_note_revisions */
+export const appNoteRevisions = hubSchema.table('app_note_revisions', {
+  note_id: uuid('note_id').notNull(),
+  revision: integer('revision').notNull(),
+  lines: text('lines').array().notNull(),
+  by: text('by').$type<AppNoteRevisionBy>().notNull(),
+  note: text('note').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** hub.app_notes */
+export const appNotes = hubSchema.table('app_notes', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  os: text('os').$type<AppNoteOs>().notNull(),
+  app: text('app').notNull(),
+  site: text('site').notNull(),
+  revision: integer('revision').notNull(),
+  disabled: boolean('disabled').notNull(),
+  pinned: boolean('pinned').notNull(),
+  uses: integer('uses').notNull(),
+  fails: integer('fails').notNull(),
+  recent: text('recent').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
+});
 
 /** hub.command_feedback */
 export const commandFeedback = hubSchema.table('command_feedback', {

@@ -66,7 +66,7 @@ export function CommandDetail({ command, action }: { command: HubCommand; action
       ) : revisions.data.revisions.length === 0 ? (
         <p className="note rows-empty">아직 쓰이지 않은 첫 책의 명령 (버전 1)</p>
       ) : (
-        <ul className="list" aria-label="버전">
+        <ul className="list book-list" aria-label="버전">
           {revisions.data.revisions.map((r) => (
             <li key={r.revision}>
               <div className="row">

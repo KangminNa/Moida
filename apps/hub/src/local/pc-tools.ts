@@ -34,8 +34,9 @@ export class PcTools {
   private async dispatch(taskId: string, name: string, a: Args): Promise<ToolResult> {
     switch (name) {
       case 'pc_look': {
-        const monitor = PcTools.int(a, 'monitor', 1, 8);
-        const script = PcTools.desktop('화면 보기', [], [PcTools.look('screen', monitor)], 30);
+        const app = typeof a.app === 'string' ? a.app.slice(0, 100) : null;
+        const step = PcTools.look('screen', PcTools.int(a, 'monitor', 1, 8), app);
+        const script = PcTools.desktop('화면 보기', [], [step], 30);
         return this.start(taskId, script, false, null, 30);
       }
       case 'pc_act':
@@ -155,8 +156,13 @@ export class PcTools {
     };
   }
 
-  private static look(look: 'screen' | 'window', monitor: number | null): StepSpec {
-    const args = look === 'screen' && monitor !== null ? { monitor } : {};
+  private static look(
+    look: 'screen' | 'window',
+    monitor: number | null,
+    app: string | null = null,
+  ): StepSpec {
+    const whole = { ...(monitor === null ? {} : { monitor }), ...(app === null ? {} : { app }) };
+    const args = look === 'screen' ? whole : {};
     return { kind: 'exact', hand: 'desktop', verb: look === 'screen' ? 'screen' : 'shot', args };
   }
 

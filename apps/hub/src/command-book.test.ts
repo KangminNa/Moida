@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { CommandBook } from './command-book';
 import { Hands, NO_CONFIRM } from './hands';
+import { HubBooks } from './hub-books';
 import { HubLink, type Socket } from './hub-link';
 import { NO_L2 } from './l2';
 import { Protocol } from './protocol';
@@ -49,8 +50,9 @@ class Fake implements Socket {
   }
 }
 
-function connect(book: CommandBook): Fake {
+function connect(home: string, seen: number[] = []): { socket: Fake; books: HubBooks } {
   const socket = new Fake();
+  const books = new HubBooks(home, 'x', (commands) => seen.push(commands.length));
   const link = new HubLink({
     server: 'https://moida.example.com',
     token: 'tok',
@@ -59,31 +61,36 @@ function connect(book: CommandBook): Fake {
     l2: NO_L2,
     confirm: NO_CONFIRM,
     socket: () => socket,
-    book,
+    books,
   });
   link.connect();
   socket.open();
-  return socket;
+  return { socket, books };
 }
 
 test('처음에는 판 없이 hello, 받은 책은 파일에 두고 다음 hello에 판을 싣는다', () => {
-  const path = join(mkdtempSync(join(tmpdir(), 'book-')), 'commands-x.json');
+  const home = mkdtempSync(join(tmpdir(), 'book-'));
+  const path = join(home, 'commands-x.json');
   const seen: number[] = [];
-  const first = new CommandBook(path, (b) => seen.push(b.commands.length));
-  const socket = connect(first);
+  const { socket, books } = connect(home, seen);
   assert.equal(socket.sent[0]?.type, 'hello');
   assert.equal('commandsVersion' in (socket.sent[0]?.data ?? {}), false);
+  assert.equal(socket.sent[0]?.data.notesVersion, 'none', '사용법을 아는 앱이라고 알린다');
 
   socket.deliver('commands', BOOK);
-  assert.deepEqual(seen, [1]);
-  assert.equal(first.version, BOOK.version);
+  assert.deepEqual(seen, [0, 1]);
+  assert.equal(books.commands.version, BOOK.version);
   assert.equal(statSync(path).mode & 0o777, 0o600);
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).commands[0].revision, 2);
 
-  const again = new CommandBook(path);
-  assert.equal(again.commands[0]?.name, 'folder_list');
-  const next = connect(again);
+  const note = { app: 'kakaotalk', site: '', revision: 2, lines: ['친구는 Ctrl+F로 찾는다.'] };
+  socket.deliver('notes', { version: 'n1', notes: [note] });
+  assert.deepEqual(books.notes.find({ app: 'kakaotalk', site: '' }), note);
+  assert.equal(statSync(join(home, 'notes-x.json')).mode & 0o777, 0o600);
+
+  const next = connect(home).socket;
   assert.equal(next.sent[0]?.data.commandsVersion, BOOK.version);
+  assert.equal(next.sent[0]?.data.notesVersion, 'n1');
 });
 
 test('깨진 파일이면 빈 책으로 시작한다', () => {

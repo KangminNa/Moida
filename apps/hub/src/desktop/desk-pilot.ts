@@ -1,13 +1,15 @@
 import { HandError, type Verb, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
 import type { Eyes } from './desk-eyes';
-import { DeskFlight, type FlightParts, type PilotTask } from './desk-flight';
+import { DeskFlight, type FlightParts } from './desk-flight';
+import type { DeskNotes } from './desk-notes';
 import type { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
 import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
 import type { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import type { PilotTask } from './pilot-task';
 
 // 화면을 보며 끝까지 하기 (desktop.do, V1 2026-12-22, docs/허브.md 5m장). Moda는 목표를 한 번 맡기고,
 // 이 앱 안의 빠른 모델이 "화면의 흐름 → 누르기 · 쓰기 → 바뀐 화면"을 되풀이한다. 앱은 동작하는 동안에도 생각하는 동안에도 화면을 지켜보고,
@@ -29,6 +31,7 @@ export class DeskPilot {
     private readonly touch: DeskTouch,
     private readonly overview: DeskOverview,
     private readonly shelf: DeskShelf,
+    private readonly notes: DeskNotes,
     private readonly wait: (ms: number) => Promise<unknown>,
     /** 지금 다루는 창 (앱 화면 · 확인 창의 그림) */
     private readonly attach: (w: DeskWindow) => void,
@@ -101,7 +104,7 @@ export class DeskPilot {
   }
 
   private parts(): FlightParts {
-    const { desk, sight, touch, overview, shelf, wait, attach, now } = this;
-    return { desk, sight, touch, overview, shelf, wait, attach, now };
+    const { desk, sight, touch, overview, shelf, notes, wait, attach, now } = this;
+    return { desk, sight, touch, overview, shelf, notes, wait, attach, now };
   }
 }

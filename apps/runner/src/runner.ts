@@ -11,8 +11,8 @@ import { ClickRunner } from './click-runner';
 import { CodeStage } from './code-stage';
 import { EngineAdapters } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
-import { HubCommandRelay } from './hub-command-relay';
 import { HubL2Relay } from './hub-l2-relay';
+import { HubTidyRelay } from './hub-tidy-relay';
 import { IntegrationExec } from './integration-exec';
 import { IntegrationRunner } from './integration-runner';
 import type { Job } from './job';
@@ -188,18 +188,16 @@ export class Runner {
             .run(stop)
             .catch(aside)
         : null;
-    // 명령 책 정리 (T8b 2026-12-18): 같은 조건 (서버 러너 · claude)
-    const commands =
+    // 명령 책(T8b) · 앱별 사용법(V3b) 정리: 같은 조건 (서버 러너 · claude)
+    const tidy =
       browserUrl && this.ability.tools.includes('claude')
-        ? new HubCommandRelay(this.server, PromptPack.read(this.config.skillsDir), this.log)
-            .run(stop)
-            .catch(aside)
+        ? HubTidyRelay.both(this.server, this.config.skillsDir, this.log, stop).catch(aside)
         : null;
     try {
       await this.loop(stop);
     } finally {
       this.stopper.abort();
-      await Promise.all([tabs, clicks, logins, sites, l2, commands]);
+      await Promise.all([tabs, clicks, logins, sites, l2, tidy]);
       this.host?.close();
     }
     if (tabFailure instanceof AccessDenied) throw new TokenRejected(tabFailure.message);

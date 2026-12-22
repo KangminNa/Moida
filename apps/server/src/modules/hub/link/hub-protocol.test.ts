@@ -7,6 +7,7 @@ import { CodeStateInput } from '../code/code.input';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import { GrantIdInput } from '../grant/hub-grant.input';
 import { HubL2AskInput } from '../l2/hub-l2.input';
+import { AppTrailInput } from '../note/app-note.input';
 import { ScriptEventInput, ScriptLocalInput } from '../script/script.input';
 import { HubSessionsStateInput } from '../sessions/hub-sessions.input';
 import { RepoStateInput, WorkspaceStateInput } from '../workspace/workspace.input';
@@ -39,6 +40,7 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'script.local') ScriptLocalInput.from(msg.data);
   if (msg.type === 'sessions.state') HubSessionsStateInput.from(msg.data);
   if (msg.type === 'repo.state') RepoStateInput.from(msg.data);
+  if (msg.type === 'app.trail') AppTrailInput.from(msg.data);
   if (msg.type === 'code.state') CodeStateInput.from(msg.data);
   if (msg.type === 'workspace.state') WorkspaceStateInput.from(msg.data);
 }

@@ -3,6 +3,8 @@
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type {
+  AppNoteList,
+  AppNoteRevisions,
   CodeChanges,
   CodeFile,
   CodePair,
@@ -48,6 +50,23 @@ export function useHubScript(hubId: string, scriptId: string) {
     () => api<HubScriptDetail>('GET', `/api/hub-scripts/${scriptId}`),
     HUB_TOPICS,
     hubId,
+  );
+}
+
+/** 변경 신호의 주제 (서버 AppNoteRepository.SIGNAL): 사용법 · 버전 · 셈이 바뀔 때 */
+const NOTE_TOPICS = ['hub.note'];
+
+/** 앱별 사용법 (관리자는 끈 것까지) */
+export function useAppNotes() {
+  return useLiveValue('app-notes', () => api<AppNoteList>('GET', '/api/app-notes'), NOTE_TOPICS);
+}
+
+/** 사용법 하나의 버전들 */
+export function useAppNoteRevisions(id: string) {
+  return useLiveValue(
+    `app-note:${id}`,
+    () => api<AppNoteRevisions>('GET', `/api/app-notes/${id}/revisions`),
+    NOTE_TOPICS,
   );
 }
 

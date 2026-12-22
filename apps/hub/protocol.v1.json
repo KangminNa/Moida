@@ -61,6 +61,11 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 64
+        },
+        "notesVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
         }
       }
     },
@@ -579,6 +584,92 @@
           ]
         }
       }
+    },
+    "app.trail": {
+      "type": "object",
+      "required": ["scriptId", "ok", "stuck", "turns", "ms", "trail"],
+      "additionalProperties": false,
+      "properties": {
+        "scriptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "app": {
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "site": {
+          "type": "string",
+          "maxLength": 253,
+          "minLength": 1
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "stuck": {
+          "type": "boolean"
+        },
+        "noteRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400000
+        },
+        "trail": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "required": ["say", "acts"],
+            "additionalProperties": false,
+            "properties": {
+              "say": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "acts": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "required": ["kind"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "maxLength": 20,
+                      "minLength": 1
+                    },
+                    "key": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "minLength": 1
+                    },
+                    "on": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "failed": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "down": {
@@ -866,6 +957,51 @@
         "text": {
           "type": ["string", "null"],
           "maxLength": 300000
+        }
+      }
+    },
+    "notes": {
+      "type": "object",
+      "required": ["version", "notes"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": ["app", "site", "revision", "lines"],
+            "additionalProperties": false,
+            "properties": {
+              "app": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "site": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "lines": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -1974,6 +2110,56 @@
           "value": null
         }
       }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "app.trail",
+        "id": "0193e000-0000-7000-8000-000000000090",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "scriptId": "0193e000-0000-7000-8000-000000000091",
+          "app": "kakaotalk",
+          "ok": true,
+          "stuck": true,
+          "noteRevision": 2,
+          "turns": 6,
+          "ms": 42000,
+          "trail": [
+            {
+              "say": "친구를 찾는다",
+              "acts": [
+                {
+                  "kind": "key",
+                  "key": "ctrl+f"
+                },
+                {
+                  "kind": "type"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "notes",
+        "id": "0193e000-0000-7000-8000-000000000092",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "version": "3f2a9c0d11b2e4a7",
+          "notes": [
+            {
+              "app": "kakaotalk",
+              "site": "",
+              "revision": 2,
+              "lines": ["친구는 Ctrl+F로 찾는다."]
+            }
+          ]
+        }
+      }
     }
   ],
   "invalid": [
@@ -2149,6 +2335,39 @@
           "base": null,
           "error": null,
           "refused": null
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "자취에 친 글",
+      "message": {
+        "type": "app.trail",
+        "id": "0193e000-0000-7000-8000-000000000090",
+        "ts": "2026-12-22T09:00:00.000Z",
+        "data": {
+          "scriptId": "0193e000-0000-7000-8000-000000000091",
+          "app": "kakaotalk",
+          "ok": true,
+          "stuck": true,
+          "noteRevision": 2,
+          "turns": 6,
+          "ms": 42000,
+          "trail": [
+            {
+              "say": "친구를 찾는다",
+              "acts": [
+                {
+                  "kind": "key",
+                  "key": "ctrl+f"
+                },
+                {
+                  "kind": "type",
+                  "text": "비밀"
+                }
+              ]
+            }
+          ]
         }
       }
     }
