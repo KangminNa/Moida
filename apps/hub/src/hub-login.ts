@@ -7,12 +7,12 @@ import { dirname } from 'node:path';
 
 // 허브 기기 로그인 (H1): 서버의 OAuth(PKCE)로 scope "hub"를 요청한다 (packages/cli의 DeviceLogin과 같은 흐름).
 // 스스로 등록 → 브라우저의 승인 화면 → 이 컴퓨터(127.0.0.1)로 돌아온 코드 → 토큰.
-// 받은 권한이 허브 모양(hub sessions, T7부터 delegate까지)이 아니면 버린다: 옛 서버가 넓은 토큰을 주는 일을 막는다.
+// 받은 권한이 허브 모양(hub sessions, T7부터 delegate, M2부터 run까지)이 아니면 버린다: 옛 서버가 넓은 토큰을 주는 일을 막는다.
 // 열쇠는 이 컴퓨터의 파일(0600) 하나에 두고, 연결할 때마다 끝나 가면 새로 받는다.
 
-/** 서버가 허브 기기에 주는 권한 (account DeviceScopes.PROFILES.hub). delegate는 T7부터, 옛 서버는 없다 */
-const GRANTED = new Set(['hub', 'sessions', 'delegate']);
-/** 받은 권한이 허브 모양인가: hub · sessions가 있고 그 밖에는 delegate뿐 */
+/** 서버가 허브 기기에 주는 권한 (account DeviceScopes.PROFILES.hub). delegate는 T7부터, run은 M2부터, 옛 서버는 없다 */
+const GRANTED = new Set(['hub', 'sessions', 'delegate', 'run']);
+/** 받은 권한이 허브 모양인가: hub · sessions가 있고 그 밖에는 delegate · run뿐 */
 const hubShaped = (scope: unknown): boolean => {
   if (typeof scope !== 'string') return false;
   const got = scope.split(' ');

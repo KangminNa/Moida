@@ -12,7 +12,7 @@ import { HubLogin, LoginError } from './hub-login';
 let server: Server;
 let site = '';
 /** 가짜 서버가 줄 권한 (옛 서버를 흉내 내려면 바꾼다) */
-let scope = 'hub sessions delegate';
+let scope = 'hub sessions delegate run';
 let refreshCount = 0;
 let refreshRefused = false;
 
@@ -100,7 +100,7 @@ test('받은 권한이 허브 모양이 아니면 버린다', async () => {
   scope = 'hub sessions';
   await login.login(site, '내 맥', () => {});
   assert.notEqual(login.read(), null);
-  scope = 'hub sessions delegate';
+  scope = 'hub sessions delegate run';
 });
 
 test('열쇠가 없으면 LoginError', async () => {
