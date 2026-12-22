@@ -1,7 +1,7 @@
 import type { Tool } from '@moida/transcript';
-import type { BookCommand, CommandBook } from './command-book';
 import { DeskQuiet } from './desktop/desk-quiet';
 import type { Confirm, Hands } from './hands';
+import type { HubBooks } from './hub-books';
 import { LoginError } from './hub-login';
 import { HubRuns } from './hub-runs';
 import type { L2 } from './l2';
@@ -55,8 +55,8 @@ export interface HubLinkOptions {
   readonly onL2Answer?: (re: string, body: Readonly<Record<string, unknown>>) => void;
   /** 오래 도는 명령 (H3b): 목록은 state.procs로, 서버의 proc.stop으로 끈다 */
   readonly procs?: ShellProcs;
-  /** 명령 책 (T8c): hello에 판을 싣고, 서버의 commands로 바꾼다 */
-  readonly book?: CommandBook;
+  /** 명령 책 (T8c) · 앱별 사용법 (V3b): hello에 판을 싣고, 서버의 commands · notes로 바꾼다 */
+  readonly books?: HubBooks;
   /** 이 컴퓨터의 미리 보기 모드 (H4h) */
   readonly preview?: PreviewMode;
   /** 웹의 세션 탭에서 누른 것 (L1: sessions.set · sessions.import) */
@@ -119,6 +119,7 @@ export class HubLink {
       (type, data, id) => this.local.sent(type, data, id),
     );
     this.local = new LocalScripts(this.runs, () => this.known);
+    options.books?.sendBy((trail) => this.runs.outbox.push('app.trail', trail));
   }
 
   connect(): void {
@@ -153,7 +154,7 @@ export class HubLink {
         ...this.options.identity,
         hands: this.options.hands.names,
         l2: { ready: this.options.l2.ready, model: this.options.l2.model },
-        ...(this.options.book?.version ? { commandsVersion: this.options.book.version } : {}),
+        ...this.options.books?.versions,
       });
     });
     socket.addEventListener('message', (event) => this.receive(event.data));
@@ -266,6 +267,7 @@ export class HubLink {
 
   private handle(msg: Envelope): void {
     const d = msg.data as Record<string, unknown>;
+    if (this.options.books?.take(msg)) return;
     switch (msg.type) {
       case 'welcome':
         this.hubId = d.hubId as string;
@@ -303,9 +305,6 @@ export class HubLink {
           this.procsChanged();
         }
         break;
-      case 'commands':
-        this.options.book?.put(d.version as string, d.commands as BookCommand[]);
-        return;
       case 'l2.answer':
         this.options.onL2Answer?.(d.re as string, d);
         return;

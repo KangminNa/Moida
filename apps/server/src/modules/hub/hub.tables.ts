@@ -2,6 +2,75 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** hub.app_note_queue.os (값 목록 CHECK) */
+export const APP_NOTE_QUEUE_OS = ['windows', 'macos', 'linux', ''] as const;
+export type AppNoteQueueOs = (typeof APP_NOTE_QUEUE_OS)[number];
+/** hub.app_note_queue.kind (값 목록 CHECK) */
+export const APP_NOTE_QUEUE_KIND = ['recovered', 'broken', 'new', 'used', 'failed'] as const;
+export type AppNoteQueueKind = (typeof APP_NOTE_QUEUE_KIND)[number];
+/** hub.app_note_queue.state (값 목록 CHECK) */
+export const APP_NOTE_QUEUE_STATE = ['queued', 'working', 'done', 'skipped'] as const;
+export type AppNoteQueueState = (typeof APP_NOTE_QUEUE_STATE)[number];
+/** hub.app_note_queue */
+export interface AppNoteQueueRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  script_id: string;
+  os: AppNoteQueueOs;
+  app: string;
+  site: string;
+  kind: AppNoteQueueKind;
+  note_revision: number | null;
+  turns: number;
+  ms: number;
+  trail: unknown;
+  state: AppNoteQueueState;
+  taken_at: Date | null;
+  result_revision: number | null;
+  result_note: string;
+  created_at: Date;
+  settled_at: Date | null;
+  version: number;
+}
+export type AppNoteQueueNew = Partial<AppNoteQueueRow> & Pick<AppNoteQueueRow, 'id' | 'space_id' | 'hub_id' | 'script_id' | 'os' | 'kind' | 'turns' | 'ms' | 'state'>;
+
+/** hub.app_note_revisions.by (값 목록 CHECK) */
+export const APP_NOTE_REVISION_BY = ['moda', 'human'] as const;
+export type AppNoteRevisionBy = (typeof APP_NOTE_REVISION_BY)[number];
+/** hub.app_note_revisions */
+export interface AppNoteRevisionRow {
+  note_id: string;
+  revision: number;
+  lines: readonly string[];
+  by: AppNoteRevisionBy;
+  note: string;
+  created_at: Date;
+}
+export type AppNoteRevisionNew = Partial<AppNoteRevisionRow> & Pick<AppNoteRevisionRow, 'note_id' | 'revision' | 'lines' | 'by'>;
+
+/** hub.app_notes.os (값 목록 CHECK) */
+export const APP_NOTE_OS = ['windows', 'macos', 'linux', ''] as const;
+export type AppNoteOs = (typeof APP_NOTE_OS)[number];
+/** hub.app_notes */
+export interface AppNoteRow {
+  id: string;
+  space_id: string;
+  os: AppNoteOs;
+  app: string;
+  site: string;
+  revision: number;
+  disabled: boolean;
+  pinned: boolean;
+  uses: number;
+  fails: number;
+  recent: string;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type AppNoteNew = Partial<AppNoteRow> & Pick<AppNoteRow, 'id' | 'space_id' | 'os'>;
+
 /** hub.command_feedback.kind (값 목록 CHECK) */
 export const COMMAND_FEEDBACK_KIND = ['used', 'failed', 'recovered', 'new_success'] as const;
 export type CommandFeedbackKind = (typeof COMMAND_FEEDBACK_KIND)[number];

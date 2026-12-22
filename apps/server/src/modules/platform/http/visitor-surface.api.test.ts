@@ -118,6 +118,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/workspaces/:id': 403,
   'GET /api/hub-scripts/:id': 403,
   // 명령 책 (T8): 관리자만
+  'GET /api/app-notes': 403,
+  'GET /api/app-notes/:id/revisions': 403,
   'GET /api/hub-commands': 403,
   'GET /api/hub-commands/queue': 403,
   'GET /api/hub-commands/:name/revisions': 403,

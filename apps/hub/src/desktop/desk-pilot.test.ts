@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HandError, type VerbContext } from '../hands';
+import type { NoteBook } from '../note-book';
 import type { DeskClient } from './desk-client';
 import type { Eyes } from './desk-eyes';
 import { DesktopHand } from './desktop-hand';
@@ -370,4 +371,28 @@ test('pilot 답의 tab · open (V3a)', () => {
     { kind: 'open', app: '카카오톡' },
   ]);
   assert.equal(readPilot('{"do":[{"tab":"세 번째"}]}'), null);
+});
+
+test('do: 앱의 사용법을 참고로 주고, 끝나면 자취를 보내며, 거절하면 보내지 않는다', async () => {
+  const answers = () => [
+    { say: '보내기', do: [{ type: '안녕' }, { send: 'Enter', to: '김민수' }] },
+    DONE,
+  ];
+  const sent: Record<string, unknown>[] = [];
+  const book = {
+    find: () => ({ app: 'kakaotalk', site: '', revision: 2, lines: ['검색은 Ctrl+F'] }),
+    send: (trail: Record<string, unknown>) => sent.push(trail),
+  } as unknown as NoteBook;
+  const s = setup(answers());
+  s.hand.whole.notes.use(book);
+  await s.run('do', { goal: '인사', app: 'kakaotalk' });
+  assert.match(String(s.seen[0]?.text), /사용법 \(kakaotalk, 참고\): 검색은 Ctrl\+F/);
+  assert.ok(!String(s.seen[1]?.text).includes('사용법'), '한 모델에게 한 번만');
+  assert.deepEqual([sent[0]?.app, sent[0]?.ok, sent[0]?.noteRevision], ['kakaotalk', true, 2]);
+  assert.ok(!JSON.stringify(sent).includes('김민수') && !JSON.stringify(sent).includes('안녕'));
+
+  const no = setup(answers(), {}, false);
+  no.hand.whole.notes.use(book);
+  assert.equal(code(await no.run('do', { goal: 'g' }).catch((e) => e)), 'declined');
+  assert.equal(sent.length, 1);
 });

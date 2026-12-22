@@ -1,27 +1,17 @@
 import { HandError, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
 import type { Eyes } from './desk-eyes';
-import { DeskOverview, type DeskWindowFull } from './desk-overview';
+import type { DeskNotes, FlightNotes } from './desk-notes';
+import { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
 import type { DeskShelf } from './desk-shelf';
 import { DeskSight, type Photo } from './desk-sight';
 import { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
 import { actLabel, type PilotAct, type PilotAnswer, readPilot } from './pilot-answer';
+import { type PilotTask, pilotBrief } from './pilot-task';
 
 // desktop.do의 일 하나 (V1, docs/허브.md 5m장): 화면의 흐름 → 모델 → 동작을 끝날 때까지. 규칙은 desk-pilot.ts의 머리
-
-export interface PilotTask {
-  readonly goal: string;
-  readonly app: string | null;
-  readonly url?: unknown;
-  /** 이미 열린 탭의 이름(일부). 있으면 주소 · 앱을 새로 열지 않고 그 탭으로 (V3a) */
-  readonly tab: string | null;
-  /** 끝났다고 볼 모습 (글). 없으면 모델이 목표로 본다 */
-  readonly until: string | null;
-  readonly seconds: number;
-  readonly monitor: number | null;
-}
 
 interface Timing {
   look: number;
@@ -46,6 +36,7 @@ export interface FlightParts {
   readonly touch: DeskTouch;
   readonly overview: DeskOverview;
   readonly shelf: DeskShelf;
+  readonly notes: DeskNotes;
   readonly wait: (ms: number) => Promise<unknown>;
   readonly attach: (w: DeskWindow) => void;
   readonly now: () => number;
@@ -57,6 +48,7 @@ export class DeskFlight {
   private readonly log: string[] = [];
   private readonly started: number;
   private readonly ctx: VerbContext;
+  private readonly notes: FlightNotes;
   /** 하던 창: 글 · 키는 여기로 간다. 사람이 다른 창을 앞으로 가져와도 돌아온다 */
   private home: DeskWindow | null = null;
   private monitor = 1;
@@ -73,6 +65,7 @@ export class DeskFlight {
     ctx: VerbContext,
   ) {
     this.started = p.now();
+    this.notes = p.notes.open(ctx);
     this.ctx = {
       ...ctx,
       ask: async (what) => {
@@ -96,7 +89,8 @@ export class DeskFlight {
     for (const model of this.eyes.models) {
       const talk = this.eyes.open(model);
       try {
-        let text = this.brief(stuck, await this.p.shelf.lines(task.app, ctx));
+        const around = [...(await this.p.shelf.lines(task.app, ctx)), ...this.notes.begin()];
+        let text = pilotBrief(task, around, this.log, stuck);
         let last = '';
         let idle = 0;
         let again = false;
@@ -122,7 +116,7 @@ export class DeskFlight {
             continue;
           }
           const plan = answer === null ? null : readPilot(answer);
-          if (answer === null) stuck = '화면을 보는 모델이 답하지 못했어요';
+          if (answer === null) stuck = NO_ANSWER;
           else if (plan?.stuck) stuck = plan.stuck;
           if (stuck !== null) break;
           ctx.turn?.({ say: plan?.say ?? '', steps: plan?.acts.length ?? 0 });
@@ -136,9 +130,11 @@ export class DeskFlight {
           last = JSON.stringify(plan?.acts);
           idle = did.failed || same || !moved ? idle + 1 : 0;
           photo = next;
-          text = `${did.text}${moved ? '' : ' 화면은 그대로입니다.'}`;
+          text = `${did.text}${moved ? '' : ' 화면은 그대로입니다.'} ${this.notes.more()}`.trim();
+          if (idle > 0) this.notes.slip();
           if (idle >= STUCK_TURNS) stuck = did.failed ? did.text : '눌러도 화면이 나아가지 않아요';
         }
+        if (stuck !== NO_ANSWER) this.notes.slip(true);
       } finally {
         talk.close();
       }
@@ -162,8 +158,8 @@ export class DeskFlight {
         front = windows.find((w) => w.front) ?? null;
       }
       if (front && !DeskOverview.hidden(front, this.ctx)) this.settleOn(front);
-      const on: DeskWindowFull | null = front ?? null;
-      this.monitor = this.task.monitor ?? (await this.p.sight.monitorOf(on, this.ctx.signal));
+      await this.notes.at(this.home);
+      this.monitor = this.task.monitor ?? (await this.p.sight.monitorOf(front, this.ctx.signal));
       const gray = await this.p.sight.settled(this.monitor, this.ctx);
       return { photo: await this.p.sight.shoot(this.monitor, this.ctx), gray };
     });
@@ -186,7 +182,7 @@ export class DeskFlight {
   /** 명령들을 차례로. 못 한 것이 있으면 거기서 멈추고 까닭을 모델에게 알린다 */
   private async perform(plan: PilotAnswer): Promise<{ text: string; failed: boolean }> {
     const did: string[] = [];
-    let failed = false;
+    let failed: string | null = null;
     if (plan.acts.length === 0) return { text: '할 일도 done도 없었습니다.', failed: true };
     for (const act of plan.acts) {
       this.ctx.signal.throwIfAborted();
@@ -200,12 +196,13 @@ export class DeskFlight {
         if (code === null || code === 'declined' || code === 'os_permission') throw error;
         if (code === 'secure' && act.kind === 'type') throw error;
         did.push(`${actLabel(act)} → 못 함: ${(error as Error).message}`);
-        failed = true;
+        failed = code;
         break;
       }
     }
     if (this.log.length < LOG_MAX) this.log.push(`${plan.say || '…'} (${did.join(' · ')})`);
-    return { text: `한 것: ${did.join(' · ')}.`, failed };
+    this.notes.did(plan.say, plan.acts.slice(0, did.length), failed);
+    return { text: `한 것: ${did.join(' · ')}.`, failed: failed !== null };
   }
 
   private async one(act: PilotAct): Promise<void> {
@@ -289,19 +286,6 @@ export class DeskFlight {
     return w;
   }
 
-  private brief(before: string | null, around: readonly string[]): string {
-    const { goal, app, until } = this.task;
-    const lines = [
-      `할 일: ${goal}`,
-      ...(until ? [`끝난 모습: ${until}`] : []),
-      `컴퓨터: ${process.platform === 'darwin' ? 'macOS (단축키는 Cmd)' : 'Windows (단축키는 Ctrl)'}${app ? ` · 앱: ${app}` : ''}`,
-      ...around,
-      ...(this.log.length > 0 ? [`지금까지: ${this.log.slice(-12).join(' / ')}`] : []),
-      ...(before ? [`앞에서 막힌 까닭: ${before}`] : []),
-    ];
-    return lines.join('\n');
-  }
-
   private report(
     photo: Photo,
     done: boolean,
@@ -309,6 +293,9 @@ export class DeskFlight {
     model: string,
   ): Record<string, unknown> {
     const { look, think, act, person } = this.ms;
+    const total = this.p.now() - this.started;
+    // 모델이 답하지 못한 것은 사용법의 탓이 아니다
+    if (stuck !== NO_ANSWER) this.notes.end(done, this.turns, total - person);
     return {
       ...(this.home ? { app: this.home.app } : {}),
       done,
@@ -316,7 +303,7 @@ export class DeskFlight {
       turns: this.turns,
       model,
       // act에는 사람을 기다린 시간이 들어 있다: 빼서 적는다
-      ms: { total: this.p.now() - this.started, look, think, act: act - person, person },
+      ms: { total, look, think, act: act - person, person },
       log: this.log,
       note: NOTE,
       type: photo.type,
@@ -336,6 +323,7 @@ export class DeskFlight {
   }
 }
 
+const NO_ANSWER = '화면을 보는 모델이 답하지 못했어요';
 const UNREADABLE = {
   text: '답의 모양이 틀렸습니다. 정한 JSON 하나로만 답하세요.',
   failed: true,

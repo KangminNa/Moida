@@ -9,7 +9,7 @@ const STEP_VERB = /^[a-z][a-z_.]{0,39}$/;
 /** 기다리는 시간의 한도 (초) */
 const WAIT_MAX = 120;
 
-/** hub_look { hub_id?, monitor? }: 화면 전체 · 모든 창 · 데스크톱을 본다 (데스크톱 손의 전체 읽기 권한) */
+/** hub_look { hub_id?, monitor?, app? }: 화면 전체 · 모든 창 · 데스크톱을 본다 (데스크톱 손의 전체 읽기 권한). app이면 그 앱의 사용법도 (V3b) */
 export class HubLookInput extends BaseRequest {
   private constructor(readonly run: HubRunInput) {
     super();
@@ -19,6 +19,7 @@ export class HubLookInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => {
       const hubId = f.optionalText('hub_id', 36) === null ? null : f.uuid('hub_id');
       const monitor = f.optionalInteger('monitor', 1, 8);
+      const app = f.optionalText('app', 100);
       return new HubLookInput(
         HubRunInput.fromTool({
           ...(hubId ? { hub_id: hubId } : {}),
@@ -27,7 +28,7 @@ export class HubLookInput extends BaseRequest {
           script: {
             goal: '화면 보기',
             scope: { hands: ['desktop'], apps: [] },
-            steps: [HubActInput.look('screen', monitor)],
+            steps: [HubActInput.look('screen', monitor, app)],
             limits: { seconds: 30, retries: 0, l2_turns: 0 },
           },
           wait_seconds: 30,
@@ -80,12 +81,19 @@ export class HubActInput extends BaseRequest {
   }
 
   /** 끝에 붙이는 보기 단계 (화면 전체 또는 지금 창) */
-  static look(look: 'screen' | 'window', monitor: number | null): Record<string, unknown> {
+  static look(
+    look: 'screen' | 'window',
+    monitor: number | null,
+    app: string | null = null,
+  ): Record<string, unknown> {
     return {
       kind: 'exact',
       hand: 'desktop',
       verb: look === 'screen' ? 'screen' : 'shot',
-      args: look === 'screen' && monitor !== null ? { monitor } : {},
+      args:
+        look === 'screen'
+          ? { ...(monitor === null ? {} : { monitor }), ...(app === null ? {} : { app }) }
+          : {},
     };
   }
 

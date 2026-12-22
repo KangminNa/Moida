@@ -3,6 +3,7 @@ import type { DeskMark } from './desk-aim';
 import type { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import type { Eyes } from './desk-eyes';
+import { DeskNotes } from './desk-notes';
 import type { DeskOpen } from './desk-open';
 import type { DeskOverview } from './desk-overview';
 import { DeskPilot } from './desk-pilot';
@@ -22,6 +23,8 @@ export class DeskWhole {
   private readonly sight: DeskSight;
   private readonly pilot: DeskPilot;
   private readonly tabs: DeskTabs;
+  /** 앱별 사용법 (V3b): 서버에 붙으면 앱이 책을 준다 */
+  readonly notes: DeskNotes;
 
   constructor(
     private readonly parts: {
@@ -41,6 +44,7 @@ export class DeskWhole {
   ) {
     const { desk, overview, browser, opener } = parts;
     this.tabs = new DeskTabs(desk, browser, hand.wait);
+    this.notes = new DeskNotes(browser, this.tabs);
     this.sight = new DeskSight(desk, overview, hand.wait);
     this.pilot = new DeskPilot(
       desk,
@@ -49,6 +53,7 @@ export class DeskWhole {
       new DeskTouch(desk, this.sight, browser, hand.marker),
       overview,
       new DeskShelf(overview, opener, this.tabs),
+      this.notes,
       hand.wait,
       attach,
     );
@@ -68,7 +73,9 @@ export class DeskWhole {
       screen: whole(async (args, ctx) => {
         const out = await overview.screen(args, ctx);
         this.sight.remember(out);
-        return { ...out, windows: await tabs.onto(out.windows, ctx) };
+        const note = await this.notes.about(args.app, out.windows, ctx);
+        const windows = await tabs.onto(out.windows, ctx);
+        return { ...out, windows, ...(note ? { note } : {}) };
       }),
       ...tabs.verbs(
         here,

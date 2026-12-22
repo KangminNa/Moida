@@ -18,7 +18,11 @@ export class HubLookTool extends BaseTool {
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
   readonly inputSchema = {
-    properties: { hub_id: { type: 'string', format: 'uuid' }, monitor: MONITOR },
+    properties: {
+      hub_id: { type: 'string', format: 'uuid' },
+      monitor: MONITOR,
+      app: { type: 'string', maxLength: 100 },
+    },
   };
 
   constructor(private readonly service: ScriptService) {

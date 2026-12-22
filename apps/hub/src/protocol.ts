@@ -18,6 +18,7 @@ export type DownType =
   | 'error'
   | 'l2.answer'
   | 'commands'
+  | 'notes'
   | 'sessions.set'
   | 'sessions.import'
   | 'repo.look'
@@ -37,7 +38,8 @@ export type UpType =
   | 'sessions.state'
   | 'repo.state'
   | 'workspace.state'
-  | 'code.state';
+  | 'code.state'
+  | 'app.trail';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;

@@ -8,7 +8,6 @@ import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
 import { HubTalk } from './ask/hub-talk';
 import { openBuddy } from './buddy/open-buddy';
-import { CommandBook } from './command-book';
 import { ConsoleEntry } from './console-entry';
 import { AsideDesk } from './desktop/desk-aside';
 import { ClaudeEyes } from './desktop/desk-eyes';
@@ -17,6 +16,7 @@ import { DesktopHand } from './desktop/desktop-hand';
 import { FileUndo } from './files/file-undo';
 import { FilesHand } from './files/files-hand';
 import { Hands } from './hands';
+import { HubBooks } from './hub-books';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
@@ -216,10 +216,8 @@ function run(preview: boolean): void {
     pushed = new PushedFiles(hubHome, `hub-sessions-${mark}.json`);
     sessions.scan();
     auto.kick();
-    const book = new CommandBook(join(hubHome, `commands-${mark}.json`), (b) =>
-      bridge.commands(b.commands),
-    );
-    bridge.commands(book.commands);
+    const books = new HubBooks(hubHome, mark, (commands) => bridge.commands(commands));
+    desktop?.whole.notes.use(books.notes);
     link = new HubLink({
       server: site,
       token: key,
@@ -236,7 +234,7 @@ function run(preview: boolean): void {
       observer: board,
       procs: shell.procs,
       onL2Answer: (re, body) => serverL2.answered(re, body),
-      book,
+      books,
       workspaces,
       preview: previewMode,
       sessions: {

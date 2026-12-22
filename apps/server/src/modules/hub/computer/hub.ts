@@ -45,6 +45,10 @@ export class Hub extends TableEntity<HubRow, HubNew> {
     return this.row.space_id;
   }
 
+  get os(): string {
+    return this.row.os;
+  }
+
   static open(spaceId: string, deviceId: string, hello: HelloColumns, now: Date): Hub {
     const hub = new Hub(
       {

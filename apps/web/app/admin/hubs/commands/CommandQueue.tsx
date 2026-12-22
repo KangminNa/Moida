@@ -26,7 +26,7 @@ export function CommandQueue() {
   if (queue.data === null) return <p className="label-mono loading">불러오는 중…</p>;
   if (queue.data.items.length === 0) return <p className="note rows-empty">쌓인 것 없음</p>;
   return (
-    <ul className="list" aria-label="정리 큐">
+    <ul className="list book-list" aria-label="정리 큐">
       {queue.data.items.map((i) => (
         <li key={i.id}>
           <div className="row">

@@ -147,3 +147,55 @@
   font-size: 0.85rem;
   font-weight: 600;
 }
+
+/* 명령 · 사용법의 목록과 버전 */
+.book-list > li {
+  padding: 10px 14px;
+}
+
+.book-list a.row {
+  color: inherit;
+  text-decoration: none;
+}
+
+.book-list > li:has(> a.row.on) {
+  background: var(--raised);
+}
+
+.book-list > li > .note,
+.book-list > li > details {
+  margin-top: 4px;
+}
+
+/* 앱별 사용법 (V3b, 2026-12-22) */
+.note-lines {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding-left: 18px;
+  list-style: disc;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.note-form {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.note-form .row > :first-child {
+  flex: 1;
+}
+
+.note-effect {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 12px 0 18px;
+  font-size: 0.8125rem;
+}
+
+.note-effect dt {
+  color: var(--faint);
+}

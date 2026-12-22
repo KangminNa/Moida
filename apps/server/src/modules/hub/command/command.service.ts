@@ -88,6 +88,7 @@ export class CommandService extends EntityService<Command> {
     await this.transaction(async (tx) => {
       const feedback = new CommandFeedbackRepository(tx);
       if (await feedback.hasScript(end.scriptId)) return;
+      if (end.command === null && (await feedback.byScreen(end.scriptId))) return;
       const now = new Date();
       const since = new Date(now.getTime() - CommandFeedback.RECOVER_MS);
       const failed =

@@ -8,6 +8,9 @@ import { GrantIdInput } from '../grant/hub-grant.input';
 import type { HubGrantService } from '../grant/hub-grant.service';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import type { HubL2Service } from '../l2/hub-l2.service';
+import { AppTrailInput } from '../note/app-note.input';
+import type { AppNoteQuery } from '../note/app-note.query';
+import type { AppNoteService } from '../note/app-note.service';
 import { ScriptEventInput, ScriptLocalInput } from '../script/script.input';
 import type { ScriptService } from '../script/script.service';
 import { HubSessionsStateInput } from '../sessions/hub-sessions.input';
@@ -27,10 +30,12 @@ export interface HubSocketServices {
   readonly commands: CommandQuery;
   readonly sessions: HubSessionsService;
   readonly workspaces: WorkspaceService;
+  readonly notes: AppNoteService;
+  readonly noteQuery: AppNoteQuery;
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
-// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3). 잘못된 메시지는 error로 답하고 연결은 둔다
+// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b). 잘못된 메시지는 error로 답하고 연결은 둔다
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
@@ -84,6 +89,11 @@ export class HubSocket implements SocketChannel {
     // 명령 책 (T8c): 허브가 든 판과 다를 때만
     const book = await this.services.commands.hubBook(this.link.actor, hubId);
     if (book.version !== hello.commandsVersion) links.send(hubId, 'commands', book.toJSON());
+    // 앱별 사용법 (V3b): 사용법을 아는 앱에만, 든 판과 다를 때만
+    if (hello.notesVersion !== null) {
+      const notes = await this.services.noteQuery.hubNotes(this.link.actor, hubId);
+      if (notes.version !== hello.notesVersion) links.send(hubId, 'notes', notes.toJSON());
+    }
     await scripts.resend(this.link.actor, hubId);
     await this.services.workspaces.resend(this.link.actor, hubId);
   }
@@ -121,6 +131,8 @@ export class HubSocket implements SocketChannel {
         const state = CodeStateInput.from(msg.data);
         return this.services.links.answer(hubId, state.re, state);
       }
+      case 'app.trail':
+        return this.services.notes.ended(actor, hubId, AppTrailInput.from(msg.data));
       case 'l2.ask':
         return this.services.l2.ask(hubId, msg.id, HubL2AskInput.from(msg.data));
       case 'hello':

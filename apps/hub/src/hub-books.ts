@@ -1,0 +1,42 @@
+import { join } from 'node:path';
+import { type BookCommand, CommandBook } from './command-book';
+import { type AppNote, NoteBook } from './note-book';
+import type { Envelope } from './protocol';
+
+// 서버가 내려보내 이 컴퓨터가 들고 있는 책 둘: 명령 책(T8c)과 앱별 사용법(V3b). 서버 · 기기마다 파일이 따로다
+export class HubBooks {
+  readonly commands: CommandBook;
+  readonly notes: NoteBook;
+
+  constructor(home: string, mark: string, changed: (commands: readonly BookCommand[]) => void) {
+    this.commands = new CommandBook(join(home, `commands-${mark}.json`), (b) =>
+      changed(b.commands),
+    );
+    this.notes = new NoteBook(join(home, `notes-${mark}.json`));
+    changed(this.commands.commands);
+  }
+
+  /** hello에 싣는 판들 */
+  get versions(): Record<string, string> {
+    const commands = this.commands.version;
+    return {
+      ...(commands ? { commandsVersion: commands } : {}),
+      notesVersion: this.notes.version,
+    };
+  }
+
+  /** 앱별 사용법의 자취를 보낼 길 */
+  sendBy(send: NoteBook['send']): void {
+    this.notes.send = send;
+  }
+
+  /** 서버의 commands · notes면 바꾸고 true */
+  take(msg: Envelope): boolean {
+    const version = msg.data.version as string;
+    if (msg.type === 'notes') this.notes.put(version, msg.data.notes as AppNote[]);
+    else if (msg.type === 'commands')
+      this.commands.put(version, msg.data.commands as BookCommand[]);
+    else return false;
+    return true;
+  }
+}

@@ -10,6 +10,7 @@ import {
 import { HubListTool } from './computer/hub-list.tool';
 import texts from './hub.tools.ko.json';
 import { HubL2AnswerTool, HubL2TakeTool } from './l2/hub-l2.tool';
+import { HubNoteAnswerTool, HubNoteTakeTool } from './note/app-note.tool';
 import { HubReplyTool, HubRunTool, HubStatusTool, HubStopTool } from './script/script.tool';
 import { HubActTool, HubDoTool, HubLookTool } from './script/script-look.tool';
 import { HubFileKeepTool, HubFileOfferTool, HubFileTool } from './transfer/hub-transfer.tool';
@@ -37,6 +38,8 @@ export class HubTools {
     HubLookTool,
     HubActTool,
     HubDoTool,
+    HubNoteTakeTool,
+    HubNoteAnswerTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -62,6 +65,8 @@ export class HubTools {
     look: HubLookTool,
     act: HubActTool,
     does: HubDoTool,
+    noteTake: HubNoteTakeTool,
+    noteAnswer: HubNoteAnswerTool,
   ) {
     this.tools = [
       list,
@@ -82,6 +87,8 @@ export class HubTools {
       look,
       act,
       does,
+      noteTake,
+      noteAnswer,
     ];
   }
 }

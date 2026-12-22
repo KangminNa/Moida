@@ -29,6 +29,9 @@ import { HubL2Service } from './l2/hub-l2.service';
 import { HubL2Board } from './l2/hub-l2-board';
 import { HubLinks } from './link/hub-links';
 import { HubSocket } from './link/hub-socket';
+import { AppNoteController } from './note/app-note.api';
+import { AppNoteQuery } from './note/app-note.query';
+import { AppNoteService } from './note/app-note.service';
 import { ScriptController } from './script/script.api';
 import { ScriptQuery } from './script/script.query';
 import { ScriptService } from './script/script.service';
@@ -56,6 +59,7 @@ import { WorkspaceService } from './workspace/workspace.service';
     HubSessionsController,
     WorkspaceController,
     CodeController,
+    AppNoteController,
   ],
   providers: [
     HubLinks,
@@ -80,6 +84,8 @@ import { WorkspaceService } from './workspace/workspace.service';
     CodeLink,
     CodeQuery,
     CodeService,
+    AppNoteQuery,
+    AppNoteService,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
@@ -107,6 +113,8 @@ export class HubModule implements OnModuleInit {
     private readonly workspaces: WorkspaceService,
     private readonly copies: WorkspaceQuery,
     private readonly copyAsked: WorkspaceHandler,
+    private readonly notes: AppNoteService,
+    private readonly noteQuery: AppNoteQuery,
   ) {}
 
   onModuleInit(): void {
@@ -136,6 +144,8 @@ export class HubModule implements OnModuleInit {
       commands: this.commands,
       sessions: this.sessions,
       workspaces: this.workspaces,
+      notes: this.notes,
+      noteQuery: this.noteQuery,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);

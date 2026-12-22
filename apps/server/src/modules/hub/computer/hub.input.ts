@@ -14,6 +14,7 @@ export class HelloInput extends BaseRequest {
     'hands',
     'l2',
     'commandsVersion',
+    'notesVersion',
   ];
 
   private constructor(
@@ -23,6 +24,8 @@ export class HelloInput extends BaseRequest {
     >,
     /** 허브가 들고 있는 명령 책의 판 (T8c). 서버의 판과 다르면 commands를 보낸다. 옛 허브 앱은 없음 */
     readonly commandsVersion: string | null = null,
+    /** 든 사용법의 판 (V3b). 아직 없으면 none, 사용법을 모르는 옛 앱은 null */
+    readonly notesVersion: string | null = null,
   ) {
     super();
   }
@@ -42,6 +45,7 @@ export class HelloInput extends BaseRequest {
           l2_model: l2.optionalText('model', 80),
         },
         f.optionalText('commandsVersion', 64),
+        f.optionalText('notesVersion', 64),
       );
     });
   }

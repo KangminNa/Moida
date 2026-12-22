@@ -33,7 +33,7 @@ export function CommandsPanel({ picked }: { picked: string | null }) {
           <span className="note">{list.length}개</span>
         </header>
         {error && <p className="error">{error}</p>}
-        <ul className="list" aria-label="명령 목록">
+        <ul className="list book-list" aria-label="명령 목록">
           {list.map((c) => (
             <li key={c.name}>
               <Link
