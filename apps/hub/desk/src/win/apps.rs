@@ -1,7 +1,9 @@
 // 설치된 앱 (H4e, docs/허브.md 8k장): 시작 메뉴의 바로 가기(.lnk)에서 이름과 실행 파일을 읽는다.
 // core의 앱 이름은 실행 파일 이름이라(open{app}) 바로 가기마다 가리키는 .exe를 풀어 함께 준다.
-// 스토어 앱(UWP)은 바로 가기가 없어 여기 나오지 않는다: 떠 있으면 창 목록에서 보인다
+// 스토어 앱은 바로 가기가 없어 앱 폴더(shell:AppsFolder)에서 찾고, 실행 파일은 꾸러미의 선언서에서 읽는다 (V3a, store.rs):
+// 실행 파일 이름을 알아야 core가 막는 앱인지 본다
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
@@ -11,7 +13,7 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 
-/** 바로 가기 하나: (보이는 이름, 앱 이름 = 실행 파일 이름 소문자, .lnk 경로) */
+/** 띄울 수 있는 앱 하나: (보이는 이름, 앱 이름 = 실행 파일 이름 소문자, .lnk 경로나 shell: 주소) */
 pub(super) struct Shortcut {
     pub name: String,
     pub app: String,
@@ -36,21 +38,19 @@ pub(super) fn shortcuts() -> Vec<Shortcut> {
     }
     let link: Option<IShellLinkW> =
         unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }.ok();
-    let Some(link) = link else { return Vec::new() };
-    let mut out: Vec<Shortcut> = files
-        .into_iter()
-        .filter_map(|path| {
-            let name = path.file_stem()?.to_string_lossy().to_string();
-            let lower = name.to_lowercase();
-            if NOT_APPS.iter().any(|n| lower.contains(n)) {
-                return None;
-            }
-            let app = target(&link, &path)?;
-            Some(Shortcut { name, app, path })
-        })
-        .collect();
+    let links = files.into_iter().filter_map(|path| {
+        let name = path.file_stem()?.to_string_lossy().to_string();
+        let lower = name.to_lowercase();
+        if NOT_APPS.iter().any(|n| lower.contains(n)) {
+            return None;
+        }
+        let app = target(link.as_ref()?, &path)?;
+        Some(Shortcut { name, app, path })
+    });
+    let mut out: Vec<Shortcut> = links.chain(super::store::apps()).collect();
     out.sort_by_key(|s| s.name.to_lowercase());
-    out.dedup_by(|a, b| a.app == b.app);
+    let mut seen = HashSet::new();
+    out.retain(|s| seen.insert(s.app.clone()));
     out
 }
 

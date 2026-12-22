@@ -7,6 +7,9 @@ export type PilotAct =
   | { kind: 'type'; text: string }
   | { kind: 'key'; key: string; why: string }
   | { kind: 'wait'; ms: number }
+  /** 목록의 탭 번호로 · 앱 열기 (V3a) */
+  | { kind: 'tab'; n: number }
+  | { kind: 'open'; app: string }
   /** 보내기: at이 null이면 Enter로, 아니면 그 자리를 눌러서 */
   | { kind: 'send'; at: { x: number; y: number } | null; to: string; text: string };
 
@@ -59,6 +62,10 @@ export function actLabel(act: PilotAct): string {
       return `${act.key} 키`;
     case 'wait':
       return '기다리기';
+    case 'tab':
+      return `${act.n}번 탭으로`;
+    case 'open':
+      return `${act.app} 열기`;
     case 'send':
       return `${act.to || '지금 창'}에 보내기`;
   }
@@ -83,6 +90,12 @@ function act(raw: Raw): PilotAct | null {
     return { kind: 'key', key: keyName(raw.key), why: word(raw.for, 20) };
   if (typeof raw.wait === 'number' && raw.wait >= 0)
     return { kind: 'wait', ms: Math.min(raw.wait, WAIT_MAX) };
+  if (raw.tab !== undefined)
+    return Number.isInteger(raw.tab) ? { kind: 'tab', n: Number(raw.tab) } : null;
+  if (raw.open !== undefined) {
+    const app = word(raw.open, 100);
+    return app ? { kind: 'open', app } : null;
+  }
   if (raw.send !== undefined) {
     const at = typeof raw.send === 'string' ? null : spot(raw.send);
     if (typeof raw.send !== 'string' && !at) return null;

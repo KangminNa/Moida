@@ -12,6 +12,8 @@ import type { DeskWatch, DeskWindow } from './desk-watch';
 type Args = Readonly<Record<string, unknown>>;
 
 const LAUNCH_MS = 8000;
+/** 주소를 읽어 보는 창의 수 */
+const BROWSERS_MAX = 4;
 
 export class DeskOpen {
   constructor(
@@ -23,7 +25,7 @@ export class DeskOpen {
     private readonly wait: (ms: number) => Promise<unknown>,
   ) {}
 
-  /** 앱의 창 하나 (없으면 띄운다). url이면 그 브라우저로 그 사이트를 새 탭에 연다 (H4f) */
+  /** 앱의 창 하나 (없으면 띄운다). url이면 그 주소를 보고 있는 창, 없으면 그 브라우저의 새 탭에 연다 (H4f · V3a) */
   async find(args: Args, ctx: VerbContext): Promise<DeskWindow> {
     const app = DeskPolicy.app(args.app);
     if (!app) throw new HandError('out_of_scope', '앱 이름만 열어요 (글자 · 숫자 · 공백 · _ -)');
@@ -31,6 +33,8 @@ export class DeskOpen {
       throw new HandError('secure', `${app}은 데스크톱 손으로 다루지 않아요 (터미널은 shell 손)`);
     const url = DeskBrowser.openUrl(app, args.url, ctx);
     let list = await this.watch.windows(app, ctx);
+    const seen = url ? await this.showing(list, url, ctx) : null;
+    if (seen) return seen;
     if (list.length === 0 || url) {
       const quiet = await this.quiet.on(ctx);
       const before = quiet
@@ -52,6 +56,20 @@ export class DeskOpen {
     const pick = list.find((x) => x.front) ?? list[0];
     if (!pick) throw new HandError('timeout', `${app}의 창이 뜨지 않았어요`);
     return pick;
+  }
+
+  /** 그 주소를 이미 보고 있는 창 (V3a). 뒤에 있는 탭의 주소는 알 수 없다 */
+  private async showing(
+    list: readonly DeskWindow[],
+    url: string,
+    ctx: VerbContext,
+  ): Promise<DeskWindow | null> {
+    const same = (raw: string) => raw.replace(/#.*$/, '').replace(/\/$/, '');
+    for (const w of list.slice(0, BROWSERS_MAX)) {
+      const now = await this.browser.url(w, ctx.signal);
+      if (now !== null && same(now) === same(url)) return w;
+    }
+    return null;
   }
 
   /** 이 창을 쓸 수 있는지 보고 앞으로 (배경 창 모드면 그대로 둔다). 돌려주는 것은 결과 */

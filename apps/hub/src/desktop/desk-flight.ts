@@ -1,9 +1,9 @@
 import { HandError, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
 import type { Eyes } from './desk-eyes';
-import type { DeskOpen } from './desk-open';
 import { DeskOverview, type DeskWindowFull } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
+import type { DeskShelf } from './desk-shelf';
 import { DeskSight, type Photo } from './desk-sight';
 import { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
@@ -15,6 +15,8 @@ export interface PilotTask {
   readonly goal: string;
   readonly app: string | null;
   readonly url?: unknown;
+  /** 이미 열린 탭의 이름(일부). 있으면 주소 · 앱을 새로 열지 않고 그 탭으로 (V3a) */
+  readonly tab: string | null;
   /** 끝났다고 볼 모습 (글). 없으면 모델이 목표로 본다 */
   readonly until: string | null;
   readonly seconds: number;
@@ -43,7 +45,7 @@ export interface FlightParts {
   readonly sight: DeskSight;
   readonly touch: DeskTouch;
   readonly overview: DeskOverview;
-  readonly opener: DeskOpen;
+  readonly shelf: DeskShelf;
   readonly wait: (ms: number) => Promise<unknown>;
   readonly attach: (w: DeskWindow) => void;
   readonly now: () => number;
@@ -86,18 +88,15 @@ export class DeskFlight {
 
   async fly(): Promise<Record<string, unknown>> {
     const { ctx, task } = this;
-    if (task.app) {
-      const w = await this.p.opener.find({ app: task.app, url: task.url }, ctx);
-      await this.p.opener.use(w, ctx);
-      this.settleOn(w);
-    }
+    const first = await this.p.shelf.start(task, ctx);
+    if (first) this.settleOn(first);
     let photo = await this.look();
     this.p.sight.passed();
     let stuck: string | null = null;
     for (const model of this.eyes.models) {
       const talk = this.eyes.open(model);
       try {
-        let text = this.brief(stuck);
+        let text = this.brief(stuck, await this.p.shelf.lines(task.app, ctx));
         let last = '';
         let idle = 0;
         let again = false;
@@ -221,6 +220,10 @@ export class DeskFlight {
       case 'wait':
         await p.wait(act.ms);
         return;
+      case 'tab':
+      case 'open':
+        this.typed = '';
+        return this.settleOn(await p.shelf.to(act, ctx));
       case 'type': {
         const w = await this.front();
         await p.touch.site(w, ctx);
@@ -286,12 +289,13 @@ export class DeskFlight {
     return w;
   }
 
-  private brief(before: string | null): string {
+  private brief(before: string | null, around: readonly string[]): string {
     const { goal, app, until } = this.task;
     const lines = [
       `할 일: ${goal}`,
       ...(until ? [`끝난 모습: ${until}`] : []),
       `컴퓨터: ${process.platform === 'darwin' ? 'macOS (단축키는 Cmd)' : 'Windows (단축키는 Ctrl)'}${app ? ` · 앱: ${app}` : ''}`,
+      ...around,
       ...(this.log.length > 0 ? [`지금까지: ${this.log.slice(-12).join(' / ')}`] : []),
       ...(before ? [`앞에서 막힌 까닭: ${before}`] : []),
     ];

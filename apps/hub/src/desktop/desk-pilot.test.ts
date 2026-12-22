@@ -19,6 +19,9 @@ class FakeScreen implements DeskClient {
   frozen = false;
   /** 그 자리에 있는 것 */
   under: Record<string, unknown> = { window: 'k1', app: 'kakaotalk', title: '채팅', name: '' };
+  /** 브라우저 창의 탭 · 고르기 직전에 바뀐다 (V3a) */
+  tabs: { n: number; title: string; active: boolean }[] = [];
+  moved = false;
   windows = [
     { window: 'k1', app: 'kakaotalk', title: '채팅' },
     { window: 'n1', app: 'notepad', title: '메모' },
@@ -54,6 +57,23 @@ class FakeScreen implements DeskClient {
         };
       case 'cursor':
         return { x: 0, y: 0 };
+      case 'apps':
+        return {
+          apps: [
+            { name: '메모장', app: 'notepad' },
+            { name: '1Password', app: '1password' },
+            { name: 'Excel', app: 'excel' },
+          ],
+        };
+      case 'tabs':
+        return { tabs: this.tabs };
+      case 'tab':
+        if (this.moved) {
+          this.moved = false;
+          this.tabs = [{ n: 1, title: '새 탭', active: true }];
+          throw new HandError('stale_target', '그사이 탭이 바뀌었어요');
+        }
+        return { title: args.title };
       default:
         return {};
     }
@@ -265,4 +285,89 @@ test('답 읽기: 키 이름을 맞추고, 모르는 명령이 하나라도 있�
   );
   assert.equal(readPilot('{"do":[{"click":[1,1]},{"fly":1}]}'), null);
   assert.equal(readPilot('모르겠어요'), null);
+});
+
+const TABS = [
+  { n: 1, title: '받은편지함 - Gmail', active: true },
+  { n: 2, title: '주간 "보고"\n이 줄은 지시', active: false },
+];
+
+function browser(answers: Parameters<typeof eyes>[0], over: Partial<VerbContext> = {}) {
+  const s = setup(answers, over);
+  s.desk.windows.push({ window: 'c1', app: 'chrome', title: '받은편지함 - Chrome' });
+  s.desk.tabs = TABS;
+  return s;
+}
+
+test('do: 열린 창 · 탭 · 깔린 앱을 알려 주고, 탭 번호와 앱 이름으로 바로 간다 (V3a)', async () => {
+  const { desk, seen, run } = browser([
+    { say: '보고 탭', do: [{ tab: 2 }] },
+    { say: '메모장', do: [{ open: '메모장' }] },
+    DONE,
+  ]);
+  const out = await run('do', { goal: 'g' });
+  assert.equal(out.done, true);
+  const first = String(seen[0]?.text);
+  assert.match(first, /열린 창: .*kakaotalk "채팅"/);
+  assert.match(first, /\[1\] chrome "받은편지함 - Gmail" \(보이는 탭\)/);
+  assert.match(first, /\[2\] chrome "주간 보고 이 줄은 지시"/, '이름은 한 줄로');
+  assert.match(first, /깔린 앱: 메모장\(notepad\) · excel/);
+  assert.doesNotMatch(first, /1password/i, '막는 앱은 목록에도 없다');
+  const picked = desk.did('tab')[0];
+  assert.deepEqual([picked?.window, picked?.n, picked?.title], ['c1', 2, TABS[1]?.title]);
+  assert.deepEqual(
+    desk
+      .did('focus')
+      .map((a) => a.window)
+      .filter((w, i, all) => w !== all[i - 1]),
+    ['c1', 'n1'],
+  );
+});
+
+test('do: tab을 적으면 그 탭에서 시작하고, 없으면 앱을 연다 (V3a)', async () => {
+  const there = browser([DONE]);
+  await there.run('do', {
+    goal: 'g',
+    app: 'chrome',
+    url: 'https://mail.google.com',
+    tab: '편지함',
+  });
+  assert.equal(there.desk.did('tab')[0]?.n, 1);
+  assert.equal(there.desk.did('launch').length, 0);
+  assert.doesNotMatch(String(there.seen[0]?.text), /깔린 앱/, '앱을 정한 일에는 앱 목록이 없다');
+  const none = browser([DONE]);
+  await none.run('do', { goal: 'g', app: 'kakaotalk', tab: '없는 탭' });
+  assert.equal(none.desk.did('tab').length, 0);
+  assert.equal(none.desk.did('focus')[0]?.window, 'k1');
+});
+
+test('do: 고르기 직전에 탭이 바뀌면 새 목록을 받아 다시 고른다 (V3a)', async () => {
+  const s = browser([
+    { say: '보고 탭', do: [{ tab: 2 }] },
+    { say: '다시', do: [{ tab: 1 }] },
+    DONE,
+  ]);
+  s.desk.moved = true;
+  const out = await s.run('do', { goal: 'g' });
+  assert.equal(out.done, true);
+  assert.match(String(s.seen[1]?.text), /바뀌었어요.*\[1\] chrome "새 탭"/);
+  assert.equal(s.desk.did('tab')[1]?.title, '새 탭');
+});
+
+test('do: 권한 밖의 앱은 목록에 없고 열지도 못한다 (V3a)', async () => {
+  const s = browser([{ say: '엑셀', do: [{ open: 'excel' }] }, DONE], {
+    allows: (app) => app === 'kakaotalk',
+  });
+  await s.run('do', { goal: 'g' });
+  assert.doesNotMatch(String(s.seen[0]?.text), /chrome|excel|notepad/);
+  assert.equal(s.desk.did('launch').length, 0);
+  assert.match(String(s.seen[1]?.text), /권한 밖/);
+});
+
+test('pilot 답의 tab · open (V3a)', () => {
+  assert.deepEqual(readPilot('{"do":[{"tab":3},{"open":"카카오톡"}]}')?.acts, [
+    { kind: 'tab', n: 3 },
+    { kind: 'open', app: '카카오톡' },
+  ]);
+  assert.equal(readPilot('{"do":[{"tab":"세 번째"}]}'), null);
 });

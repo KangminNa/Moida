@@ -24,11 +24,18 @@ class FakeDesk implements DeskClient {
   /** act를 받은 뒤에 일어나는 일 (화면이 바뀜 · 창이 닫힘) */
   onAct: (() => void) | null = null;
   onKeys: (() => void) | null = null;
+  onLaunch: (() => void) | null = null;
   /** 나무를 읽지 못하게 (창이 닫혔다) */
   closed = false;
   cut = false;
   /** 브라우저 창의 지금 주소 (H4f) */
   url: string | null = 'https://login.ecount.com/ECERP';
+  /** 브라우저 창의 탭 (V3a) */
+  tabs = [
+    { n: 1, title: '이카운트', active: true },
+    { n: 2, title: '메일 하나', active: false },
+    { n: 3, title: '메일 둘', active: false },
+  ];
   /** OS가 본 마지막 입력 뒤 지난 초 (null이면 손가락이 모른다, 5i) */
   idle: number | null = null;
   windows: { window: string; app: string; title: string; bundle?: string }[] = [
@@ -126,10 +133,16 @@ class FakeDesk implements DeskClient {
       case 'launch':
         if (args.app === 'nothing') throw new HandError('not_found', '띄우지 못했어요');
         this.launched = true;
+        this.onLaunch?.();
         this.windows.push({ window: '22', app: String(args.app), title: '새 창' });
         return {};
       case 'url':
         return { url: this.url };
+      case 'tabs':
+        return { tabs: this.tabs };
+      case 'tab':
+        this.url = args.n === 2 ? 'https://evil.example/' : 'https://login.ecount.com/ECERP';
+        return { title: args.title };
       case 'focus':
         this.front = String(args.window);
         return { front: true };
@@ -710,6 +723,11 @@ test('브라우저도 데스크톱 손으로: open{url} · 쓰기 전 지금 사
   desk.windows = [{ window: '41', app: 'chrome', title: '이카운트' }];
   desk.front = '41';
   const sites = ctx(true, [], ['chrome'], ['ecount.com']);
+  // 지금은 다른 페이지를 보고 있고, 열면 주소가 바뀐다
+  desk.url = 'https://login.ecount.com/before';
+  desk.onLaunch = () => {
+    desk.url = 'https://login.ecount.com/ECERP';
+  };
   // 주소로 열기: 손가락에 url을 넘기고(주소 막대에 치지 않는다), 지금 창의 주소를 함께 돌려준다
   assert.deepEqual(
     await run('open', { app: 'chrome', url: 'https://login.ecount.com/ECERP' }, sites),
@@ -859,4 +877,62 @@ test('배경 창 모드 off: 사람이 쓰는 중이어도 앞으로 가져온�
   // 같은 스크립트(script-test)는 처음 정한 off 그대로
   await run('key', { key: 'ctrl+s' });
   assert.equal(desk.did('keys').length, 1);
+});
+
+test('탭: 화면 목록의 브라우저 창에 싣고, 이름이나 번호로 고른다 (V3a)', async () => {
+  const { desk, run } = setup();
+  desk.windows.push({ window: '33', app: 'chrome', title: '이카운트' });
+  const seen = (await run('screen')) as { windows: { app: string; tabs?: unknown[] }[] };
+  assert.equal(seen.windows.find((w) => w.app === 'chrome')?.tabs?.length, 3);
+  assert.equal(seen.windows.find((w) => w.app === 'notepad')?.tabs, undefined);
+  await run('tab', { id: '33', app: 'chrome', title: '메일 둘' });
+  assert.equal(desk.front, '33');
+  assert.equal(desk.did('tab').at(-1)?.n, 3);
+  await run('tab', { n: 1 });
+  assert.equal(desk.did('tab').at(-1)?.title, '이카운트');
+  for (const [args, want] of [
+    [{ title: '메일' }, 'ambiguous'],
+    [{ title: '없는 것' }, 'not_found'],
+    [{ n: 9 }, 'not_found'],
+  ] as const)
+    await assert.rejects(run('tab', args), (e) => code(e) === want);
+});
+
+test('탭: 사이트 범위가 있으면 목록을 주지 않고, 범위 밖 탭이면 원래 탭으로 돌아간다 (V3a)', async () => {
+  const { desk, run } = setup();
+  desk.windows.push({ window: '33', app: 'chrome', title: '이카운트' });
+  const sites = ctx(true, [], undefined, ['ecount.com']);
+  const seen = (await run('screen', {}, sites)) as { windows: { tabs?: unknown }[] };
+  assert.ok(seen.windows.every((w) => w.tabs === undefined));
+  await run('open', { app: 'chrome' }, sites);
+  assert.deepEqual((await run('tabs', {}, sites)) as object, { app: 'chrome', tabs: [] });
+  await assert.rejects(
+    run('tab', { title: '메일 하나' }, sites),
+    (e) => code(e) === 'out_of_scope',
+  );
+  assert.deepEqual(
+    desk.did('tab').map((a) => a.n),
+    [2, 1],
+  );
+});
+
+test('탭: 배경 창 모드에서는 사람이 보고 있는 창의 탭을 바꾸지 않는다 (V3a)', async () => {
+  const { desk, run } = setup();
+  desk.windows.push({ window: '33', app: 'chrome', title: '이카운트' });
+  const quiet = ctx(true, [], undefined, [], 'on');
+  await run('open', { app: 'chrome' }, quiet);
+  await run('tab', { n: 2 }, quiet);
+  assert.equal(desk.did('tab').at(-1)?.quiet, true);
+  desk.front = '33';
+  await assert.rejects(run('tab', { n: 1 }, quiet), (e) => code(e) === 'needs_front');
+});
+
+test('같은 주소를 보고 있는 창이 있으면 새 탭을 열지 않는다 (V3a)', async () => {
+  const { desk, run } = setup();
+  desk.windows.push({ window: '33', app: 'chrome', title: '이카운트' });
+  await run('open', { app: 'chrome', url: 'https://login.ecount.com/ECERP/' });
+  assert.equal(desk.did('launch').length, 0);
+  assert.equal(desk.front, '33');
+  await run('open', { app: 'chrome', url: 'https://login.ecount.com/other' }).catch(() => {});
+  assert.equal(desk.did('launch').length, 1);
 });

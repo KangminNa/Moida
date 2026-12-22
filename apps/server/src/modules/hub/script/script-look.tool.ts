@@ -82,6 +82,7 @@ export class HubDoTool extends BaseTool {
       goal: { type: 'string', minLength: 1, maxLength: HubDoInput.GOAL_MAX },
       app: { type: 'string', maxLength: 100 },
       url: { type: 'string', maxLength: 500 },
+      tab: { type: 'string', maxLength: 200 },
       until: { type: 'string', maxLength: 500 },
       seconds: { type: 'integer', minimum: 10, maximum: HubDoInput.SECONDS_MAX },
       monitor: MONITOR,

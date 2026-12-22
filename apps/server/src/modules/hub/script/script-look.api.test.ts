@@ -192,6 +192,7 @@ describe('hub_look · hub_act', () => {
       request_id: randomUUID(),
       goal: '김민수에게 안녕 보내기',
       app: 'kakaotalk',
+      tab: '받은편지함',
       seconds: 60,
     });
     const big = 'A'.repeat(320 * 1024);
@@ -204,7 +205,7 @@ describe('hub_look · hub_act', () => {
         kind: 'exact',
         hand: 'desktop',
         verb: 'do',
-        args: { goal: '김민수에게 안녕 보내기', seconds: 60, app: 'kakaotalk' },
+        args: { goal: '김민수에게 안녕 보내기', seconds: 60, app: 'kakaotalk', tab: '받은편지함' },
       },
     ]);
     assert.equal(sent.script.limits.retries, 0);

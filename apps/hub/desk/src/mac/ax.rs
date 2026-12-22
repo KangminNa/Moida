@@ -261,7 +261,7 @@ fn web_url(window: &CFType) -> Option<String> {
 
 /** 창 요소 찾기: 앱의 창들(다른 Space면 비어 오므로 주 창 · 초점 창도)에서 창 번호가 같은 것.
  * 번호를 읽지 못하는 창만 틀로 견준다. 번호도 틀도 다르면 그 창이 아니다 (엉뚱한 창에 손대지 않는다) */
-fn window_of(w: &Win) -> Option<CFType> {
+pub(super) fn window_of(w: &Win) -> Option<CFType> {
     let app = app(w.pid);
     let mut windows = attr(&app, "AXWindows")
         .ok()

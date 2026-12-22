@@ -6,12 +6,14 @@ import { DeskProcess } from './desk-client';
 import { DesktopHand } from './desktop-hand';
 
 // 진짜 창 시험 (H4d): 빌드한 손가락으로 메모장(Windows) · 텍스트 편집기(macOS)를 열고 읽고 치고 찍는다.
-// 화면 전체 · 데스크톱 · 앱 목록(H4e)도 본다.
+// 화면 전체 · 데스크톱 · 앱 목록(H4e), 브라우저(Edge · Safari)의 탭 읽기 · 고르기(V3a)도 본다.
 // 화면이 있는 컴퓨터에서만 돈다: MOIDA_DESK_SMOKE=1 일 때만 (CI의 Windows · macOS 칸, .github/workflows/ci.yml).
 // 끝나면 연 앱을 끈다. 내 컴퓨터에서 돌리면 열려 있던 메모장도 꺼지니 CI에서만 쓴다
 
 const ON = process.env.MOIDA_DESK_SMOKE === '1';
 const APP = process.platform === 'win32' ? 'notepad' : 'TextEdit';
+const BROWSER = process.platform === 'win32' ? 'msedge' : 'Safari';
+const PAGES = ['https://example.com/', 'https://example.org/'] as const;
 const LINE = 'Moida 손가락 시험 123';
 
 function ctx(asked: string[]): VerbContext {
@@ -27,11 +29,11 @@ function ctx(asked: string[]): VerbContext {
   };
 }
 
-function quit(): void {
+function quit(app = APP): void {
   try {
     if (process.platform === 'win32')
-      execFileSync('taskkill', ['/IM', 'notepad.exe', '/F'], { stdio: 'ignore' });
-    else execFileSync('/usr/bin/pkill', ['-x', 'TextEdit'], { stdio: 'ignore' });
+      execFileSync('taskkill', ['/IM', `${app}.exe`, '/F'], { stdio: 'ignore' });
+    else execFileSync('/usr/bin/pkill', ['-x', app], { stdio: 'ignore' });
   } catch {
     // 이미 꺼졌다
   }
@@ -145,4 +147,46 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   console.log('escape', JSON.stringify(idle));
   assert.equal(idle.changed, false, '아무 일도 없었는데 바뀌었대요');
   assert.deepEqual(asked, []);
+});
+
+test('진짜 브라우저: 탭 읽기 · 고르기 (V3a)', { skip: !ON, timeout: 120_000 }, async (t) => {
+  const path = DeskProcess.find();
+  assert.ok(path, '손가락 실행 파일이 없어요 (MOIDA_HUB_DESK)');
+  const desk = new DeskProcess(path);
+  const hand = new DesktopHand(desk);
+  const c = ctx([]);
+  const run = (verb: string, args: Record<string, unknown> = {}) => {
+    const v = hand.verbs[verb];
+    assert.ok(v, verb);
+    return v.run(args, c) as Promise<Record<string, unknown>>;
+  };
+  t.after(() => {
+    desk.close();
+    quit(BROWSER);
+  });
+  const perm = (await desk.call('perm')) as Record<string, unknown>;
+  if (process.platform === 'darwin' && perm.accessibility !== true) {
+    t.skip('손쉬운 사용 권한이 없는 컴퓨터예요');
+    return;
+  }
+  type Tab = { n: number; title: string; active: boolean };
+  const read = async (): Promise<Tab[]> => ((await run('tabs')).tabs as Tab[]) ?? [];
+
+  console.log('open', JSON.stringify(await run('open', { app: BROWSER, url: PAGES[0] })));
+  await new Promise((r) => setTimeout(r, 5000));
+  console.log('open', JSON.stringify(await run('open', { app: BROWSER, url: PAGES[1] })));
+  let tabs: Tab[] = [];
+  for (let i = 0; i < 15 && tabs.length < 2; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    tabs = await read();
+  }
+  console.log('tabs', JSON.stringify(tabs));
+  if (tabs.length < 2) console.log(String((await run('tree')).tree));
+  assert.ok(tabs.length >= 2, '연 탭이 목록에 없어요');
+  assert.equal(tabs.filter((x) => x.active).length, 1, '보이는 탭은 하나예요');
+  const other = tabs.find((x) => !x.active);
+  assert.ok(other);
+  console.log('tab', JSON.stringify(await run('tab', { n: other.n, title: other.title })));
+  assert.equal((await read()).find((x) => x.active)?.n, other.n, '고른 탭이 보이지 않아요');
+  await assert.rejects(run('tab', { n: 1, title: '그런 이름의 탭은 없다' }), /바뀌었어요/);
 });

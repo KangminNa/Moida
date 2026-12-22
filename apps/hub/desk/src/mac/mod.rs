@@ -10,6 +10,7 @@ mod input;
 mod point;
 mod press;
 mod screen;
+mod tabs;
 mod tree;
 
 use std::collections::HashMap;
@@ -220,6 +221,16 @@ impl Desk for MacDesk {
             "url" => {
                 let w = self.window(args)?;
                 self.ax.url(&w)
+            }
+            "tabs" => {
+                let w = self.window(args)?;
+                self.ax.tabs(&w)
+            }
+            "tab" => {
+                let w = self.window(args)?;
+                let n = proto::number(args, "n", 0).max(0) as usize;
+                let quiet = args.get("quiet").and_then(Value::as_bool).unwrap_or(false);
+                self.ax.tab(&w, n, proto::text(args, "title")?, quiet)
             }
             "desktops" => Ok(json!({
                 "desktops": [{ "n": 1, "name": "지금 Space", "current": true }],

@@ -74,6 +74,9 @@ export class StepLabel {
         typeof args.on === 'string' && args.on ? `'${args.on.slice(0, 40)}' 누르기` : '화면 누르기',
       windows: '창 보기',
       window: typeof args.index === 'number' ? `${args.index + 1}번 창으로` : '창 바꾸기',
+      tabs: '탭 보기',
+      // 탭의 이름은 싣지 않는다 (사람이 보던 페이지의 제목이다)
+      tab: '탭 바꾸기',
       tree: '화면 읽기',
       read: '화면 읽기',
       shot: '화면 찍기',

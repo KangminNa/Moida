@@ -2,7 +2,7 @@ import { BaseRequest } from '../../platform';
 import { HubRunInput } from './script.input';
 
 /**
- * hub_do { hub_id?, request_id, goal, app?, url?, until?, seconds?, monitor?, wait_seconds? } (V1 2026-12-22, docs/허브.md 5m장):
+ * hub_do { hub_id?, request_id, goal, app?, url?, tab?, until?, seconds?, monitor?, wait_seconds? } (V1 2026-12-22, docs/허브.md 5m장):
  * 목표 하나를 desktop.do 한 단계짜리 스크립트로. 그 컴퓨터의 앱이 화면을 보며 끝까지 한다. 앱의 pc_do와 같은 모양
  */
 export class HubDoInput extends BaseRequest {
@@ -25,6 +25,7 @@ export class HubDoInput extends BaseRequest {
         f.optionalInteger('seconds', 10, HubDoInput.SECONDS_MAX) ?? HubDoInput.SECONDS;
       const app = f.optionalText('app', 100);
       const url = f.optionalText('url', 500);
+      const tab = f.optionalText('tab', 200);
       const until = f.optionalText('until', 500);
       const monitor = f.optionalInteger('monitor', 1, 8);
       const args = {
@@ -32,6 +33,7 @@ export class HubDoInput extends BaseRequest {
         seconds,
         ...(app === null ? {} : { app }),
         ...(url === null ? {} : { url }),
+        ...(tab === null ? {} : { tab }),
         ...(until === null ? {} : { until }),
         ...(monitor === null ? {} : { monitor }),
       };
