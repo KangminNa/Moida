@@ -78,8 +78,6 @@ test('예산: 작으면 요약 · 카드로 내려가고 넘지 않는다, 남�
   );
   assert.ok(PlanPack.pack(many, 5000).placed.length > small.placed.length);
   assert.deepEqual(PlanPack.pack([], 3000), { text: '', placed: [] });
-  assert.equal(PlanPack.budgetOf('code'), 5000);
-  assert.equal(PlanPack.budgetOf('chat', 99999), 8000);
 });
 
 test('사람이 넣은 회차 (C4a): 지금 칸 맨 위에 적어도 요약, 예산이 작아도 빠지지 않는다', () => {
@@ -99,12 +97,55 @@ test('사람이 넣은 회차 (C4a): 지금 칸 맨 위에 적어도 요약, 예
   assert.equal(roomy.placed[0]?.level, 'raw');
 });
 
-test('빠른 모델이 고른 회차 (C5a): 정해 준 칸에 들어가고, 몫은 고른 칸끼리 나눠 모두 쓴다', () => {
+test('빠른 모델이 고른 회차 (C5a · C4b): 정해 준 칸에, 모두 한 줄은 넣고 중요한 것부터 자세히', () => {
   assert.equal(PlanPack.sectionOf(pick(1, { via: 'choose', role: 'ref', state: 'open' })), 'ref');
   assert.equal(PlanPack.sectionOf(pick(1, { via: 'choose', role: null })), 'ref');
-  const picks = Array.from({ length: 8 }, (_, i) => pick(i, { via: 'choose', role: 'ref' }));
-  const shares = PlanPack.sharesFor(['ref']);
-  assert.deepEqual(shares, { now: 0, decided: 0, similar: 0, ref: 1 });
-  assert.equal(PlanPack.pack(picks, 3000, shares).placed.length, 8);
-  assert.deepEqual(PlanPack.sharesFor([]), { now: 0, decided: 0, similar: 0, ref: 0 });
+  const excerpt = { ask: '물음 '.repeat(20), answer: '답 '.repeat(500), files: [] };
+  const chosen = (n: number, role: 'now' | 'decided' | 'ref') =>
+    pick(n, { via: 'choose', role, ask: '물음 '.repeat(20), excerpt });
+  const picks = [
+    ...Array.from({ length: 8 }, (_, i) => chosen(i + 1, 'ref')),
+    chosen(9, 'decided'),
+    chosen(10, 'now'),
+  ];
+  const levels = (budget: number) => {
+    const got = PlanPack.fill(picks, budget);
+    assert.ok(got.text.length <= budget, `${got.text.length} > ${budget}`);
+    return got.placed.map((p) => p.level);
+  };
+  assert.deepEqual(
+    PlanPack.fill(picks, 4000).placed.map((p) => p.index),
+    [9, 8, 0, 1, 2, 3, 4, 5, 6, 7],
+    '아무것도 빠지지 않고 지금 → 정한 것 → 참고 차례',
+  );
+  const tight = levels(900);
+  assert.deepEqual([tight.length, tight.at(-1)], [10, 'card'], '모자라면 아래부터 한 줄로');
+  const mid = levels(4000);
+  const rise = ['card', 'summary', 'raw', 'full'];
+  assert.ok(
+    mid.every((l, i) => i === 0 || rise.indexOf(l) <= rise.indexOf(mid[i - 1] as string)),
+    `위가 아래보다 자세하다: ${mid.join()}`,
+  );
+  assert.ok(!mid.includes('card'));
+  assert.deepEqual(new Set(levels(99_999)), new Set(['full']));
+  const full = PlanPack.fill([chosen(1, 'now')], 4000).text;
+  const answer = full.split('\n').find((l) => l.includes('마지막 답: ')) ?? '';
+  assert.ok(answer.length > 900 && answer.length <= PlanPack.FULL_CUT + 20, String(answer.length));
+  assert.deepEqual(PlanPack.fill([], 4000), { text: '', placed: [] });
+});
+
+test('빠른 모델 묶음의 사람이 넣은 회차 (C4b): 맨 위, 예산이 작아도 요약. 발췌가 없으면 요약까지', () => {
+  const long = '길게 '.repeat(80);
+  const pinned = pick(99, { via: 'pin', ask: long, decision: long });
+  const got = PlanPack.fill([pick(1, { via: 'choose', role: 'now' }), pinned], 500);
+  assert.deepEqual(got.placed[0], { index: 1, section: 'now', level: 'summary' });
+  assert.equal(PlanPack.fill([pinned], 100).placed.length, 1);
+  assert.equal(PlanPack.fill([pinned], 8000).placed[0]?.level, 'summary');
+});
+
+test('예산 단계 (C4b): 첫 값이 기본이고 모두 넘길 수 있는 범위 안', () => {
+  for (const kind of ['chat', 'code', 'browser'] as const) {
+    assert.equal(PlanPack.STEPS[kind][0], PlanPack.BUDGET[kind]);
+    assert.ok(PlanPack.STEPS[kind].every((n) => n >= PlanPack.MIN && n <= PlanPack.MAX));
+  }
 });

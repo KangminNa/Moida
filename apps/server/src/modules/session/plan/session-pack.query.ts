@@ -7,13 +7,13 @@ import type { PlanPickRow } from './session-plan.view';
 type ExcerptLine = { k: string; role: string; kind: string; text: string };
 
 // context 계획 C3b의 묶기 (docs/세션.md 10장). 고른 회차를 칸(지금 · 정한 것 · 비슷한 것 · 참고)으로 나누고 글자 예산 안에서
-// 원문 발췌 → 요약 → 카드 가운데 들어가는 가장 큰 단계로 채운다 (PlanPack, CLI의 plan-survey와 같은 식).
+// 원문 발췌 → 요약 → 카드 가운데 들어가는 가장 큰 단계로 채운다 (pack, 빠른 모델이 고른 것은 fill, PlanPack, CLI의 plan-survey와 같은 식).
 // 원문 발췌는 정리본 줄에서 바로 뽑는다 (비밀값은 넣을 때 이미 지웠다, AI 없음)
 @Injectable()
 export class SessionPackQuery extends BaseQuery {
   /** 원문 발췌를 읽어 볼 회차 수 (점수 차례로, 나중에 바뀐 것 빼고) */
   private static readonly EXCERPTS = 8;
-  private static readonly LINE_CUT = 1200;
+  private static readonly LINE_CUT = PlanPack.FULL_CUT + 100;
 
   static async pack(
     sql: BaseQuery['sql'],
@@ -21,11 +21,30 @@ export class SessionPackQuery extends BaseQuery {
     budget: number,
     shares: Readonly<Record<PackSection, number>> = PlanPack.SHARE,
   ): Promise<{ picks: PlanPickRow[]; text: string }> {
+    const items = await SessionPackQuery.items(sql, picks, SessionPackQuery.EXCERPTS);
+    return SessionPackQuery.placed(picks, items, PlanPack.pack(items, budget, shares));
+  }
+
+  /** 빠른 모델이 고른 계획의 묶음 (C4b): 모두 한 줄씩 넣고 중요한 것부터 자세히 (PlanPack.fill) */
+  static async fill(
+    sql: BaseQuery['sql'],
+    picks: readonly PlanPickRow[],
+    budget: number,
+  ): Promise<{ picks: PlanPickRow[]; text: string }> {
+    const items = await SessionPackQuery.items(sql, picks, picks.length);
+    return SessionPackQuery.placed(picks, items, PlanPack.fill(items, budget));
+  }
+
+  private static async items(
+    sql: BaseQuery['sql'],
+    picks: readonly PlanPickRow[],
+    excerptMax: number,
+  ): Promise<PackPick[]> {
     const excerpts = await SessionPackQuery.excerpts(
       sql,
-      picks.filter((p) => !p.stale_by).slice(0, SessionPackQuery.EXCERPTS),
+      picks.filter((p) => !p.stale_by).slice(0, excerptMax),
     );
-    const items: PackPick[] = picks.map((p) => ({
+    return picks.map((p) => ({
       sessionId: p.session_id,
       title: p.title,
       n: p.n,
@@ -42,7 +61,13 @@ export class SessionPackQuery extends BaseQuery {
       staleBy: p.stale_by && { sessionId: p.stale_by.session_id, n: p.stale_by.n },
       excerpt: excerpts.get(SessionPackQuery.key(p)) ?? null,
     }));
-    const { text, placed } = PlanPack.pack(items, budget, shares);
+  }
+
+  private static placed(
+    picks: readonly PlanPickRow[],
+    items: readonly PackPick[],
+    { text, placed }: ReturnType<typeof PlanPack.pack>,
+  ): { picks: PlanPickRow[]; text: string } {
     const level = new Map(placed.map((x) => [x.index, x.level]));
     return {
       picks: picks.map((p, i) => ({

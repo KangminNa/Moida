@@ -1,6 +1,6 @@
 # 지시문 틀: 지난 세션에서 고른 구간
 
-context 계획 C2 · C3a · C3b · C3c · C4a · C5a (docs/세션.md 10장). 러너가 대화 일을 시작하기 전에 session_plan으로 고른 회차를 붙인다(context). 그 앞에서 빠른 모델이 카드를 보고 고를 때 쓰는 틀이 choose-sessions · choose-turns(지시문)와 choose-ask(물음)다. 사람의 Claude Code · Codex 첫 질문에 앱이 붙이는 글은 context-tool이다 (F1, 11장). 고르지 못했거나 "지난번" 같은 말에 앱이 바로 붙이는 한 줄은 context-hint다 (F2). 문법과 쓰는 순서는 prompts.md의 첫 설명.
+context 계획 C2 · C3a · C3b · C3c · C4a · C4b · C5a (docs/세션.md 10장). 러너가 대화 일을 시작하기 전에 session_plan으로 고른 회차를 붙인다(context). 그 앞에서 빠른 모델이 카드를 보고 고를 때 쓰는 틀이 choose-sessions · choose-turns(지시문)와 choose-ask(물음)다. 사람의 Claude Code · Codex 첫 질문에 앱이 붙이는 글은 context-tool이다 (F1, 11장). 고르지 못했거나 "지난번" 같은 말에 앱이 바로 붙이는 한 줄은 context-hint다 (F2). 문법과 쓰는 순서는 prompts.md의 첫 설명.
 
 <!-- context -->
 # 지난 세션에서 고른 구간

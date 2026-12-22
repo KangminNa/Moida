@@ -1,9 +1,11 @@
 // context 계획의 ⑤ 묶기 (C3b, docs/세션.md 10장). 서버의 session_plan과 C0 조사(plan-survey)가 같은 식을 쓴다.
 // 고른 회차를 칸(지금 잇는 것 · 정한 것 · 비슷한 것 · 참고)으로 나누고, 일 종류의 글자 예산 안에서
-// 칸마다 몫을 주어 위에서부터 원문 발췌 → 요약 → 카드 한 줄 가운데 들어가는 가장 큰 단계로 채운다. 남은 몫은 아래 칸으로 넘긴다.
+// 칸마다 몫을 주어 위에서부터 원문 발췌 → 요약 → 카드 한 줄 가운데 들어가는 가장 큰 단계로 채운다. 남은 몫은 아래 칸으로 넘긴다 (pack).
+// 빠른 모델이 고른 회차는 모두 볼 것이라, 몫 없이 모두 한 줄씩 넣고 중요한 것부터 한 단계씩 올린다 (fill, C4b).
 
 export type PackSection = 'now' | 'decided' | 'similar' | 'ref';
-export type PackLevel = 'raw' | 'summary' | 'card';
+/** full(C4b): 원문 발췌의 마지막 답을 길게 */
+export type PackLevel = 'full' | 'raw' | 'summary' | 'card';
 export type PackFor = 'chat' | 'code' | 'browser';
 
 /** 빠른 모델이 회차에 주는 칸 (C5a): 이어서 할 것 · 정한 것 · 참고 */
@@ -52,9 +54,15 @@ export interface Placed {
 // biome-ignore lint/complexity/noStaticOnlyClass: 서버 · CLI가 함께 쓰는 묶기 한 곳
 export class PlanPack {
   static readonly BUDGET: Readonly<Record<PackFor, number>> = {
-    chat: 3000,
+    chat: 4000,
     code: 5000,
     browser: 2000,
+  };
+  /** 관리자가 고를 수 있는 예산 (C4b). 첫 값이 기본 */
+  static readonly STEPS: Readonly<Record<PackFor, readonly number[]>> = {
+    chat: [PlanPack.BUDGET.chat, 5000, 6000],
+    code: [PlanPack.BUDGET.code, 6500, 8000],
+    browser: [PlanPack.BUDGET.browser, 3000, 4000],
   };
   static readonly MIN = 500;
   static readonly MAX = 8000;
@@ -77,6 +85,9 @@ export class PlanPack {
   /** 원문 발췌는 몇 회차까지, 한 칸의 글자 */
   static readonly RAW_MAX = 4;
   private static readonly RAW_CUT = 300;
+  /** 긴 답(full)의 글자 (C4b) */
+  static readonly FULL_CUT = 1200;
+  private static readonly RISE: readonly PackLevel[] = ['card', 'summary', 'raw', 'full'];
   private static readonly CUT = 160;
   private static readonly FILES = 5;
   private static readonly OPEN = new Set(['open', 'unresolved', 'continued']);
@@ -92,7 +103,7 @@ export class PlanPack {
   }
 
   /**
-   * 예산 안의 묶음 글과 넣은 회차. 고른 것이 없으면 빈 글. 몫은 기본 또는 배운 몫(C3c, PlanLearn.shares).
+   * 점수로 고른 회차의 묶음: 예산 안의 묶음 글과 넣은 회차. 고른 것이 없으면 빈 글. 몫은 기본 또는 배운 몫(C3c, PlanLearn.shares).
    * 사람이 넣은 회차(via pin, C4a)는 먼저 지금 칸 맨 위에 적어도 요약으로 넣고(예산의 절반까지는 원문도), 남은 예산을 칸에 나눈다
    */
   static pack(
@@ -148,32 +159,59 @@ export class PlanPack {
       }
       carry = Math.max(0, room);
     }
-    const parts = PlanPack.ORDER.flatMap((section) => {
+    return { text: PlanPack.join(blocksOf), placed };
+  }
+
+  /**
+   * 빠른 모델이 고른 회차의 묶음 (C4b): 모두 한 줄씩 넣고, 남은 예산으로 사람이 넣은 것 → 지금 → 정한 것 → 참고 차례로
+   * 요약 → 원문 발췌 → 긴 답까지 한 단계씩 올린다. 사람이 넣은 것은 예산이 작아도 적어도 요약이다
+   */
+  static fill(picks: readonly PackPick[], budget: number): { text: string; placed: Placed[] } {
+    const rank = (p: PackPick) =>
+      p.via === 'pin' ? -1 : PlanPack.ORDER.indexOf(PlanPack.sectionOf(p));
+    const order = picks
+      .map((p, index) => ({ p, index, section: PlanPack.sectionOf(p) }))
+      .sort((a, b) => rank(a.p) - rank(b.p) || a.index - b.index);
+    const got = new Map<number, { level: PackLevel; block: string }>();
+    const heads = new Set<PackSection>();
+    let used = 0;
+    for (const { p, index, section } of order) {
+      const level: PackLevel = p.via === 'pin' ? 'summary' : 'card';
+      const block = PlanPack.block(p, level);
+      const head = heads.has(section) ? 0 : PlanPack.HEAD[section].length + 1;
+      if (p.via !== 'pin' && used + head + block.length + 1 > budget) continue;
+      heads.add(section);
+      got.set(index, { level, block });
+      used += head + block.length + 1;
+    }
+    for (const [i, level] of PlanPack.RISE.entries()) {
+      for (const { p, index } of order) {
+        const now = got.get(index);
+        if (!now || now.level !== PlanPack.RISE[i - 1]) continue;
+        if (p.staleBy || (level !== 'summary' && !p.excerpt)) continue;
+        const block = PlanPack.block(p, level);
+        if (used + block.length - now.block.length > budget) continue;
+        used += block.length - now.block.length;
+        got.set(index, { level, block });
+      }
+    }
+    const blocksOf = new Map<PackSection, string[]>(PlanPack.ORDER.map((s) => [s, []]));
+    const placed: Placed[] = [];
+    for (const { index, section } of order) {
+      const g = got.get(index);
+      if (!g) continue;
+      blocksOf.get(section)?.push(g.block);
+      placed.push({ index, section, level: g.level });
+    }
+    return { text: PlanPack.join(blocksOf), placed };
+  }
+
+  /** 칸 차례로 머리와 함께 */
+  private static join(blocksOf: ReadonlyMap<PackSection, readonly string[]>): string {
+    return PlanPack.ORDER.flatMap((section) => {
       const blocks = blocksOf.get(section) ?? [];
       return blocks.length > 0 ? [[PlanPack.HEAD[section], ...blocks].join('\n')] : [];
-    });
-    return { text: parts.join('\n'), placed };
-  }
-
-  /** 빠른 모델이 칸을 정한 계획의 몫 (C5a): 고른 것이 있는 칸에만, 기본 몫의 비로 나눠 모두 쓴다 */
-  static sharesFor(used: readonly PackSection[]): Record<PackSection, number> {
-    const total = PlanPack.ORDER.reduce(
-      (n, s) => n + (used.includes(s) ? PlanPack.SHARE[s] : 0),
-      0,
-    );
-    const share = (s: PackSection) => (used.includes(s) ? PlanPack.SHARE[s] / total : 0);
-    return {
-      now: share('now'),
-      decided: share('decided'),
-      similar: share('similar'),
-      ref: share('ref'),
-    };
-  }
-
-  /** 예산: 넘긴 값(500~8000) 또는 일 종류의 기본 */
-  static budgetOf(kind: PackFor, given: number | null = null): number {
-    if (given === null) return PlanPack.BUDGET[kind];
-    return Math.min(PlanPack.MAX, Math.max(PlanPack.MIN, Math.round(given)));
+    }).join('\n');
   }
 
   /** 해 볼 단계: 나중에 바뀐 것은 카드만 */
@@ -191,12 +229,14 @@ export class PlanPack {
         : card;
     }
     const why = `  까닭: ${p.why.join(', ')}`;
-    if (level === 'raw' && p.excerpt) {
+    if ((level === 'raw' || level === 'full') && p.excerpt) {
       const e = p.excerpt;
       return [
         card,
         `  물음(원문): ${PlanPack.cut(e.ask, PlanPack.RAW_CUT)}`,
-        e.answer ? `  마지막 답: ${PlanPack.cut(e.answer, PlanPack.RAW_CUT)}` : null,
+        e.answer
+          ? `  마지막 답: ${PlanPack.cut(e.answer, level === 'full' ? PlanPack.FULL_CUT : PlanPack.RAW_CUT)}`
+          : null,
         e.files.length ? `  바꾼 파일: ${e.files.slice(0, PlanPack.FILES).join(', ')}` : null,
         why,
       ]

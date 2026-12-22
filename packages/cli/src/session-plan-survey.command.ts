@@ -21,7 +21,7 @@ const SECTION = {
   similar: '비슷한 것',
   ref: '참고',
 } as const;
-const LEVEL = { raw: '원문', summary: '요약', card: '한 줄' } as const;
+const LEVEL = { full: '긴 답', raw: '원문', summary: '요약', card: '한 줄' } as const;
 
 export interface PlanSurveyOptions {
   questions: string | null;

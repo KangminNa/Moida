@@ -10,7 +10,7 @@ export type ChosenTurn = { sessionId: string; n: number; role: ChooseRole; why: 
 
 /**
  * session_plan { request, terms?, targets?, since?, until?, cwd?, limit?, for?, budget?, pins?, chosen?, client_session? }
- * for · budget(C3b): 묶음 글의 일 종류와 글자 예산 (기본은 일 종류마다, PlanPack.BUDGET)
+ * for · budget(C3b): 묶음 글의 일 종류와 글자 예산 (넘기지 않으면 관리자가 정한 값, C4b)
  * pins(C4a): 사람이 입력의 @로 넣은 세션 "<session_id>" 또는 회차 "<session_id>#<n>" (3개까지, 러너가 말의 context에서 옮긴다)
  * chosen(C5a): 빠른 모델이 카드(session_cards)를 보고 고른 회차 (10개까지). 있으면 점수를 매기지 않는다. 빈 목록은 "볼 세션 없음"
  * client_session(F1): 사람의 도구가 지금 하는 세션. 있으면 기기가 부른 계획도 남긴다
@@ -31,7 +31,8 @@ export class SessionPlanInput extends BaseRequest {
     readonly cwd: string | null,
     readonly limit: number,
     readonly kind: PackFor,
-    readonly budget: number,
+    /** 넘기지 않았으면 null (SessionBudgetQuery.nowOf) */
+    readonly budget: number | null,
     readonly pins: readonly { sessionId: string; n: number | null }[],
     /** 넘기지 않았으면 null (점수로 고른다) */
     readonly chosen: readonly ChosenTurn[] | null,
@@ -82,7 +83,7 @@ export class SessionPlanInput extends BaseRequest {
         f.optionalText('cwd', 500),
         f.optionalInteger('limit', 1, SessionPlanInput.LIMIT_MAX) ?? SessionPlanInput.LIMIT_MAX,
         kind,
-        PlanPack.budgetOf(kind, f.optionalInteger('budget', PlanPack.MIN, PlanPack.MAX)),
+        f.optionalInteger('budget', PlanPack.MIN, PlanPack.MAX),
         pins,
         SessionPlanInput.chosenOf(raw, f),
         ClientSession.read(f),

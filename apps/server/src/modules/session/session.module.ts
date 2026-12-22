@@ -2,6 +2,9 @@ import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '
 import { BlobStore, SecretRotation, SystemActor } from '../platform';
 import { TaskModule } from '../task';
 import { SessionArchiveQuery } from './archive/session-archive.query';
+import { SessionBudgetController } from './budget/session-budget.api';
+import { SessionBudgetQuery } from './budget/session-budget.query';
+import { SessionBudgetService } from './budget/session-budget.service';
 import { SessionMarkController } from './mark/session-mark.api';
 import { SessionMarkQuery } from './mark/session-mark.query';
 import { SessionMarkService } from './mark/session-mark.service';
@@ -35,6 +38,7 @@ import { SessionShareService } from './share/session-share.service';
     SessionPlanController,
     SessionMarkController,
     SessionPrefController,
+    SessionBudgetController,
     SessionShareController,
     SessionReadController,
   ],
@@ -53,6 +57,8 @@ import { SessionShareService } from './share/session-share.service';
     SessionChooseQuery,
     SessionPrefQuery,
     SessionPrefService,
+    SessionBudgetQuery,
+    SessionBudgetService,
     SessionPlanService,
     SessionMarkQuery,
     SessionMarkService,

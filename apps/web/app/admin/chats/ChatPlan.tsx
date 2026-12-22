@@ -18,8 +18,13 @@ const SECTIONS = [
   ['ref', '참고'],
 ] as const;
 
-/** 단계: 원문 발췌 · 요약 · 한 줄, 예산 밖 */
-const LEVELS: Record<string, string> = { raw: '원문', summary: '요약', card: '한 줄' };
+/** 단계: 긴 답(원문 발췌 + 마지막 답 1,200자, C4b) · 원문 발췌 · 요약 · 한 줄, 예산 밖 */
+const LEVELS: Record<string, string> = {
+  full: '원문과 긴 답',
+  raw: '원문',
+  summary: '요약',
+  card: '한 줄',
+};
 
 /**
  * 회차의 계획 칩 (C2 · C4a): 시작 전 계획이 고른 회차를 칸마다, 넣은 단계와 Moda가 읽었는지와 함께.
@@ -108,7 +113,7 @@ export function ChatPlan({
                   >
                     <span
                       className={`plan-level ${p.level ?? 'none'}`}
-                      title={p.level ? `${LEVELS[p.level]}으로 넣음` : '예산 밖이라 넣지 않음'}
+                      title={p.level ? `넣은 분량: ${LEVELS[p.level]}` : '예산 밖이라 넣지 않음'}
                     />
                     <Link
                       href={`/admin/sessions/${p.sessionId}?from=${p.from}`}

@@ -1,6 +1,6 @@
-import { PlanPack } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
+import { SessionBudgetQuery } from '../budget/session-budget.query';
 import { SessionMarkQuery } from '../mark/session-mark.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
@@ -79,8 +79,8 @@ export class SessionChooseQuery extends BaseQuery {
         why: p.c.why ? [p.c.why] : [],
       })),
     ].slice(0, req.limit);
-    const shares = PlanPack.sharesFor(picks.map((p) => p.role ?? 'now'));
-    const packed = await SessionPackQuery.pack(this.sql, picks, req.budget, shares);
+    const budget = req.budget ?? (await SessionBudgetQuery.nowOf(this.sql, spaceId, req.kind));
+    const packed = await SessionPackQuery.fill(this.sql, picks, budget);
     const key = (k: { sessionId: string; n: number | null }) =>
       k.n === null ? k.sessionId : `${k.sessionId}#${k.n}`;
     const signals: PlanSignals = {
@@ -95,8 +95,8 @@ export class SessionChooseQuery extends BaseQuery {
     };
     return new SessionPlanView(signals, packed.picks, 0, packed.text, {
       for: req.kind,
-      budget: req.budget,
-      shares,
+      budget,
+      shares: null,
       learned: false,
     });
   }
