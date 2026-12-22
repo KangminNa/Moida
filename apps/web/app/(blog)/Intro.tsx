@@ -53,7 +53,7 @@ export function Intro() {
           />
           <circle className="intro-dot" cx="300" cy="170" r="24" fill="var(--accent)" />
         </svg>
-        <h1>점 하나가 일해요</h1>
+        <h1>나만의 모이다</h1>
         <p className="intro-lead">
           Moda는 Moida의 O와 D 사이에 선 점이에요. 말을 받으면 뛰기 시작해요. 코드 · 브라우저 ·
           컴퓨터 일을 끝내면 승인할 것만 들고 와요.
