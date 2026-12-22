@@ -29,6 +29,7 @@ const commands: AppCommands = {
   sessionsScan: () => log.push('sessionsScan'),
   sessionsImport: () => log.push('sessionsImport'),
   sessionsAuto: () => log.push('sessionsAuto'),
+  share: () => log.push('share'),
   ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
   askNew: () => log.push('askNew'),
   halt: (reason) => log.push(`halt:${reason}`),

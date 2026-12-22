@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { Database } from '../../platform';
 
 // 빠른 모델이 고르기 (C5a, docs/세션.md 10장). 보는 사람별:
 // 작업 토큰(러너): session_cards로 세션 → 회차 카드를 보고 session_plan의 chosen으로 넘긴다. 기록된다
@@ -187,6 +188,42 @@ describe('빠른 모델이 고르기 (C5a)', () => {
       (log.plans as Json[]).map((p) => (p.picks as Json[]).length).sort(),
       [0, 2, 3],
     );
+  });
+
+  test('앱이 사람의 도구에 붙이는 계획(F1): 지금 세션은 빼고, 기기와 그 세션의 것으로 남긴다', async () => {
+    const mine = randomUUID();
+    const now = await push([`여행${u} 짐 싸기`], { sid: mine });
+    const client_session = `claude_code:${mine}`;
+    const plain = await cards(reader, `여행${u}`);
+    assert.ok(refOf(plain.body, now), '세션을 알리지 않으면 보인다');
+    const got = await cards(reader, `여행${u}`, { client_session });
+    assert.equal(got.ok, true, got.body.text);
+    assert.equal(refOf(got.body, now), undefined, '지금 하는 세션은 뺀다');
+    assert.ok(refOf(got.body, newsletter));
+    const other = await cards(reader, `여행${u}`, { client_session: `codex:${mine}` });
+    assert.ok(refOf(other.body, now), '도구가 다르면 다른 세션이다');
+    assert.equal((await cards(reader, '진행', { client_session })).body.skip, 'approval');
+    assert.equal((await cards(reader, 'x', { client_session: 'cursor:1' })).ok, false);
+
+    const before = ok(await api.get('/api/sessions/plan-stats?for=chat', owner));
+    const chosen = [{ session_id: newsletter, n: 3, role: 'now', why: '그만둔 결정' }];
+    const args = { request: '지금도 해?', chosen, client_session };
+    const plan = await tool(reader, 'session_plan', args);
+    assert.equal(plan.ok, true, plan.body.text);
+    assert.ok(plan.body.planId, '앱이 붙인 계획은 남긴다');
+    assert.match(plan.body.text, new RegExp(`소식지${u} 그만두자`));
+    const [row] = await api.service(Database).sql`
+      SELECT task_id, chat_id, device_id, client_session FROM session.plans WHERE id = ${plan.body.planId}`;
+    assert.deepEqual(
+      [row?.task_id, row?.chat_id, row?.client_session],
+      [null, null, client_session],
+    );
+    assert.ok(row?.device_id);
+    const uses = await api.service(Database).sql`
+      SELECT session_id, via, task_id FROM session.uses WHERE plan_id = ${plan.body.planId}`;
+    assert.deepEqual([...uses], [{ session_id: newsletter, via: 'prompt', task_id: null }]);
+    const stats = ok(await api.get('/api/sessions/plan-stats?for=chat', owner));
+    assert.deepEqual(stats, before, 'Moda의 성적 · 배우기에는 섞이지 않는다');
   });
 
   test('대화에서 뺀 세션은 카드에도 계획에도 없다', async () => {

@@ -13,6 +13,7 @@ import { SessionPrefQuery } from '../pref/session-pref.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnTargetKind } from '../session.tables';
+import type { ClientSession } from './client-session';
 import type { SessionCardsInput } from './session-cards.input';
 import { type CardsSkip, SessionCardsView } from './session-cards.view';
 import { SessionEdgeQuery } from './session-edge.query';
@@ -24,7 +25,7 @@ type TurnCardRow = { session_id: string; n: number; at: Date | null; ask: string
 
 // context 계획 C5a의 카드 (docs/세션.md 10장). 빠른 모델은 러너에 있고, 서버는 그 모델이 볼 목록만 만든다 (AI 없음):
 // 세션 줄(그 세션에서 사람이 한 말들) → 고른 세션의 회차 줄. 글의 모양은 PlanCards(@moida/transcript) 한 곳.
-// 이 대화의 세션(Moda가 이미 이어받는다) · 하위 에이전트의 세션(사람의 말이 아니다) · 사람이 뺀 것은 싣지 않는다
+// 이 대화의 세션(Moda가 이미 이어받는다) · 사람의 도구가 지금 하는 세션(F1) · 하위 에이전트의 세션(사람의 말이 아니다) · 사람이 뺀 것은 싣지 않는다
 @Injectable()
 export class SessionCardsQuery extends BaseQuery {
   private static readonly ASK_CUT = 2000;
@@ -38,8 +39,9 @@ export class SessionCardsQuery extends BaseQuery {
     const spaceId = SessionReadQuery.spaceOf(actor);
     const now = Date.now();
     const none = (skip: CardsSkip) => new SessionCardsView(PlanCards.clock(now), '', [], 0, skip);
-    if (actor instanceof AgentActor) {
-      if (PlanCards.isApproval(req.request)) return none('approval');
+    const agent = actor instanceof AgentActor;
+    if ((agent || req.client) && PlanCards.isApproval(req.request)) return none('approval');
+    if (agent) {
       if ((await SessionPrefQuery.chooseOf(this.sql, spaceId)) === 'score') return none('off');
     }
     const question = PlanQuestionReader.read({ q: req.request }, now);
@@ -53,7 +55,7 @@ export class SessionCardsQuery extends BaseQuery {
       const { text, refs } = PlanCards.turns(await this.detail(spaceId, kept), now);
       return new SessionCardsView(PlanCards.clock(now), text, refs, 0, null);
     }
-    const { rows, left } = await this.listed(spaceId, chatId, terms, question.window);
+    const { rows, left } = await this.listed(spaceId, chatId, req.client, terms, question.window);
     const list = (await this.load(spaceId, rows, steer)).filter((s) => s.turns.length > 0);
     if (list.length === 0) return none('empty');
     const { text, refs } = PlanCards.sessions(list, terms, now, undefined, left);
@@ -64,6 +66,7 @@ export class SessionCardsQuery extends BaseQuery {
   private async listed(
     spaceId: string,
     chatId: string | null,
+    client: ClientSession | null,
     terms: readonly string[],
     window: PlanQuestion['window'],
   ) {
@@ -83,6 +86,7 @@ export class SessionCardsQuery extends BaseQuery {
         FROM session.sessions s
        WHERE s.space_id = ${spaceId} AND s.parent_kind IS DISTINCT FROM 'subagent'
          ${chatId === null ? this.sql`` : this.sql`AND s.chat_id IS DISTINCT FROM ${chatId}`}
+         ${client === null ? this.sql`` : this.sql`AND (s.tool, coalesce(s.source_id, '')) <> (${client.tool}, ${client.sourceId})`}
          AND EXISTS (SELECT 1 FROM session.turns t WHERE t.session_id = s.id AND t.ask IS NOT NULL)
        ORDER BY coalesce(s.last_at, s.created_at) DESC, s.id DESC`;
     const first = [...rows.filter((r) => r.within), ...rows.filter((r) => r.hit)];

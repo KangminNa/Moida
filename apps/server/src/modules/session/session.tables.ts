@@ -55,15 +55,17 @@ export type PlanPrefNew = Partial<PlanPrefRow> & Pick<PlanPrefRow, 'id' | 'space
 export interface PlanRow {
   id: string;
   space_id: string;
-  task_id: string;
+  task_id: string | null;
   chat_id: string | null;
   request: string;
   signals: unknown;
   picks: unknown;
   ms: number;
   created_at: Date;
+  device_id: string | null;
+  client_session: string | null;
 }
-export type PlanNew = Partial<PlanRow> & Pick<PlanRow, 'id' | 'space_id' | 'task_id' | 'request' | 'signals' | 'picks' | 'ms' | 'created_at'>;
+export type PlanNew = Partial<PlanRow> & Pick<PlanRow, 'id' | 'space_id' | 'request' | 'signals' | 'picks' | 'ms' | 'created_at'>;
 
 /** session.raw_chunks */
 export interface RawChunkRow {
@@ -170,7 +172,7 @@ export interface UseRow {
   id: string;
   space_id: string;
   plan_id: string | null;
-  task_id: string;
+  task_id: string | null;
   chat_id: string | null;
   session_id: string;
   seq_from: number;
@@ -178,4 +180,4 @@ export interface UseRow {
   via: UseVia;
   at: Date;
 }
-export type UseNew = Partial<UseRow> & Pick<UseRow, 'id' | 'space_id' | 'task_id' | 'session_id' | 'seq_from' | 'seq_to' | 'via' | 'at'>;
+export type UseNew = Partial<UseRow> & Pick<UseRow, 'id' | 'space_id' | 'session_id' | 'seq_from' | 'seq_to' | 'via' | 'at'>;

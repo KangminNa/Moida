@@ -8,10 +8,14 @@ import { ExternalMcp } from './external-mcp';
 // 토큰을 파일 · 환경 변수에 남기지 않는다 (환경 변수는 자식 AI CLI에 물려진다).
 // 앱의 로컬 MCP(M3, docs/허브.md 5j)도 같은 길로: "local <주소> <비밀>" 줄. 앱이 켤 때마다 새 포트 · 비밀이다
 // 작업 폴더(L1, docs/허브.md 5k)의 권한도: "folders <JSON 글자 목록>" 줄. 파일 쓰기 권한의 폴더들이고 바뀔 때마다 다시 온다
+// 지난 세션 붙이기(F1, docs/세션.md 11장)의 부탁도: "context <JSON>" 줄. onContext로 듣는다
 export class TokenFeed {
   private value = '';
   private pc: { url: string; secret: string } | null = null;
   private writable: readonly string[] = [];
+  private hear: ((body: string) => void) | null = null;
+  /** 듣기 전에 온 부탁 (러너가 막 뜨는 동안) */
+  private early: string[] = [];
 
   private constructor() {}
 
@@ -25,6 +29,7 @@ export class TokenFeed {
         if (local !== null) feed.pc = local;
         const folders = TokenFeed.foldersOf(line);
         if (folders !== null) feed.writable = folders;
+        if (line.startsWith('context ')) feed.context(line.slice('context '.length));
         const token = TokenFeed.tokenOf(line);
         if (token === null) return;
         const first = feed.value === '';
@@ -35,6 +40,17 @@ export class TokenFeed {
         if (feed.value === '') resolve(null);
       });
     });
+  }
+
+  /** 지난 세션 붙이기의 부탁을 듣는다. 듣기 전에 온 것도 준다 */
+  onContext(hear: (body: string) => void): void {
+    this.hear = hear;
+    for (const body of this.early.splice(0)) hear(body);
+  }
+
+  private context(body: string): void {
+    if (this.hear) this.hear(body);
+    else if (this.early.length < 8) this.early.push(body);
   }
 
   /** "token <값>" 줄의 값 (빈 값 · 다른 줄은 null) */

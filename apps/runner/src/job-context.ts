@@ -24,7 +24,9 @@ export class JobContext implements JobNote {
   ): Promise<Job> {
     if (!job.chat || job.chat.reply || !job.runToken || !job.instruction.trim()) return job;
     const mcp = new McpClient(mcpUrl, job.runToken);
-    const chosen = chooser ? await chooser.choose(job, mcp, stop) : null;
+    const chosen = chooser
+      ? await chooser.choose({ request: job.instruction, taskId: job.taskId }, mcp, stop)
+      : null;
     try {
       const signal = AbortSignal.any([stop, AbortSignal.timeout(JobContext.WAIT_MS)]);
       const body = await mcp.call(

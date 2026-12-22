@@ -67,3 +67,17 @@ test('작업 폴더 권한 줄 (L1): 쓰기 권한 폴더 안의 있는 폴더�
   assert.ok(TokenFeed.covers(['C:/Users/Me'], 'c:\\users\\me\\code'), 'Windows 경로');
   assert.ok(TokenFeed.covers([''], '/anything'), '빈 글자는 모든 폴더');
 });
+
+test('지난 세션 붙이기의 부탁 줄 (F1): 듣기 전에 온 것도 차례로 준다', async () => {
+  const input = new PassThrough();
+  const waiting = TokenFeed.read(input);
+  input.write('context {"id":"a"}\n');
+  input.write('token t1\n');
+  const feed = await waiting;
+  assert.ok(feed);
+  const heard: string[] = [];
+  feed.onContext((body) => heard.push(body));
+  input.write('context {"id":"b"}\n');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(heard, ['{"id":"a"}', '{"id":"b"}']);
+});

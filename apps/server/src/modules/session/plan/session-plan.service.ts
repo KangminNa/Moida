@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, AgentActor, BaseService, Database } from '../../platform';
+import { type Actor, AgentActor, BaseService, Database, DeviceActor } from '../../platform';
 import { TaskQuery } from '../../task';
 import type { SessionReadInput } from '../read/session-read.input';
 import { SessionReadQuery } from '../read/session-read.query';
@@ -16,7 +16,7 @@ import type { SessionPlanView } from './session-plan.view';
 
 // context 계획 C2의 기록 (docs/세션.md 10장). 고르기 · 읽기는 Query가 트랜잭션 밖에서 하고, 작업 토큰(Moda)일 때만
 // 짧은 트랜잭션에서 무엇을 골랐는지 · 읽었는지를 남긴다. 대화는 입력이 아니라 작업 토큰의 맨 위 일에서 (TaskQuery.chatOfRun).
-// 사람의 AI 도구(memory 기기) · 주인의 화면은 남기지 않는다
+// 사람의 AI 도구(memory 기기)는 앱이 그 도구의 세션(client_session, F1)을 넘겼을 때만 남긴다. 주인의 화면은 남기지 않는다
 @Injectable()
 export class SessionPlanService extends BaseService {
   constructor(
@@ -38,10 +38,11 @@ export class SessionPlanService extends BaseService {
     const view = req.chosen
       ? await this.chooses.plan(actor, req, req.chosen, chatId)
       : await this.plans.plan(actor, req, chatId);
-    if (!who) return view;
+    const by = who ?? SessionPlanService.clientOf(actor, req);
+    if (!by) return view;
     const answer = view.toJSON();
     const plan = SessionPlan.open(
-      who,
+      by,
       req.request,
       { signals: { ...answer.signals, pack: answer.pack }, picks: answer.picks },
       Date.now() - started,
@@ -64,6 +65,16 @@ export class SessionPlanService extends BaseService {
     const use = SessionPlan.readUse(await this.whoOf(actor), req.sessionId, view.span, new Date());
     if (use) await this.transaction((tx) => new SessionPlanRepository(tx).addUse(use));
     return view;
+  }
+
+  /** 앱이 사람의 도구에 붙이려고 부른 계획 (F1): 기기와 그 도구의 세션 */
+  private static clientOf(actor: Actor, req: SessionPlanInput) {
+    if (!(actor instanceof DeviceActor) || !req.client || !actor.id) return null;
+    return {
+      spaceId: actor.requireSpace(),
+      deviceId: actor.id,
+      client: req.client.toString(),
+    };
   }
 
   private async whoOf(actor: AgentActor) {

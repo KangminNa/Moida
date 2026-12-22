@@ -1,3 +1,4 @@
+import { ContextDesk } from './context-desk';
 import { LegacyEnv } from './legacy-env';
 import { Redactor, RunLog } from './redactor';
 import { Runner, RunnerHalted, TokenRejected } from './runner';
@@ -17,6 +18,11 @@ async function main(): Promise<void> {
   const config = RunnerConfig.fromEnv(
     feed ? { ...process.env, MOIDA_RUNNER_TOKEN: feed.current } : process.env,
   );
+  // 지난 세션 붙이기 (F1): 앱이 "context <JSON>" 줄로 부탁하면 빠른 모델이 골라 같은 모양의 줄로 답한다
+  if (feed) {
+    const desk = ContextDesk.of(config, () => feed.current);
+    feed.onContext((body) => void desk.answer(body).then((line) => process.stdout.write(line)));
+  }
   const stopper = new AbortController();
   let current: Runner | null = null;
   for (const signal of ['SIGINT', 'SIGTERM'] as const)

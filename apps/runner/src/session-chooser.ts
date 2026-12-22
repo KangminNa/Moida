@@ -1,6 +1,5 @@
 import { AiLogin } from './ai-login';
 import { ClaudeOnce } from './claude-once';
-import type { Job } from './job';
 import type { Json } from './json';
 import type { McpClient } from './mcp-client';
 import type { MoidaServer } from './moida-server';
@@ -12,6 +11,18 @@ export interface ChosenTurn {
   readonly n: number;
   readonly role: string;
   readonly why: string;
+}
+
+/** 무엇에 볼 세션을 고르나. Moda의 대화 일(taskId)이거나 사람의 도구에 붙일 것(client, 앱의 지난 세션 붙이기 F1)이다 */
+export interface ChooseFor {
+  /** 사람의 말 그대로 */
+  readonly request: string;
+  /** 대화 화면에 "고르는 중"을 보일 일. 없으면 보이지 않는다 */
+  readonly taskId?: string;
+  /** 사람의 도구가 지금 하는 세션 "<도구>:<id>": 카드에서 뺀다 */
+  readonly client?: string;
+  /** 모두 합친 마감 (기본 TOTAL_MS) */
+  readonly ms?: number;
 }
 
 /** 모델의 답 한 번: 고른 번호들과, 목록에 없는 옛 세션을 찾을 낱말 */
@@ -53,45 +64,46 @@ export class SessionChooser {
     );
   }
 
-  async choose(job: Job, mcp: McpClient, stop: AbortSignal): Promise<ChosenTurn[] | null> {
-    const signal = AbortSignal.any([stop, AbortSignal.timeout(SessionChooser.TOTAL_MS)]);
+  async choose(of: ChooseFor, mcp: McpClient, stop: AbortSignal): Promise<ChosenTurn[] | null> {
+    const signal = AbortSignal.any([stop, AbortSignal.timeout(of.ms ?? SessionChooser.TOTAL_MS)]);
     let shown = false;
     try {
-      let cards = await this.cards(mcp, job, {}, signal);
+      let cards = await this.cards(mcp, of, {}, signal);
       if (cards.optionalText('skip') !== null) return cards.text('skip') === 'empty' ? [] : null;
       shown = true;
-      this.show(job, SessionChooser.DOING);
-      let answer = await this.ask('choose-sessions', job, cards, signal);
+      this.show(of, SessionChooser.DOING);
+      let answer = await this.ask('choose-sessions', of, cards, signal);
       if (answer?.picks.length === 0 && answer.terms.length > 0 && cards.number('left') > 0) {
-        cards = await this.cards(mcp, job, { terms: answer.terms }, signal);
-        answer = await this.ask('choose-sessions', job, cards, signal);
+        cards = await this.cards(mcp, of, { terms: answer.terms }, signal);
+        answer = await this.ask('choose-sessions', of, cards, signal);
       }
       if (!answer) return null;
       const sessions = SessionChooser.found(answer, cards, SessionChooser.SESSIONS);
       if (sessions.length === 0) return [];
       const turns = await this.cards(
         mcp,
-        job,
+        of,
         { sessions: [...new Set(sessions.map((s) => s.session_id))] },
         signal,
       );
-      const last = await this.ask('choose-turns', job, turns, signal);
+      const last = await this.ask('choose-turns', of, turns, signal);
       return last && SessionChooser.found(last, turns, SessionChooser.TURNS);
     } catch {
       return null;
     } finally {
-      if (shown) this.show(job, '');
+      if (shown) this.show(of, '');
     }
   }
 
-  private cards(mcp: McpClient, job: Job, more: object, signal: AbortSignal): Promise<Json> {
-    const request = job.instruction.slice(0, 4000);
-    return mcp.call('session_cards', { request, ...more }, 0, signal);
+  private cards(mcp: McpClient, of: ChooseFor, more: object, signal: AbortSignal): Promise<Json> {
+    const client = of.client ? { client_session: of.client } : {};
+    const request = of.request.slice(0, 4000);
+    return mcp.call('session_cards', { request, ...client, ...more }, 0, signal);
   }
 
   private async ask(
     template: string,
-    job: Job,
+    of: ChooseFor,
     cards: Json,
     signal: AbortSignal,
   ): Promise<Answer | null> {
@@ -100,7 +112,7 @@ export class SessionChooser {
       this.prompts.fill(template),
       this.prompts.fill('choose-ask', {
         now: cards.text('now'),
-        request: job.instruction.slice(0, SessionChooser.REQUEST),
+        request: of.request.slice(0, SessionChooser.REQUEST),
         cards: cards.text('text'),
       }),
       AiLogin.of(login.token, null, login.method),
@@ -110,8 +122,9 @@ export class SessionChooser {
   }
 
   /** 대화 화면의 "하는 일" 한 줄. 보내지 못해도 고르기는 그대로 간다 */
-  private show(job: Job, doing: string): void {
-    void this.server.live(job.taskId, { text: '', thinking: '', doing }).catch(() => false);
+  private show(of: ChooseFor, doing: string): void {
+    if (!of.taskId) return;
+    void this.server.live(of.taskId, { text: '', thinking: '', doing }).catch(() => false);
   }
 
   /** 카드에 있는 번호만, 모델이 쓴 차례로 max개까지 (같은 번호는 한 번) */

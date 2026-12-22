@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { PushedFiles, SessionFiles } from '@moida/transcript';
 import pkg from '../package.json';
 import { AppBridge, type AppCommands, type HubReady } from './app-bridge';
+import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
 import { HubTalk } from './ask/hub-talk';
 import { CommandBook } from './command-book';
@@ -17,9 +18,6 @@ import { Hands } from './hands';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
-import { PcMcp } from './local/pc-mcp';
-import { PcTools } from './local/pc-tools';
-import { ModaRunner } from './moda-runner';
 import { Permits } from './permits';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
@@ -27,6 +25,7 @@ import { PreferLocalL2, ServerL2 } from './server-l2';
 import { HubMcp } from './sessions/hub-mcp';
 import { SessionAuto, type SessionsScreen } from './sessions/session-auto';
 import { SessionImport } from './sessions/session-import';
+import { openShare } from './share/open-share';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
 
@@ -45,6 +44,7 @@ import { HubTransfers } from './transfers';
 // 명령 책 (T8c): 서버가 이 허브에 맞는 것만 내려보내고 commands-<서버 · 기기>.json에 둔다. 앱은 할 수 있는 일로 보인다
 // 세션 가져오기 (T6): 이 컴퓨터의 Claude Code · Codex 세션을 앱의 세션 탭에서 사람이 누르면 서버로 (SessionImport)
 // 앱 안의 Moda (M2): 로그인하면 함께 실은 러너를 띄워 이 컴퓨터를 대상으로 한 대화를 이 컴퓨터의 AI CLI로 한다 (ModaRunner).
+// 지난 세션 붙이기 (F1, docs/세션.md 11장): 켜 두면 사람의 Claude Code · Codex 첫 질문에 지난 세션을 붙인다 (SessionShare)
 //   MOIDA_HUB_MODA=off면 띄우지 않는다 (그 대화는 서버의 Moda가 한다)
 
 const name = (process.env.MOIDA_HUB_NAME ?? hostname()).slice(0, 80);
@@ -79,10 +79,7 @@ function run(preview: boolean): void {
   let server: string | null = null;
   let loggingIn = false;
   let token: (() => Promise<string>) | null = null;
-  let moda: ModaRunner | null = null;
-  /** 앱의 로컬 MCP (M3): 앱 안 러너의 Moda가 이 컴퓨터의 손을 서버를 거치지 않고 부른다 */
-  let pc: PcMcp | null = null;
-  const modaFiles = process.env.MOIDA_HUB_MODA === 'off' ? null : ModaRunner.bundled(__dirname);
+  const moda = new AppModa();
   const undo = new FileUndo();
   void undo.prune();
   const transfers = new HubTransfers(
@@ -115,6 +112,15 @@ function run(preview: boolean): void {
     () => showSessions({ ...sessions.view(), auto: auto.view() }),
     join(hubHome, 'sessions-pushed.json'),
   );
+  // 지난 세션 붙이기 (F1): 고르기는 앱 안의 러너가 하므로 러너가 없는 빌드에는 없다
+  const share = moda.files
+    ? openShare(
+        hubHome,
+        () => auto.flush(),
+        (ask) => moda.context(ask),
+        (view) => bridge.share(view),
+      )
+    : null;
   // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
   const talk = new HubTalk(
     mcp,
@@ -215,7 +221,7 @@ function run(preview: boolean): void {
       onStatus: (status) => {
         hubId = status.hubId;
         bridge.status(status);
-        moda?.useFolders(Permits.writableFolders(status.paused, status.grants));
+        moda.useFolders(Permits.writableFolders(status.paused, status.grants));
         ready();
       },
       observer: board,
@@ -230,23 +236,10 @@ function run(preview: boolean): void {
     });
     serverL2.attach(link);
     bridge.login('done', site);
+    share?.attach(site, device);
     link.sessionsState({ ...sessions.view(), auto: auto.view() });
     link.connect();
-    moda?.stop();
-    const keyOf = token;
-    moda = new ModaRunner(modaFiles, site, keyOf, (line) => console.error(`[moda] ${line}`));
-    void pc?.stop();
-    pc = null;
-    if (modaFiles) {
-      const mcp = new PcMcp(new PcTools(link.local));
-      const runner = moda;
-      pc = mcp;
-      mcp.start().then(
-        (url) => runner.useLocal(url, mcp.secret),
-        (error: Error) => console.error(`앱 MCP를 열지 못했어요 (${error.message})`),
-      );
-    }
-    moda.start();
+    moda.start(site, token, link.local);
   };
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),
@@ -254,8 +247,8 @@ function run(preview: boolean): void {
     stop: (scriptId) => link?.stopRun(scriptId),
     watch: (open) => board.watch(open),
     quit: () => {
-      moda?.stop();
-      void pc?.stop();
+      share?.halt();
+      moda.stop();
       permit?.stop();
       shell.procs.stopAll();
       desk?.close();
@@ -278,10 +271,8 @@ function run(preview: boolean): void {
         });
     },
     logout: () => {
-      moda?.stop();
-      moda = null;
-      void pc?.stop();
-      pc = null;
+      share?.forget();
+      moda.stop();
       link?.close();
       link = null;
       server = null;
@@ -304,6 +295,7 @@ function run(preview: boolean): void {
     sessionsScan: () => void sessions.scan(),
     sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
     sessionsAuto: (on, from, tools) => auto.set(on, from, tools),
+    share: (tools) => void share?.set(tools),
     ask: (text, redirect) => void talk.send(text, redirect),
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
     halt: (reason) => {

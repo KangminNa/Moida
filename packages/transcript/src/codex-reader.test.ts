@@ -194,3 +194,19 @@ test('apply_patch: 패치의 파일이 대상이 되고, 성공하면 파일마�
     ],
   );
 });
+
+test('앱이 첫 질문에 붙인 지난 세션(훅의 additionalContext, F1)은 다시 모으지 않는다', () => {
+  const { lines } = read([
+    meta(),
+    line('event_msg', { type: 'task_started' }),
+    said('user', '소식지 지금도 해?'),
+    line('event_msg', { type: 'user_message', message: '소식지 지금도 해?' }),
+    said('developer', '# Moida가 붙인 지난 세션\n- 소식지 그만두자'),
+    said('assistant', '그만뒀어요'),
+    line('event_msg', { type: 'agent_message', message: '그만뒀어요' }),
+  ]);
+  assert.deepEqual(
+    lines.map((l) => l.text),
+    ['소식지 지금도 해?', '그만뒀어요'],
+  );
+});

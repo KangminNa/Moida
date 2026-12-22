@@ -44,13 +44,15 @@ export const planPrefs = sessionSchema.table('plan_prefs', {
 export const plans = sessionSchema.table('plans', {
   id: uuid('id').notNull(),
   space_id: uuid('space_id').notNull(),
-  task_id: uuid('task_id').notNull(),
+  task_id: uuid('task_id'),
   chat_id: uuid('chat_id'),
   request: text('request').notNull(),
   signals: jsonb('signals').notNull(),
   picks: jsonb('picks').notNull(),
   ms: integer('ms').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  device_id: uuid('device_id'),
+  client_session: text('client_session'),
 });
 
 /** session.raw_chunks */
@@ -135,7 +137,7 @@ export const uses = sessionSchema.table('uses', {
   id: uuid('id').notNull(),
   space_id: uuid('space_id').notNull(),
   plan_id: uuid('plan_id'),
-  task_id: uuid('task_id').notNull(),
+  task_id: uuid('task_id'),
   chat_id: uuid('chat_id'),
   session_id: uuid('session_id').notNull(),
   seq_from: integer('seq_from').notNull(),

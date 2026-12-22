@@ -55,7 +55,8 @@
     "input": {
       "request": "사람의 요청 그대로",
       "terms": "더 찾을 낱말 (동의어 · 영어 이름, 12개까지)",
-      "sessions": "회차를 볼 세션 id (5개까지). 없으면 세션 목록"
+      "sessions": "회차를 볼 세션 id (5개까지). 없으면 세션 목록",
+      "client_session": "지금 하고 있는 도구의 세션 \"claude_code:<id>\" · \"codex:<id>\". 목록에서 뺀다. Moida 앱이 채운다"
     }
   },
   "session_plan": {
@@ -75,7 +76,8 @@
       "chosen[].session_id": "세션 id (카드의 refs에서)",
       "chosen[].n": "회차 번호 (카드의 refs에서)",
       "chosen[].role": "칸: now 이어서 할 것 · 지금 답이 되는 것, decided 정한 것, ref 참고",
-      "chosen[].why": "고른 까닭 한 줄 (200자까지)"
+      "chosen[].why": "고른 까닭 한 줄 (200자까지)",
+      "client_session": "이 계획을 붙일 도구의 세션 \"claude_code:<id>\" · \"codex:<id>\". 기기가 부른 계획도 남긴다. Moida 앱이 채운다"
     }
   },
   "session_related": {

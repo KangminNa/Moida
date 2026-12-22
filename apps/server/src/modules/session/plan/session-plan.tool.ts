@@ -2,6 +2,7 @@ import { PlanCards, PlanPack } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { SessionTarget } from '../read/session-read.input';
+import { ClientSession } from './client-session';
 import { SessionCardsInput } from './session-cards.input';
 import type { SessionCardsView } from './session-cards.view';
 import { SessionLinkQuery } from './session-link.query';
@@ -10,7 +11,7 @@ import { SessionPlanService } from './session-plan.service';
 import type { SessionPlanView, SessionRelatedView } from './session-plan.view';
 
 // context 계획 C2의 MCP 도구. 설명 · 칸 설명은 session.tools.ko.json에.
-// 권한은 당겨 읽기와 같다 (작업 토큰 · memory 기기). 기록은 작업 토큰일 때만 (SessionPlanService)
+// 권한은 당겨 읽기와 같다 (작업 토큰 · memory 기기). 기록은 작업 토큰이나 client_session을 넘긴 기기일 때만 (SessionPlanService)
 
 /** session_plan: 요청 하나에 볼 지난 회차를 AI 없이 고르거나(위 20개, 세션마다 3개), 빠른 모델이 고른 것(chosen, C5a)을 묶는다 */
 @Injectable()
@@ -56,6 +57,11 @@ export class SessionPlanTool extends BaseTool {
           required: ['session_id', 'n', 'role'],
         },
       },
+      client_session: {
+        type: 'string',
+        pattern: ClientSession.PATTERN,
+        maxLength: ClientSession.MAX,
+      },
     },
     required: ['request'],
   };
@@ -87,6 +93,11 @@ export class SessionCardsTool extends BaseTool {
         type: 'array',
         items: { type: 'string', format: 'uuid' },
         maxItems: PlanCards.PICK_SESSIONS,
+      },
+      client_session: {
+        type: 'string',
+        pattern: ClientSession.PATTERN,
+        maxLength: ClientSession.MAX,
       },
     },
     required: ['request'],

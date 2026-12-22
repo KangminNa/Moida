@@ -442,6 +442,9 @@ button:focus-visible,
 .grants {
   padding: 4px 12px;
 }
+.grants + .grants {
+  margin-top: 8px;
+}
 .gl {
   display: flex;
   align-items: center;

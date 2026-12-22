@@ -77,7 +77,7 @@ async function run(answers: string[], first: object = SESSIONS) {
   } as unknown as McpClient;
   const prompts = PromptPack.read(join(__dirname, '../../../skills'));
   const chosen = await new SessionChooser(server as never, prompts, claude.bin).choose(
-    job,
+    { request: job.instruction, taskId: job.taskId },
     mcp,
     stop,
   );

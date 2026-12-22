@@ -87,7 +87,7 @@ export class SessionLearnQuery extends BaseQuery {
   ) {
     const recent = sql`
       SELECT id, task_id, chat_id, created_at, picks FROM session.plans
-       WHERE space_id = ${spaceId} AND coalesce(signals->'pack'->>'for', 'chat') = ${kind}
+       WHERE space_id = ${spaceId} AND task_id IS NOT NULL AND coalesce(signals->'pack'->>'for', 'chat') = ${kind}
          AND coalesce(signals->>'by', 'score') = ${by}
          AND created_at > now() - make_interval(days => ${SessionLearnQuery.DAYS})
        ORDER BY created_at DESC LIMIT ${SessionLearnQuery.PLANS}`;

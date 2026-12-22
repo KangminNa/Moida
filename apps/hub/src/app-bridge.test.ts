@@ -41,6 +41,7 @@ function commands(log: string[]): AppCommands {
     sessionsImport: () => log.push('sessionsImport'),
     sessionsAuto: (on, from, tools) =>
       log.push(`sessionsAuto:${on}:${from}:${tools?.join('+') ?? '-'}`),
+    share: (tools) => log.push(`share:${tools.join('+')}`),
     ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
     askNew: () => log.push('askNew'),
     halt: (reason) => log.push(`halt:${reason}`),
@@ -106,6 +107,9 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"sessionsAuto","on":true,"tools":["codex","cursor"]}', c);
   bridge.receive('{"type":"sessionsAuto","on":false,"from":"later"}', c);
   bridge.receive('{"type":"sessionsAuto"}', c);
+  bridge.receive('{"type":"share","tools":["claude_code","cursor"]}', c);
+  bridge.receive('{"type":"share","tools":[]}', c);
+  bridge.receive('{"type":"share"}', c);
   bridge.receive('{"type":"ask","text":"이 폴더 정리해줘"}', c);
   bridge.receive('{"type":"ask","text":""}', c);
   bridge.receive('{"type":"ask"}', c);
@@ -127,6 +131,8 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'sessionsAuto:true:now:-',
     'sessionsAuto:true:null:codex',
     'sessionsAuto:false:null:-',
+    'share:claude_code',
+    'share:',
     'ask:이 폴더 정리해줘',
     'ask:표만 먼저:redirect',
     'askNew',

@@ -119,6 +119,11 @@ export class SessionAuto {
     this.changed();
   }
 
+  /** 5분을 기다리지 않고 지금 바뀐 것을 보낸다 (지난 세션을 고르기 직전, F1). 꺼 두었으면 아무것도 보내지 않는다 */
+  async flush(): Promise<void> {
+    await this.tick();
+  }
+
   view(): AutoView {
     return {
       ...this.settings,

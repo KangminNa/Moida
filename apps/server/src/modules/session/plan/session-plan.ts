@@ -1,10 +1,15 @@
 import { BaseEntity } from '../../platform';
 import type { PlanNew, UseNew } from '../session.tables';
 
+/** 누구의 계획인가: Moda의 일(task) 또는 사람의 도구(기기와 그 도구의 세션, F1) */
+type PlanWho =
+  | { spaceId: string; taskId: string; chatId: string | null }
+  | { spaceId: string; deviceId: string; client: string };
+
 /** 기록할 고른 회차 (SessionPlanView.toJSON의 picks와 같은 모양) */
 type PickedSpan = { sessionId: string; from: number; to: number; level: string | null };
 
-// context 계획 하나의 기록 (C2, docs/세션.md 10장). 작업 토큰이 부른 session_plan만 남긴다: 무엇을 골랐는지(plans)와
+// context 계획 하나의 기록 (C2, docs/세션.md 10장). 작업 토큰이 부른 session_plan과, 앱이 사람의 도구에 붙인 것(F1)만 남긴다: 무엇을 골랐는지(plans)와
 // 지시문에 붙인 회차(uses via prompt). Moda가 session_read로 읽은 구간은 readUse가 한 줄(via read)로 만든다. 둘 다 추가만
 export class SessionPlan extends BaseEntity {
   private constructor(
@@ -15,7 +20,7 @@ export class SessionPlan extends BaseEntity {
   }
 
   static open(
-    who: { spaceId: string; taskId: string; chatId: string | null },
+    who: PlanWho,
     request: string,
     answer: { signals: unknown; picks: readonly PickedSpan[] },
     ms: number,
@@ -25,8 +30,9 @@ export class SessionPlan extends BaseEntity {
       {
         id: SessionPlan.newId(),
         space_id: who.spaceId,
-        task_id: who.taskId,
-        chat_id: who.chatId,
+        ...('taskId' in who
+          ? { task_id: who.taskId, chat_id: who.chatId }
+          : { device_id: who.deviceId, client_session: who.client }),
         request,
         signals: answer.signals,
         picks: answer.picks,
@@ -71,7 +77,7 @@ export class SessionPlan extends BaseEntity {
         id: SessionPlan.newId(),
         space_id: this.plan.space_id,
         plan_id: this.plan.id,
-        task_id: this.plan.task_id,
+        task_id: this.plan.task_id ?? null,
         chat_id: this.plan.chat_id ?? null,
         session_id: s.sessionId,
         seq_from: s.from,
