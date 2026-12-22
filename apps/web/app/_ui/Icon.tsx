@@ -45,6 +45,7 @@ const PATHS: Readonly<Record<string, string>> = {
   tools: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM8 12h.01M12 12h.01M16 12h.01',
   warn: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
   back: 'M15 18l-6-6 6-6',
+  right: 'M9 18l6-6-6-6',
   check: 'M20 6 9 17l-5-5',
   plus: 'M12 5v14M5 12h14',
   up: 'M12 19V5M5 12l7-7 7 7',

@@ -39,8 +39,8 @@ type ChannelOpen = (link: SocketLink) => Promise<SocketChannel>;
 @Injectable()
 export class SocketGate implements OnApplicationShutdown {
   static readonly PING_MS = 20_000;
-  /** JSON 메시지 하나의 한도 */
-  static readonly MESSAGE_MAX = 512 * 1024;
+  /** JSON 메시지 하나의 한도 (코드 화면의 앞뒤 내용이 가장 크다: 256KB씩 둘, O3) */
+  static readonly MESSAGE_MAX = 2 * 1024 * 1024;
   private readonly logger = new Logger('웹소켓');
   private readonly routes = new Map<string, { via: keyof UpgradeActors; route: UpgradeRoute }>();
   private readonly servers: WebSocketServer[] = [];

@@ -316,6 +316,7 @@ export class HubLink {
           d.tools as Tool[] | null,
         );
         return;
+      case 'code.ask':
       case 'repo.look':
       case 'workspace.make':
       case 'workspace.remove':

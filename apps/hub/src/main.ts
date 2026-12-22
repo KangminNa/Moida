@@ -137,7 +137,7 @@ function run(preview: boolean): void {
   );
   const shell = new ShellHand();
   // 저장소의 사본 (O2, 5n): 새 사본이 준비되면 러너가 일할 폴더도 늘린다
-  const workspaces = new Workspaces(hubHome, () => {
+  const workspaces = new Workspaces(hubHome, undo, () => {
     const now = link?.status;
     if (now) moda.useFolders(workspaces.folders(now.paused, now.grants));
   });

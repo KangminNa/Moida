@@ -21,6 +21,8 @@ export interface ChatTargetDesk {
   hostOf(spaceId: string, taskId: string): Promise<TaskHost | null>;
   /** 그 대화의 일이 지금 도는가 (O2: 도는 중에는 사본을 지우지 않는다) */
   busy(spaceId: string, chatId: string): Promise<boolean>;
+  /** 그 컴퓨터에서 지금 도는 대화들이 일하는 폴더 (O3: 그 폴더의 되돌리기를 막는다). 사본이면 사본의 경로 */
+  workingIn(spaceId: string, hubId: string): Promise<string[]>;
 }
 
 // 대화의 대상 컴퓨터 (T3 2026-12-18, docs/허브.md 5b장): 관리자가 대화마다 "이 서버" 또는 연결된 컴퓨터 하나를 고른다.
@@ -51,5 +53,10 @@ export class ChatTargets {
   busy(spaceId: string, chatId: string): Promise<boolean> {
     if (!this.desk) throw new Error('대화 대상 창구를 등록한 모듈이 없어요');
     return this.desk.busy(spaceId, chatId);
+  }
+
+  workingIn(spaceId: string, hubId: string): Promise<string[]> {
+    if (!this.desk) throw new Error('대화 대상 창구를 등록한 모듈이 없어요');
+    return this.desk.workingIn(spaceId, hubId);
   }
 }

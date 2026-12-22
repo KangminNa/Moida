@@ -52,6 +52,7 @@ export class TaskProjects implements OnModuleInit {
       of: (actor) => this.chatRead.targetOf(actor),
       hostOf: (spaceId, taskId) => this.chatRead.hostOf(spaceId, taskId),
       busy: (spaceId, chatId) => this.chatRead.busy(spaceId, chatId),
+      workingIn: (spaceId, hubId) => this.chatRead.workingIn(spaceId, hubId),
     });
   }
 }

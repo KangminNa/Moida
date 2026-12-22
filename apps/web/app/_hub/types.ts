@@ -1,4 +1,10 @@
 import type {
+  CodeChangesView,
+  CodeFileView,
+  CodePairView,
+  CodeTreeView,
+} from '../../../server/src/modules/hub/code/code.view';
+import type {
   CommandBookView,
   CommandQueueView,
   CommandRevisionsView,
@@ -33,3 +39,8 @@ export type HubFolderList = ReturnType<ChatFolderListView['toJSON']>;
 export type HubRepo = ReturnType<RepoView['toJSON']>;
 export type HubCopyList = ReturnType<WorkspaceListView['toJSON']>;
 export type HubCopy = HubCopyList['workspaces'][number];
+export type CodeChanges = ReturnType<CodeChangesView['toJSON']>;
+export type CodeChange = CodeChanges['files'][number];
+export type CodePair = ReturnType<CodePairView['toJSON']>;
+export type CodeTree = ReturnType<CodeTreeView['toJSON']>;
+export type CodeFile = ReturnType<CodeFileView['toJSON']>;

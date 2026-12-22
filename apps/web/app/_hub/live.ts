@@ -3,6 +3,10 @@
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type {
+  CodeChanges,
+  CodeFile,
+  CodePair,
+  CodeTree,
   HubCommandBook,
   HubCommandQueue,
   HubCommandRevisions,
@@ -129,5 +133,47 @@ export function useHubCopies(hubId: string) {
     () => api<HubCopyList>('GET', `/api/hubs/${hubId}/workspaces`),
     COPY_TOPICS,
     hubId,
+  );
+}
+
+/** 코드 화면의 주소 (O3): 값이 없는 칸은 싣지 않는다 */
+function codeUrl(hubId: string, what: string, ask: Record<string, string | null>): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(ask)) if (value) params.set(name, value);
+  return `/api/hubs/${hubId}/${what}?${params}`;
+}
+
+// 아래 셋은 그 컴퓨터의 앱이 그때 읽는다 (O3, docs/허브.md 5o): 신호가 없어 화면이 reload로 다시 읽는다 (_code/use-fresh)
+
+/** 그 폴더에서 바뀐 파일들. since가 있으면 그 커밋 뒤로 전부, 없으면 커밋 안 한 것 */
+export function useCodeChanges(hubId: string, dir: string, since: string | null) {
+  const url = codeUrl(hubId, 'changes', { dir, since });
+  return useLiveValue(url, () => api<CodeChanges>('GET', url), null);
+}
+
+/** 폴더 한 층(path)이나 이름으로 찾은 파일(find) */
+export function useCodeTree(hubId: string, dir: string, path: string, find = '') {
+  const url = codeUrl(hubId, 'tree', { dir, path, find });
+  return useLiveValue(url, () => api<CodeTree>('GET', url), null);
+}
+
+/** 파일 하나. compare면 바뀌기 전(before)도 함께 */
+export function useCodeFile(
+  hubId: string,
+  dir: string,
+  path: string,
+  compare: { since: string | null } | null,
+) {
+  const url = compare
+    ? codeUrl(hubId, 'changes/file', { dir, path, since: compare.since })
+    : codeUrl(hubId, 'file', { dir, path });
+  return useLiveValue<Pick<CodePair, 'after'> & { before: CodePair['before'] | null }>(
+    url,
+    async () => {
+      if (compare) return api<CodePair>('GET', url);
+      const reply = await api<CodeFile>('GET', url);
+      return reply.ok ? { ok: true, data: { before: null, after: reply.data } } : reply;
+    },
+    null,
   );
 }

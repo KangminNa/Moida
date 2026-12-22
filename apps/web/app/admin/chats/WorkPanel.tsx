@@ -14,6 +14,7 @@ import { WorkFresh } from './WorkFresh';
 import { WorkInfo } from './WorkInfo';
 import { WorkPalette } from './WorkPalette';
 import { WorkRail } from './WorkRail';
+import { WorkSession } from './WorkSession';
 import { WorkStatus } from './WorkStatus';
 import { useWorkCommands } from './work-commands';
 import { type RailBy, railOrder } from './work-rail';
@@ -101,6 +102,7 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
   // 화면 전체의 키 (입력 칸 안에서도: 조합키만 쓴다)
   useEffect(() => {
     function keys(e: KeyboardEvent) {
+      if (e.defaultPrevented) return; // 코드 편집기가 쓴 키 (줄 옮기기 Alt ↑↓)
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -160,7 +162,7 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
     <div
       className="work-screen"
       data-view={view}
-      data-side={side && !tabs.board ? 'open' : 'closed'}
+      data-side={side && !tabs.board && tabs.pane === 'chat' ? 'open' : 'closed'}
     >
       <WorkRail
         chats={list}
@@ -239,7 +241,15 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
             [tabs.at, beside]
               .filter((id): id is string => id !== null)
               .map((id) => (
-                <div key={id} className="chat-pane">
+                <WorkSession
+                  key={id}
+                  chat={list?.find((c) => c.id === id) ?? null}
+                  pane={id === tabs.at ? tabs.pane : 'chat'}
+                  file={id === tabs.at ? tabs.file : null}
+                  onShow={(pane, file = null) =>
+                    setTabs((t) => ({ ...openTab(t, id), pane, file }))
+                  }
+                >
                   <ChatThreadPanel
                     id={id}
                     onGone={() => setTabs((t) => closeTab(t, id))}
@@ -249,7 +259,7 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
                       list?.find((c) => c.id === id)?.targetHubId ?? 'server',
                     )}
                   />
-                </div>
+                </WorkSession>
               ))
           ) : (
             <WorkFresh hubs={hubList} target={newTarget} onTarget={setNewTarget} onStarted={pick} />

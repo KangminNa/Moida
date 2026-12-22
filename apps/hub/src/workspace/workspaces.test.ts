@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
+import { FileUndo } from '../files/file-undo';
 import type { Grant } from '../permits';
 import { Protocol } from '../protocol';
 import { Workspaces } from './workspaces';
@@ -60,7 +61,8 @@ class Desk {
   open(): Workspaces {
     const home = join(this.base, 'home');
     const copies = join(this.base, 'Moida');
-    const spaces = new Workspaces(home, () => this.changed++, copies);
+    const undo = new FileUndo(join(this.base, 'undo'));
+    const spaces = new Workspaces(home, undo, () => this.changed++, copies);
     spaces.folders(false, [grant(join(this.base, '내 코드'))]);
     this.spaces = spaces;
     return spaces;

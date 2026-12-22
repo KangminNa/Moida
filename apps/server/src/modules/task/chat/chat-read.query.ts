@@ -78,6 +78,23 @@ export class ChatReadQuery extends BaseQuery {
     return row !== undefined;
   }
 
+  /** 그 컴퓨터에서 일이 도는 대화들의 폴더 (O3, platform ChatTargets.workingIn) */
+  async workingIn(spaceId: string, hubId: string): Promise<string[]> {
+    const rows = await this.sql<{ dir: string }[]>`
+      WITH RECURSIVE up AS (
+        SELECT id, parent_id, payload, 0 AS step FROM task.tasks
+        WHERE space_id = ${spaceId} AND status IN ('running', 'waiting')
+        UNION ALL
+        SELECT t.id, t.parent_id, t.payload, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
+        WHERE up.step < 10
+      )
+      SELECT DISTINCT coalesce(c.work_path, c.work_dir) AS dir
+      FROM up JOIN task.chats c ON c.id::text = up.payload->'chat'->>'chatId'
+      WHERE up.parent_id IS NULL AND c.space_id = ${spaceId} AND c.target_hub_id = ${hubId}
+        AND c.work_dir IS NOT NULL`;
+    return rows.map((row) => row.dir);
+  }
+
   /** 일의 맨 위 작업이 가리키는 대화 (대화의 일이 아니면 null) */
   private async chatOfTask(spaceId: string, taskId: string): Promise<string | null> {
     const [row] = await this.sql<{ chat_id: string | null }[]>`

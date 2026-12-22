@@ -1,5 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { CodeDesk } from '../code/code-desk';
+import type { FileUndo } from '../files/file-undo';
 import { type CopyFolder, type Grant, Permits } from '../permits';
 import type { Envelope, UpType } from '../protocol';
 import { Git, GitError } from './git';
@@ -10,24 +12,27 @@ import { type MakeAsk, WorkspaceMaker } from './workspace-maker';
 type Reply = (type: UpType, data: Readonly<Record<string, unknown>>) => void;
 type Data = Readonly<Record<string, unknown>>;
 
-// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove를 받아 하고 답한다.
+// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove를 받아 하고 답한다. 코드 화면의 물음(code.ask, O3)은 CodeDesk가 한다.
 // 사람이 파일 쓰기를 준 폴더의 저장소만 본다. git은 앱이 정해 둔 명령만 부르고 AI는 끼지 않는다. 한 번에 하나씩 차례로 한다
 export class Workspaces {
   private readonly git: Git;
   private readonly book: WorkspaceBook;
   private readonly maker: WorkspaceMaker;
+  private readonly code: CodeDesk;
   private line: Promise<unknown> = Promise.resolve();
   private grants: { paused: boolean; list: readonly Grant[] } = { paused: true, list: [] };
 
   /** changed: 준비된 사본이 늘거나 줄었다 (러너에 폴더를 다시 알린다) */
   constructor(
     home: string,
+    undo: Pick<FileUndo, 'keep'>,
     private readonly changed: () => void = () => {},
     root: string = join(homedir(), 'Moida'),
   ) {
     this.git = new Git(home);
     this.book = new WorkspaceBook(join(home, 'workspaces.json'));
     this.maker = new WorkspaceMaker(this.git, this.book, root);
+    this.code = new CodeDesk(this.git, undo, (path) => this.allowed(path));
   }
 
   /** 준비된 사본들: 원본의 권한을 그대로 따른다 (Permits) */
@@ -42,6 +47,8 @@ export class Workspaces {
   }
 
   handle(msg: Envelope, reply: Reply): Promise<void> {
+    // 코드 화면(O3)은 사본을 만드는 동안에도 답한다
+    if (msg.type === 'code.ask') return this.code.handle(msg, (data) => reply('code.state', data));
     const next = this.line.then(() => this.answer(msg, reply));
     this.line = next.catch((error: Error) => console.warn(`작업 공간: ${error.message}`));
     return this.line as Promise<void>;
