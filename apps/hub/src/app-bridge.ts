@@ -19,7 +19,7 @@ import type { ProcInfo } from './shell/shell-procs';
 //             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last, auto}(T6 · B1) ·
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) · halted{stopped}(H4h) ·
-//             share{on, tools, waiting, error, last}(지난 세션 붙이기, F1)
+//             share{on, tools, past, waiting, error, last}(지난 세션 붙이기, F1)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1)

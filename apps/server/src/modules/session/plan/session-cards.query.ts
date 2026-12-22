@@ -13,7 +13,6 @@ import { SessionPrefQuery } from '../pref/session-pref.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnTargetKind } from '../session.tables';
-import type { ClientSession } from './client-session';
 import type { SessionCardsInput } from './session-cards.input';
 import { type CardsSkip, SessionCardsView } from './session-cards.view';
 import { SessionEdgeQuery } from './session-edge.query';
@@ -30,6 +29,8 @@ type TurnCardRow = { session_id: string; n: number; at: Date | null; ask: string
 export class SessionCardsQuery extends BaseQuery {
   private static readonly ASK_CUT = 2000;
   private static readonly TOUCHED = 3;
+  /** 예산을 정해 부르면 세션 하나에 이만큼은 준다 */
+  private static readonly SESSION_ROOM = 200;
 
   async cards(
     actor: Actor,
@@ -51,14 +52,15 @@ export class SessionCardsQuery extends BaseQuery {
       const kept = PlanCards.keep(
         await this.load(spaceId, await this.rowsOf(spaceId, req.sessions), steer),
         terms,
+        Math.min(req.budget ?? PlanCards.TURNS_ROOM, PlanCards.TURNS_ROOM),
       );
       const { text, refs } = PlanCards.turns(await this.detail(spaceId, kept), now);
       return new SessionCardsView(PlanCards.clock(now), text, refs, 0, null);
     }
-    const { rows, left } = await this.listed(spaceId, chatId, req.client, terms, question.window);
+    const { rows, left } = await this.listed(spaceId, chatId, req, terms, question.window);
     const list = (await this.load(spaceId, rows, steer)).filter((s) => s.turns.length > 0);
     if (list.length === 0) return none('empty');
-    const { text, refs } = PlanCards.sessions(list, terms, now, undefined, left);
+    const { text, refs } = PlanCards.sessions(list, terms, now, req.budget ?? undefined, left);
     return new SessionCardsView(PlanCards.clock(now), text, refs, left, null);
   }
 
@@ -66,10 +68,13 @@ export class SessionCardsQuery extends BaseQuery {
   private async listed(
     spaceId: string,
     chatId: string | null,
-    client: ClientSession | null,
+    { client, budget }: SessionCardsInput,
     terms: readonly string[],
     window: PlanQuestion['window'],
   ) {
+    const max = budget
+      ? Math.min(PlanCards.SESSIONS, Math.floor(budget / SessionCardsQuery.SESSION_ROOM))
+      : PlanCards.SESSIONS;
     const since = window && new Date(window.since);
     const until = window && new Date(window.until);
     const likes = terms
@@ -90,8 +95,8 @@ export class SessionCardsQuery extends BaseQuery {
          AND EXISTS (SELECT 1 FROM session.turns t WHERE t.session_id = s.id AND t.ask IS NOT NULL)
        ORDER BY coalesce(s.last_at, s.created_at) DESC, s.id DESC`;
     const first = [...rows.filter((r) => r.within), ...rows.filter((r) => r.hit)];
-    const keep = new Set(first.slice(0, PlanCards.SESSIONS / 2));
-    for (const r of rows) if (keep.size < PlanCards.SESSIONS) keep.add(r);
+    const keep = new Set(first.slice(0, Math.ceil(max / 2)));
+    for (const r of rows) if (keep.size < max) keep.add(r);
     return { rows: rows.filter((r) => keep.has(r)).reverse(), left: rows.length - keep.size };
   }
 

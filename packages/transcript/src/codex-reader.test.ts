@@ -210,3 +210,26 @@ test('앱이 첫 질문에 붙인 지난 세션(훅의 additionalContext, F1)은
     ['소식지 지금도 해?', '그만뒀어요'],
   );
 });
+
+test('지난 세션 찾기 도구(F2)가 돌려준 옛 글은 다시 모으지 않는다', () => {
+  const { lines } = read([
+    meta(),
+    line('event_msg', { type: 'task_started' }),
+    line('event_msg', { type: 'user_message', message: '지난번 소식지 어떻게 했지' }),
+    line('response_item', {
+      type: 'function_call',
+      name: 'past_read',
+      namespace: 'mcp__moida-past',
+      arguments: JSON.stringify({ request: '소식지' }),
+      call_id: 'p',
+    }),
+    line('response_item', {
+      type: 'function_call_output',
+      call_id: 'p',
+      output: '옛 글: 그만두자',
+    }),
+    line('event_msg', { type: 'agent_message', message: '그만두기로 했어요' }),
+  ]);
+  assert.equal(JSON.stringify(lines).includes('옛 글'), false);
+  assert.ok(lines.some((l) => l.text === '그만두기로 했어요'));
+});
