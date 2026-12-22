@@ -78,6 +78,8 @@ describe('빠른 모델이 고르기 (C5a)', () => {
   let newsletter: string;
   let calendar: string;
   let child: string;
+  /** 다른 시험이 같은 DB에 남긴 점수 계획 수 */
+  let scored: number;
 
   before(async () => {
     api = await ApiClient.start();
@@ -95,6 +97,7 @@ describe('빠른 모델이 고르기 (C5a)', () => {
     const mine = jobs.find((j) => j.task.payload?.chat?.chatId === chatId);
     runToken = String(mine?.run_token);
 
+    scored = ok(await api.get('/api/sessions/plan-stats?for=chat', owner)).plans;
     newsletter = await push([`소식지${u} 만들자`, '진행', `소식지${u} 그만두자`]);
     const sid = randomUUID();
     calendar = await push([`달력${u} 만들자`, `달력${u} 알림도 넣자`], { sid });
@@ -210,7 +213,7 @@ describe('빠른 모델이 고르기 (C5a)', () => {
     assert.equal(before.choose, 'model');
     const model = (before.methods as Json[]).find((m) => m.by === 'model') as Json;
     assert.ok(model.plans >= 4 && model.empty >= 2 && model.placed >= 5, JSON.stringify(model));
-    assert.equal(before.plans, 0, '칸 몫은 점수로 고른 계획에서만 배운다');
+    assert.equal(before.plans, scored, '칸 몫은 점수로 고른 계획에서만 배운다');
 
     assert.ok(
       [401, 403].includes(
