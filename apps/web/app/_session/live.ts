@@ -9,6 +9,7 @@ import type {
   SessionPlanStats,
   SessionTrail,
   SessionUses,
+  SessionWithheld,
 } from './types';
 
 // 세션 화면의 읽기 (S1f). 세션에는 변경 신호가 없어 처음과 다시 읽기에만 읽는다 (topics null)
@@ -80,6 +81,15 @@ export function usePlanStats(kind: string) {
   return useLiveValue(
     `session-plan-stats:${kind}`,
     () => api<SessionPlanStats>('GET', `/api/sessions/plan-stats?for=${kind}`),
+    null,
+  );
+}
+
+/** 사람의 AI 도구에 보내지 않는 세션 (F3) */
+export function useWithheld() {
+  return useLiveValue(
+    'session-withheld',
+    () => api<SessionWithheld>('GET', '/api/sessions/withheld'),
     null,
   );
 }

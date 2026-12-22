@@ -42,6 +42,7 @@ function commands(log: string[]): AppCommands {
     sessionsAuto: (on, from, tools) =>
       log.push(`sessionsAuto:${on}:${from}:${tools?.join('+') ?? '-'}`),
     share: (tools) => log.push(`share:${tools.join('+')}`),
+    shareMark: (at) => log.push(`shareMark:${Object.values(at).join(':')}`),
     ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
     askNew: () => log.push('askNew'),
     halt: (reason) => log.push(`halt:${reason}`),
@@ -110,6 +111,10 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"share","tools":["claude_code","cursor"]}', c);
   bridge.receive('{"type":"share","tools":[]}', c);
   bridge.receive('{"type":"share"}', c);
+  const at = { type: 'shareMark', planId: 'p1', sessionId: 's1', n: 2, mark: 'withhold' };
+  bridge.receive(JSON.stringify(at), c);
+  bridge.receive(JSON.stringify({ ...at, mark: 'undo' }), c);
+  bridge.receive(JSON.stringify({ ...at, n: 0 }), c);
   bridge.receive('{"type":"ask","text":"이 폴더 정리해줘"}', c);
   bridge.receive('{"type":"ask","text":""}', c);
   bridge.receive('{"type":"ask"}', c);
@@ -133,6 +138,7 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'sessionsAuto:false:null:-',
     'share:claude_code',
     'share:',
+    'shareMark:p1:s1:2:withhold',
     'ask:이 폴더 정리해줘',
     'ask:표만 먼저:redirect',
     'askNew',

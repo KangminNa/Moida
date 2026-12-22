@@ -4,6 +4,7 @@ import type { Tool } from '@moida/transcript';
 import { type HubLogin, LoginError } from '../hub-login';
 import type { ShareLast } from './context-maker';
 import type { HookFiles } from './hook-files';
+import type { BookView, ShareBook, ShareMark } from './share-book';
 import type { ShareWindow } from './share-window';
 import type { ToolHook } from './tool-hook';
 import type { ToolMcp } from './tool-mcp';
@@ -19,6 +20,8 @@ export interface ShareView {
   /** 막 실패한 까닭 한 줄 */
   readonly error: string | null;
   readonly last: ShareLast | null;
+  /** 붙인 것의 기록 (F3) */
+  readonly book: BookView;
 }
 
 export interface ShareParts {
@@ -29,6 +32,7 @@ export interface ShareParts {
   /** 훅 · MCP가 부르는 실행 파일 */
   readonly files: readonly Pick<HookFiles, 'write' | 'remove'>[];
   readonly window: Pick<ShareWindow, 'open' | 'close'>;
+  readonly book: Pick<ShareBook, 'add' | 'refresh' | 'mark' | 'clear' | 'view'>;
   readonly changed: (view: ShareView) => void;
 }
 
@@ -71,6 +75,7 @@ export class SessionShare {
     // 꺼 둔 도구에 남은 것(끄는 중에 앱이 닫혔다)도 여기서 뺀다
     void this.tune();
     this.changed();
+    this.reload();
   }
 
   /** 앱에서 켜기 · 끄기 · 도구 고르기. 처음 켜면 브라우저의 승인을 기다린다 */
@@ -96,6 +101,7 @@ export class SessionShare {
     const before = this.tools;
     this.apply(tools);
     this.changed();
+    this.reload();
     await this.tune(this.tools.filter((t) => !before.includes(t)));
   }
 
@@ -127,6 +133,7 @@ export class SessionShare {
       void this.tune();
     }
     this.parts.login.forget();
+    this.parts.book.clear();
     this.site = null;
     this.last = null;
     this.changed();
@@ -154,7 +161,21 @@ export class SessionShare {
 
   note(last: ShareLast): void {
     this.last = last;
+    this.parts.book.add(last);
     this.changed();
+    if (last.result === 'attached') this.reload();
+  }
+
+  /** 붙인 회차를 사람이 고친다 (F3): 안 맞음 · 다시 보내지 않기 */
+  async mark(at: ShareMark): Promise<void> {
+    if (this.tools.length === 0) return;
+    await this.parts.book.mark(at);
+    this.changed();
+  }
+
+  /** 켜 둔 동안만 서버의 목록을 읽는다. 기다리지 않는다 */
+  private reload(): void {
+    if (this.tools.length > 0) void this.parts.book.refresh().then(() => this.changed());
   }
 
   view(): ShareView {
@@ -165,6 +186,7 @@ export class SessionShare {
       waiting: this.waiting,
       error: this.error,
       last: this.last,
+      book: this.parts.book.view(),
     };
   }
 

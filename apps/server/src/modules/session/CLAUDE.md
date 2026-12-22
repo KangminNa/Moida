@@ -6,7 +6,7 @@
 러너가 넣는 Moda 세션과 당겨 읽기 도구는 S1c(2026-12-16), 규칙 카드 · 이어 읽기는 S1d(같은 날, AI 요약은 만들지 않는다), CLI 옮기기 `moida session push` · Codex 제목은 S1e, 주인의 화면 API · 백업 zip · 원본 다시 잠그기는 S1f.
 
 ## 소유 데이터
-스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음), plan_marks(계획 칩 고치기, C4a: 추가만, 백업 zip에 없음). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
+스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음), plan_marks(계획 칩 고치기, C4a: 추가만, 백업 zip에 없음), share_marks(붙인 세션 고치기, F3: 추가만, 백업 zip에 withhold · undo만). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
 
 ## 데이터 묶음
 - 받기 (`push/`): `Session`(엔티티, 파일 하나 = 세션 하나) · `SessionPushService` · MCP `session_push`(`Actor.SESSIONS` 기기, 또는 `Actor.RUN` 러너 + `task_id`).
@@ -32,6 +32,7 @@
   - 고치기(C4a, `mark/`): `SessionMarkService.mark`가 주인의 빼기 · 늘 넣기 · 되돌리기를 `plan_marks`에 넣는다(그 대화의 계획 · 읽기에 나온 세션만, `assertMarkable`). API `POST api/sessions/plan-marks`(`SessionMarkController`, `uses`의 `marks`). `SessionMarkQuery.steerOf`가 입력의 `pins`(사람이 @로 넣은 세션, 러너가 넘김)와 대화의 표시를 합쳐 계획에 건다: 빼기는 점수 뒤에 거르고 핀은 `pinTurns`로 회차를 정해 `via: "pin"`으로 맨 위. 배우기 · 사전은 `SessionMarkQuery.drops`로 뺀 것을 센다. 후보 찾기는 `SessionHitQuery`
   - 고르기(C5a): `SessionCardsQuery.cards`가 세션 카드 · 회차 카드 글과 번호표를 준다(MCP `session_cards`, 글은 `PlanCards` 한 곳, 서버에 AI 없음). 모델은 러너(`SessionChooser`)나 사람의 AI 도구다. 고른 회차는 `session_plan`의 `chosen`으로 와서 `SessionChooseQuery.plan`이 점수 없이 묶는다(`via: "choose"`, 핀 · 빼기는 그대로, 없는 회차는 거름, 빈 목록도 기록). 고르는 방법은 `pref/`의 `plan_prefs`(추가만, 기본 model), 성적의 `methods`는 `plans.signals.by`로 나눈다. 칸 몫은 점수로 고른 계획에서만 배운다
   - 사람의 도구에 붙이기(F1, docs/세션.md 11장): 앱이 `client_session`(`ClientSession`, "<도구>:<세션 id>")을 넘기면 카드에서 그 세션을 빼고 짧은 승인은 거르며, 기기가 부른 `session_plan`도 `plans`(`device_id` · `client_session`, `task_id` 없음) · `uses`에 남긴다. 성적 · 배우기(`SessionLearnQuery`)는 `task_id`가 있는 계획만 센다. 스스로 찾기(F2)는 앱이 `client_session` 없이 `session_cards`(`budget`) · `session_plan` · `session_read` · `session_trail`을 불러 기록하지 않는다
+  - 붙인 것 보기 · 빼기(F3, `share/`): 기기가 자기가 붙인 계획을 보고(`session_shared`) 고친다(`session_share_mark`: misfit · withhold). 되돌리기는 주인만(`POST api/sessions/share-undo`). `SessionShareQuery.hiddenFrom`이 기기에 숨길 세션(막은 것과 하위 세션)을 준다. Moda · 주인이면 빈 목록
   - 관계(`SessionLinkQuery.relatedOf`): 같은 간선의 세션 쪽 합. 까닭 `parent` · `chat` · `read` · 대상 열쇠 · `ask:…`. `session_outline`의 `related`(위 5개)
 - 다시 파싱 (`SessionReparseService`): 시작할 때 `parse_rev < SessionParsePolicy.REV`인 세션을 원본에서 다시 만든다. 원본 열기는 트랜잭션 밖, 갈아 끼우기는 잠근 뒤 `raw_bytes`가 그대로일 때만
 - 백업 zip (`archive/`, S1f): `SessionArchiveQuery`가 `session/sessions.json`(`space_id` · `parse_state` 빼고)과 `session/raw/<id>.jsonl`(조각을 차례로 열어 잠그지 않은 바이트, 크기 `raw_bytes`)을 낸다. `SessionRestore`(`ArchiveTableSet`)는 원본 길이를 보고 256KB 조각으로 다시 잠가 넣고 세션은 `parse_rev 0` · 줄 0: 정리본은 다음 시작의 다시 파싱이 만든다
@@ -45,6 +46,7 @@
 platform, task(`TaskQuery.ranBy`, S1c · `chatOfRun`, C2. task는 session을 쓰지 않는다). 패키지 `@moida/transcript` (`modules.json`의 `packages`)
 
 ## 지켜야 할 것
+- 기기(`memory`)가 닿는 세션 읽기를 새로 만들면 `SessionShareQuery.hiddenFrom`으로 거르고 `share/session-share.api.test.ts`의 읽기 목록에 더한다 (F3: 한 곳이라도 빠지면 막은 세션이 샌다)
 - 원본(`raw_chunks`)은 고치지 않는다 (트리거가 막는다, 서버 키 교체의 `blob_hash`만 예외). 파서가 바뀌면 `PARSE_REV`를 올려 정리본만 다시 만든다
 - 원본 · 정리본은 AI에게 그대로 열지 않는다: 당겨 쓰기 도구(S1c)는 정리본 줄만, 비밀값을 지운 글만
 - 트랜잭션 안에서 파일 저장소를 열지 않는다 (받기는 저장을 먼저, 다시 파싱은 읽기를 먼저)

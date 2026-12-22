@@ -11,6 +11,7 @@ import { SessionMarkQuery, type Steer } from '../mark/session-mark.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnRow, TurnTargetKind } from '../session.tables';
+import { SessionShareQuery } from '../share/session-share.query';
 import { SessionEdgeQuery } from './session-edge.query';
 import { SessionHitQuery, type TargetHit } from './session-hit.query';
 import { SessionLearnQuery } from './session-learn.query';
@@ -29,6 +30,8 @@ type Scored = Omit<PlanPickRow, 'section' | 'level'> & { turn_id: string; sessio
 /** 한 번의 계획에서 함께 쓰는 것 */
 type Ctx = {
   spaceId: string;
+  /** 이 요청자에게 숨길 세션 (F3) */
+  hidden: readonly string[];
   req: SessionPlanInput;
   now: number;
   hits: TargetHit[];
@@ -53,7 +56,9 @@ export class SessionPlanQuery extends BaseQuery {
     chatId: string | null = null,
   ): Promise<SessionPlanView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
-    const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, req.pins);
+    const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
+    const given = req.pins.filter((p) => !hidden.includes(p.sessionId));
+    const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, given);
     const now = Date.now();
     const question = PlanQuestionReader.read({ q: req.request }, now);
     const window =
@@ -68,12 +73,9 @@ export class SessionPlanQuery extends BaseQuery {
     ].filter((t, i, all) => all.findIndex((o) => o.kind === t.kind && o.key === t.key) === i);
     const terms = [...new Set([...req.terms, ...question.terms])].slice(0, SessionPlanQuery.WORDS);
     const named = targets.map((t) => (t.kind ? `${t.kind}:${t.key}` : t.key));
-    const lexicon = await SessionLexiconQuery.expand(
-      this.sql,
-      spaceId,
-      PlanSpread.termsOf(req.request),
-      new Set(named),
-    );
+    // 사전은 모든 세션에서 센 것이라, 숨길 세션이 있으면 그 대상 이름이 새지 않게 쓰지 않는다 (F3)
+    const learned = hidden.length > 0 ? [] : PlanSpread.termsOf(req.request);
+    const lexicon = await SessionLexiconQuery.expand(this.sql, spaceId, learned, new Set(named));
     const signals: PlanSignals = {
       by: 'score',
       terms,
@@ -120,7 +122,17 @@ export class SessionPlanQuery extends BaseQuery {
       SELECT count(DISTINCT t.session_id)::int AS n
         FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
        WHERE s.space_id = ${spaceId}`;
-    const ctx: Ctx = { spaceId, req, now, hits, words, df, sessions: count?.n ?? 0, window };
+    const ctx: Ctx = {
+      spaceId,
+      hidden,
+      req,
+      now,
+      hits,
+      words,
+      df,
+      sessions: count?.n ?? 0,
+      window,
+    };
     const scored = (await this.widen(ctx, await this.scoreTurns(ctx, ids))).filter(
       (p) => !SessionMarkQuery.dropped(steer, p),
     );
@@ -163,7 +175,7 @@ export class SessionPlanQuery extends BaseQuery {
       SELECT t.id, t.session_id, t.n, t.seq_from, t.seq_to, t.start_at, t.end_at, t.ask, t.decision,
              coalesce(s.given_title, s.title) AS title, s.cwd
         FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
-       WHERE s.space_id = ${ctx.spaceId} AND t.id = ANY(${ids}::uuid[]) ${SessionHitQuery.windowOf(this.sql, ctx.window)}`;
+       WHERE s.space_id = ${ctx.spaceId} AND s.id <> ALL(${ctx.hidden}::uuid[]) AND t.id = ANY(${ids}::uuid[]) ${SessionHitQuery.windowOf(this.sql, ctx.window)}`;
     const states = await SessionTurnQuery.statesOf(
       this.sql,
       rows.map((r) => [r.session_id, r.n] as const),

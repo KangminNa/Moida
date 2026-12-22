@@ -13,6 +13,7 @@ import { SessionPrefQuery } from '../pref/session-pref.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnTargetKind } from '../session.tables';
+import { SessionShareQuery } from '../share/session-share.query';
 import type { SessionCardsInput } from './session-cards.input';
 import { type CardsSkip, SessionCardsView } from './session-cards.view';
 import { SessionEdgeQuery } from './session-edge.query';
@@ -24,7 +25,7 @@ type TurnCardRow = { session_id: string; n: number; at: Date | null; ask: string
 
 // context 계획 C5a의 카드 (docs/세션.md 10장). 빠른 모델은 러너에 있고, 서버는 그 모델이 볼 목록만 만든다 (AI 없음):
 // 세션 줄(그 세션에서 사람이 한 말들) → 고른 세션의 회차 줄. 글의 모양은 PlanCards(@moida/transcript) 한 곳.
-// 이 대화의 세션(Moda가 이미 이어받는다) · 사람의 도구가 지금 하는 세션(F1) · 하위 에이전트의 세션(사람의 말이 아니다) · 사람이 뺀 것은 싣지 않는다
+// 이 대화의 세션(Moda가 이미 이어받는다) · 사람의 도구가 지금 하는 세션(F1) · 하위 에이전트의 세션(사람의 말이 아니다) · 사람이 뺀 것 · 기기에 보내지 않기로 한 것(F3)은 싣지 않는다
 @Injectable()
 export class SessionCardsQuery extends BaseQuery {
   private static readonly ASK_CUT = 2000;
@@ -48,16 +49,23 @@ export class SessionCardsQuery extends BaseQuery {
     const question = PlanQuestionReader.read({ q: req.request }, now);
     const terms = [...new Set([...req.terms, ...question.terms])];
     const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, []);
+    const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
     if (req.sessions.length > 0) {
       const kept = PlanCards.keep(
-        await this.load(spaceId, await this.rowsOf(spaceId, req.sessions), steer),
+        await this.load(spaceId, await this.rowsOf(spaceId, req.sessions, hidden), steer),
         terms,
         Math.min(req.budget ?? PlanCards.TURNS_ROOM, PlanCards.TURNS_ROOM),
       );
       const { text, refs } = PlanCards.turns(await this.detail(spaceId, kept), now);
       return new SessionCardsView(PlanCards.clock(now), text, refs, 0, null);
     }
-    const { rows, left } = await this.listed(spaceId, chatId, req, terms, question.window);
+    const { rows, left } = await this.listed(
+      spaceId,
+      { chatId, hidden },
+      req,
+      terms,
+      question.window,
+    );
     const list = (await this.load(spaceId, rows, steer)).filter((s) => s.turns.length > 0);
     if (list.length === 0) return none('empty');
     const { text, refs } = PlanCards.sessions(list, terms, now, req.budget ?? undefined, left);
@@ -67,7 +75,7 @@ export class SessionCardsQuery extends BaseQuery {
   /** 목록에 실을 세션: 말한 날에 일한 것, 낱말이 사람 말이나 제목에 나온 것부터 자리의 절반까지, 나머지는 최근 것 */
   private async listed(
     spaceId: string,
-    chatId: string | null,
+    { chatId, hidden }: { chatId: string | null; hidden: readonly string[] },
     { client, budget }: SessionCardsInput,
     terms: readonly string[],
     window: PlanQuestion['window'],
@@ -90,6 +98,7 @@ export class SessionCardsQuery extends BaseQuery {
                         AND coalesce(t.end_at, t.start_at) < ${until}) AS within
         FROM session.sessions s
        WHERE s.space_id = ${spaceId} AND s.parent_kind IS DISTINCT FROM 'subagent'
+         AND s.id <> ALL(${hidden}::uuid[])
          ${chatId === null ? this.sql`` : this.sql`AND s.chat_id IS DISTINCT FROM ${chatId}`}
          ${client === null ? this.sql`` : this.sql`AND (s.tool, coalesce(s.source_id, '')) <> (${client.tool}, ${client.sourceId})`}
          AND EXISTS (SELECT 1 FROM session.turns t WHERE t.session_id = s.id AND t.ask IS NOT NULL)
@@ -101,10 +110,14 @@ export class SessionCardsQuery extends BaseQuery {
   }
 
   /** 고른 세션 (넘긴 차례대로). 공간에 없는 id는 조용히 빠진다 */
-  private async rowsOf(spaceId: string, ids: readonly string[]): Promise<SessionRow[]> {
+  private async rowsOf(
+    spaceId: string,
+    ids: readonly string[],
+    hidden: readonly string[],
+  ): Promise<SessionRow[]> {
     const rows = await this.sql<SessionRow[]>`
       SELECT id, parent_id, chat_id FROM session.sessions
-       WHERE space_id = ${spaceId} AND id = ANY(${ids}::uuid[])`;
+       WHERE space_id = ${spaceId} AND id = ANY(${ids}::uuid[]) AND id <> ALL(${hidden}::uuid[])`;
     return ids.flatMap((id) => rows.find((r) => r.id === id) ?? []);
   }
 

@@ -23,6 +23,9 @@ import { SessionReadController } from './read/session-read.api';
 import { SessionReadQuery } from './read/session-read.query';
 import { SessionTurnQuery } from './read/session-turn.query';
 import { SessionTools } from './session-tools';
+import { SessionShareController } from './share/session-share.api';
+import { SessionShareQuery } from './share/session-share.query';
+import { SessionShareService } from './share/session-share.service';
 
 // 세션 (S1b 2026-12-16, docs/세션.md): 기기가 올린 Claude Code · Codex 세션 파일의 원본과 정리본.
 // 원본은 바이트 자리로 이어 붙이기만 하고(잠가서 파일 저장소에), 정리본은 서버가 원본에서 만든다 (파서 @moida/transcript)
@@ -32,6 +35,7 @@ import { SessionTools } from './session-tools';
     SessionPlanController,
     SessionMarkController,
     SessionPrefController,
+    SessionShareController,
     SessionReadController,
   ],
   providers: [
@@ -52,6 +56,8 @@ import { SessionTools } from './session-tools';
     SessionPlanService,
     SessionMarkQuery,
     SessionMarkService,
+    SessionShareQuery,
+    SessionShareService,
     SessionTools,
     ...SessionTools.PROVIDERS,
   ],

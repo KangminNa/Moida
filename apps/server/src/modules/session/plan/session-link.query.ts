@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, NotFound } from '../../platform';
 import { SessionMarkQuery } from '../mark/session-mark.query';
 import { SessionReadQuery } from '../read/session-read.query';
+import { SessionShareQuery } from '../share/session-share.query';
 import { type SessionEdge, SessionEdgeQuery } from './session-edge.query';
 import type { SessionRelatedInput, SessionUsesInput } from './session-plan.input';
 import {
@@ -22,12 +23,14 @@ export class SessionLinkQuery extends BaseQuery {
 
   async related(actor: Actor, req: SessionRelatedInput): Promise<SessionRelatedView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
+    const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
     const [found] = await this.sql`
       SELECT 1 FROM session.sessions WHERE space_id = ${spaceId} AND id = ${req.sessionId}`;
-    if (!found) throw new NotFound('세션을 찾을 수 없어요');
+    if (!found || hidden.includes(req.sessionId.toLowerCase()))
+      throw new NotFound('세션을 찾을 수 없어요');
     return new SessionRelatedView(
       req.sessionId,
-      await SessionLinkQuery.relatedOf(this.sql, spaceId, req.sessionId, req.limit),
+      await SessionLinkQuery.relatedOf(this.sql, spaceId, req.sessionId, req.limit, hidden),
     );
   }
 
@@ -63,13 +66,14 @@ export class SessionLinkQuery extends BaseQuery {
     spaceId: string,
     sessionId: string,
     limit: number,
+    hidden: readonly string[],
   ): Promise<RelatedRow[]> {
     const score = new Map<string, { score: number; reasons: string[] }>();
     const [count] = await sql<{ n: number }[]>`
       SELECT count(DISTINCT t.session_id)::int AS n
         FROM session.turns t JOIN session.sessions s ON s.id = t.session_id WHERE s.space_id = ${spaceId}`;
     for (const e of await SessionEdgeQuery.bySession(sql, spaceId, [sessionId], count?.n ?? 0)) {
-      if (e.b === sessionId) continue;
+      if (e.b === sessionId || hidden.includes(e.b)) continue;
       const cur = score.get(e.b) ?? { score: 0, reasons: [] };
       cur.score += PlanSpread.WEIGHT[e.kind] * e.strength;
       for (const reason of SessionLinkQuery.reasonsOf(e))

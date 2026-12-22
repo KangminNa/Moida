@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Actor, AgentActor, BaseQuery, NotFound } from '../../platform';
 import { SessionLinkQuery } from '../plan/session-link.query';
 import type { LineRow, SessionRow } from '../session.tables';
+import { SessionShareQuery } from '../share/session-share.query';
 import {
   SessionFindInput,
   type SessionOutlineInput,
@@ -38,6 +39,7 @@ export class SessionReadQuery extends BaseQuery {
   async find(actor: Actor, req: SessionFindInput): Promise<SessionFindView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
     const sql = this.sql;
+    const hidden = await SessionShareQuery.hiddenFrom(sql, actor, spaceId);
     const like = req.query === null ? null : `%${SessionReadQuery.escape(req.query)}%`;
     const rows = await sql<SessionHitRow[]>`
       SELECT s.id, s.origin, s.tool, s.device_id, coalesce(s.given_title, s.title) AS title, s.cwd, s.branch, s.started_at, s.last_at, s.line_count,
@@ -46,7 +48,7 @@ export class SessionReadQuery extends BaseQuery {
              ${SessionReadQuery.signalsOf(sql)} AS signals,
              '[]'::jsonb AS hits, ${SessionReadQuery.cardOf(sql)} AS card, '[]'::jsonb AS turns
         FROM session.sessions s
-       WHERE s.space_id = ${spaceId}
+       WHERE s.space_id = ${spaceId} AND s.id <> ALL(${hidden}::uuid[])
          ${
            req.target === null
              ? sql``
@@ -112,10 +114,11 @@ export class SessionReadQuery extends BaseQuery {
 
   async outline(actor: Actor, req: SessionOutlineInput): Promise<SessionOutlineView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
-    const head = await this.headOf(spaceId, req.sessionId);
+    const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
+    const head = await this.headOf(spaceId, req.sessionId, hidden);
     const children = await this.sql<Pick<SessionRow, 'id' | 'parent_kind' | 'title'>[]>`
       SELECT id, parent_kind, coalesce(given_title, title) AS title FROM session.sessions
-       WHERE space_id = ${spaceId} AND parent_id = ${req.sessionId} ORDER BY started_at, id LIMIT 50`;
+       WHERE space_id = ${spaceId} AND parent_id = ${req.sessionId} AND id <> ALL(${hidden}::uuid[]) ORDER BY started_at, id LIMIT 50`;
     const marks = await this.sql<Pick<LineRow, 'seq' | 'at' | 'role' | 'kind' | 'text'>[]>`
       SELECT seq, at, role, kind, left(regexp_replace(text, '\\s+', ' ', 'g'), ${SessionReadQuery.MARK_TEXT}) AS text
         FROM session.lines
@@ -127,7 +130,13 @@ export class SessionReadQuery extends BaseQuery {
       marks.slice(0, SessionReadQuery.MARKS),
       marks.length > SessionReadQuery.MARKS,
       await SessionTurnQuery.turnsOf(this.sql, req.sessionId),
-      await SessionLinkQuery.relatedOf(this.sql, spaceId, req.sessionId, SessionReadQuery.RELATED),
+      await SessionLinkQuery.relatedOf(
+        this.sql,
+        spaceId,
+        req.sessionId,
+        SessionReadQuery.RELATED,
+        hidden,
+      ),
     );
   }
 
@@ -148,7 +157,8 @@ export class SessionReadQuery extends BaseQuery {
 
   async read(actor: Actor, req: SessionReadInput): Promise<SessionLinesView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
-    await this.headOf(spaceId, req.sessionId);
+    const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
+    await this.headOf(spaceId, req.sessionId, hidden);
     const from = req.fromSeq ?? (await this.resumeSeq(req.sessionId));
     const to = req.endOf(from);
     const roles = req.roles === null ? null : [...req.roles];
@@ -178,14 +188,18 @@ export class SessionReadQuery extends BaseQuery {
     return row?.seq ?? 1;
   }
 
-  /** 공간의 세션 하나 (없으면 404) */
-  private async headOf(spaceId: string, sessionId: string): Promise<SessionHitRow> {
+  /** 공간의 세션 하나 (없거나 이 요청자에게 숨긴 것이면 404) */
+  private async headOf(
+    spaceId: string,
+    sessionId: string,
+    hidden: readonly string[],
+  ): Promise<SessionHitRow> {
     const [row] = await this.sql<SessionHitRow[]>`
       SELECT id, origin, tool, device_id, coalesce(given_title, title) AS title, coalesce(last_at, created_at) AS sort_at, cwd, branch, started_at, last_at, line_count, chat_id,
              parent_id, parent_kind, ${SessionReadQuery.signalsOf(this.sql)} AS signals, '[]'::jsonb AS hits,
              ${SessionReadQuery.cardOf(this.sql)} AS card, '[]'::jsonb AS turns
         FROM session.sessions s WHERE space_id = ${spaceId} AND id = ${sessionId}`;
-    if (!row) throw new NotFound('세션을 찾을 수 없어요');
+    if (!row || hidden.includes(row.id)) throw new NotFound('세션을 찾을 수 없어요');
     return row;
   }
 

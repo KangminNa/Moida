@@ -8,6 +8,7 @@ import type {
   SessionOutlineView,
   SessionTrailView,
 } from '../../../server/src/modules/session/read/session-read.view';
+import type { SessionWithheldView } from '../../../server/src/modules/session/share/session-share.view';
 
 // 세션(session)의 응답 모양 (S1f, 2026-12-16): 서버 view에서 그대로 가져온다
 
@@ -21,3 +22,5 @@ export type SessionTrail = ReturnType<SessionTrailView['toJSON']>;
 export type SessionUses = ReturnType<SessionUsesView['toJSON']>;
 // C3c: 계획 성적 (칸마다 넣음 · 읽힘 · 몫, 놓친 읽기, 말 → 대상 사전)
 export type SessionPlanStats = ReturnType<SessionPlanStatsView['toJSON']>;
+// F3: 사람의 AI 도구에 보내지 않는 세션
+export type SessionWithheld = ReturnType<SessionWithheldView['toJSON']>;

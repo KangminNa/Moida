@@ -467,6 +467,7 @@ button:focus-visible,
   flex: none;
 }
 .gl .w {
+  word-break: keep-all;
   flex: 1;
   min-width: 0;
 }
@@ -656,4 +657,94 @@ button.chip:focus-visible {
   justify-content: flex-end;
   gap: 8px;
   padding: 0 2px 12px;
+}
+/* 지난 세션 붙이기의 기록 (F3) */
+.gl .w > div:not(:first-child) {
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 1px;
+}
+.shared-it + .shared-it {
+  border-top: 1px solid var(--line);
+}
+.shared-hd {
+  display: block;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shared-hd:focus-visible,
+.pick .opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 8px;
+}
+.shared-t,
+.shared-s,
+.pick-hd .w > div {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shared-t,
+.pick-hd .w > div:first-child {
+  font-weight: 600;
+}
+.shared-s,
+.pick-hd .w > div:last-child {
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 1px;
+}
+.pick {
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: var(--fill);
+}
+.pick:last-child {
+  margin-bottom: 10px;
+}
+.pick-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pick-hd .w {
+  flex: 1;
+  min-width: 0;
+}
+.pick .chip.r,
+.pick .btn.soft {
+  background: var(--card);
+}
+.pick .opt {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pick .opt-t,
+.pick .opt-s {
+  display: block;
+}
+.pick .opt-t {
+  font-weight: 600;
+}
+.pick .opt-s {
+  font-size: 12px;
+  color: var(--faint);
 }

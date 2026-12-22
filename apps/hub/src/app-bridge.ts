@@ -11,6 +11,7 @@ import type { HubStatus } from './hub-link';
 import type { RunView, TodayItem } from './run-board';
 import type { SessionsScreen } from './sessions/session-auto';
 import type { ShareView } from './share/session-share';
+import type { ShareMark } from './share/share-book';
 import type { ProcInfo } from './shell/shell-procs';
 
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
@@ -19,10 +20,11 @@ import type { ProcInfo } from './shell/shell-procs';
 //             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last, auto}(T6 · B1) ·
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) · halted{stopped}(H4h) ·
-//             share{on, tools, past, waiting, error, last}(지난 세션 붙이기, F1)
+//             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
-//             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1)
+//             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
+//             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
@@ -55,6 +57,8 @@ export interface AppCommands {
   sessionsAuto(on: boolean, from: 'now' | 'all' | null, tools: Tool[] | null): void;
   /** 지난 세션을 붙일 도구 고르기 (F1). 비면 끈다 */
   share(tools: Tool[]): void;
+  /** 붙인 회차 고치기 (F3): 안 맞음 · 다시 보내지 않기. 되돌리기는 웹에서만 */
+  shareMark(at: ShareMark): void;
   /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서, redirect면 하던 차례를 바꿔서 (H4h) */
   ask(text: string, redirect: boolean): void;
   /** 멈춤 단축키 · 트레이의 멈추기 (H4h): 이 컴퓨터의 스크립트 · 셸을 멈추고 서버에 알린다 */
@@ -284,6 +288,12 @@ export class AppBridge implements Confirm {
       commands.sessionsAuto(on, from, tools);
     }
     if (msg.type === 'share' && tools) commands.share(tools);
+    const planId = str('planId');
+    const sessionId = str('sessionId');
+    const n = typeof msg.n === 'number' && Number.isInteger(msg.n) && msg.n > 0 ? msg.n : null;
+    const mark = msg.mark === 'misfit' || msg.mark === 'withhold' ? msg.mark : null;
+    if (msg.type === 'shareMark' && planId && sessionId && n && mark)
+      commands.shareMark({ planId, sessionId, n, mark });
     const text = str('text');
     if (msg.type === 'ask' && text) commands.ask(text, msg.redirect === true);
     if (msg.type === 'halt') commands.halt(msg.reason === 'tray' ? 'tray' : 'hotkey');

@@ -296,6 +296,7 @@ function run(preview: boolean): void {
     sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
     sessionsAuto: (on, from, tools) => auto.set(on, from, tools),
     share: (tools) => void share?.set(tools),
+    shareMark: (at) => void share?.mark(at),
     ask: (text, redirect) => void talk.send(text, redirect),
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
     halt: (reason) => {

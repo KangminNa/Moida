@@ -30,6 +30,14 @@ export class SessionRestore extends ArchiveTableSet {
       spaced: true,
       refs: [['parent_id', 'sessions', true]],
     },
+    {
+      name: 'share_marks',
+      table: 'session.share_marks',
+      label: '보내지 않는 세션',
+      key: 'id',
+      spaced: true,
+      refs: [['session_id', 'sessions', false]],
+    },
   ];
 
   private constructor(
@@ -85,7 +93,14 @@ export class SessionRestore extends ArchiveTableSet {
     const [stray] = raws.keys();
     if (stray !== undefined)
       throw new RuleViolation(`세션 표에 없는 원본이에요: ${SessionRestore.rawPath(stray)}`);
-    return new SessionRestore(new Map([['sessions', sessions]]), chunks, sealed);
+    return new SessionRestore(
+      new Map([
+        ['sessions', sessions],
+        ['share_marks', tables.get('share_marks') ?? []],
+      ]),
+      chunks,
+      sealed,
+    );
   }
 
   override get blobs(): readonly ArchiveBlob[] {

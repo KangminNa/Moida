@@ -41,7 +41,15 @@ export class SessionArchiveQuery extends BaseQuery implements OnModuleInit {
       SELECT to_jsonb(s) - 'space_id' - 'parse_state' AS row,
              s.id, s.raw_bytes AS bytes
         FROM session.sessions s WHERE ${space} ORDER BY s.id`;
+    // 보내지 않기로 한 것(F3)은 복원한 뒤에도 지켜져야 한다. 안 맞음은 계획과 함께 싣지 않는다
+    const held = await this.sql<{ row: ArchiveRow }[]>`
+      SELECT to_jsonb(s) - 'space_id' AS row FROM session.share_marks s
+       WHERE ${space} AND s.mark <> 'misfit' ORDER BY s.id`;
     return [
+      ArchiveTable.file(
+        `${SessionRestore.DIR}/share_marks.json`,
+        held.map((r) => r.row),
+      ),
       ArchiveTable.file(
         `${SessionRestore.DIR}/sessions.json`,
         rows.map((r) => r.row),

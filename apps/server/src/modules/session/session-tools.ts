@@ -9,6 +9,7 @@ import {
   SessionTrailTool,
 } from './read/session-read.tool';
 import texts from './session.tools.ko.json';
+import { SessionSharedTool, SessionShareMarkTool } from './share/session-share.tool';
 
 // session이 여는 MCP 도구 목록 (S1b 넣기, S1c 당겨 읽기). 새 도구는 여기에만 더한다 (mcp 모듈은 모으기만 한다)
 @Injectable()
@@ -23,6 +24,8 @@ export class SessionTools {
     SessionCardsTool,
     SessionPlanTool,
     SessionRelatedTool,
+    SessionSharedTool,
+    SessionShareMarkTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -38,7 +41,9 @@ export class SessionTools {
     cards: SessionCardsTool,
     plan: SessionPlanTool,
     related: SessionRelatedTool,
+    shared: SessionSharedTool,
+    shareMark: SessionShareMarkTool,
   ) {
-    this.tools = [push, find, outline, read, trail, cards, plan, related];
+    this.tools = [push, find, outline, read, trail, cards, plan, related, shared, shareMark];
   }
 }
