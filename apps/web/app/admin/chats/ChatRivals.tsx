@@ -8,6 +8,7 @@ import { taskStatusLabel, tokens, took } from '../../_task/labels';
 import { useChatRivals } from '../../_task/live';
 import { MarkdownText } from '../../_task/MarkdownText';
 import type { ChatRival, ChatRivals as Rivals } from '../../_task/types';
+import { RivalCheck, RivalCheckBar, SaidTests } from './RivalCheck';
 import { WorkDot } from './WorkRow';
 import { kidState, mergeLabel } from './work-rail';
 import './rivals.css';
@@ -32,6 +33,7 @@ export function ChatRivals({
   if (seen.error) return <p className="error">{seen.error}</p>;
   if (!d) return <p className="label-mono loading">불러오는 중…</p>;
   const choosing = d.open && !d.decided;
+  const finished = d.rivals.find((r) => r.status === 'done' && r.copy)?.copy ?? null;
   const running = d.rivals.filter((r) => OPEN.includes(r.status)).length;
 
   function pick(rival: ChatRival | null) {
@@ -70,6 +72,9 @@ export function ChatRivals({
         )}
       </p>
       {action.problem && <p className="error">{action.problem}</p>}
+      {choosing && running === 0 && d.hubId && finished && (
+        <RivalCheckBar chatId={chatId} turn={turn} hubId={d.hubId} copy={finished} />
+      )}
       <div className="rivals-list">
         {d.rivals.map((r, i) => (
           <RivalCard
@@ -132,7 +137,13 @@ function RivalCard({
         {r.status === 'done' && (
           <div>
             <dt>테스트</dt>
-            <dd>{r.tests ?? '알리지 않음'}</dd>
+            <dd>
+              {copy && hubId ? (
+                <RivalCheck id={copy} hubId={hubId} said={r.tests} />
+              ) : (
+                <SaidTests said={r.tests} />
+              )}
+            </dd>
           </div>
         )}
         {kept && hubId && r.status === 'done' && (

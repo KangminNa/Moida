@@ -8,6 +8,13 @@ import {
   HubFolders,
   SocketGate,
 } from '../platform';
+import { CheckController } from './check/check.api';
+import { CheckHandler } from './check/check.handler';
+import { CheckQuery } from './check/check.query';
+import { CheckService } from './check/check.service';
+import { CheckCommandController } from './check-command/check-command.api';
+import { CheckCommandQuery } from './check-command/check-command.query';
+import { CheckCommandService } from './check-command/check-command.service';
 import { CodeController } from './code/code.api';
 import { CodeQuery } from './code/code.query';
 import { CodeService } from './code/code.service';
@@ -61,6 +68,8 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     HubSessionsController,
     WorkspaceController,
     CodeController,
+    CheckController,
+    CheckCommandController,
     AppNoteController,
   ],
   providers: [
@@ -85,6 +94,11 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     WorkspaceHandler,
     WorkspaceGatherHandler,
     WorkspaceCloseHandler,
+    CheckCommandQuery,
+    CheckCommandService,
+    CheckQuery,
+    CheckService,
+    CheckHandler,
     CodeLink,
     CodeQuery,
     CodeService,
@@ -121,6 +135,9 @@ export class HubModule implements OnModuleInit {
     private readonly copyClose: WorkspaceCloseHandler,
     private readonly notes: AppNoteService,
     private readonly noteQuery: AppNoteQuery,
+    private readonly checks: CheckService,
+    private readonly checkQuery: CheckQuery,
+    private readonly checkAsked: CheckHandler,
   ) {}
 
   onModuleInit(): void {
@@ -138,6 +155,7 @@ export class HubModule implements OnModuleInit {
       granted: (actor, hubId) => this.query.folders(actor, hubId),
       assertCopyRoom: (actor, hubId, more) => this.copies.assertRoom(actor, hubId, more),
       splits: (hubId) => this.links.splits(hubId),
+      assertChecks: (actor, parentId) => this.checkQuery.assertReady(actor, parentId),
       copyPath: (spaceId, id) => this.copies.pathOf(spaceId, id),
     });
     // 작업 공간 (O2): 새 대화가 청한 사본
@@ -145,6 +163,8 @@ export class HubModule implements OnModuleInit {
     // 나눠 맡기기 (O4a): 끝난 나눈 일을 세션의 사본에 합친다
     this.workers.on(WorkspaceGatherHandler.TOPIC, this.copyGather);
     this.workers.on(WorkspaceCloseHandler.TOPIC, this.copyClose);
+    // 후보마다 같은 테스트 (O4c)
+    this.workers.on(CheckHandler.TOPIC, this.checkAsked);
     const services = {
       hubs: this.hubs,
       grants: this.grants,
@@ -156,6 +176,7 @@ export class HubModule implements OnModuleInit {
       workspaces: this.workspaces,
       notes: this.notes,
       noteQuery: this.noteQuery,
+      checks: this.checks,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);

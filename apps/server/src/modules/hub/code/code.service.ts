@@ -25,7 +25,9 @@ export class CodeService extends BaseService {
   }
 
   async save(actor: Actor, req: CodeSaveInput): Promise<CodeFileView> {
+    actor.assertOwner();
     const { hubId, dir, path, sha, text } = req;
+    await this.link.assertQuiet(actor, hubId, dir);
     const ask = { op: 'save', path, sha, text } as const;
     const { file } = await this.link.ask<{ file: CodeSide }>(actor, hubId, dir, ask);
     return new CodeFileView(path, file);

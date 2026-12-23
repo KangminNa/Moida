@@ -17,6 +17,8 @@ export interface WorkspaceEntry {
   readonly gathered?: Gathered;
   /** 세션의 사본에 지금 합치는 나눈 사본의 id (O4a). 앱이 꺼졌다 켜지면 되돌린다 */
   readonly merging?: string | null;
+  /** 지금 테스트를 돌리는 커밋 (O4c). 앱이 꺼졌다 켜지면 테스트가 남긴 것을 되돌린다 */
+  readonly checking?: string | null;
 }
 
 /** 만든 사본의 장부 (workspaces.json). 여기 적힌 브랜치 · 폴더만 앱이 만든 것으로 본다 */

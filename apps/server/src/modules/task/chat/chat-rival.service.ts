@@ -14,10 +14,13 @@ import { PartCopies } from '../task/part-copies';
 import type { Task } from '../task/task';
 import type { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
-import type { PickRivalInput } from './chat-rival.input';
+import type { PickRivalInput, RivalTurnInput } from './chat-rival.input';
 import { ChatRival, type RivalRow } from './chat-rival.policy';
+import { ChatRivalQuery } from './chat-rival.query';
 import { ChatRivalRepository } from './chat-rival.repository';
+import type { ChatRivalsView } from './chat-rival.view';
 import { ChatUpdates } from './chat-update.policy';
+import { RivalChecks } from './rival-checks.policy';
 
 // 후보 고르기 (O4b 2026-12-23, docs/허브.md 5t). 고르는 것은 관리자뿐이다 (MCP 도구 없음).
 // 고른 것만 세션의 사본에 합치고, 나머지는 멈추고 브랜치만 남긴 채 폴더를 치운다. 잠그는 순서는 대화 → 회차 → 후보
@@ -29,6 +32,7 @@ export class ChatRivalService extends BaseService {
   constructor(
     db: Database,
     private readonly folders: HubFolders,
+    private readonly query: ChatRivalQuery,
   ) {
     super(db);
   }
@@ -71,6 +75,26 @@ export class ChatRivalService extends BaseService {
     });
   }
 
+  /** 끝낸 후보들의 테스트를 모두 다시 돌린다 (O4c, docs/허브.md 5u). 고르기 전, 후보가 다 끝났을 때만 */
+  async recheck(actor: Actor, req: RivalTurnInput): Promise<ChatRivalsView> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const [ask, parentId] = await this.transaction(async (tx) => {
+      const store = new ChatRivalRepository(tx);
+      const turn = await store.rivalTurn(spaceId, req.id, req.turn);
+      if (!turn) throw new NotFound('후보를 맡긴 회차가 아니에요');
+      const rows = await store.rivalRows(turn.id);
+      RivalChecks.assertAgain(turn, rows);
+      const ask = RivalChecks.of(rows);
+      return [ask, ask.parentId] as const;
+    });
+    await this.folders.assertChecks(actor, parentId);
+    await this.transaction((tx) =>
+      new ChatRivalRepository(tx).tell(spaceId, RivalChecks.TOPIC, ask),
+    );
+    return this.query.get(actor, req);
+  }
+
   /**
    * 후보나 회차, 후보의 사본이 바뀌었다 (PartCopyHandler): 고른 것을 다 합쳤으면 그 답으로 회차를 끝내고,
    * 모두 실패했으면 회차도 실패로, 다 끝났으면 고르라고 한 번 알린다. 회차를 멈췄으면 사본을 치운다. 두 번 불려도 같다
@@ -100,6 +124,7 @@ export class ChatRivalService extends BaseService {
       if (rows.some((r) => ChatRival.ready(r))) {
         if (await chats.hasUpdate(root.id, ChatUpdates.QUESTION)) return;
         const line = { kind: ChatUpdates.QUESTION, text: ChatRivalService.READY } as const;
+        await store.tell(spaceId, RivalChecks.TOPIC, RivalChecks.of(rows));
         chat.settled(line, root.id, turn.agentId, now);
         return chats.save(chat);
       }
@@ -121,6 +146,8 @@ export class ChatRivalService extends BaseService {
   ): Promise<void> {
     const approvals = new ApprovalRepository(tx);
     const copies = new PartCopies(tx, this.folders);
+    const halt = RivalChecks.halt(rows, keep);
+    if (halt) await store.tell(halt.spaceId, RivalChecks.TOPIC, halt.ask);
     for (const row of rows.filter((r) => r.id !== keep)) {
       const task = await store.lockById(row.id);
       if (task?.open) {

@@ -117,6 +117,9 @@
     "task.workspace.gather": {
       "fields": ["workspaceId", "taskId", "check"]
     },
+    "task.workspace.check": {
+      "fields": ["batchId", "parentId", "workspaceIds"]
+    },
     "task.workspace.close": {
       "fields": ["workspaceId", "taskId"]
     },

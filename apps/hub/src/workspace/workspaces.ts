@@ -5,6 +5,7 @@ import { CodeDesk } from '../code/code-desk';
 import type { FileUndo } from '../files/file-undo';
 import { type CopyFolder, type Grant, Permits } from '../permits';
 import type { Envelope, UpType } from '../protocol';
+import { CheckDesk } from './check-desk';
 import { Gather, type GatherAnswer } from './gather';
 import { Git, GitError } from './git';
 import { Repo } from './repo';
@@ -14,7 +15,8 @@ import { type MakeAsk, WorkspaceMaker } from './workspace-maker';
 type Reply = (type: UpType, data: Readonly<Record<string, unknown>>) => void;
 type Data = Readonly<Record<string, unknown>>;
 
-// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove · workspace.gather(나눈 일 모으기, O4a) · workspace.close(고르지 않은 사본 치우기, O4b)를 받아 하고 답한다. 코드 화면의 물음(code.ask, O3)은 CodeDesk가 한다.
+// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove · workspace.gather(나눈 일 모으기, O4a) · workspace.close(고르지 않은 사본 치우기, O4b)를 받아 하고 답한다.
+// 코드 화면의 물음(code.ask, O3)은 CodeDesk, 후보마다 같은 테스트(workspace.check · check.stop, O4c)는 CheckDesk가 한다.
 // 사람이 파일 쓰기를 준 폴더의 저장소만 본다. git은 앱이 정해 둔 명령만 부르고 AI는 끼지 않는다. 한 번에 하나씩 차례로 한다
 export class Workspaces {
   private static readonly TYPES: readonly string[] = [
@@ -24,12 +26,14 @@ export class Workspaces {
     'workspace.remove',
     'workspace.gather',
     'workspace.close',
+    ...CheckDesk.TYPES,
   ];
   private readonly git: Git;
   private readonly book: WorkspaceBook;
   private readonly maker: WorkspaceMaker;
   private readonly gather: Gather;
   private readonly code: CodeDesk;
+  private readonly checks: CheckDesk;
   private line: Promise<unknown> = Promise.resolve();
   private grants: { paused: boolean; list: readonly Grant[] } = { paused: true, list: [] };
 
@@ -47,6 +51,14 @@ export class Workspaces {
     this.maker = new WorkspaceMaker(this.git, this.book, root);
     this.gather = new Gather(this.git, this.book, this.maker);
     this.code = new CodeDesk(this.git, undo, (path) => this.allowed(path));
+    this.checks = new CheckDesk(
+      this.git,
+      this.book,
+      this.gather,
+      undo,
+      (source) => this.allowed(source) && this.allowed(source, 'shell'),
+      (act) => this.serial(act),
+    );
   }
 
   /** 준비된 사본들: 원본의 권한을 그대로 따른다 (Permits) */
@@ -57,7 +69,18 @@ export class Workspaces {
   /** 러너가 일해도 되는 폴더: 파일 쓰기를 준 폴더와 그 안 저장소의 사본 */
   folders(paused: boolean, list: readonly Grant[]): string[] {
     this.grants = { paused, list };
+    if (paused) this.checks.haltAll();
     return Permits.writableFolders(paused, list, this.copies);
+  }
+
+  /** 멈춤: 도는 테스트를 멈추고 서버에 알린다 */
+  halt(): void {
+    this.checks.haltAll();
+  }
+
+  /** 앱이 꺼진다: 도는 테스트를 바로 끈다 */
+  quit(): void {
+    this.checks.quit();
   }
 
   /** 여기서 맡는 메시지면 시작하고 true */
@@ -67,9 +90,16 @@ export class Workspaces {
     return true;
   }
 
-  handle(msg: Envelope, reply: Reply): Promise<void> {
+  async handle(msg: Envelope, reply: Reply): Promise<void> {
     // 코드 화면(O3)은 사본을 만드는 동안에도 답한다
     if (msg.type === 'code.ask') return this.code.handle(msg, (data) => reply('code.state', data));
+    if (CheckDesk.TYPES.includes(msg.type)) {
+      this.checks.handle(msg, (data) => reply('check.state', data));
+      return;
+    }
+    // 테스트가 도는 사본이면 멈추고 뒷정리가 끝난 뒤에
+    const { workspaceId, parentId, parent } = msg.data;
+    if (msg.type !== 'repo.look') await this.checks.halt([workspaceId, parentId, parent]);
     // 고르지 않은 사본은 기다렸다 치운다. 그동안 다른 일(고른 것 합치기)은 먼저 한다
     if (msg.type === 'workspace.close')
       return sleep(this.graceMs).then(() => this.enqueue(msg, reply));
@@ -77,9 +107,16 @@ export class Workspaces {
   }
 
   private enqueue(msg: Envelope, reply: Reply): Promise<void> {
-    const next = this.line.then(() => this.answer(msg, reply));
-    this.line = next.catch((error: Error) => console.warn(`작업 공간: ${error.message}`));
-    return this.line as Promise<void>;
+    return this.serial(() => this.answer(msg, reply)).catch((error: Error) =>
+      console.warn(`작업 공간: ${error.message}`),
+    );
+  }
+
+  /** 저장소를 고치는 일은 한 번에 하나씩 */
+  private serial<T>(act: () => Promise<T>): Promise<T> {
+    const next = this.line.then(act);
+    this.line = next.catch(() => {});
+    return next;
   }
 
   private async answer({ type, id, data }: Envelope, reply: Reply): Promise<void> {
@@ -174,9 +211,9 @@ export class Workspaces {
     return { state: 'ready', path: entry.path, base: entry.base, merge, error };
   }
 
-  private allowed(path: string): boolean {
+  private allowed(path: string, hand: 'files' | 'shell' = 'files'): boolean {
     const { paused, list } = this.grants;
-    return Permits.writableFolders(paused, list, this.copies).some((f) =>
+    return Permits.writableFolders(paused, list, this.copies, hand).some((f) =>
       Permits.covers('files', f, path),
     );
   }

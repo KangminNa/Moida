@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { DomainError } from '../../platform';
+import { CheckStateInput } from '../check/check.input';
 import { CodeStateInput } from '../code/code.input';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import { GrantIdInput } from '../grant/hub-grant.input';
@@ -42,6 +43,7 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'repo.state') RepoStateInput.from(msg.data);
   if (msg.type === 'app.trail') AppTrailInput.from(msg.data);
   if (msg.type === 'code.state') CodeStateInput.from(msg.data);
+  if (msg.type === 'check.state') CheckStateInput.from(msg.data);
   if (msg.type === 'workspace.state') WorkspaceStateInput.from(msg.data);
 }
 

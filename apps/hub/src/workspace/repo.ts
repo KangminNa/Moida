@@ -12,6 +12,8 @@ export interface RepoLook {
   readonly changed: number;
   /** 시작한 커밋 뒤에 쌓인 커밋 (사본을 볼 때만) */
   readonly ahead: number;
+  /** 지금 커밋 (O4c: 테스트한 뒤 바뀌었는지) */
+  readonly head?: string | null;
 }
 
 /** git status의 한 줄. ignored면 저장소가 무시하는 것 (끝이 /면 폴더) */
@@ -50,14 +52,15 @@ export class Repo {
     const reason = await this.reason();
     if (reason !== null && reason !== 'submodules')
       return { ...Repo.NONE, git: reason === 'subfolder' || reason === 'empty', reason };
-    const [branch, branches, status, ahead] = await Promise.all([
+    const [branch, branches, status, ahead, head] = await Promise.all([
       this.branch(),
       this.branches(),
       this.status(),
       base === null ? null : this.git.ask(this.dir, ['rev-list', '--count', `${base}..HEAD`]),
+      this.commit('HEAD'),
     ]);
     const changed = status.filter((s) => !s.ignored).length;
-    return { git: true, reason, branch, branches, changed, ahead: Number(ahead ?? 0) };
+    return { git: true, reason, branch, branches, changed, ahead: Number(ahead ?? 0), head };
   }
 
   /** 사본을 만들 수 없는 까닭. 만들 수 있으면 null */

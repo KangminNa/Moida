@@ -142,3 +142,90 @@
 .rival > .row {
   margin-top: auto;
 }
+
+/* 후보마다 같은 테스트 (O4c): 명령 칸과 카드의 결과 */
+.check-now {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+.check-now > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.check-now small {
+  color: var(--muted);
+  font-size: inherit;
+}
+
+.check-form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.check-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.check-bar > .error {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.check-state[data-state="passed"] {
+  color: var(--ok);
+}
+
+.check-state[data-state="failed"],
+.check-state[data-state="broken"] {
+  color: var(--danger);
+}
+
+.check-state[data-state="preparing"],
+.check-state[data-state="testing"] {
+  color: var(--run);
+}
+
+.rival dd small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.check-tail {
+  max-height: 240px;
+  margin: 6px 0 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--subtle);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.check-more {
+  display: block;
+  margin-top: 4px;
+}
+
+.check-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+}
+
+.check-fields .input {
+  font-family: var(--mono);
+}

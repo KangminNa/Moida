@@ -16,6 +16,8 @@ export interface HubFolderDesk {
   assertCopyRoom(actor: Actor, hubId: string, more?: number): Promise<void>;
   /** 그 컴퓨터가 켜져 있고 앱이 나눈 일의 사본을 만들고 합칠 줄 아는가 (O4a) */
   splits(hubId: string): boolean;
+  /** 그 세션의 사본(parentId)에서 갈라진 후보들의 테스트를 돌릴 수 있는가 (O4c). 422 check_unset · shell_not_granted, 409 offline */
+  assertChecks(actor: Actor, parentId: string): Promise<void>;
   /** 준비된 사본의 경로 (O2). 만드는 중 · 실패 · 지움이면 null */
   copyPath(spaceId: string, workspaceId: string): Promise<string | null>;
 }
@@ -43,6 +45,11 @@ export class HubFolders {
   /** 나눠 맡기기 (O4a 2026-12-23, docs/허브.md 5s) */
   splits(hubId: string): boolean {
     return this.open().splits(hubId);
+  }
+
+  /** 후보마다 같은 테스트 (O4c 2026-12-23, docs/허브.md 5u) */
+  assertChecks(actor: Actor, parentId: string): Promise<void> {
+    return this.open().assertChecks(actor, parentId);
   }
 
   copyPath(spaceId: string, workspaceId: string): Promise<string | null> {

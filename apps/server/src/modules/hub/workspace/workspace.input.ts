@@ -124,7 +124,7 @@ export class WorkspaceStateInput extends BaseRequest {
   }
 }
 
-/** 앱의 repo.state { re, git, reason, branch, branches, changed, ahead } */
+/** 앱의 repo.state { re, git, reason, branch, branches, changed, ahead, head? } */
 export class RepoStateInput extends BaseRequest {
   private constructor(
     readonly re: string,
@@ -143,6 +143,7 @@ export class RepoStateInput extends BaseRequest {
         'branches',
         'changed',
         'ahead',
+        'head',
       ]);
       return new RepoStateInput(f.uuid('re'), {
         git: f.boolean('git'),
@@ -151,6 +152,7 @@ export class RepoStateInput extends BaseRequest {
         branches: f.optionalTextList('branches', 200, 250) ?? [],
         changed: f.integer('changed', 0, 10_000_000),
         ahead: f.integer('ahead', 0, 10_000_000),
+        head: f.optionalText('head', 64),
       });
     });
   }

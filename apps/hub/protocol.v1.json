@@ -69,6 +69,9 @@
         },
         "parts": {
           "type": "boolean"
+        },
+        "checks": {
+          "type": "boolean"
         }
       }
     },
@@ -375,6 +378,10 @@
         "ahead": {
           "type": "integer",
           "minimum": 0
+        },
+        "head": {
+          "type": ["string", "null"],
+          "maxLength": 64
         }
       }
     },
@@ -692,6 +699,44 @@
           }
         }
       }
+    },
+    "check.state": {
+      "type": "object",
+      "required": ["checkId", "state", "commit", "exit", "ms", "tail", "testFiles", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "checkId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["waiting", "preparing", "testing", "passed", "failed", "broken", "stopped"]
+        },
+        "commit": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "exit": {
+          "type": ["integer", "null"]
+        },
+        "ms": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "tail": {
+          "type": ["string", "null"],
+          "maxLength": 4000
+        },
+        "testFiles": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "error": {
+          "type": ["string", "null"],
+          "maxLength": 500
+        }
+      }
     }
   },
   "down": {
@@ -949,6 +994,59 @@
         "workspaceId": {
           "type": "string",
           "format": "uuid"
+        }
+      }
+    },
+    "workspace.check": {
+      "type": "object",
+      "required": ["checkId", "workspaceId", "prepare", "test"],
+      "additionalProperties": false,
+      "properties": {
+        "checkId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "prepare": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "maxItems": 60,
+              "items": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          ]
+        },
+        "test": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "check.stop": {
+      "type": "object",
+      "required": ["checkIds"],
+      "additionalProperties": false,
+      "properties": {
+        "checkIds": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       }
     },
@@ -2275,6 +2373,67 @@
           }
         }
       }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "workspace.check",
+        "id": "0193e000-0000-7000-8000-0000000000d1",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "checkId": "0193e000-0000-7000-8000-0000000000e1",
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f3",
+          "prepare": ["pnpm", "install"],
+          "test": ["pnpm", "test"]
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "check.stop",
+        "id": "0193e000-0000-7000-8000-0000000000d2",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "checkIds": ["0193e000-0000-7000-8000-0000000000e1"]
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "check.state",
+        "id": "0193e000-0000-7000-8000-0000000000d3",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "checkId": "0193e000-0000-7000-8000-0000000000e1",
+          "state": "failed",
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "exit": 1,
+          "ms": 72000,
+          "tail": "1 failed",
+          "testFiles": 2,
+          "error": null
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "check.state",
+        "id": "0193e000-0000-7000-8000-0000000000d4",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "checkId": "0193e000-0000-7000-8000-0000000000e1",
+          "state": "testing",
+          "commit": null,
+          "exit": null,
+          "ms": null,
+          "tail": null,
+          "testFiles": null,
+          "error": null
+        }
+      }
     }
   ],
   "invalid": [
@@ -2505,6 +2664,25 @@
             "state": "waiting",
             "files": []
           }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "테스트의 모르는 결과",
+      "message": {
+        "type": "check.state",
+        "id": "0193e000-0000-7000-8000-0000000000d5",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "checkId": "0193e000-0000-7000-8000-0000000000e1",
+          "state": "maybe",
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "exit": 1,
+          "ms": 72000,
+          "tail": "1 failed",
+          "testFiles": 2,
+          "error": null
         }
       }
     }

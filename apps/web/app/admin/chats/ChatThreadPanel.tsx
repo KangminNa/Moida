@@ -23,7 +23,7 @@ import { ChatTop } from './ChatTop';
 import { ChatTurns } from './ChatTurns';
 import { useFollowBottom } from './chat-scroll';
 import { useChatUpload } from './chat-upload';
-import { RivalPick, RivalToggle } from './RivalPick';
+import { checkPlace, RivalPick, RivalToggle } from './RivalPick';
 import { type RivalWish, rivalProblem } from './rival-wish';
 import { WorkCopyWait } from './WorkCopy';
 
@@ -270,7 +270,15 @@ export function ChatThreadPanel({
         <WorkCopyWait chat={d.chat} />
         {chips}
         <ChatForm
-          above={asRivals && <RivalPick rows={asRivals} onChange={setRivals} />}
+          above={
+            asRivals && (
+              <RivalPick
+                rows={asRivals}
+                place={checkPlace(d.chat.targetHubId, d.chat.workDir, d.chat.projectId)}
+                onChange={setRivals}
+              />
+            )
+          }
           key={sent}
           busy={sending.busy !== null}
           problem={sending.problem ?? uploading.problem ?? (asRivals && rivalProblem(asRivals))}

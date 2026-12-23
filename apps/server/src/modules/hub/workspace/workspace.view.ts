@@ -14,6 +14,8 @@ export type RepoState = {
   readonly changed: number;
   /** 시작한 커밋 뒤로 쌓인 커밋 수 */
   readonly ahead: number;
+  /** 지금 커밋 (O4c). 옛 앱은 null */
+  readonly head: string | null;
 };
 
 /** 폴더 하나의 저장소 상태 (새 세션에서 사본 · 원본을 고르기 전에) */

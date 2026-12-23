@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { RunnerCli } from './runner-cli';
 
 // 떠 있는 `claude -p --input-format stream-json` 하나와의 대화 (docs/허브.md 1 · 5m장).
 // 프로세스를 띄우는 비용 없이 턴마다 메시지 한 줄을 보내고, 앞의 턴(글 · 그림)을 기억한다. 도구는 없다: 답은 글뿐이고 실행은 core가 한다.
@@ -10,15 +11,6 @@ import { createInterface } from 'node:readline';
 
 /** 메시지의 내용: 글 하나 또는 그림과 글 (stream-json의 content) */
 export type TalkContent = string | readonly Readonly<Record<string, unknown>>[];
-
-/** 실행 파일을 찾는 러너의 CliCommand에서 쓰는 만큼 */
-interface CliFinder {
-  find(name: string): {
-    readonly bin: string;
-    args(args: readonly string[]): string[];
-    pathFor(path: string | undefined): string;
-  } | null;
-}
 
 export class ClaudeTalk {
   private child: ChildProcessWithoutNullStreams | null;
@@ -54,7 +46,7 @@ export class ClaudeTalk {
       '',
       ...(options.args ?? []),
     ];
-    const cli = ClaudeTalk.finder()?.find(command) ?? null;
+    const cli = RunnerCli.find(command);
     const child = spawn(cli?.bin ?? command, cli ? cli.args(args) : args, {
       cwd: tmpdir(),
       env: cli ? { ...process.env, PATH: cli.pathFor(process.env.PATH) } : process.env,
@@ -131,15 +123,5 @@ export class ClaudeTalk {
     const text = readFileSync(existsSync(packed) ? packed : origin, 'utf8');
     const tag = `<!-- ${mark} -->`;
     return text.includes(tag) ? text.slice(text.indexOf(tag) + tag.length).trim() : text;
-  }
-
-  /** 함께 실은 러너의 CLI 찾기: Windows의 npm은 claude.cmd를 깔아 이름만으로는 못 띄운다 (runner/cli-command.ts) */
-  private static finder(): CliFinder | null {
-    const places = [
-      join(__dirname, '../runner/cli-command.js'),
-      join(__dirname, '../../runner/src/cli-command.ts'),
-    ];
-    const at = places.find((p) => existsSync(p));
-    return at ? (require(at) as { CliCommand: CliFinder }).CliCommand : null;
   }
 }
