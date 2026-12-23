@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { DomainError, type SocketChannel, type SocketLink } from '../../platform';
+import { CheckStateInput } from '../check/check.input';
+import type { CheckService } from '../check/check.service';
 import { CodeStateInput } from '../code/code.input';
 import type { CommandQuery } from '../command/command.query';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
@@ -32,10 +34,11 @@ export interface HubSocketServices {
   readonly workspaces: WorkspaceService;
   readonly notes: AppNoteService;
   readonly noteQuery: AppNoteQuery;
+  readonly checks: CheckService;
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
-// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b). 잘못된 메시지는 error로 답하고 연결은 둔다
+// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b) · check.state(후보의 테스트, O4c). 잘못된 메시지는 error로 답하고 연결은 둔다
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
@@ -85,6 +88,7 @@ export class HubSocket implements SocketChannel {
     this.hubId = hubId;
     links.attach(hubId, this.link);
     links.noteParts(hubId, hello.parts);
+    links.noteChecks(hubId, hello.checks);
     links.send(hubId, 'welcome', { hubId });
     await hubs.pushState(this.link.actor, hubId);
     // 명령 책 (T8c): 허브가 든 판과 다를 때만
@@ -97,6 +101,7 @@ export class HubSocket implements SocketChannel {
     }
     await scripts.resend(this.link.actor, hubId);
     await this.services.workspaces.resend(this.link.actor, hubId);
+    await this.services.checks.resend(this.link.actor, hubId);
   }
 
   private async dispatch(hubId: string, msg: HubMessageInput): Promise<void> {
@@ -134,6 +139,8 @@ export class HubSocket implements SocketChannel {
       }
       case 'app.trail':
         return this.services.notes.ended(actor, hubId, AppTrailInput.from(msg.data));
+      case 'check.state':
+        return this.services.checks.settled(actor, hubId, CheckStateInput.from(msg.data));
       case 'l2.ask':
         return this.services.l2.ask(hubId, msg.id, HubL2AskInput.from(msg.data));
       case 'hello':

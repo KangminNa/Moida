@@ -23,6 +23,8 @@ export class HubLinks {
   private readonly idle = new Map<string, number>();
   /** 나눈 일의 사본을 만들고 합칠 줄 아는 앱 (hello의 parts, O4a). 옛 앱이면 나눈 일을 같은 폴더에서 차례로 한다 */
   private readonly parts = new Set<string>();
+  /** 사본에서 테스트를 돌릴 줄 아는 앱 (hello의 checks, O4c) */
+  private readonly checkers = new Set<string>();
   /** 이보다 짧게 쉬었으면 사람이 쓰는 중 */
   static readonly IN_USE_S = 60;
   /** 답을 기다리는 물음 (허브:메시지 id) */
@@ -48,6 +50,7 @@ export class HubLinks {
     this.links.delete(hubId);
     this.idle.delete(hubId);
     this.parts.delete(hubId);
+    this.checkers.delete(hubId);
     this.sessions.delete(hubId);
   }
 
@@ -58,6 +61,15 @@ export class HubLinks {
 
   splits(hubId: string): boolean {
     return this.links.has(hubId) && this.parts.has(hubId);
+  }
+
+  noteChecks(hubId: string, able: boolean): void {
+    if (able) this.checkers.add(hubId);
+    else this.checkers.delete(hubId);
+  }
+
+  checks(hubId: string): boolean {
+    return this.links.has(hubId) && this.checkers.has(hubId);
   }
 
   /** 앱이 알린 세션 탭 상태 */

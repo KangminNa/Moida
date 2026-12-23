@@ -54,6 +54,15 @@ export class WorkspaceQuery extends BaseQuery {
     return new WorkspaceView(row, live?.git ? live : null);
   }
 
+  /** 사본의 지금 커밋과 커밋하지 않은 파일 수. 묻지 않거나 컴퓨터가 꺼져 있으면 null. 없는 사본이면 404 (O4c) */
+  async standing(spaceId: string, id: string, ask: boolean): Promise<RepoState | null> {
+    const row = await this.rowOf(spaceId, id);
+    if (!row) throw new NotFound('사본을 찾을 수 없어요');
+    if (!ask || row.state !== 'ready' || row.path === null) return null;
+    const live = await this.look(row.hub_id, row.path, null);
+    return live?.git ? live : null;
+  }
+
   /** more개를 더 둘 수 있는가 (platform HubFolders, 새 대화를 열기 전 · 일을 나누기 전). 만들지 못한 나눈 사본은 세지 않는다 */
   async assertRoom(actor: Actor, hubId: string, more = 1): Promise<void> {
     const [row] = await this.sql<{ n: number }[]>`

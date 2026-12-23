@@ -23,6 +23,17 @@ export class ChatRivalController {
     return this.query.get(actor, RivalTurnInput.from(id, turn));
   }
 
+  /** 끝낸 후보들의 테스트를 모두 다시 돌린다 (O4c) */
+  @Post('check')
+  @HttpCode(200)
+  check(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('turn') turn: string,
+  ): Promise<ChatRivalsView> {
+    return this.service.recheck(actor, RivalTurnInput.from(id, turn));
+  }
+
   @Post('pick')
   @HttpCode(200)
   async pick(

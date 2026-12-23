@@ -85,6 +85,22 @@ export class Gather {
     }
   }
 
+  /**
+   * 테스트 전에 남은 변경을 커밋하고 그 커밋을 준다 (O4c, docs/허브.md 5u).
+   * 커밋하지 않는 비밀 파일이 바뀌어 있으면 커밋만으로 다시 만들 수 없는 상태라 돌리지 않는다
+   */
+  async freeze(id: string, message: string): Promise<{ entry: WorkspaceEntry; commit: string }> {
+    const entry = await this.open(id);
+    await this.recover(entry);
+    const secret = (await this.status(entry)).filter((path) => FilePaths.secret(path));
+    if (secret.length > 0)
+      throw new WorkspaceError(
+        `커밋하지 않은 비밀 파일이 있어요: ${secret.slice(0, 5).join(', ')}`,
+      );
+    await this.save(entry, message);
+    return { entry, commit: (await this.git.run(entry.path, ['rev-parse', 'HEAD'])).trim() };
+  }
+
   /** 이미 합쳐졌거나 바뀐 것이 없으면 그 결과, 아직이면 null */
   private async standing(part: WorkspaceEntry, main: WorkspaceEntry): Promise<Gathered | null> {
     const changed = await this.pending(part);
@@ -159,6 +175,10 @@ export class Gather {
   }
 
   private async pending(entry: WorkspaceEntry): Promise<string[]> {
+    return (await this.status(entry)).filter((path) => !FilePaths.secret(path));
+  }
+
+  private async status(entry: WorkspaceEntry): Promise<string[]> {
     const out = await this.git.run(entry.path, [
       'status',
       '--porcelain',
@@ -167,7 +187,7 @@ export class Gather {
       '--untracked-files=all',
     ]);
     const paths = out.split('\0').filter((line) => line !== '');
-    return paths.map((line) => line.slice(3)).filter((path) => !FilePaths.secret(path));
+    return paths.map((line) => line.slice(3));
   }
 
   private async unmerged(cwd: string): Promise<string[]> {

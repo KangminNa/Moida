@@ -5,11 +5,13 @@ import { useLiveValue } from '../_lib/use-live';
 import type {
   AppNoteList,
   AppNoteRevisions,
+  CheckCommand,
   CodeChanges,
   CodeFile,
   CodePair,
   CodeShip,
   CodeTree,
+  CopyCheck,
   HubCommandBook,
   HubCommandQueue,
   HubCommandRevisions,
@@ -152,6 +154,25 @@ export function useHubCopies(hubId: string) {
     `hub-copies:${hubId}`,
     () => api<HubCopyList>('GET', `/api/hubs/${hubId}/workspaces`),
     COPY_TOPICS,
+    hubId,
+  );
+}
+
+/** 변경 신호의 주제 (서버 CheckRepository, id = 허브 id): 테스트 명령 · 후보의 테스트 (O4c) */
+const CHECK_TOPICS = ['hub.check'];
+
+/** 그 폴더의 준비 · 테스트 명령 */
+export function useCheckCommand(hubId: string, dir: string) {
+  const url = `/api/hubs/${hubId}/check-command?dir=${encodeURIComponent(dir)}`;
+  return useLiveValue(url, () => api<CheckCommand>('GET', url), CHECK_TOPICS, hubId);
+}
+
+/** 사본 하나의 마지막 테스트 */
+export function useCopyCheck(id: string, hubId: string) {
+  return useLiveValue(
+    `copy-check:${id}`,
+    () => api<CopyCheck>('GET', `/api/workspaces/${id}/check`),
+    CHECK_TOPICS,
     hubId,
   );
 }

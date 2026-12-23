@@ -182,10 +182,12 @@ function run(preview: boolean): void {
   const undos = () => void undo.list().then((items) => bridge.undos(items));
   undo.onChange(undos);
   undos();
-  process.on('exit', () => {
+  const putAway = () => {
     shell.procs.stopAll();
+    workspaces.quit();
     desk?.close();
-  });
+  };
+  process.on('exit', putAway);
   // 빠른 모델 (T2 2026-12-18): 이 컴퓨터의 claude가 있으면 그것, 없으면 서버 러너가 대신 푼다
   // 준비 카드 (T4): 연결 · 빠른 모델이 바뀔 때마다 앱 화면에
   const ready = (): void => {
@@ -258,8 +260,7 @@ function run(preview: boolean): void {
       share?.halt();
       moda.stop();
       permit?.stop();
-      shell.procs.stopAll();
-      desk?.close();
+      putAway();
       link?.close();
       local?.stop();
       setTimeout(() => process.exit(0), 200);
@@ -310,6 +311,7 @@ function run(preview: boolean): void {
     halt: (reason) => {
       link?.halt(reason);
       shell.procs.stopAll();
+      workspaces.halt();
       od.buddy.halted();
     },
     preview: (on) => previewMode.set(on),

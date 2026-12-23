@@ -108,6 +108,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/hubs/:id': 403,
   'GET /api/hubs/:id/changes': 400,
   'GET /api/hubs/:id/changes/file': 400,
+  'GET /api/hubs/:id/check-command': 400,
   'GET /api/hubs/:id/file': 400,
   'GET /api/hubs/:id/folders': 403,
   'GET /api/hubs/:id/repo': 400,
@@ -117,6 +118,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/hubs/:id/tree': 400,
   'GET /api/hubs/:id/workspaces': 403,
   'GET /api/workspaces/:id': 403,
+  'GET /api/workspaces/:id/check': 403,
   'GET /api/hub-scripts/:id': 403,
   // 명령 책 (T8): 관리자만
   'GET /api/app-notes': 403,

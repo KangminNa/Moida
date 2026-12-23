@@ -3,6 +3,7 @@
 import { TIER_LABELS, TIER_ORDER, WINDOW_LABELS } from '../../_task/labels';
 import { useEngines, usePlanWindows } from '../../_task/live';
 import { Icon } from '../../_ui/Icon';
+import { CheckCommandPanel, type CheckPlace } from './CheckCommandPanel';
 import { firstRivals, nextRival, RIVALS_MAX, RIVALS_MIN, type RivalWish } from './rival-wish';
 import './rivals.css';
 
@@ -32,13 +33,25 @@ export function RivalToggle({
   );
 }
 
+/** 컴퓨터와 폴더를 다 알 때만 */
+export function checkPlace(
+  hubId: string | null,
+  dir: string | null,
+  projectId: string | null = null,
+): CheckPlace | null {
+  return hubId && dir ? { hubId, dir, projectId } : null;
+}
+
 // 같은 일을 맡길 후보 고르기 (O4b 2026-12-23, docs/허브.md 5t): 후보마다 엔진 · 모델과 그 구독의 남은 양.
 // 후보 수만큼 구독을 쓰므로 보내기 전에 보인다
 export function RivalPick({
   rows,
+  place,
   onChange,
 }: {
   rows: readonly RivalWish[];
+  /** 일할 원본 폴더: 후보마다 돌릴 테스트 명령을 여기에 정한다 (O4c) */
+  place: CheckPlace | null;
   onChange: (rows: RivalWish[] | null) => void;
 }) {
   const engines = useEngines();
@@ -111,6 +124,7 @@ export function RivalPick({
           </div>
         );
       })}
+      {place && <CheckCommandPanel key={`${place.hubId}:${place.dir}`} place={place} />}
       <div className="row">
         {rows.length < RIVALS_MAX && (
           <button

@@ -71,6 +71,46 @@ export interface AppNoteRow {
 }
 export type AppNoteNew = Partial<AppNoteRow> & Pick<AppNoteRow, 'id' | 'space_id' | 'os'>;
 
+/** hub.check_commands */
+export interface CheckCommandRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  source: string;
+  prepare: string;
+  test: string;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type CheckCommandNew = Partial<CheckCommandRow> & Pick<CheckCommandRow, 'id' | 'space_id' | 'hub_id' | 'source'>;
+
+/** hub.checks.state (값 목록 CHECK) */
+export const CHECK_STATE = ['waiting', 'preparing', 'testing', 'passed', 'failed', 'broken', 'stopped'] as const;
+export type CheckState = (typeof CHECK_STATE)[number];
+/** hub.checks */
+export interface CheckRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  workspace_id: string;
+  batch_id: string;
+  baseline: boolean;
+  prepare: string;
+  test: string;
+  state: CheckState;
+  commit: string | null;
+  exit_code: number | null;
+  ms: number | null;
+  tail: string;
+  test_files: number;
+  error: string | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type CheckNew = Partial<CheckRow> & Pick<CheckRow, 'id' | 'space_id' | 'hub_id' | 'workspace_id' | 'batch_id' | 'test'>;
+
 /** hub.command_feedback.kind (값 목록 CHECK) */
 export const COMMAND_FEEDBACK_KIND = ['used', 'failed', 'recovered', 'new_success'] as const;
 export type CommandFeedbackKind = (typeof COMMAND_FEEDBACK_KIND)[number];

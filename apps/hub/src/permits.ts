@@ -65,15 +65,16 @@ export class Permits {
     return this.grants;
   }
 
-  /** 파일 쓰기 권한의 폴더들 (L1: 앱 안의 Moda가 작업 폴더에서 일해도 되는지). 멈춰 있으면 없다 */
+  /** 쓰기 권한의 폴더들: 파일(L1: 앱 안의 Moda가 작업 폴더에서 일해도 되는지)이나 셸(O4c: 테스트를 돌려도 되는지). 멈춰 있으면 없다 */
   static writableFolders(
     paused: boolean,
     grants: readonly Grant[],
     copies: readonly CopyFolder[] = [],
+    hand: 'files' | 'shell' = 'files',
   ): string[] {
     if (paused) return [];
     return Permits.withCopies(grants, copies)
-      .filter((g) => g.hand === 'files' && g.mode === 'write' && !g.localOff)
+      .filter((g) => g.hand === hand && g.mode === 'write' && !g.localOff)
       .map((g) => g.target);
   }
 

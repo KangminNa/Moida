@@ -7,6 +7,7 @@ import {
   HubFolders,
   RuleViolation,
 } from '../../platform';
+import { CheckQuery } from '../check/check.query';
 import { HubQuery } from '../computer/hub.query';
 import { HubLinks } from '../link/hub-links';
 import { Workspace } from '../workspace/workspace';
@@ -51,6 +52,7 @@ export class CodeLink {
     private readonly hubs: HubQuery,
     private readonly links: HubLinks,
     private readonly targets: ChatTargets,
+    private readonly checks: CheckQuery,
   ) {}
 
   /** 앱에 묻고 값을 받는다. 하지 못했으면 까닭을 오류로 */
@@ -84,8 +86,14 @@ export class CodeLink {
     return answer.value as T;
   }
 
-  /** Moda가 일하는 폴더는 되돌리거나 커밋하거나 올리지 않는다 */
+  /** 테스트가 도는 폴더에는 쓰지 않는다 (O4c): 끝나면 테스트가 남긴 것을 되돌린다 */
+  assertQuiet(actor: Actor, hubId: string, dir: string): Promise<void> {
+    return this.checks.assertQuiet(actor, hubId, dir);
+  }
+
+  /** Moda가 일하거나 테스트가 도는 폴더는 되돌리거나 커밋하거나 올리지 않는다 */
   async assertIdle(actor: Actor, hubId: string, dir: string): Promise<void> {
+    await this.assertQuiet(actor, hubId, dir);
     if (await this.working(actor, hubId, dir))
       throw new Conflict('Moda가 이 폴더에서 일하는 중이에요. 끝난 뒤에 해 주세요').because(
         'moda_working',

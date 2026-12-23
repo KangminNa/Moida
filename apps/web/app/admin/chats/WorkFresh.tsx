@@ -8,7 +8,7 @@ import { ModaFace } from '../../_ui/ModaFace';
 import type { ChatMessageBody } from './ChatForm';
 import { ChatNewPanel } from './ChatNewPanel';
 import { FolderPick } from './FolderPick';
-import { RivalPick, RivalToggle } from './RivalPick';
+import { checkPlace, RivalPick, RivalToggle } from './RivalPick';
 import { type RivalWish, rivalProblem } from './rival-wish';
 import { NO_PLACE, placeBody, placeNote, placeWaiting } from './work-place';
 import { pickComputer, readSlash, WORK_SLASH } from './work-slash';
@@ -65,7 +65,15 @@ export function WorkFresh({
       </div>
       <ChatNewPanel
         bare
-        above={rivals && <RivalPick rows={rivals} onChange={setRivals} />}
+        above={
+          rivals && (
+            <RivalPick
+              rows={rivals}
+              place={checkPlace(hubId, place.workDir)}
+              onChange={setRivals}
+            />
+          )
+        }
         target={target}
         place={rivals ? { ...body, rivals } : body}
         waiting={placeWaiting(place, look)}

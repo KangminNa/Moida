@@ -5,7 +5,7 @@
 허브 · 사람이 준 권한 · Moda가 맡긴 스크립트와 그 사건을 들고, 허브와 웹소켓 `/api/hub` 하나로 이야기한다. AI는 없다 (원칙 6).
 
 ## 소유 데이터
-스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8), workspaces(O2)
+스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8), workspaces(O2), check_commands · checks(O4c)
 
 ## 데이터 묶음
 - 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자 · Moda는 공간의 허브, 허브 앱은 자기 허브만) · `hub_list` · `api/hubs`
@@ -33,6 +33,7 @@
 - 세션 탭 (`sessions/`, L1 2026-12-20, docs/허브.md 5k): `HubSessionsService`(앱이 `sessions.state`로 알린 세션 탭 상태를 이 프로세스 메모리에만, 웹 신호 `hub`는 일하는 동안 1.5초에 한 번까지 · `auto` · `importNow`는 앱에 `sessions.set` · `sessions.import`를 보내기만, 연결 없으면 409 `offline`) · `api/hubs/:id/sessions`(관리자)
 - 작업 폴더 (L1): platform `HubFolders`를 등록해 task가 "이 허브의 이 폴더에 파일 쓰기 권한이 있나 · 권한 준 폴더들"을 묻는다 (`HubQuery`)
 - 작업 공간 (`workspace/`, O2 2026-12-22, docs/허브.md 5n): `Workspace`(세션 하나의 저장소 사본: making → ready · failed → removing → removed, 20개까지) · `WorkspaceService`(make: 이벤트 `task.workspace.asked`를 `WorkspaceAskedHandler`가 · retry · remove: `HubLinks.ask`로 앱의 답을 기다려 거절이면 409 · settled · resend) · `WorkspaceQuery`(repo: 앱에 그때 물음 · list · one · `assertRoom` · `pathOf`는 platform `HubFolders`로 task가) · `api/hubs/:id/repo` · `api/hubs/:id/workspaces` · `api/workspaces/:id`(관리자). 사본의 권한은 `HubQuery`가 원본의 권한에서 만든다. git은 앱만 돌린다. 나눈 일의 사본(O4a, 5s)은 `parentId`가 있고 `task.workspace.gather`를 `WorkspaceGatherHandler`가 받아 합치기를 앱에 청한다. 고르지 않은 후보의 사본(O4b, 5t)은 `task.workspace.close`를 `WorkspaceCloseHandler`가 받아 치우기를 청한다(closing → passed, 비밀 파일이 남으면 left). 웹 신호 `hub.workspace`(id = 허브)
+- 후보의 테스트 (O4c 2026-12-23, docs/허브.md 5u): `check-command/`(폴더마다 준비 · 테스트 한 줄: `CommandLine` 정책이 낱말로 나누고 막음 · 관리자만, 도구 없음 · `api/hubs/:id/check-command`) · `check/`(`Check`: waiting → preparing → testing → passed · failed · broken · stopped · `CheckService`(start: `task.workspace.check`를 `CheckHandler`가, 사본이 비면 멈추기만 · settled: 실패가 있으면 시작한 상태에서도 · resend) · `CheckQuery`(one · `assertReady`는 platform `HubFolders`로 task가 · `assertQuiet`는 `CodeLink`가 사람의 저장 · 커밋 앞에) · `api/workspaces/:id/check`). 같은 세션의 것은 advisory 잠금 `hub.check:<세션 사본>`으로 차례로. 웹 신호 `hub.check`(id = 허브)
 - 코드 (`code/`, O3a 2026-12-22, docs/허브.md 5o): `CodeLink`가 `code.ask`를 보내고 `code.state`를 20초 기다린다. `CodeQuery`(변경 · 앞뒤 · 폴더 · 파일) · `CodeService`(저장 · 되돌리기 · 커밋 · 올리기). 표도 기록도 없다: 코드 본문을 DB나 로그에 남기지 않는다. 파일 쓰기 권한이 덮는 폴더만, 되돌리기 · 커밋 · 올리기는 `ChatTargets.workingIn`이 비었을 때만(`CodeLink.assertIdle`). PR은 이 모듈이 아니라 code-github 플러그인이 연다
 
 ## 내보내는 이벤트 / 받는 이벤트

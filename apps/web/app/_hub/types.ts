@@ -1,3 +1,5 @@
+import type { CheckView } from '../../../server/src/modules/hub/check/check.view';
+import type { CheckCommandView } from '../../../server/src/modules/hub/check-command/check-command.view';
 import type {
   CodeChangesView,
   CodeFileView,
@@ -47,6 +49,10 @@ export type HubFolderList = ReturnType<ChatFolderListView['toJSON']>;
 export type HubRepo = ReturnType<RepoView['toJSON']>;
 export type HubCopyList = ReturnType<WorkspaceListView['toJSON']>;
 export type HubCopy = HubCopyList['workspaces'][number];
+/** 폴더의 준비 · 테스트 명령과 사본 하나의 마지막 테스트 (O4c) */
+export type CheckCommand = ReturnType<CheckCommandView['toJSON']>;
+export type CopyCheck = ReturnType<CheckView['toJSON']>;
+export type CheckRun = NonNullable<CopyCheck['last']>;
 export type CodeChanges = ReturnType<CodeChangesView['toJSON']>;
 export type CodeChange = CodeChanges['files'][number];
 export type CodePair = ReturnType<CodePairView['toJSON']>;
