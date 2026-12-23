@@ -4,7 +4,7 @@
       "fields": ["hubId", "reason"]
     },
     "hub.workspace.changed": {
-      "fields": ["workspaceId", "chatId", "state"]
+      "fields": ["workspaceId", "chatId", "state", "taskId", "merge", "files", "error"]
     },
     "hub.script.ended": {
       "fields": ["scriptId", "hubId", "status", "taskId", "command", "revision"]

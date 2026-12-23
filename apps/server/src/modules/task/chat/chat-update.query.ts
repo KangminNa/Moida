@@ -229,8 +229,11 @@ export class ChatUpdateQuery extends BaseQuery {
           last.payload->'chat'->'drafts'->>'summary',
           CASE WHEN c.project_id IS NULL THEN last.payload->'chat'->'projectOffer'->>'summary' END), 200) END AS ask,
         -- 마지막 회차가 나눈 일 (O1): 바로 아래 작업을 만든 차례로 6개까지
-        (SELECT json_agg(json_build_object('title', k.title, 'status', k.status) ORDER BY k.created_at, k.id)
-         FROM (SELECT x.id, x.title, x.status, x.created_at FROM task.tasks x WHERE x.parent_id = last.id
+        (SELECT json_agg(json_build_object('id', k.id, 'title', k.title, 'status', k.status,
+           -- 자기 사본에서 하는 일이면 그 사본 · 브랜치 · 합치기의 자리 (O4a)
+           'copy', k.payload->'part'->>'id', 'merge', k.payload->'part'->>'merge',
+           'branch', CASE WHEN k.payload ? 'part' THEN k.payload->'copy'->>'branch' END) ORDER BY k.created_at, k.id)
+         FROM (SELECT x.id, x.title, x.status, x.payload, x.created_at FROM task.tasks x WHERE x.parent_id = last.id
            ORDER BY x.created_at, x.id LIMIT 6) k) AS kids,
         -- 대상 컴퓨터의 Moda (M2): 그 컴퓨터의 앱 러너가 2분 안에 닿았으면 on, 아니면 off. 앱 러너가 없으면 서버가 해서 null
         (SELECT CASE WHEN r.last_seen_at > now() - interval '2 minutes' THEN 'on' ELSE 'off' END

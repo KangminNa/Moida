@@ -4,6 +4,7 @@ import { CodeDesk } from '../code/code-desk';
 import type { FileUndo } from '../files/file-undo';
 import { type CopyFolder, type Grant, Permits } from '../permits';
 import type { Envelope, UpType } from '../protocol';
+import { Gather } from './gather';
 import { Git, GitError } from './git';
 import { Repo } from './repo';
 import { WorkspaceBook } from './workspace-book';
@@ -12,12 +13,13 @@ import { type MakeAsk, WorkspaceMaker } from './workspace-maker';
 type Reply = (type: UpType, data: Readonly<Record<string, unknown>>) => void;
 type Data = Readonly<Record<string, unknown>>;
 
-// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove를 받아 하고 답한다. 코드 화면의 물음(code.ask, O3)은 CodeDesk가 한다.
+// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove · workspace.gather(나눈 일 모으기, O4a)를 받아 하고 답한다. 코드 화면의 물음(code.ask, O3)은 CodeDesk가 한다.
 // 사람이 파일 쓰기를 준 폴더의 저장소만 본다. git은 앱이 정해 둔 명령만 부르고 AI는 끼지 않는다. 한 번에 하나씩 차례로 한다
 export class Workspaces {
   private readonly git: Git;
   private readonly book: WorkspaceBook;
   private readonly maker: WorkspaceMaker;
+  private readonly gather: Gather;
   private readonly code: CodeDesk;
   private line: Promise<unknown> = Promise.resolve();
   private grants: { paused: boolean; list: readonly Grant[] } = { paused: true, list: [] };
@@ -32,6 +34,7 @@ export class Workspaces {
     this.git = new Git(home);
     this.book = new WorkspaceBook(join(home, 'workspaces.json'));
     this.maker = new WorkspaceMaker(this.git, this.book, root);
+    this.gather = new Gather(this.git, this.book, this.maker);
     this.code = new CodeDesk(this.git, undo, (path) => this.allowed(path));
   }
 
@@ -60,6 +63,8 @@ export class Workspaces {
       reply('workspace.state', { ...Workspaces.blank(data, id), ...(await this.make(data)) });
     if (type === 'workspace.remove')
       reply('workspace.state', { ...Workspaces.blank(data, id), ...(await this.remove(data)) });
+    if (type === 'workspace.gather')
+      reply('workspace.state', { ...Workspaces.blank(data, id), ...(await this.merge(data)) });
   }
 
   private async look(data: Data): Promise<object> {
@@ -81,7 +86,8 @@ export class Workspaces {
     if (!this.allowed(ask.source))
       return { state: 'failed', error: '파일 쓰기 권한이 없는 폴더예요' };
     try {
-      const { path, base } = await this.maker.make(ask);
+      const from = ask.parent ? await this.gather.before(ask.parent) : ask.from;
+      const { path, base } = await this.maker.make({ ...ask, from });
       this.changed();
       return { state: 'ready', path, base };
     } catch (error) {
@@ -107,6 +113,30 @@ export class Workspaces {
     if (refused) return { state: 'ready', path: entry.path, base: entry.base, refused };
     this.changed();
     return { state: 'removed' };
+  }
+
+  /** 나눈 일의 사본을 세션의 사본에 합친다 (O4a). 다 합친 사본의 폴더는 치운다 */
+  private async merge(data: Data): Promise<object> {
+    const id = data.workspaceId as string;
+    const entry = this.book.get(id);
+    if (entry && !this.allowed(entry.source))
+      return {
+        state: 'ready',
+        path: entry.path,
+        base: entry.base,
+        merge: { state: 'failed', files: [] },
+        error: '파일 쓰기 권한이 없는 폴더예요',
+      };
+    const { merge, removed, error } = await this.gather.merge(
+      id,
+      data.parentId as string,
+      data.check as boolean,
+    );
+    if (removed || !entry) {
+      this.changed();
+      return { state: 'removed', merge, error };
+    }
+    return { state: 'ready', path: entry.path, base: entry.base, merge, error };
   }
 
   private allowed(path: string): boolean {

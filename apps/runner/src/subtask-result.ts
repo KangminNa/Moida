@@ -1,5 +1,6 @@
 import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
+import { SubtaskMerge } from './subtask-merge';
 
 /**
  * 맡긴 하위 작업 하나의 결과. 깨어난 일에만 온다. 먼저 깨어났으면(실패 · 기한 · 관리자 재촉, 팀원 기다리기 2026-11-19)
@@ -34,6 +35,8 @@ export class SubtaskResult {
     readonly since: Date | null = null,
     /** 끝나지 않은 일의 최근 진행 기록 (2026-11-20, 오래된 것부터). 어디까지 됐는지 보고 나눠 맡긴다 */
     readonly progress: readonly string[] = [],
+    /** 자기 사본에서 한 일이면 세션의 사본에 합친 결과 (O4a, docs/허브.md 5s). 아니면 null */
+    readonly merge: SubtaskMerge | null = null,
   ) {}
 
   /** 아직 끝나지 않은 일의 화면 말. 끝났으면 null */
@@ -55,6 +58,7 @@ export class SubtaskResult {
       raw.optionalText('waiting'),
       SubtaskResult.dateOf(raw.optionalText('since')),
       raw.texts('progress'),
+      SubtaskMerge.from(raw.child('merge')),
     );
   }
 
@@ -103,6 +107,7 @@ export class SubtaskResult {
       body: this.error ?? this.summary,
       outputs: this.outputs.join(', '),
       deliver: this.deliver,
+      ...SubtaskMerge.flags(this.merge),
       progress: open === null ? null : this.progress.map((line) => `- ${line}`).join('\n') || null,
     });
   }

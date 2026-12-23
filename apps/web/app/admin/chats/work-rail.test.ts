@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   folderName,
   kidState,
+  mergeLabel,
   railFind,
   railGroups,
   railOrder,
@@ -35,7 +36,10 @@ const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 test('상태: 묻고 끝난 것은 답을 기다림, 승인은 검토할 것', () => {
   assert.deepEqual(list.map(workState), ['ok', 'run', 'review', 'ask', 'fail']);
   assert.equal(workState({ state: 'working', ask: '앞 물음' }), 'run');
-  assert.deepEqual(['done', 'cancelled', 'queued'].map(kidState), ['ok', 'fail', 'run']);
+  assert.deepEqual(
+    ['done', 'cancelled', 'queued'].map((s) => kidState(s)),
+    ['ok', 'fail', 'run'],
+  );
 });
 
 test('상태로 묶기: 답을 기다림 → 일하는 중 → 검토할 것 → 끝남, 빈 묶음 빼기', () => {
@@ -93,4 +97,13 @@ test('찾기 · 폴더 이름', () => {
   assert.equal(railFind(list, '').length, list.length);
   assert.equal(folderName('/Users/me/shop/'), 'shop');
   assert.equal(folderName(null), null);
+});
+
+test('나눈 일: 끝났어도 충돌이면 볼 것이 남고, 합치기의 결과를 짧게 알린다', () => {
+  assert.equal(kidState('done', 'merged'), 'ok');
+  assert.equal(kidState('done', 'conflict'), 'review');
+  assert.equal(kidState('running', null), 'run');
+  assert.equal(mergeLabel('waiting'), '합치는 중');
+  assert.equal(mergeLabel('left'), '합치지 못함');
+  assert.equal(mergeLabel(null), null);
 });

@@ -50,10 +50,26 @@ export function workState(chat: Pick<ChatSummary, 'state' | 'ask'>): WorkState {
   return chat.state === 'failed' ? 'fail' : 'ok';
 }
 
-/** 나눈 일(작업)의 상태 → 세션의 상태 */
-export function kidState(status: string): WorkState {
-  if (status === 'done') return 'ok';
+/** 사람이나 Moda가 풀어야 하는 합치기의 결과 (O4a) */
+const UNMERGED = ['conflict', 'left', 'failed'];
+
+/** 나눈 일(작업)의 상태 → 세션의 상태. 끝났어도 합치지 못했으면(merge) 볼 것이 남은 것 */
+export function kidState(status: string, merge: string | null = null): WorkState {
+  if (status === 'done') return unmerged(merge) ? 'review' : 'ok';
   return status === 'failed' || status === 'cancelled' ? 'fail' : 'run';
+}
+
+export function unmerged(merge: string | null): boolean {
+  return UNMERGED.includes(merge ?? '');
+}
+
+/** 나눈 일의 사본을 세션의 사본에 합친 결과 (O4a). 아직이면 null */
+export function mergeLabel(merge: string | null): string | null {
+  if (merge === 'waiting' || merge === 'checking') return '합치는 중';
+  if (merge === 'merged') return '합침';
+  if (merge === 'none') return '바뀐 것 없음';
+  if (merge === 'conflict') return '충돌';
+  return unmerged(merge) ? '합치지 못함' : null;
 }
 
 /** 폴더 경로의 마지막 이름 (Windows의 \ 도) */

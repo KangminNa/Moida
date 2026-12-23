@@ -84,6 +84,7 @@ export class HubSocket implements SocketChannel {
     const hubId = await hubs.hello(this.link.actor, hello);
     this.hubId = hubId;
     links.attach(hubId, this.link);
+    links.noteParts(hubId, hello.parts);
     links.send(hubId, 'welcome', { hubId });
     await hubs.pushState(this.link.actor, hubId);
     // 명령 책 (T8c): 허브가 든 판과 다를 때만

@@ -66,6 +66,9 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 64
+        },
+        "parts": {
+          "type": "boolean"
         }
       }
     },
@@ -433,6 +436,25 @@
               }
             }
           ]
+        },
+        "merge": {
+          "type": "object",
+          "required": ["state", "files"],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": ["merged", "conflict", "none", "left", "failed"]
+            },
+            "files": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          }
         }
       }
     },
@@ -894,6 +916,10 @@
         "from": {
           "type": ["string", "null"],
           "maxLength": 200
+        },
+        "parent": {
+          "type": "string",
+          "format": "uuid"
         }
       }
     },
@@ -911,6 +937,24 @@
           "maxLength": 600
         },
         "confirm": {
+          "type": "boolean"
+        }
+      }
+    },
+    "workspace.gather": {
+      "type": "object",
+      "required": ["workspaceId", "parentId", "check"],
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "check": {
           "type": "boolean"
         }
       }
@@ -2160,6 +2204,55 @@
           ]
         }
       }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "workspace.make",
+        "id": "0193e000-0000-7000-8000-0000000000b1",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f2",
+          "source": "/Users/me/code/app",
+          "branch": "moida/1223-cd34",
+          "from": null,
+          "parent": "0193e000-0000-7000-8000-0000000000f1"
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "workspace.gather",
+        "id": "0193e000-0000-7000-8000-0000000000b2",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f2",
+          "parentId": "0193e000-0000-7000-8000-0000000000f1",
+          "check": false
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "workspace.state",
+        "id": "0193e000-0000-7000-8000-0000000000b3",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f2",
+          "re": "0193e000-0000-7000-8000-0000000000b2",
+          "state": "ready",
+          "path": "/Users/me/Moida/app/cd34",
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "error": null,
+          "refused": null,
+          "merge": {
+            "state": "conflict",
+            "files": ["a.ts"]
+          }
+        }
+      }
     }
   ],
   "invalid": [
@@ -2368,6 +2461,28 @@
               ]
             }
           ]
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "모으기의 모르는 결과",
+      "message": {
+        "type": "workspace.state",
+        "id": "0193e000-0000-7000-8000-0000000000b4",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f2",
+          "re": "0193e000-0000-7000-8000-0000000000b2",
+          "state": "ready",
+          "path": "/p",
+          "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "error": null,
+          "refused": null,
+          "merge": {
+            "state": "waiting",
+            "files": []
+          }
         }
       }
     }

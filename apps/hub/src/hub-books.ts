@@ -16,12 +16,13 @@ export class HubBooks {
     changed(this.commands.commands);
   }
 
-  /** hello에 싣는 판들 */
-  get versions(): Record<string, string> {
+  /** hello에 싣는 판들, 나눈 일의 사본을 다룰 줄 아는가 (parts, O4a) */
+  get versions(): Record<string, string | boolean> {
     const commands = this.commands.version;
     return {
       ...(commands ? { commandsVersion: commands } : {}),
       notesVersion: this.notes.version,
+      parts: true,
     };
   }
 

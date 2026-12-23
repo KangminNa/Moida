@@ -14,8 +14,10 @@ const PANES: readonly (readonly [WorkPane, string])[] = [
 
 type Shown = {
   pane: WorkPane;
+  /** 세션의 것 대신 보는 나눈 일의 사본 (O4a) */
+  part: string | null;
   file: string | null;
-  onShow: (pane: WorkPane, file?: string | null) => void;
+  onShow: (pane: WorkPane, file?: string | null, part?: string | null) => void;
 };
 
 // 세션 하나 (O3 2026-12-22): 작업 폴더가 있는 세션이면 위에 대화 · 변경 · 파일. 폴더 없이 하는 대화는 대화만.
@@ -37,7 +39,7 @@ export function WorkSession({
               type="button"
               role="tab"
               aria-selected={pane === name}
-              onClick={() => shown.onShow(name)}
+              onClick={() => shown.onShow(name, null, name === 'chat' ? null : shown.part)}
             >
               {label}
             </button>
@@ -62,7 +64,23 @@ type CodeProps = Omit<Shown, 'pane'> & {
 
 /** 어느 폴더의 코드인가: 사본에서 일하면 사본, 아니면 원본 */
 function SessionCode(props: CodeProps) {
-  const { chat } = props;
+  const { chat, part, pane, onShow } = props;
+  if (part) {
+    const kid = chat.kids.find((k) => k.copy === part);
+    return (
+      <>
+        <div className="work-part-bar">
+          <span className="clamp-1">
+            나눈 일 <b>{kid?.title ?? kid?.branch ?? ''}</b>
+          </span>
+          <button type="button" className="ghost small" onClick={() => onShow(pane)}>
+            세션으로 돌아가기
+          </button>
+        </div>
+        <CopyCode {...props} id={part} />
+      </>
+    );
+  }
   if (chat.copy) return <CopyCode {...props} id={chat.copy.id} />;
   return <CodeOf {...props} dir={chat.workDir ?? ''} base={null} />;
 }
@@ -72,6 +90,8 @@ function CopyCode({ id, ...props }: CodeProps & { id: string }) {
   if (copy.error) return <p className="error">{copy.error}</p>;
   if (!copy.data) return <p className="label-mono loading">불러오는 중…</p>;
   const { state, path, base } = copy.data;
+  if (state === 'removed' && props.part)
+    return <p className="rows-empty">다 합쳐서 치운 사본이에요. 바뀐 것은 세션에서 볼 수 있어요</p>;
   if (state !== 'ready' || !path) return <p className="rows-empty">사본이 준비되면 볼 수 있어요</p>;
   return <CodeOf {...props} dir={path} base={base} />;
 }
@@ -82,6 +102,7 @@ function CodeOf({
   dir,
   base,
   pane,
+  part,
   file,
   onShow,
 }: CodeProps & { dir: string; base: string | null }) {
@@ -93,7 +114,7 @@ function CodeOf({
       base={base}
       view={pane}
       file={file}
-      onFile={(next) => onShow(pane, next)}
+      onFile={(next) => onShow(pane, next, part)}
       chat={{ id: chat.id, version: chat.version, working: chat.state === 'working' }}
       onSent={() => onShow('chat')}
     />

@@ -148,6 +148,8 @@ export class ModaRunner {
       MOIDA_RUNNER_URL: this.server,
       MOIDA_RUNNER_TOKEN_STDIN: '1',
       MOIDA_SKILLS_DIR: files.skills,
+      // 나눈 일은 나란히 돈다 (O4a). 같은 폴더의 일은 서버가 하나씩만 빌려준다
+      MOIDA_RUNNER_CONCURRENCY: process.env.MOIDA_RUNNER_CONCURRENCY ?? '3',
     });
     this.child = child;
     if (child.stdout) createInterface({ input: child.stdout }).on('line', (l) => this.heard(l));

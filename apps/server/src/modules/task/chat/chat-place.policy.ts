@@ -48,7 +48,15 @@ export class ChatPlace {
   /** 이벤트 task.workspace.asked의 칸 (hub가 받아 앱에 만들게 한다) */
   static asked(row: AimRow, copy: ChatCopy) {
     const { target_hub_id: hubId, work_dir: source } = row;
-    return { workspaceId: copy.id, hubId, source, from: copy.from, branch: copy.branch };
+    return {
+      workspaceId: copy.id,
+      hubId,
+      source,
+      from: copy.from,
+      branch: copy.branch,
+      taskId: null,
+      parentId: null,
+    };
   }
 
   /** 사본의 이름을 정한다. 이름을 주지 않으면 moida/<MMDD>-<4자> */
@@ -83,7 +91,10 @@ export class ChatPlace {
    * 대기열의 일이 싣고 있던 폴더를 대화의 지금 폴더로 바꾼 payload. 폴더 없이 만든 일이거나 그대로면 null.
    * 회차는 payload.chat에, 나눈 일은 payload에 싣는다 (DelegationPolicy.workDirOf)
    */
-  static move(payload: Payload, place: ReturnType<typeof ChatPlace.of>): Payload | null {
+  static move(whole: Payload, place: ReturnType<typeof ChatPlace.of>): Payload | null {
+    // 자기 사본이 있는 나눈 일(O4a)은 그대로. 대화가 사본을 떠났으면 그 사본도 놓는다
+    const { part, ...payload } = whole;
+    if (part !== undefined && place.copy) return null;
     const chat = payload.chat as Payload | undefined;
     const now = chat?.workDir === undefined ? payload : chat;
     if (now.workDir === undefined) return null;

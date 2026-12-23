@@ -11,6 +11,8 @@ export interface MakeAsk {
   readonly source: string;
   readonly branch: string;
   readonly from: string | null;
+  /** 나눈 일이면 세션의 사본 id (O4a): 원본이 아니라 그 사본의 지금 커밋에서 시작한다 */
+  readonly parent?: string;
 }
 
 /** 지우지 않은 까닭 */

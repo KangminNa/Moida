@@ -21,6 +21,8 @@ export class HubLinks {
   private readonly results = new Map<string, KeptResult>();
   /** 허브마다 그 컴퓨터의 사람이 손대지 않은 초 (마지막 state, 배경 창 모드 5i) */
   private readonly idle = new Map<string, number>();
+  /** 나눈 일의 사본을 만들고 합칠 줄 아는 앱 (hello의 parts, O4a). 옛 앱이면 나눈 일을 같은 폴더에서 차례로 한다 */
+  private readonly parts = new Set<string>();
   /** 이보다 짧게 쉬었으면 사람이 쓰는 중 */
   static readonly IN_USE_S = 60;
   /** 답을 기다리는 물음 (허브:메시지 id) */
@@ -45,7 +47,17 @@ export class HubLinks {
     if (this.links.get(hubId) !== link) return;
     this.links.delete(hubId);
     this.idle.delete(hubId);
+    this.parts.delete(hubId);
     this.sessions.delete(hubId);
+  }
+
+  noteParts(hubId: string, able: boolean): void {
+    if (able) this.parts.add(hubId);
+    else this.parts.delete(hubId);
+  }
+
+  splits(hubId: string): boolean {
+    return this.links.has(hubId) && this.parts.has(hubId);
   }
 
   /** 앱이 알린 세션 탭 상태 */

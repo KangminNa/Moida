@@ -1,6 +1,6 @@
-import { BaseRequest } from '../../platform';
+import { BaseRequest, type RequestFields } from '../../platform';
 import { HubMessageInput } from '../link/hub-message.input';
-import type { WorkspaceReport } from './workspace';
+import type { GatherReport, WorkspaceReport } from './workspace';
 import type { RepoState } from './workspace.view';
 
 /** GET /api/hubs/:id/repo?path= */
@@ -42,7 +42,7 @@ export class WorkspaceIdInput extends BaseRequest {
   }
 }
 
-/** 앱의 workspace.state { workspaceId, re, state, path, base, error, refused }. refused면 지우지 않았다 (state는 ready) */
+/** 앱의 workspace.state { workspaceId, re, state, path, base, error, refused, merge? }. merge는 합치기의 답 (O4a). refused면 지우지 않았다 (state는 ready) */
 export class WorkspaceStateInput extends BaseRequest {
   static readonly STATES = ['ready', 'failed', 'removed'] as const;
   static readonly REFUSED: readonly string[] = [
@@ -52,6 +52,8 @@ export class WorkspaceStateInput extends BaseRequest {
     'detached',
     'in_use',
   ];
+
+  static readonly MERGES = ['merged', 'conflict', 'none', 'left', 'failed'] as const;
 
   private constructor(
     readonly workspaceId: string,
@@ -77,6 +79,7 @@ export class WorkspaceStateInput extends BaseRequest {
         'base',
         'error',
         'refused',
+        'merge',
       ]);
       const body = (raw ?? {}) as Record<string, unknown>;
       const given = f.text('state', 20);
@@ -94,7 +97,13 @@ export class WorkspaceStateInput extends BaseRequest {
       return new WorkspaceStateInput(
         f.uuid('workspaceId'),
         body.re === undefined || body.re === null ? null : f.uuid('re'),
-        { state: state ?? 'failed', path, base, error: f.optionalText('error', 500) },
+        {
+          state: state ?? 'failed',
+          path,
+          base,
+          error: f.optionalText('error', 500),
+          merge: WorkspaceStateInput.mergeOf(f, body),
+        },
         no && {
           code,
           files: no.optionalTextList('files', 10, 300) ?? [],
@@ -102,6 +111,16 @@ export class WorkspaceStateInput extends BaseRequest {
         },
       );
     });
+  }
+
+  private static mergeOf(f: RequestFields, body: Record<string, unknown>): GatherReport | null {
+    if (body.merge === undefined || body.merge === null) return null;
+    const merge = f.nested('merge');
+    HubMessageInput.only(merge, body.merge, ['state', 'files']);
+    const given = merge.text('state', 20);
+    const state = WorkspaceStateInput.MERGES.find((s) => s === given);
+    if (!state) merge.reject('state', `${WorkspaceStateInput.MERGES.join(' · ')} 중 하나여야 해요`);
+    return { state: state ?? 'failed', files: merge.optionalTextList('files', 20, 300) ?? [] };
   }
 }
 

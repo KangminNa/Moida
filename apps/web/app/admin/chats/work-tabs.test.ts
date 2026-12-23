@@ -5,7 +5,7 @@ import { besideOf, closeTab, openTab, readTabs, stepIn, TABS_MAX, writeTabs } fr
 const A = '01900000-0000-7000-8000-00000000000a';
 const B = '01900000-0000-7000-8000-00000000000b';
 const C = '01900000-0000-7000-8000-00000000000c';
-const CHAT = { pane: 'chat', file: null } as const;
+const CHAT = { pane: 'chat', part: null, file: null } as const;
 
 test('주소의 탭: 대화 id만 · 겹침 없이 · 보던 것이 없으면 마지막', () => {
   const tabs = readTabs(new URLSearchParams(`open=${A},nope,${B},${A}&at=${C}&split=1`));
@@ -41,6 +41,15 @@ test('열기 · 닫기 · 나란히', () => {
   };
   for (let i = 0; i < TABS_MAX + 2; i++) many = { ...openTab(many, `${i}`) } as typeof many;
   assert.equal(many.open.length, TABS_MAX);
+});
+
+test('나눈 일의 사본: 주소에 남고, 다른 세션으로 옮기면 세션의 것으로', () => {
+  const tabs = readTabs(new URLSearchParams(`open=${A},${B}&at=${A}&pane=changes&part=${C}`));
+  assert.equal(tabs.part, C);
+  assert.equal(readTabs(writeTabs(new URLSearchParams(), tabs)).part, C);
+  assert.equal(openTab(tabs, A).part, C);
+  assert.equal(openTab(tabs, B).part, null);
+  assert.equal(readTabs(new URLSearchParams(`open=${A}&pane=changes&part=x`)).part, null);
 });
 
 test('진행판: 주소에 남고, 세션을 열면 닫히고, 나란히는 쉰다', () => {

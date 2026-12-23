@@ -55,21 +55,21 @@ export type ReviewTrail = TrailEnd & { rounds: ReviewStage[][] };
 export type ChatApprovalRow = Pick<ApprovalRow, 'id' | 'action'> & { root: string; held: boolean };
 /** 소식 한 줄과 남긴 에이전트의 이름 */
 export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
+type BoardState = ChatRow & { state: string; active: number };
+type KidCopy = Record<'copy' | 'branch' | 'merge', string | null>;
 /**
  * 상태판의 대화 한 줄: 상대 이름(맡기 전이면 null), 상태(SQL이 정한다: 맡기 전 routing · asking, 맡은 뒤 마지막 회차로
  * working · waiting_approval · done · failed), 지금 도는 작업 수 (마지막 회차와 그 덧붙인 말의 답 아래 전부).
  * ask는 끝난 마지막 회차가 관리자에게 물은 것 (O1). 묻지 않았으면 null
  */
-export type ChatBoardRow = ChatRow &
+export type ChatBoardRow = BoardState &
   Record<'partner' | 'last_text' | 'ask', string | null> & {
-    state: string;
-    active: number;
     /** 마지막 회차의 답 · 보낸 말 (last_text, 400자, C2)의 때 */
     last_at: Date;
     /** 대상 컴퓨터의 Moida 앱 러너 (M2): on · off, 앱 러너가 없으면(서버가 함) null */
     computer_moda: 'on' | 'off' | null;
-    /** 마지막 회차가 나눈 일 (O1, 바로 아래 작업 6개까지). 없으면 null */
-    kids: Pick<TaskRow, 'title' | 'status'>[] | null;
+    /** 마지막 회차가 나눈 일 (O1, 바로 아래 작업 6개까지). 없으면 null. 자기 사본이면 그 자리와 합친 결과 (O4a) */
+    kids: (Pick<TaskRow, 'id' | 'title' | 'status'> & KidCopy)[] | null;
   };
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
 export type ChatTeamRow = Pick<ChatTurnTaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'kind'> &

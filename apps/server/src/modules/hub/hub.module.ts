@@ -45,6 +45,7 @@ import { WorkspaceController } from './workspace/workspace.api';
 import { WorkspaceHandler } from './workspace/workspace.handler';
 import { WorkspaceQuery } from './workspace/workspace.query';
 import { WorkspaceService } from './workspace/workspace.service';
+import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
 
 // 허브 (H1 2026-12-17, docs/허브.md): 사람 컴퓨터마다 깐 Moida 앱. 서버는 허브 · 권한 · 맡긴 스크립트를 들고,
 // 허브는 웹소켓 /api/hub(Bearer 기기 토큰, 허브 프로필)로 붙는다. 연결은 이 프로세스 메모리(HubLinks)에만 있다
@@ -81,6 +82,7 @@ import { WorkspaceService } from './workspace/workspace.service';
     WorkspaceQuery,
     WorkspaceService,
     WorkspaceHandler,
+    WorkspaceGatherHandler,
     CodeLink,
     CodeQuery,
     CodeService,
@@ -113,6 +115,7 @@ export class HubModule implements OnModuleInit {
     private readonly workspaces: WorkspaceService,
     private readonly copies: WorkspaceQuery,
     private readonly copyAsked: WorkspaceHandler,
+    private readonly copyGather: WorkspaceGatherHandler,
     private readonly notes: AppNoteService,
     private readonly noteQuery: AppNoteQuery,
   ) {}
@@ -130,11 +133,14 @@ export class HubModule implements OnModuleInit {
     // 작업 폴더 (L1): 대화가 고른 폴더를 그 컴퓨터의 파일 권한이 덮는지
     this.folders.register({
       granted: (actor, hubId) => this.query.folders(actor, hubId),
-      assertCopyRoom: (actor, hubId) => this.copies.assertRoom(actor, hubId),
+      assertCopyRoom: (actor, hubId, more) => this.copies.assertRoom(actor, hubId, more),
+      splits: (hubId) => this.links.splits(hubId),
       copyPath: (spaceId, id) => this.copies.pathOf(spaceId, id),
     });
     // 작업 공간 (O2): 새 대화가 청한 사본
     this.workers.on(WorkspaceHandler.TOPIC, this.copyAsked);
+    // 나눠 맡기기 (O4a): 끝난 나눈 일을 세션의 사본에 합친다
+    this.workers.on(WorkspaceGatherHandler.TOPIC, this.copyGather);
     const services = {
       hubs: this.hubs,
       grants: this.grants,

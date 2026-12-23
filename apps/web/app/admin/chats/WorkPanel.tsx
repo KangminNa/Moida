@@ -245,9 +245,10 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
                   key={id}
                   chat={list?.find((c) => c.id === id) ?? null}
                   pane={id === tabs.at ? tabs.pane : 'chat'}
+                  part={id === tabs.at ? tabs.part : null}
                   file={id === tabs.at ? tabs.file : null}
-                  onShow={(pane, file = null) =>
-                    setTabs((t) => ({ ...openTab(t, id), pane, file }))
+                  onShow={(pane, file = null, part = null) =>
+                    setTabs((t) => ({ ...openTab(t, id), pane, part, file }))
                   }
                 >
                   <ChatThreadPanel
@@ -267,7 +268,15 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
         </div>
       </main>
       <aside className="work-pc" aria-label="세션 정보">
-        {current && <WorkInfo chat={current} onAnswer={answer} />}
+        {current && (
+          <WorkInfo
+            chat={current}
+            onAnswer={answer}
+            onPart={(part) =>
+              setTabs((t) => ({ ...openTab(t, current.id), pane: 'changes', part, file: null }))
+            }
+          />
+        )}
         <WorkComputer chat={current} hubs={hubList} reload={hubs.reload} fallback={pc} />
       </aside>
       <WorkStatus hubs={hubList} waiting={waiting} />

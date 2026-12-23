@@ -1,7 +1,7 @@
 import { ago } from '../../_lib/time-ago';
 import type { ChatSummary } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
-import { kidState, WORK_STATE, type WorkState, workState } from './work-rail';
+import { kidState, mergeLabel, WORK_STATE, type WorkState, workState } from './work-rail';
 
 /** 상태 점 하나. 색은 상태에만 쓴다 (O1): 주황 답 · 노랑 일 · 초록 끝 · 빨강 실패 */
 export function WorkDot({ state }: { state: WorkState }) {
@@ -12,13 +12,13 @@ export function WorkDot({ state }: { state: WorkState }) {
   );
 }
 
-/** 세션이 나눈 일들 (O1): 세션 줄과 오른쪽 칸이 함께 쓴다 */
+/** 세션이 나눈 일들 (O1): 세션 줄과 진행판이 함께 쓴다. 오른쪽 칸은 할 수 있는 일까지 있는 WorkParts */
 export function WorkKids({ kids }: { kids: ChatSummary['kids'] }) {
-  return kids.map((k, i) => (
-    // biome-ignore lint/suspicious/noArrayIndexKey: 만든 차례로만 늘어나는 목록이라 자리가 곧 그 일이다
-    <span key={i} className="work-kid">
-      <WorkDot state={kidState(k.status)} />
+  return kids.map((k) => (
+    <span key={k.id} className="work-kid">
+      <WorkDot state={kidState(k.status, k.merge)} />
       <span className="clamp-1">{k.title}</span>
+      {mergeLabel(k.merge) && <small>{mergeLabel(k.merge)}</small>}
     </span>
   ));
 }

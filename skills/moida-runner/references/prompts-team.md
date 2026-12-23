@@ -54,6 +54,19 @@
 {{#outputs}}
 결과물: {{outputs}}
 {{/outputs}}
+{{#merged}}
+합치기: 이 일의 브랜치 {{branch}}를 지금 폴더에 합쳤습니다.
+{{/merged}}
+{{#unchanged}}
+합치기: 바뀐 파일이 없습니다.
+{{/unchanged}}
+{{#conflict}}
+합치기: 충돌이 나서 아직 합치지 않았습니다. 지금 폴더에서 `git merge {{branch}}`를 돌려 두 쪽의 뜻을 모두 살려 풀고 커밋합니다. 충돌한 파일:
+{{mergeFiles}}
+{{/conflict}}
+{{#unmerged}}
+합치기: 브랜치 {{branch}}를 아직 합치지 않았습니다.{{#mergeError}} 까닭: {{mergeError}}{{/mergeError}} `git log HEAD..{{branch}}`로 본 뒤 필요한 것이면 지금 폴더에서 `git merge {{branch}}`로 합칩니다.
+{{/unmerged}}
 {{#progress}}
 진행 기록:
 {{progress}}

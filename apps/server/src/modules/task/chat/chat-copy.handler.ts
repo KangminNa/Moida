@@ -14,7 +14,8 @@ export class ChatCopyHandler extends BaseHandler {
   async handle(event: DomainEvent): Promise<void> {
     const workspaceId = event.text('workspaceId');
     const chatId = event.text('chatId');
-    if (workspaceId === null || chatId === null) return;
+    // 나눈 일의 사본은 PartCopyHandler가 (O4a)
+    if (workspaceId === null || chatId === null || event.text('taskId') !== null) return;
     await this.copies.follow(event.spaceId, chatId, workspaceId);
   }
 }
