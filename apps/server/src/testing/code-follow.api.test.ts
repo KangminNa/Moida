@@ -196,6 +196,11 @@ before(async () => {
 after(async () => {
   for (const { id, chatId } of opened)
     await api.request('PATCH', `${BASE}/pulls/${id}`, owner, { follow: false, chatId });
+  // 다음 테스트 파일이 같은 DB에서 GitHub MCP를 스스로 더한다
+  const { tools } = ok(await api.get('/api/external-tools', owner));
+  for (const { id, url, version } of tools as Json[])
+    if (String(url).startsWith('https://api.githubcopilot.com/'))
+      assert.equal((await post(`/api/external-tools/${id}/delete`, { version })).status, 204);
   pc.link.close();
   await forge.stop();
   await api.close();
