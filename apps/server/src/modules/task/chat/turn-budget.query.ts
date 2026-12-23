@@ -146,6 +146,11 @@ export class TurnBudgetQuery extends BaseQuery {
         (SELECT coalesce(sum(extract(epoch FROM (coalesce(p.decided_at, ${now}) - p.created_at))), 0)
           FROM task.approvals p
           WHERE p.space_id = ${spaceId} AND p.chat_id = ${chatId} AND p.created_at >= ${since})::float8
+        -- 후보가 다 끝난 뒤 사람이 고르기까지 (O4b)
+        + (SELECT coalesce(sum(extract(epoch FROM (${now} - k.ended))), 0) FROM task.tasks w
+          CROSS JOIN LATERAL (SELECT max(x.finished_at) AS ended, bool_or(x.finished_at IS NULL) AS open
+            FROM task.tasks x WHERE x.parent_id = w.id) k
+          WHERE w.id IN (SELECT id FROM tree) AND w.wait_reason = 'pick' AND NOT k.open)::float8
           AS waited`;
     const elapsed = (now.getTime() - since.getTime()) / 1000 - (row?.waited ?? 0);
     return {

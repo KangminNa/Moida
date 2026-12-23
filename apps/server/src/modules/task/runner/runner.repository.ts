@@ -46,11 +46,15 @@ export class RunnerRepository extends TableRepository<RunnerRow, Runner> {
       WHERE device_id = ${deviceId} AND engines <> ${[...engines]}::text[]`;
   }
 
-  /** 최근(since 뒤)에 닿았고 일을 받는 서버의 러너들이 돌릴 수 있는 엔진 (대표의 엔진 고르기 · 다른 엔진으로 검토). Moida 앱 러너는 그 컴퓨터의 일만 받아 빼고 센다 */
-  async liveEngines(spaceId: string, since: Date): Promise<readonly string[]> {
+  /** 최근(since 뒤)에 닿았고 일을 받는 서버의 러너들이 돌릴 수 있는 엔진 (대표의 엔진 고르기 · 다른 엔진으로 검토). Moida 앱 러너는 그 컴퓨터의 일만 받아 빼고 센다. hubId를 주면 그 컴퓨터의 앱 러너만 (O4b) */
+  async liveEngines(
+    spaceId: string,
+    since: Date,
+    hubId: string | null = null,
+  ): Promise<readonly string[]> {
     const rows = await this.sql<{ engine: string }[]>`
       SELECT DISTINCT unnest(engines) AS engine FROM task.runners
-      WHERE space_id = ${spaceId} AND accepting AND last_seen_at > ${since} AND hub_id IS NULL`;
+      WHERE space_id = ${spaceId} AND accepting AND last_seen_at > ${since} AND hub_id IS NOT DISTINCT FROM ${hubId}::uuid`;
     return rows.map((r) => r.engine).sort();
   }
 }

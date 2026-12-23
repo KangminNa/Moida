@@ -1,0 +1,144 @@
+/* 같은 일을 맡긴 후보 (O4b): 고르기 전의 후보 칸과 견주는 카드 */
+.rival-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.rival-pick p {
+  margin: 0;
+}
+
+.rival-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rival-left {
+  flex: 1;
+  min-width: 140px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.pick[aria-pressed="true"] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.rivals {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rivals-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.rivals-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+}
+
+.rival {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.rival[data-picked] {
+  border-color: var(--ok);
+}
+
+.rival h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.rival h4 small {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.rival dl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.rival dl div {
+  display: flex;
+  gap: 8px;
+}
+
+.rival dt {
+  flex: none;
+  width: 60px;
+  color: var(--muted);
+}
+
+.rival dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.rival-plus {
+  color: var(--ok);
+}
+
+.rival-minus {
+  color: var(--danger);
+}
+
+.rival-said {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.rival-said .prose {
+  font-size: inherit;
+  line-height: 1.6;
+}
+
+.rival-said .prose > :first-child {
+  margin-top: 0;
+}
+
+.rival-said.fold {
+  max-height: 6.4em;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.rival > .row {
+  margin-top: auto;
+}

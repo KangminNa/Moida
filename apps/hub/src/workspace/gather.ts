@@ -5,9 +5,9 @@ import { Repo } from './repo';
 import type { WorkspaceBook, WorkspaceEntry } from './workspace-book';
 import { WorkspaceError, type WorkspaceMaker } from './workspace-maker';
 
-/** 합치기의 결과 (workspace.state의 merge). left: 합치지 않고 남아 있음 */
+/** 합치기의 결과 (workspace.state의 merge). left: 합치지 않고 남아 있음 · passed: 고르지 않아 치움 (O4b) */
 export interface Gathered {
-  readonly state: 'merged' | 'conflict' | 'none' | 'left' | 'failed';
+  readonly state: 'merged' | 'conflict' | 'none' | 'left' | 'failed' | 'passed';
   /** 충돌한 파일 (20개까지) */
   readonly files: readonly string[];
 }
@@ -33,7 +33,7 @@ export class Gather {
   constructor(
     private readonly git: Git,
     private readonly book: WorkspaceBook,
-    private readonly maker: Pick<WorkspaceMaker, 'remove'>,
+    private readonly maker: Pick<WorkspaceMaker, 'remove' | 'keepsSecret'>,
   ) {}
 
   /** 나누기 전의 S를 커밋해 둔다: 나눈 사본은 여기서 시작한다. 시작할 브랜치를 준다 */
@@ -58,6 +58,28 @@ export class Gather {
       const merge = before ?? (check ? this.kept(part) : await this.join(part, main));
       this.book.put({ ...part, gathered: merge });
       return { merge, removed: await this.tidy(part.id, merge), error: null };
+    } catch (error) {
+      return Gather.failed((error as Error).message);
+    }
+  }
+
+  /**
+   * 고르지 않은 후보의 사본을 치운다 (O4b, docs/허브.md 5t). 남은 변경을 그 브랜치에 커밋한 뒤 폴더만 지운다.
+   * 비밀 파일이 남았거나 앱이 가져온 파일이 바뀌었으면 지우지 않고 left로 알린다
+   */
+  async close(partId: string): Promise<GatherAnswer> {
+    const part = this.book.get(partId);
+    if (!part) return Gather.failed('이 앱의 기록에 없는 사본이에요');
+    if (part.state === 'removed')
+      return { merge: { state: 'passed', files: [] }, removed: true, error: null };
+    try {
+      await this.open(partId);
+      await this.save(part, '고르지 않은 일의 남은 변경');
+      const no = await this.maker.remove(part, !(await this.maker.keepsSecret(part)));
+      const merge: Gathered = no
+        ? { state: 'left', files: no.files.slice(0, Gather.FILES) }
+        : { state: 'passed', files: [] };
+      return { merge, removed: no === null, error: null };
     } catch (error) {
       return Gather.failed((error as Error).message);
     }

@@ -25,6 +25,7 @@ export type DownType =
   | 'workspace.make'
   | 'workspace.remove'
   | 'workspace.gather'
+  | 'workspace.close'
   | 'code.ask';
 /** 허브 → 서버 메시지 종류 */
 export type UpType =

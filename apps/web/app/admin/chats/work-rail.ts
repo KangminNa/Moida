@@ -56,6 +56,8 @@ const UNMERGED = ['conflict', 'left', 'failed'];
 /** 나눈 일(작업)의 상태 → 세션의 상태. 끝났어도 합치지 못했으면(merge) 볼 것이 남은 것 */
 export function kidState(status: string, merge: string | null = null): WorkState {
   if (status === 'done') return unmerged(merge) ? 'review' : 'ok';
+  // 고르지 않은 후보 (O4b): 멈췄어도 실패가 아니다
+  if (merge === 'closing' || merge === 'passed') return 'ok';
   return status === 'failed' || status === 'cancelled' ? 'fail' : 'run';
 }
 
@@ -67,6 +69,7 @@ export function unmerged(merge: string | null): boolean {
 export function mergeLabel(merge: string | null): string | null {
   if (merge === 'waiting' || merge === 'checking') return '합치는 중';
   if (merge === 'merged') return '합침';
+  if (merge === 'closing' || merge === 'passed') return '고르지 않음';
   if (merge === 'none') return '바뀐 것 없음';
   if (merge === 'conflict') return '충돌';
   return unmerged(merge) ? '합치지 못함' : null;

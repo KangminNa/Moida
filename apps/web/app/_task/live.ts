@@ -12,6 +12,7 @@ import type {
   ApiConnectorList,
   ApprovalPage,
   ChatList,
+  ChatRivals,
   ConnectorPresetList,
   Engine,
   EngineList,
@@ -67,6 +68,15 @@ export function useChats(q = '') {
     q ? `chats:q:${q}` : 'chats',
     () => api<ChatList>('GET', q ? `/api/chats?q=${encodeURIComponent(q)}` : '/api/chats'),
     CHAT_LIST_TOPICS,
+  );
+}
+
+/** 같은 일을 맡긴 후보들 (O4b): 후보의 일이 바뀌거나 합치면 다시 읽는다 */
+export function useChatRivals(chatId: string, turn: number) {
+  return useLiveValue(
+    `chat-rivals:${chatId}:${turn}`,
+    () => api<ChatRivals>('GET', `/api/chats/${chatId}/rivals/${turn}`),
+    [...CHAT_DETAIL_TOPICS, 'hub.workspace'],
   );
 }
 

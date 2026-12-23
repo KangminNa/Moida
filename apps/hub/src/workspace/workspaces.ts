@@ -1,10 +1,11 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { CodeDesk } from '../code/code-desk';
 import type { FileUndo } from '../files/file-undo';
 import { type CopyFolder, type Grant, Permits } from '../permits';
 import type { Envelope, UpType } from '../protocol';
-import { Gather } from './gather';
+import { Gather, type GatherAnswer } from './gather';
 import { Git, GitError } from './git';
 import { Repo } from './repo';
 import { WorkspaceBook } from './workspace-book';
@@ -13,9 +14,17 @@ import { type MakeAsk, WorkspaceMaker } from './workspace-maker';
 type Reply = (type: UpType, data: Readonly<Record<string, unknown>>) => void;
 type Data = Readonly<Record<string, unknown>>;
 
-// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove · workspace.gather(나눈 일 모으기, O4a)를 받아 하고 답한다. 코드 화면의 물음(code.ask, O3)은 CodeDesk가 한다.
+// 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 서버의 repo.look · workspace.make · workspace.remove · workspace.gather(나눈 일 모으기, O4a) · workspace.close(고르지 않은 사본 치우기, O4b)를 받아 하고 답한다. 코드 화면의 물음(code.ask, O3)은 CodeDesk가 한다.
 // 사람이 파일 쓰기를 준 폴더의 저장소만 본다. git은 앱이 정해 둔 명령만 부르고 AI는 끼지 않는다. 한 번에 하나씩 차례로 한다
 export class Workspaces {
+  private static readonly TYPES: readonly string[] = [
+    'code.ask',
+    'repo.look',
+    'workspace.make',
+    'workspace.remove',
+    'workspace.gather',
+    'workspace.close',
+  ];
   private readonly git: Git;
   private readonly book: WorkspaceBook;
   private readonly maker: WorkspaceMaker;
@@ -30,6 +39,8 @@ export class Workspaces {
     undo: Pick<FileUndo, 'keep'>,
     private readonly changed: () => void = () => {},
     root: string = join(homedir(), 'Moida'),
+    /** 멈춘 일의 AI가 다 꺼질 때까지 두고 치운다 (러너는 3초마다 취소를 안다) */
+    private readonly graceMs = 10_000,
   ) {
     this.git = new Git(home);
     this.book = new WorkspaceBook(join(home, 'workspaces.json'));
@@ -49,9 +60,23 @@ export class Workspaces {
     return Permits.writableFolders(paused, list, this.copies);
   }
 
+  /** 여기서 맡는 메시지면 시작하고 true */
+  take(msg: Envelope, reply: Reply): boolean {
+    if (!Workspaces.TYPES.includes(msg.type)) return false;
+    void this.handle(msg, reply);
+    return true;
+  }
+
   handle(msg: Envelope, reply: Reply): Promise<void> {
     // 코드 화면(O3)은 사본을 만드는 동안에도 답한다
     if (msg.type === 'code.ask') return this.code.handle(msg, (data) => reply('code.state', data));
+    // 고르지 않은 사본은 기다렸다 치운다. 그동안 다른 일(고른 것 합치기)은 먼저 한다
+    if (msg.type === 'workspace.close')
+      return sleep(this.graceMs).then(() => this.enqueue(msg, reply));
+    return this.enqueue(msg, reply);
+  }
+
+  private enqueue(msg: Envelope, reply: Reply): Promise<void> {
     const next = this.line.then(() => this.answer(msg, reply));
     this.line = next.catch((error: Error) => console.warn(`작업 공간: ${error.message}`));
     return this.line as Promise<void>;
@@ -65,6 +90,8 @@ export class Workspaces {
       reply('workspace.state', { ...Workspaces.blank(data, id), ...(await this.remove(data)) });
     if (type === 'workspace.gather')
       reply('workspace.state', { ...Workspaces.blank(data, id), ...(await this.merge(data)) });
+    if (type === 'workspace.close')
+      reply('workspace.state', { ...Workspaces.blank(data, id), ...(await this.close(data)) });
   }
 
   private async look(data: Data): Promise<object> {
@@ -116,8 +143,20 @@ export class Workspaces {
   }
 
   /** 나눈 일의 사본을 세션의 사본에 합친다 (O4a). 다 합친 사본의 폴더는 치운다 */
-  private async merge(data: Data): Promise<object> {
+  private merge(data: Data): Promise<object> {
     const id = data.workspaceId as string;
+    return this.gathered(id, () =>
+      this.gather.merge(id, data.parentId as string, data.check as boolean),
+    );
+  }
+
+  /** 고르지 않은 후보의 사본: 남은 변경을 커밋하고 폴더만 치운다 (O4b) */
+  private close(data: Data): Promise<object> {
+    const id = data.workspaceId as string;
+    return this.gathered(id, () => this.gather.close(id));
+  }
+
+  private async gathered(id: string, act: () => Promise<GatherAnswer>): Promise<object> {
     const entry = this.book.get(id);
     if (entry && !this.allowed(entry.source))
       return {
@@ -127,11 +166,7 @@ export class Workspaces {
         merge: { state: 'failed', files: [] },
         error: '파일 쓰기 권한이 없는 폴더예요',
       };
-    const { merge, removed, error } = await this.gather.merge(
-      id,
-      data.parentId as string,
-      data.check as boolean,
-    );
+    const { merge, removed, error } = await act();
     if (removed || !entry) {
       this.changed();
       return { state: 'removed', merge, error };

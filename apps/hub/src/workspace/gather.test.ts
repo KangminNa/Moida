@@ -71,7 +71,7 @@ class Desk {
   /** 앱을 (다시) 켠다 */
   open(): Workspaces {
     const undo = new FileUndo(join(this.base, 'undo'));
-    const at = [join(this.base, 'home'), undo, () => {}, join(this.base, 'Moida')] as const;
+    const at = [join(this.base, 'home'), undo, () => {}, join(this.base, 'Moida'), 0] as const;
     this.spaces = new Workspaces(...at);
     const grant = { id: randomUUID(), hand: 'files', target: this.source } as const;
     this.spaces.folders(false, [{ ...grant, mode: 'write', localOff: false }]);
@@ -98,6 +98,10 @@ class Desk {
     const made = await this.send('workspace.make', ask);
     assert.equal(made.state, 'ready', String(made.error));
     return { id, dir: made.path as string, branch };
+  }
+
+  close(workspaceId: string): Promise<Data> {
+    return this.send('workspace.close', { workspaceId });
   }
 
   gather(workspaceId: string, check = false): Promise<Data> {
@@ -195,5 +199,32 @@ describe('나눈 일 모으기', () => {
     assert.deepEqual([merge(done).state, done.state], ['merged', 'ready']);
     assert.equal(existsSync(join(secret.dir, '.env')), true);
     assert.equal(git(pc.home, 'ls-files', '.env'), '');
+  });
+
+  test('고르지 않은 사본은 남은 변경을 브랜치에 커밋하고 폴더만 치운다. 두 번 불러도 같다 (O4b)', async () => {
+    const pc = await Desk.ready();
+    const one = await pc.part();
+    put(one.dir, 'new.txt', '후보\n');
+    put(one.dir, 'node_modules/x/index.js', '1');
+    const done = await pc.close(one.id);
+    assert.deepEqual([merge(done).state, done.state], ['passed', 'removed']);
+    assert.equal(existsSync(one.dir), false);
+    assert.equal(git(pc.source, 'show', `${one.branch}:new.txt`), '후보');
+    assert.equal(existsSync(join(pc.home, 'new.txt')), false, '세션의 사본에는 합치지 않는다');
+    assert.equal(merge(await pc.close(one.id)).state, 'passed');
+  });
+
+  test('비밀 파일이 남은 사본은 저장소가 무시하는 것이어도 지우지 않는다 (O4b)', async () => {
+    const pc = await Desk.ready();
+    const seen = await pc.part();
+    put(seen.dir, '.env', 'KEY=1');
+    const left = await pc.close(seen.id);
+    assert.deepEqual([merge(left).state, left.state], ['left', 'ready']);
+    const hidden = await pc.part();
+    put(hidden.dir, '.gitignore', 'node_modules/\n.env\nkeep/\n');
+    put(hidden.dir, 'keep/.env', 'KEY=1');
+    const kept = await pc.close(hidden.id);
+    assert.deepEqual([merge(kept).state, kept.state], ['left', 'ready']);
+    assert.equal(existsSync(join(hidden.dir, 'keep/.env')), true);
   });
 });

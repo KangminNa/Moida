@@ -255,6 +255,9 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
                     id={id}
                     onGone={() => setTabs((t) => closeTab(t, id))}
                     slash={WORK_SLASH}
+                    onPart={(part) =>
+                      setTabs((t) => ({ ...openTab(t, id), pane: 'changes', part, file: null }))
+                    }
                     prepare={commands.prepareFor(
                       id,
                       list?.find((c) => c.id === id)?.targetHubId ?? 'server',

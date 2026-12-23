@@ -35,6 +35,7 @@ import { ChatFolderQuery } from './chat/chat-folder.query';
 import { ChatHaltHandler } from './chat/chat-halt.handler';
 import { ChatReadQuery } from './chat/chat-read.query';
 import { ChatResultHandler } from './chat/chat-result.handler';
+import { ChatRivalController } from './chat/chat-rival.api';
 import { ChatUpdateHandler } from './chat/chat-update.handler';
 import { ExternalToolController } from './external-tool/external-tool.api';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
@@ -216,6 +217,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskHooks.CONTROLLERS,
     ...TaskOutputs.CONTROLLERS,
     ChatController,
+    ChatRivalController,
     ChatFolderController,
     ExternalToolController,
     ExternalToolOAuthController,

@@ -11,6 +11,8 @@ export class JobCopy {
     readonly branch: string,
     /** 나눈 일 하나의 사본인가 (O4a, payload.part). 아니면 세션의 사본 */
     readonly split = false,
+    /** 같은 일을 맡은 후보의 사본인가 (O4b): 합치기 이야기는 틀 rival이 한다 */
+    readonly rival = false,
   ) {}
 
   static from(payload: Json): JobCopy | null {
@@ -19,11 +21,19 @@ export class JobCopy {
     const source = copy.optionalText('source');
     const branch = copy.optionalText('branch');
     const part = payload.child('part').optionalText('id') !== null;
-    return source === null || branch === null ? null : new JobCopy(source, branch, part);
+    const rival = payload.child('rival').number('count') > 0;
+    return source === null || branch === null
+      ? null
+      : new JobCopy(source, branch, part && !rival, rival);
   }
 
   /** 지시문 단락 (틀 copy) */
   part(prompts: PromptPack): string {
-    return prompts.fill('copy', { source: this.source, branch: this.branch, part: this.split });
+    return prompts.fill('copy', {
+      source: this.source,
+      branch: this.branch,
+      part: this.split,
+      session: !this.split && !this.rival,
+    });
   }
 }

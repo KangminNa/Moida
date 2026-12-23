@@ -444,7 +444,7 @@
           "properties": {
             "state": {
               "type": "string",
-              "enum": ["merged", "conflict", "none", "left", "failed"]
+              "enum": ["merged", "conflict", "none", "left", "failed", "passed"]
             },
             "files": {
               "type": "array",
@@ -938,6 +938,17 @@
         },
         "confirm": {
           "type": "boolean"
+        }
+      }
+    },
+    "workspace.close": {
+      "type": "object",
+      "required": ["workspaceId"],
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
         }
       }
     },
@@ -2217,6 +2228,17 @@
           "branch": "moida/1223-cd34",
           "from": null,
           "parent": "0193e000-0000-7000-8000-0000000000f1"
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "workspace.close",
+        "id": "0193e000-0000-7000-8000-0000000000c2",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f3"
         }
       }
     },

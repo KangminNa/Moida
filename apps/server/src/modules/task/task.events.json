@@ -117,6 +117,9 @@
     "task.workspace.gather": {
       "fields": ["workspaceId", "taskId", "check"]
     },
+    "task.workspace.close": {
+      "fields": ["workspaceId", "taskId"]
+    },
     "task.chat.answered": {
       "fields": ["chatId", "title", "text"]
     },

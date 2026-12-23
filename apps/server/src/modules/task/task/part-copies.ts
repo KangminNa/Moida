@@ -9,6 +9,7 @@ import type { Task } from './task';
 export class PartCopies {
   static readonly ASKED = 'task.workspace.asked';
   static readonly GATHER = 'task.workspace.gather';
+  static readonly CLOSE = 'task.workspace.close';
   private readonly rows: PartCopyRepository;
 
   constructor(
@@ -83,6 +84,14 @@ export class PartCopies {
       check,
     });
     return true;
+  }
+
+  /** 고르지 않은 후보의 사본을 치우라고 청한다 (O4b). 이미 청했으면 그대로 */
+  async pass(row: PartRow): Promise<void> {
+    const mark = PartCopy.of(row.payload);
+    if (!mark || mark.merge !== null) return;
+    await this.mark([row], (p) => PartCopy.passed(p));
+    await this.rows.tell(row.space_id, PartCopies.CLOSE, { workspaceId: mark.id, taskId: row.id });
   }
 
   /** 사본 하나를 쓰는 일들의 payload를 함께 고친다 */

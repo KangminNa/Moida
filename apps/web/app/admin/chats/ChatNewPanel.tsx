@@ -14,6 +14,7 @@ import { CHAT_HREF } from '../menu';
 import { ChatForm, type ChatMessageBody, type SlashItem } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
 import { PHOTO_TYPES } from './chat-photos';
+import type { RivalWish } from './rival-wish';
 
 // 새 대화 (2차 1-5, 2026-12-07부터 콘솔의 첫 화면): Moda 얼굴(O.D) · 인사와 입력 하나. 상대 · 프로젝트 · 받을 것은 고르지 않는다:
 // Moda 에이전트가 받아 에이전트들에게 나눠 맡긴다 (O-2). 보내면 그 대화로 간다. 대화는 프로젝트 없이 시작하고, 고른 프로젝트가 있으면 그 프로젝트의 대화다 (2026-12-09).
@@ -24,6 +25,7 @@ export function ChatNewPanel({
   onStarted,
   prepare,
   chips,
+  above,
   bare = false,
   placeholder,
   onTyped,
@@ -31,6 +33,7 @@ export function ChatNewPanel({
   target,
   place,
   waiting = false,
+  problem = null,
   tools,
   slash,
 }: {
@@ -39,7 +42,9 @@ export function ChatNewPanel({
   /** 일할 컴퓨터 (작업 화면 C2): "server"나 허브 id. 없으면 서버가 정한 기본 */
   target?: string;
   /** 그 컴퓨터의 작업 폴더와 사본 (작업 화면 O2) */
-  place?: { workDir?: string; copy?: { from?: string } };
+  place?: { workDir?: string; copy?: { from?: string }; rivals?: readonly RivalWish[] };
+  /** 보내지 못하는 까닭 (같은 후보 둘, O4b) */
+  problem?: string | null;
   /** 고른 것을 보는 중이라 아직 보내지 않는다 */
   waiting?: boolean;
   /** 입력 상자 도구 줄의 고르기 (컴퓨터 · 폴더) */
@@ -60,6 +65,8 @@ export function ChatNewPanel({
   prepare?: (body: ChatMessageBody) => Promise<ChatMessageBody | null>;
   /** 입력 칸 위의 칩 줄 (Moda 화면의 "이어 말하기", U4a) */
   chips?: ReactNode;
+  /** 입력 상자 위에 붙는 칸 (맡길 후보, O4b) */
+  above?: ReactNode;
 }) {
   const me = useMe();
   const action = useAction();
@@ -123,8 +130,9 @@ export function ChatNewPanel({
 
   const form = (
     <ChatForm
-      busy={action.busy !== null || waiting}
-      problem={action.problem ?? uploading.problem}
+      above={above}
+      busy={action.busy !== null || waiting || problem !== null}
+      problem={action.problem ?? uploading.problem ?? problem}
       blocked={null}
       hint={null}
       rows={bare ? 1 : 3}

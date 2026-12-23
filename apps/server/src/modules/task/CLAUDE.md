@@ -85,6 +85,7 @@
 | `task.output.filed` | `projectId, projectName?, outputId, taskId, name, kind, mime, sizeBytes, blobHash`. `projectName`은 보관하지 않은 프로젝트의 이름(보관했으면 null): drive가 프로젝트 폴더를 먼저 갖출 때 쓴다(이벤트 순서가 바뀔 수 있다, 2026-12-13). 프로젝트에 묶인 대화 · 스케줄의 일이 결과물을 냈을 때(`OutputRepository.projectOf`), 대화를 프로젝트로 열 때 그 대화의 결과물 모두 (`Output.fileTo`, 화면 찍기 제외). drive가 받아 프로젝트 폴더에 비춘다 (F2, 2026-12-12) |
 | `task.workspace.asked` | `chatId, title, workspaceId, hubId, source, from, branch, taskId, parentId`. 새 대화나 나눈 일(O4a, taskId · parentId)이 사본에서 일하겠다고 할 때 (O2, 받는 쪽은 hub) |
 | `task.workspace.gather` | `workspaceId, taskId, check`. 나눈 일의 사본을 세션의 사본에 합칠 때. check면 이미 합쳐졌는지만 본다 (O4a, 받는 쪽은 hub) |
+| `task.workspace.close` | `workspaceId, taskId`. 고르지 않은 후보의 사본을 커밋하고 폴더를 치울 때 (O4b, 받는 쪽은 hub) |
 | `task.project.changed` | `projectId, name, archived`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다, 2026-12-03. drive가 받아 프로젝트 폴더를 갖춘다, F1 2026-12-12) |
 | `task.project.map_requested` | `projectId, repoId, requestId, agentId, name`. 관리자가 프로젝트의 지도 만들기를 맡길 때 (받는 쪽은 code-github: 설계 에이전트의 코드 작업을 연다, 2026-12-03 P2) |
 | `task.lesson.changed` | `lessonId, skill, status`. 스킬의 교훈을 만들거나 쓰는 줄로 올리거나 내리거나 되살릴 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-03) |

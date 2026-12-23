@@ -33,6 +33,8 @@ export class ChatUpdateQuery extends BaseQuery {
   /** 커서 없이 부르면 최근 이만큼부터 */
   private static readonly RECENT = 20;
   private static readonly PAGE = 50;
+  /** 후보를 고르라는 한 줄 (O4b) */
+  private static readonly CHOOSE = '후보 가운데 하나를 골라 주세요';
   private static readonly BOARD = 20;
   /** 일에 실어 보내는 팀 소식 수 */
   private static readonly TEAM = 20;
@@ -210,6 +212,9 @@ export class ChatUpdateQuery extends BaseQuery {
     const sql = this.sql;
     const prefix = ChatRequest.TURN_PREFIX;
     const replies = Array.from({ length: ChatUpdates.APPEND_MAX }, (_, i) => `:reply:${i + 1}`);
+    // 후보가 다 끝나 관리자가 고르기를 기다린다 (O4b). 고른 뒤 합치는 동안은 일하는 중
+    const choosing = sql`(last.wait_reason = 'pick' AND NOT last.payload->'rivals' ? 'picked'
+      AND (SELECT bool_and(k.finished_at IS NOT NULL) FROM task.tasks k WHERE k.parent_id = last.id))`;
     return await sql<ChatBoardRow[]>`
       SELECT c.*, a.name AS partner,
         CASE
@@ -217,6 +222,7 @@ export class ChatUpdateQuery extends BaseQuery {
           WHEN EXISTS (SELECT 1 FROM task.approvals card WHERE card.action = ${Approval.CARD}
             AND card.target_id = c.id AND card.status = ${Approval.PENDING}) THEN 'waiting_approval'
           WHEN last.status = ${Task.WAITING} AND last.wait_reason = ${Task.WAIT_APPROVAL} THEN 'waiting_approval'
+          WHEN ${choosing} THEN 'asking'
           WHEN last.status = ANY(${ChatUpdateQuery.OPEN as string[]}::text[]) THEN 'working'
           WHEN last.status = ANY(${[Task.FAILED, Task.CANCELLED]}::text[]) THEN 'failed'
           ELSE 'done' END AS state,
@@ -225,7 +231,7 @@ export class ChatUpdateQuery extends BaseQuery {
           nullif(last.result->>'error', ''), last.instruction, c.pending)), '[[:space:]]+', ' ', 'g'), 120) AS last_text,
         coalesce(last.finished_at, last.created_at, c.updated_at) AS last_at,
         -- 끝난 회차가 관리자에게 물은 것 (O1): 목표 확인 · 시안 고르기 · 프로젝트로 열기(프로젝트가 없을 때만)
-        CASE WHEN last.status = ${Task.DONE} THEN left(coalesce(last.payload->'chat'->'brief'->>'summary',
+        CASE WHEN ${choosing} THEN ${ChatUpdateQuery.CHOOSE} WHEN last.status = ${Task.DONE} THEN left(coalesce(last.payload->'chat'->'brief'->>'summary',
           last.payload->'chat'->'drafts'->>'summary',
           CASE WHEN c.project_id IS NULL THEN last.payload->'chat'->'projectOffer'->>'summary' END), 200) END AS ask,
         -- 마지막 회차가 나눈 일 (O1): 바로 아래 작업을 만든 차례로 6개까지

@@ -35,6 +35,7 @@ import type {
   ApprovalView,
 } from '../../../server/src/modules/task/approval/approval.view';
 import type { ChatDetailView, ChatListView } from '../../../server/src/modules/task/chat/chat.view';
+import type { ChatRivalsView } from '../../../server/src/modules/task/chat/chat-rival.view';
 import type { ChatTrashView } from '../../../server/src/modules/task/chat/chat-trash.view';
 import type { ChatLiveView } from '../../../server/src/modules/task/chat/run-live.view';
 import type {
@@ -206,6 +207,9 @@ export type ChatDetail = ReturnType<ChatDetailView['toJSON']>;
 /** 대화 하나의 머리 (만들기 · 보내기의 응답도 이 모양) */
 export type Chat = ChatDetail['chat'];
 export type ChatTurn = ChatDetail['turns'][number];
+/** 같은 일을 맡긴 후보들 (GET api/chats/:id/rivals/:turn, O4b) */
+export type ChatRivals = ReturnType<ChatRivalsView['toJSON']>;
+export type ChatRival = ChatRivals['rivals'][number];
 /** 회차에 넣은 참조 하나 (2026-11-15 B) */
 export type ChatRef = ChatTurn['refs'][number];
 /** 에이전트가 동시에 일하는 칸의 한 줄 */

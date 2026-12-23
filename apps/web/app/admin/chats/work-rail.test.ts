@@ -106,4 +106,7 @@ test('나눈 일: 끝났어도 충돌이면 볼 것이 남고, 합치기의 결�
   assert.equal(mergeLabel('waiting'), '합치는 중');
   assert.equal(mergeLabel('left'), '합치지 못함');
   assert.equal(mergeLabel(null), null);
+  // 고르지 않은 후보 (O4b)
+  assert.equal(kidState('cancelled', 'passed'), 'ok');
+  assert.equal(mergeLabel('closing'), '고르지 않음');
 });

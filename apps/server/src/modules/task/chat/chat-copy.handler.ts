@@ -17,5 +17,7 @@ export class ChatCopyHandler extends BaseHandler {
     // 나눈 일의 사본은 PartCopyHandler가 (O4a)
     if (workspaceId === null || chatId === null || event.text('taskId') !== null) return;
     await this.copies.follow(event.spaceId, chatId, workspaceId);
+    if (event.text('state') === 'failed')
+      await this.copies.lose(event.spaceId, chatId, event.text('error'));
   }
 }

@@ -34,18 +34,31 @@ export class ChatTurn {
     private readonly redirect: { turn: number; before: string } | null = null,
   ) {}
 
+  /** 앞 대화의 줄들 [말한 쪽, 글] (chat.history) */
+  static linesOf(chat: Json): (readonly [string, string])[] {
+    return chat
+      .list('history')
+      .filter((line) => line.text('text') !== '')
+      .map((line) => [line.text('from'), line.text('text')] as const);
+  }
+
+  static said(lines: readonly (readonly [string, string])[], prompts: PromptPack): string {
+    return lines
+      .map(([from, text]) => {
+        const template = ChatTurn.SPEAKERS[from];
+        return template ? prompts.fill(template, { text }) : `[${from}] ${text}`;
+      })
+      .join('\n');
+  }
+
   /** 대화의 회차가 아니면 null. updates: next_jobs의 chat_updates (없을 수 있다) */
   static from(payload: Json, updates: Json | null = null): ChatTurn | null {
     const chat = payload.child('chat');
     if (!chat.text('chatId')) return null;
-    const lines = chat
-      .list('history')
-      .filter((line) => line.text('text') !== '')
-      .map((line) => [line.text('from'), line.text('text')] as const);
     return new ChatTurn(
       chat.text('chatId'),
       chat.number('turn'),
-      lines,
+      ChatTurn.linesOf(chat),
       chat.flag('reply'),
       (updates?.list('appended') ?? []).map((u) => u.text('text')).filter(Boolean),
       (updates?.list('team') ?? []).map(
@@ -67,12 +80,8 @@ export class ChatTurn {
    * withHistory: 앞 대화를 싣는가. CLI 세션을 재개한 실행은 앞 대화를 이미 기억해 싣지 않는다
    */
   part(prompts: PromptPack, withHistory = true): string {
-    const lines = withHistory ? this.lines : [];
-    const history = lines.map(([from, text]) => {
-      const template = ChatTurn.SPEAKERS[from];
-      return template ? prompts.fill(template, { text }) : `[${from}] ${text}`;
-    });
-    const parts = [prompts.fill('chat', { history: history.join('\n'), reply: this.reply })];
+    const history = ChatTurn.said(withHistory ? this.lines : [], prompts);
+    const parts = [prompts.fill('chat', { history, reply: this.reply })];
     if (this.appended.length > 0)
       parts.push(
         prompts.fill('chat-appended', { lines: this.appended.map((t) => `- ${t}`).join('\n') }),

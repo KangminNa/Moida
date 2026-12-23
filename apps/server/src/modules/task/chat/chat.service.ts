@@ -71,7 +71,7 @@ export class ChatService extends BaseService {
     if (req.projectId !== null) await this.projects.assertLive(actor, req.projectId);
     const now = new Date();
     const hubId = req.target ?? null;
-    const place = await this.folders.placeFor(actor, hubId, req.workDir, req.copy, now);
+    const place = await this.folders.placeFor(actor, hubId, req, now);
     return this.transaction(async (tx) => {
       const before = await new ChatRepository(tx).findByRequest(spaceId, req.requestId);
       if (before) return before;
@@ -85,7 +85,7 @@ export class ChatService extends BaseService {
         target_hub_id: hubId,
       });
       chat.aimAt(undefined, place.workDir, now, place.copy);
-      return new ChatTalk(tx).open(chat, now);
+      return new ChatTalk(tx).open(chat, now, place.rivals);
     });
   }
 
@@ -98,13 +98,14 @@ export class ChatService extends BaseService {
     const spaceId = actor.requireSpace();
     const now = new Date();
     const refs = await this.refsOf(actor, req.refs);
+    const rivals = await this.folders.rivalsFor(actor, req);
     return this.transaction(async (tx) => {
       const chat = await new ChatRepository(tx).lock(spaceId, req.id);
       chat.assertSender(null);
       const seen = chat.agentId === null ? undefined : req.version; // 맡으면(partnerOf) 판이 오른다
       const talk = new ChatTalk(tx);
       const lead = await talk.partnerOf(chat, now, req.version);
-      const text = { requestId: req.requestId, message: req.message, refs, redirect: req.redirect };
+      const text = { ...req, refs, rivals };
       return (await talk.talk(actor.id ?? spaceId, chat, lead, text, now, null, seen)).chat;
     });
   }

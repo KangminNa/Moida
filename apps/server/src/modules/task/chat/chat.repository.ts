@@ -121,7 +121,7 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
   /**
    * 대화의 일이 아직 도는가 (결과 카드 전, 2차 2단계): 대화의 맨 위 작업들(회차 · 덧붙인 말의 답 · 검토)과 그 아래에서
    * 대기 · 실행 중이거나, 카드에 싣지 않는 결재(바로 알리는 동작)를 기다리는 작업이 있으면 돈다.
-   * 하위 작업을 기다리는 작업은 세지 않는다 (그 하위 작업이 센다)
+   * 하위 작업을 기다리는 작업은 세지 않는다 (그 하위 작업이 센다). 후보 고르기를 기다리는 회차는 센다 (O4b)
    */
   async busy(chat: Chat): Promise<boolean> {
     const [row] = await this.sql<{ busy: boolean }[]>`
@@ -134,6 +134,7 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
       SELECT EXISTS (
         SELECT 1 FROM task.tasks t WHERE t.id IN (SELECT id FROM tree)
           AND (t.status IN (${Task.QUEUED}, ${Task.RUNNING})
+            OR t.wait_reason = 'pick'
             OR (t.status = ${Task.WAITING} AND t.wait_reason = ${Task.WAIT_APPROVAL}
               AND EXISTS (SELECT 1 FROM task.approvals a
                 WHERE a.task_id = t.id AND a.status = 'pending' AND a.chat_id IS NULL)))
