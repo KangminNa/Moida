@@ -5,7 +5,8 @@ import { useChatSessionUses } from '../../_session/live';
 import type { ChatSummary } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
 import { WorkCopy } from './WorkCopy';
-import { WorkDot, WorkKids } from './WorkRow';
+import { WorkParts } from './WorkParts';
+import { WorkDot } from './WorkRow';
 import { WORK_STATE, workState } from './work-rail';
 
 /** 참고한 세션은 몇 개까지 보이나 */
@@ -13,7 +14,16 @@ const USED = 6;
 
 // 오른쪽 칸의 위쪽 (O1 2026-12-22): 보고 있는 세션의 상태 · 기다리는 물음 · 나눈 일 · 참고한 지난 세션.
 // 답은 가운데 대화의 카드에서 한다 (고르는 칸이 두 곳이면 어느 쪽이 보내졌는지 헷갈린다). 아래에는 그 컴퓨터(WorkComputer)
-export function WorkInfo({ chat, onAnswer }: { chat: ChatSummary; onAnswer: () => void }) {
+export function WorkInfo({
+  chat,
+  onAnswer,
+  onPart,
+}: {
+  chat: ChatSummary;
+  onAnswer: () => void;
+  /** 나눈 일의 사본에서 바뀐 것 보기 (사본 id) */
+  onPart: (copy: string) => void;
+}) {
   const state = workState(chat);
   const seen = useChatSessionUses(chat.id, `${chat.turns}:${chat.state}`);
   const used = new Map(
@@ -42,7 +52,7 @@ export function WorkInfo({ chat, onAnswer }: { chat: ChatSummary; onAnswer: () =
       {chat.kids.length > 0 && (
         <section className="work-info">
           <h3>나눈 일</h3>
-          <WorkKids kids={chat.kids} />
+          <WorkParts chat={chat} onShow={onPart} />
         </section>
       )}
       {used.size > 0 && (

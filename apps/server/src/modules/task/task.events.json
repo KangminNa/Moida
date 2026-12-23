@@ -102,7 +102,20 @@
       "fields": ["chatId", "title", "turns"]
     },
     "task.workspace.asked": {
-      "fields": ["chatId", "title", "workspaceId", "hubId", "source", "from", "branch"]
+      "fields": [
+        "chatId",
+        "title",
+        "workspaceId",
+        "hubId",
+        "source",
+        "from",
+        "branch",
+        "taskId",
+        "parentId"
+      ]
+    },
+    "task.workspace.gather": {
+      "fields": ["workspaceId", "taskId", "check"]
     },
     "task.chat.answered": {
       "fields": ["chatId", "title", "text"]

@@ -68,6 +68,9 @@ import { SettingChangeService } from './setting-change/setting-change.service';
 import { LeadTalkService } from './task/lead-talk.service';
 import { LeaseJob } from './task/lease.job';
 import { MaterialReachQuery } from './task/material-reach.query';
+import { PartCopyHandler } from './task/part-copy.handler';
+import { PartCopyQuery } from './task/part-copy.query';
+import { PartCopyService } from './task/part-copy.service';
 import { SubtaskService } from './task/subtask.service';
 import { SubtaskSettledHandler } from './task/subtask-settled.handler';
 import { SubtaskWaitJob } from './task/subtask-wait.job';
@@ -137,6 +140,9 @@ import { LinkPreviewController } from './web/link-preview.api';
     InboxQuery,
     SubtaskSettledHandler,
     SubtaskService,
+    PartCopyQuery,
+    PartCopyService,
+    PartCopyHandler,
     ApprovalResultHandler,
     LeaseJob,
     SubtaskWaitJob,
@@ -234,6 +240,7 @@ export class TaskModule implements OnModuleInit {
     private readonly workers: CoreWorkers,
     private readonly requested: TaskRequestedHandler,
     private readonly settled: SubtaskSettledHandler,
+    private readonly partCopies: PartCopyHandler,
     private readonly chatUpdates: ChatUpdateHandler,
     private readonly results: ApprovalResultHandler,
     private readonly leases: LeaseJob,
@@ -273,6 +280,7 @@ export class TaskModule implements OnModuleInit {
     EventCatalog.define('task', events);
     this.workers.on(Task.REQUESTED, this.requested);
     this.workers.on(Task.CHANGED, this.settled);
+    for (const topic of PartCopyHandler.TOPICS) this.workers.on(topic, this.partCopies);
     this.workers.on(Task.CHANGED, this.chatUpdates);
     for (const topic of ChatResultHandler.TOPICS) this.workers.on(topic, this.chatResults);
     this.workers.on(Task.CHANGED, this.verdicts);

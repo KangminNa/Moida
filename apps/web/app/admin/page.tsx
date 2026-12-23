@@ -8,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const metadata = { title: 'Moida', robots: { index: false } };
 
 // 콘솔의 첫 화면 = 작업 화면 (C2 2026-12-18, 2026-12-12의 검색창 첫 화면을 바꿨다): 세션 줄 · 열린 세션 · 그 컴퓨터.
-// 열린 탭 · 보는 것 · 나란히는 주소 ?open=a,b&at=a&split=1&view=board&pane=changes&file= (work-tabs). 내 것 찾기는 ⌘K 고르기 안에 있다
+// 열린 탭 · 보는 것 · 나란히는 주소 ?open=a,b&at=a&split=1&view=board&pane=changes&part=&file= (work-tabs). 내 것 찾기는 ⌘K 고르기 안에 있다
 // ?pc=<허브>는 허브 앱에서 로그인한 채로 연 콘솔: 그 컴퓨터를 먼저 (허브.md 5f)
 // 예전 주소 ?project=<id>(U4d의 프로젝트 줄)는 그 프로젝트 화면으로 보낸다
 export default async function ModaHome({
@@ -21,11 +21,12 @@ export default async function ModaHome({
     split?: string;
     view?: string;
     pane?: string;
+    part?: string;
     file?: string;
     pc?: string;
   }>;
 }) {
-  const { project, open, at, split, view, pane, file, pc } = await searchParams;
+  const { project, open, at, split, view, pane, part, file, pc } = await searchParams;
   if (project && UUID.test(project)) redirect(`${PROJECTS_HREF}/${project}`);
   const params = new URLSearchParams();
   if (open) params.set('open', open);
@@ -33,6 +34,7 @@ export default async function ModaHome({
   if (split) params.set('split', split);
   if (view) params.set('view', view);
   if (pane) params.set('pane', pane);
+  if (part) params.set('part', part);
   if (file) params.set('file', file);
   // ?pc=<허브>: 허브 앱에서 연 콘솔 (허브.md 5f). 그 컴퓨터를 먼저 보인다
   return <WorkPanel initial={readTabs(params)} pc={pc && UUID.test(pc) ? pc : null} />;

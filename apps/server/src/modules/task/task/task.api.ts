@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { type Actor, CurrentActor, VersionInput } from '../../platform';
+import { PartCopyService } from './part-copy.service';
 import { CreateTaskInput, ListTasksInput, TaskIdInput, TaskTrashInput } from './task.input';
 import { TaskQuery } from './task.query';
 import { TaskService } from './task.service';
@@ -14,6 +15,7 @@ export class TaskController {
     private readonly tasks: TaskQuery,
     private readonly service: TaskService,
     private readonly trashes: TaskTrashService,
+    private readonly parts: PartCopyService,
   ) {}
 
   /** 작업 기록의 휴지통으로 { ids } 또는 { finished: true }(끝난 작업 모두). 도는 작업은 넘어간다 (2026-11-23) */
@@ -59,6 +61,13 @@ export class TaskController {
   @Post(':id/wake')
   async wake(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<TaskView> {
     return (await this.service.wake(actor, TaskIdInput.from(id))).view();
+  }
+
+  /** 다시 합치기 (O4a): 합치지 못한 나눈 일의 사본을 세션의 사본에 다시 합친다 */
+  @HttpCode(200)
+  @Post(':id/gather')
+  async gather(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<TaskView> {
+    return (await this.parts.gather(actor, TaskIdInput.from(id))).view();
   }
 
   @HttpCode(200)

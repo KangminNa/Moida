@@ -12,8 +12,10 @@ export interface HubFolder {
 export interface HubFolderDesk {
   /** 그 허브의 살아 있는 파일 권한 (거두거나 그 컴퓨터에서 끈 것 빼고). 없는 허브면 NotFound */
   granted(actor: Actor, hubId: string): Promise<HubFolder[]>;
-  /** 그 컴퓨터에 저장소 사본을 하나 더 둘 수 있는가 (O2). 넘으면 RuleViolation workspace_limit */
-  assertCopyRoom(actor: Actor, hubId: string): Promise<void>;
+  /** 그 컴퓨터에 저장소 사본을 more개(기본 하나) 더 둘 수 있는가 (O2). 넘으면 RuleViolation workspace_limit */
+  assertCopyRoom(actor: Actor, hubId: string, more?: number): Promise<void>;
+  /** 그 컴퓨터가 켜져 있고 앱이 나눈 일의 사본을 만들고 합칠 줄 아는가 (O4a) */
+  splits(hubId: string): boolean;
   /** 준비된 사본의 경로 (O2). 만드는 중 · 실패 · 지움이면 null */
   copyPath(spaceId: string, workspaceId: string): Promise<string | null>;
 }
@@ -34,8 +36,13 @@ export class HubFolders {
   }
 
   /** 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 새 대화를 열기 전에 사본의 수를 본다 */
-  assertCopyRoom(actor: Actor, hubId: string): Promise<void> {
-    return this.open().assertCopyRoom(actor, hubId);
+  assertCopyRoom(actor: Actor, hubId: string, more = 1): Promise<void> {
+    return this.open().assertCopyRoom(actor, hubId, more);
+  }
+
+  /** 나눠 맡기기 (O4a 2026-12-23, docs/허브.md 5s) */
+  splits(hubId: string): boolean {
+    return this.open().splits(hubId);
   }
 
   copyPath(spaceId: string, workspaceId: string): Promise<string | null> {

@@ -24,6 +24,7 @@ import { CodeScope } from './code-scope';
 import { DelegationPolicy } from './delegation.policy';
 import { Lessons } from './lesson.policy';
 import { LessonQuery } from './lesson.query';
+import { PartCopyQuery } from './part-copy.query';
 import { SubtaskAfter } from './subtask-after.policy';
 import type { SubtaskOrder } from './subtask-order.input';
 import type { WaitSubtasksInput } from './subtask-wait.input';
@@ -53,6 +54,7 @@ export class TaskService extends BaseService {
     private readonly plugins: PluginRegistry,
     private readonly packages: PackageService,
     private readonly budget: TurnBudgetQuery,
+    private readonly parts: PartCopyQuery,
   ) {
     super(db);
   }
@@ -133,6 +135,8 @@ export class TaskService extends BaseService {
     await this.guardTargets(agent, subtasks);
     // 대화의 요청 하나가 예산(시간 · 토큰 · 실행)을 넘었으면 더 맡기지 않는다 (2026-12-08)
     await this.budget.assertLeft(actor, now);
+    // 사본에서 도는 세션이면 나눈 일마다 사본 하나 (O4a). 둘 자리가 없으면 나누지 않는다
+    await this.parts.assertRoom(actor, taskId, subtasks);
     // 코드 일은 완료 조건과 함께
     TaskBrief.assertRequired(subtasks.map((s) => s.briefOrder()));
     return this.transaction(async (tx) => {
@@ -176,8 +180,9 @@ export class TaskService extends BaseService {
       CodeScope.assertApart(
         [...siblings.filter((t) => t.open), ...made].flatMap((t) => t.codeScope ?? []),
       );
+      const parts = this.parts.copies(tx);
       for (const child of made)
-        if (!(await tasks.insertOnce(child)))
+        if (!(await parts.insert(parent.id, child, now)))
           throw new Conflict('같은 하위 작업이 동시에 만들어졌어요. 다시 보내 주세요');
       const until = SubtaskWait.until(now, req.waitMinutes, kinds);
       if (later.length > 0) parent.declare((p) => SubtaskAfter.hold(p, later, keyOf));

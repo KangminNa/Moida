@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { Gathered } from './gather';
 import type { CopiedFile } from './worktree-include';
 
 /** 이 컴퓨터에 만든 사본 하나. making이면 만들다 만 것 (다시 만들 때 버린다) */
@@ -12,6 +13,10 @@ export interface WorkspaceEntry {
   readonly base: string;
   readonly state: 'making' | 'ready' | 'removed';
   readonly copied: readonly CopiedFile[];
+  /** 나눈 일의 사본이면 마지막 합치기의 결과 (O4a) */
+  readonly gathered?: Gathered;
+  /** 세션의 사본에 지금 합치는 나눈 사본의 id (O4a). 앱이 꺼졌다 켜지면 되돌린다 */
+  readonly merging?: string | null;
 }
 
 /** 만든 사본의 장부 (workspaces.json). 여기 적힌 브랜치 · 폴더만 앱이 만든 것으로 본다 */

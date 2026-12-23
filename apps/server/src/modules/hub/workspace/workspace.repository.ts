@@ -21,7 +21,7 @@ export class WorkspaceRepository extends TableRepository<WorkspaceRow, Workspace
   /** 앱의 답을 기다리는 사본 (앱이 다시 붙으면 다시 보낸다) */
   async waiting(hubId: string): Promise<readonly Workspace[]> {
     const rows = await this.sql<WorkspaceRow[]>`
-      SELECT * FROM hub.workspaces WHERE hub_id = ${hubId} AND state IN ('making', 'removing')
+      SELECT * FROM hub.workspaces WHERE hub_id = ${hubId} AND (state IN ('making', 'removing') OR merge IN ('waiting', 'checking'))
       ORDER BY id`;
     return rows.map((r) => Workspace.restore(r));
   }

@@ -90,6 +90,18 @@ export class JobTeamMemberView {
   }
 }
 
+/** 나눈 일의 사본이 어느 브랜치에서 어디까지 합쳐졌는가 (payload.part, PartCopy가 적는다). 검증 일은 고치지 않아 null */
+function mergeOf(r: Readonly<TaskRow>) {
+  const { part, copy, verifyOf } = (r.payload ?? {}) as {
+    part?: { merge: string | null; files: string[]; error: string | null };
+    copy?: { branch: string };
+    verifyOf?: unknown;
+  };
+  if (!part || typeof verifyOf === 'string') return null;
+  const { merge, files, error } = part;
+  return { state: merge ?? 'waiting', branch: copy?.branch ?? null, files, error };
+}
+
 /** next_jobs의 하위 작업 결과 하나. 깨어난 위 작업이 결과를 모을 때 */
 export class JobSubtaskResultView {
   /** 위 작업에게 보이는 결과 글의 길이 */
@@ -118,6 +130,8 @@ export class JobSubtaskResultView {
       summary: this.summary?.slice(0, JobSubtaskResultView.SUMMARY_MAX) ?? null,
       error: this.error,
       deliver: deliverOf(r),
+      // 자기 사본에서 한 일이면 세션의 사본에 합쳤는가 (O4a): { state, branch, files, error }
+      merge: mergeOf(r),
       // 끝나지 않은 일(먼저 깨어났을 때): 기다리는 것(approval · subtasks)과 맡긴 때 (러너가 몇 분째인지 센다)
       waiting: r.wait_reason,
       since: r.created_at.toISOString(),

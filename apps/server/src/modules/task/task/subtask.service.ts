@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseService, RuleViolation, type Sql } from '../../platform';
+import { Actor, BaseService, Database, RuleViolation, type Sql } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
 import { RunnerRepository } from '../runner/runner.repository';
+import type { PartCopies } from './part-copies';
+import { PartCopy } from './part-copy.policy';
+import { PartCopyQuery } from './part-copy.query';
 import { type AfterOrderRow, SubtaskAfter } from './subtask-after.policy';
 import { SubtaskOrder } from './subtask-order.input';
 import { SubtaskVerify } from './subtask-verify.policy';
@@ -13,11 +16,20 @@ import { TaskEngine } from './task-engine.policy';
 // 하위 작업이 끝났을 때 위 작업 쪽에서 할 일 (에이전트, SubtaskSettledHandler). TaskService에서 옮겼다 (2026-11-21, 줄 수).
 //   1. 순서가 있는 위임 (D2 after): 앞 단계가 모두 끝난 적어 둔 하위 작업을 만들고 앞 결과를 넘긴다 (SubtaskAfter)
 //   1-2. 검증 루프 (L2 verify): 끝난 하위 작업이 검증받기면 다른 에이전트에게 검증 일, 검증이 fix면 같은 에이전트에게 다시 (SubtaskVerify)
+//   1-3. 모으기 (O4a): 자기 사본에서 한 일은 끝나면 세션의 사본에 합친다 (PartCopies). 합치기 전이면 아직 끝나지 않은 것으로 본다
 //   2. 팀원 기다리기: 기다리는 위 작업을 깨울지 본다 (SubtaskWait.wakeOn). 1이 새 하위 작업을 만들면 그만큼 아직 열려 있다
 // 잠그는 순서는 위 작업 → 아래 작업. 두 번 와도 같다 (만든 하위 작업은 request_id로 하나, 적어 둔 것은 지운다)
 @Injectable()
 export class SubtaskService extends BaseService {
-  async settle(actor: Actor, taskId: string, status: string): Promise<void> {
+  constructor(
+    db: Database,
+    private readonly parts: PartCopyQuery,
+  ) {
+    super(db);
+  }
+
+  /** again: 세션의 일이 끝나 합치지 못한 것도 다시 본다 (O4a) */
+  async settle(actor: Actor, taskId: string, status: string, again = false): Promise<void> {
     actor.assertCan(Actor.RUN);
     const now = new Date();
     await this.transaction(async (tx) => {
@@ -25,12 +37,14 @@ export class SubtaskService extends BaseService {
       const parentId = await tasks.parentOf(taskId);
       const parent = parentId === null ? null : await tasks.lockById(parentId);
       if (!parent) return;
+      const parts = this.parts.copies(tx);
       const held = parent.open ? await tasks.heldAfter(parent.id) : [];
-      if (held.length > 0) await SubtaskService.startAfter(tx, tasks, parent, held, now);
+      if (held.length > 0) await SubtaskService.startAfter(tx, tasks, parts, parent, held, now);
       if (status === Task.DONE && parent.open)
-        await SubtaskService.verifyLoop(tx, tasks, parent, taskId, now);
+        await SubtaskService.verifyLoop(tx, tasks, parts, parent, taskId, now);
+      const gathering = await parts.sweep(parent.id, again);
       if (!parent.waitingForSubtasks) return;
-      const reason = SubtaskWait.wakeOn(status, await tasks.openChildren(parent.id));
+      const reason = SubtaskWait.wakeOn(status, (await tasks.openChildren(parent.id)) + gathering);
       if (reason === null) return;
       parent.wakeAfterSubtasks(reason, now);
       await tasks.save(parent);
@@ -41,11 +55,16 @@ export class SubtaskService extends BaseService {
   private static async startAfter(
     tx: Sql,
     tasks: TaskRepository,
+    parts: PartCopies,
     parent: Task,
     held: readonly AfterOrderRow[],
     now: Date,
   ) {
-    const siblings = await tasks.afterRows(parent.id);
+    const standings = await parts.standings(parent.id);
+    const siblings = (await tasks.afterRows(parent.id)).map((s) => ({
+      ...s,
+      status: (standings.get(s.id) ?? s.status) as typeof s.status,
+    }));
     const plan = SubtaskAfter.due(held, siblings);
     if (plan.ready.length === 0 && plan.dropped.length === 0) return;
     const org = await new AgentRepository(tx).all(parent.spaceId);
@@ -57,7 +76,7 @@ export class SubtaskService extends BaseService {
       try {
         const child = parent.subtask(manager, worker, order, now);
         child.declare((p) => ({ ...p, afterResults: SubtaskAfter.results(item, siblings) }));
-        await tasks.insertOnce(child);
+        await parts.insert(parent.id, child, now);
       } catch (error) {
         if (!(error instanceof RuleViolation)) throw error;
       }
@@ -70,6 +89,7 @@ export class SubtaskService extends BaseService {
   private static async verifyLoop(
     tx: Sql,
     tasks: TaskRepository,
+    parts: PartCopies,
     parent: Task,
     taskId: string,
     now: Date,
@@ -85,7 +105,7 @@ export class SubtaskService extends BaseService {
     const worker = org.find((a) => a.id === order.toAgentId) ?? null;
     try {
       const child = parent.subtask(manager, worker, order, now);
-      child.declare((p) => ({ ...p, ...step.seed }));
+      child.declare((p) => ({ ...p, ...step.seed, ...PartCopy.handed(done.payload) }));
       // 검증은 만든 쪽과 다른 엔진으로 (2026-11-28): 검증할 에이전트가 만든 엔진과 같은 도구이고 다른 엔진으로 일할 러너가 있으면
       const made = TaskEngine.effective(
         done.payload,
@@ -99,7 +119,7 @@ export class SubtaskService extends BaseService {
         const other = TaskEngine.other(made, live);
         if (other) child.declare((p) => ({ ...p, runtime: { tool: other } }));
       }
-      await tasks.insertOnce(child);
+      await parts.insert(parent.id, child, now);
     } catch (error) {
       if (!(error instanceof RuleViolation)) throw error;
     }

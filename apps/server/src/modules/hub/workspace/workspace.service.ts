@@ -49,6 +49,18 @@ export class WorkspaceService extends EntityService<Workspace> {
     if (made) this.tell(made);
   }
 
+  /** 나눈 일이 끝났다 (이벤트 task.workspace.gather, O4a): 그 컴퓨터의 앱에 합치기를 시킨다. 꺼져 있으면 다시 붙을 때 */
+  async gather(spaceId: string, id: string, check: boolean): Promise<void> {
+    const workspace = await this.transaction(async (tx) => {
+      const store = this.store(tx);
+      const found = await store.lock(spaceId, id);
+      found.gather(check, new Date());
+      await store.save(found);
+      return found;
+    });
+    if (workspace.waiting) this.tell(workspace);
+  }
+
   async retry(actor: Actor, req: WorkspaceIdInput): Promise<WorkspaceView> {
     actor.assertOwner();
     const before = await this.edit(actor, req.id, () => {});
@@ -89,7 +101,7 @@ export class WorkspaceService extends EntityService<Workspace> {
     if (input.re !== null) this.links.answer(hubId, input.re, input);
   }
 
-  /** 앱이 다시 붙었을 때: 답을 받지 못한 만들기 · 지우기를 다시 보낸다 (앱은 id마다 한 번만 한다) */
+  /** 앱이 다시 붙었을 때: 답을 받지 못한 만들기 · 지우기 · 합치기를 다시 보낸다 (앱은 id마다 한 번만 한다) */
   async resend(actor: Actor, hubId: string): Promise<void> {
     Hub.deviceOf(actor);
     const waiting = await this.transaction((tx) => this.store(tx).waiting(hubId));

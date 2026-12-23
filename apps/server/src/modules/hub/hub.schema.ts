@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptOrigin, ScriptStatus, TransferDirection, WorkspaceState } from './hub.tables';
+import type { AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptOrigin, ScriptStatus, TransferDirection, WorkspaceMerge, WorkspaceState } from './hub.tables';
 
 const hubSchema = pgSchema('hub');
 
@@ -209,4 +209,8 @@ export const workspaces = hubSchema.table('workspaces', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
+  task_id: uuid('task_id'),
+  parent_id: uuid('parent_id'),
+  merge: text('merge').$type<WorkspaceMerge>(),
+  merge_files: text('merge_files').array().notNull(),
 });

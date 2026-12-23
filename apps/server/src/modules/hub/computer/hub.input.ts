@@ -15,6 +15,7 @@ export class HelloInput extends BaseRequest {
     'l2',
     'commandsVersion',
     'notesVersion',
+    'parts',
   ];
 
   private constructor(
@@ -26,6 +27,8 @@ export class HelloInput extends BaseRequest {
     readonly commandsVersion: string | null = null,
     /** 든 사용법의 판 (V3b). 아직 없으면 none, 사용법을 모르는 옛 앱은 null */
     readonly notesVersion: string | null = null,
+    /** 나눈 일의 사본을 만들고 합칠 줄 아는가 (O4a). 옛 앱은 false */
+    readonly parts: boolean = false,
   ) {
     super();
   }
@@ -46,6 +49,7 @@ export class HelloInput extends BaseRequest {
         },
         f.optionalText('commandsVersion', 64),
         f.optionalText('notesVersion', 64),
+        (raw as { parts?: unknown }).parts === undefined ? false : f.boolean('parts'),
       );
     });
   }

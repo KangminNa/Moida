@@ -319,6 +319,7 @@ export class HubLink {
       case 'repo.look':
       case 'workspace.make':
       case 'workspace.remove':
+      case 'workspace.gather':
         void this.options.workspaces?.handle(msg, (type, data) => this.send(type, data));
         return;
       case 'sessions.import':

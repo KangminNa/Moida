@@ -54,12 +54,13 @@ export class WorkspaceQuery extends BaseQuery {
     return new WorkspaceView(row, live?.git ? live : null);
   }
 
-  /** 하나 더 둘 수 있는가 (platform HubFolders, 새 대화를 열기 전) */
-  async assertRoom(actor: Actor, hubId: string): Promise<void> {
+  /** more개를 더 둘 수 있는가 (platform HubFolders, 새 대화를 열기 전 · 일을 나누기 전). 만들지 못한 나눈 사본은 세지 않는다 */
+  async assertRoom(actor: Actor, hubId: string, more = 1): Promise<void> {
     const [row] = await this.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM hub.workspaces
-      WHERE space_id = ${actor.requireSpace()} AND hub_id = ${hubId} AND state <> 'removed'`;
-    Workspace.assertRoom(row?.n ?? 0);
+      WHERE space_id = ${actor.requireSpace()} AND hub_id = ${hubId} AND state <> 'removed'
+        AND NOT (state = 'failed' AND parent_id IS NOT NULL)`;
+    Workspace.assertRoom((row?.n ?? 0) + more - 1);
   }
 
   /** 준비된 사본의 경로 (platform HubFolders, task의 처리기). 준비되지 않았으면 null */

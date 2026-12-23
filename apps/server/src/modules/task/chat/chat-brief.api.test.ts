@@ -197,7 +197,11 @@ describe('목표 확인 질문', () => {
     assert.equal((await detail(chat.id)).turns[1].brief, null);
     const split = await line();
     assert.equal(split.ask, null);
-    assert.deepEqual(split.kids, [{ title: '페이지', status: 'queued' }]);
+    const [kid] = split.kids;
+    assert.equal(split.kids.length, 1);
+    // 사본에서 도는 대화가 아니라 자기 사본이 없다 (O4a)
+    const none = { copy: null, branch: null, merge: null };
+    assert.deepEqual(kid, { id: kid.id, title: '페이지', status: 'queued', ...none });
   });
 
   test('대표가 아닌 에이전트 · 덧붙인 말의 답은 묻지 못한다', async () => {

@@ -1,4 +1,4 @@
-// 작업 화면의 열린 세션 (C2 2026-12-18): 탭 · 나눔은 서버가 아니라 주소(?open=a,b&at=a&split=1&view=board&pane=changes&file=)에 둔다.
+// 작업 화면의 열린 세션 (C2 2026-12-18): 탭 · 나눔은 서버가 아니라 주소(?open=a,b&at=a&split=1&view=board&pane=changes&part=&file=)에 둔다.
 // 새로 고쳐도 그대로이고, 주소를 다른 창에 붙이면 같은 화면이 열린다
 
 /** 한 번에 여는 탭 수 (넘으면 가장 오래된 것부터 닫는다) */
@@ -16,6 +16,8 @@ export type WorkTabs = {
   board: boolean;
   /** 지금 세션에서 보는 것 (O3): 대화 · 바뀐 파일 · 폴더. 세션을 옮기면 대화로 */
   pane: WorkPane;
+  /** 세션의 것 대신 보는 나눈 일의 사본 (O4a, 사본 id) */
+  part: string | null;
   /** 그 안에서 연 파일 (작업 폴더에서의 경로) */
   file: string | null;
 };
@@ -34,12 +36,14 @@ export function readTabs(params: URLSearchParams): WorkTabs {
   ].slice(-TABS_MAX);
   const at = params.get('at')?.toLowerCase() ?? null;
   const pane = params.get('pane');
+  const part = params.get('part')?.toLowerCase() ?? '';
   return {
     open,
     at: at && open.includes(at) ? at : (open.at(-1) ?? null),
     split: params.get('split') === '1',
     board: params.get('view') === 'board',
     pane: pane === 'changes' || pane === 'files' ? pane : 'chat',
+    part: UUID.test(part) ? part : null,
     file: params.get('file') || null,
   };
 }
@@ -47,13 +51,14 @@ export function readTabs(params: URLSearchParams): WorkTabs {
 /** 주소의 값으로 (다른 값은 그대로 두고 이것만 바꾼다) */
 export function writeTabs(params: URLSearchParams, tabs: WorkTabs): URLSearchParams {
   const next = new URLSearchParams(params);
-  for (const key of ['open', 'at', 'split', 'view', 'pane', 'file']) next.delete(key);
+  for (const key of ['open', 'at', 'split', 'view', 'pane', 'part', 'file']) next.delete(key);
   if (tabs.open.length > 0) next.set('open', tabs.open.join(','));
   if (tabs.at) next.set('at', tabs.at);
   if (tabs.split) next.set('split', '1');
   if (tabs.board) next.set('view', 'board');
   if (tabs.at && tabs.pane !== 'chat') {
     next.set('pane', tabs.pane);
+    if (tabs.part) next.set('part', tabs.part);
     if (tabs.file) next.set('file', tabs.file);
   }
   return next;
@@ -69,6 +74,7 @@ export function openTab(tabs: WorkTabs, id: string): WorkTabs {
     at: id,
     board: false,
     pane: same ? tabs.pane : 'chat',
+    part: same ? tabs.part : null,
     file: same ? tabs.file : null,
   };
 }
@@ -79,13 +85,14 @@ export function closeTab(tabs: WorkTabs, id: string): WorkTabs {
   if (i < 0) return tabs;
   const open = tabs.open.filter((x) => x !== id);
   const at = tabs.at === id ? (open[Math.max(0, i - 1)] ?? null) : tabs.at;
-  const left = at === tabs.at ? tabs : { pane: 'chat' as const, file: null };
+  const left = at === tabs.at ? tabs : { pane: 'chat' as const, part: null, file: null };
   return {
     ...tabs,
     open,
     at,
     split: tabs.split && open.length > 1,
     pane: left.pane,
+    part: left.part,
     file: left.file,
   };
 }

@@ -50,6 +50,11 @@ export class WorkspaceView {
       state: r.state,
       /** 만들지 못했거나 지우지 못한 까닭 */
       error: r.error,
+      /** 나눈 일의 사본이면 그 일 · 세션의 사본 · 합치기의 자리 · 충돌한 파일 (O4a) */
+      taskId: r.task_id,
+      parentId: r.parent_id,
+      merge: r.merge,
+      mergeFiles: [...r.merge_files],
       changed: this.live?.changed ?? null,
       ahead: this.live?.ahead ?? null,
       createdAt: r.created_at.toISOString(),

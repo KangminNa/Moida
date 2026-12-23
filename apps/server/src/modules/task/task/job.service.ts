@@ -30,6 +30,7 @@ import { NextJobsView } from './job.view';
 import { JobContextQuery } from './job-context.query';
 import type { ProgressView } from './job-state.view';
 import { LeasePolicy } from './lease.policy';
+import { PartCopyRepository } from './part-copy.repository';
 import { RunRecord } from './run-record';
 import { Task } from './task';
 import type { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task.input';
@@ -42,8 +43,8 @@ import { TaskKinds } from './task-kinds';
 // 잠그는 순서는 어디서나 작업 → 결재 → 에이전트.
 @Injectable()
 export class JobService extends BaseService {
-  /** 칸이 일을 빌릴 때 겹쳐서 건너뛸 수 있는 만큼 더 보는 후보 수 */
-  private static readonly CODE_LOOKAHEAD = 20;
+  /** 칸 · 컴퓨터의 앱이 일을 빌릴 때 겹쳐서 건너뛸 수 있는 만큼 더 보는 후보 수 */
+  private static readonly LOOKAHEAD = 20;
 
   private static readonly REPORT = 'report_progress';
   /** 신호를 놓쳤거나 임대가 끝났을 때를 위해 이 간격으로도 다시 찾는다 */
@@ -177,7 +178,12 @@ export class JobService extends BaseService {
             t.codeScope ? [{ id: t.id, scope: t.codeScope }] : [],
           )
         : [];
-      const look = sandbox ? req.limit + JobService.CODE_LOOKAHEAD : req.limit;
+      // 컴퓨터의 앱 (O4a): 한 폴더에서는 한 번에 하나만 돈다. 사본이 준비되지 않은 나눈 일 · 합치는 중인 폴더의 일도 기다린다
+      const hubId = runner.hub_id;
+      const spots = new PartCopyRepository(tx);
+      if (hubId !== null) await spots.lockFolders(hubId);
+      const folders = hubId === null ? [] : await spots.heldByFolder(spaceId, hubId);
+      const look = sandbox || hubId ? req.limit + JobService.LOOKAHEAD : req.limit;
       const pool = { ready, able, work: workTools ?? Engines.names() };
       const testTools = LeasePolicy.testTools(req.tools, usable);
       // 관리자가 멈춘 대화의 일은 빌려주지 않는다 (2026-12-09)
@@ -187,9 +193,11 @@ export class JobService extends BaseService {
         ...req.leaseFilter,
         browser: JobService.serverBrowser(actor, req),
         sandbox,
-        held: paused,
+        held: [...paused, ...folders],
         runsOn: runner.hub_id,
       });
+      const dirs = hubId === null ? null : await spots.foldersOf(picked.map((t) => t.id));
+      const used = new Set<string>();
       const busy = [...running];
       const skills = new SkillRepository(tx);
       // 일의 스킬은 시범 중이면 그 일의 몫에 따라 시범 판 (Moda 2 S4c, SkillPilot)
@@ -216,6 +224,9 @@ export class JobService extends BaseService {
         // 남에게 여는 일(검색 글 쓰기)은 서버의 API 키 로그인으로만: 러너의 자기 로그인 · 구독은 쓰지 않는다 (원칙 9)
         if (TaskKinds.paidByKey(task) && !LeasePolicy.paidBy(engine, req.ownLogins, apiKeyTools))
           continue;
+        const dir = dirs?.get(task.id);
+        if (dir !== undefined && used.has(dir)) continue;
+        if (dir !== undefined) used.add(dir);
         if (engine !== null) busy.push(engine);
         if (scope) held.push({ id: task.id, scope });
         task.lease(runnerId, agent?.id ?? null, now);

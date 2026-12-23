@@ -91,7 +91,11 @@ export class ChatReadQuery extends BaseQuery {
       SELECT DISTINCT coalesce(c.work_path, c.work_dir) AS dir
       FROM up JOIN task.chats c ON c.id::text = up.payload->'chat'->>'chatId'
       WHERE up.parent_id IS NULL AND c.space_id = ${spaceId} AND c.target_hub_id = ${hubId}
-        AND c.work_dir IS NOT NULL`;
+        AND c.work_dir IS NOT NULL
+      UNION
+      -- 나눈 일은 자기 사본에서 (O4a)
+      SELECT payload->>'workDir' FROM task.tasks WHERE space_id = ${spaceId} AND runs_on = ${hubId}
+        AND status = 'running' AND payload ? 'part'`;
     return rows.map((row) => row.dir);
   }
 

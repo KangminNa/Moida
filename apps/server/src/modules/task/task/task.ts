@@ -98,7 +98,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   static readonly LOG_RESULT = 'result';
   static readonly LOG_ERROR = 'error';
   /** 실패 이벤트에 싣는 이유의 길이 (알림 본문) */
-  private static readonly EVENT_ERROR_MAX = 300;
+  private static readonly ERROR_MAX = 300;
   /** 이 종류의 일을 맡으려면 에이전트에게 있어야 하는 권한. 없는 종류는 누구나 맡는다 (세션은 기본이 비공개라 정리하려면 비공개까지 읽어야 한다) */
   static readonly SCOPES = TaskKinds.SCOPES;
 
@@ -451,9 +451,9 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     this.log(Task.LOG_RESULT, '', 0, now);
   }
 
-  /** 실패로 끝낸다: running → failed. 러너가 함께 보낸 결과 칸(커넥터 사용 connector_calls 등)도 남긴다 */
+  /** 실패로 끝낸다: running → failed (사본을 만들지 못한 나눈 일은 queued에서, O4a). 러너가 함께 보낸 결과 칸(커넥터 사용 connector_calls 등)도 남긴다 */
   fail(error: string, now: Date, result: Readonly<Record<string, unknown>> = {}): void {
-    this.move([Task.RUNNING], Task.FAILED, null, { error: error.slice(0, Task.EVENT_ERROR_MAX) });
+    this.move(['queued', 'running'], Task.FAILED, null, { error: error.slice(0, Task.ERROR_MAX) });
     this.close({ ...result, error }, now);
     this.log(Task.LOG_ERROR, error, 0, now);
   }
