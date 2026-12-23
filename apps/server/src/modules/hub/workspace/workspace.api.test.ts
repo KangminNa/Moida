@@ -150,6 +150,7 @@ describe('작업 공간 (copy, api/workspaces)', () => {
       branch: 'main',
       branches: ['main', 'dev'],
       changed: 2,
+      same: null,
     });
     const other = await api.get(`/api/hubs/${hubId}/repo?path=/etc`, owner);
     assert.equal(other.json().reason, 'work_dir_not_granted', other.text);

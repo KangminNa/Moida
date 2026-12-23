@@ -27,6 +27,7 @@ import { useFollowBottom } from './chat-scroll';
 import { useChatUpload } from './chat-upload';
 import { checkPlace, RivalPick, RivalToggle } from './RivalPick';
 import { type RivalWish, rivalProblem } from './rival-wish';
+import { TakeLines, TakeOver } from './TakeOver';
 import { WorkCopyWait } from './WorkCopy';
 
 /** 도는 상태 (멈추기가 보인다) */
@@ -46,8 +47,11 @@ export function ChatThreadPanel({
   chips,
   slash,
   onPart,
+  onPick,
 }: {
   id: string;
+  /** 다른 세션을 연다 (작업 화면의 탭, O5c) */
+  onPick?: (id: string) => void;
   /** 후보의 사본에서 바뀐 것 보기 (작업 화면, O4b) */
   onPart?: (copy: string) => void;
   /** 휴지통으로 보낸 뒤: 옆 칸이면 칸만 닫는다 (없으면 대화 첫 화면으로) */
@@ -238,6 +242,7 @@ export function ChatThreadPanel({
           onTune={tune}
           readOnly={!mine}
         />
+        <TakeLines from={{ chatId: id }} onPick={onPick} />
         {detail.error && <p className="error">{detail.error}</p>}
         {tuning.problem && <p className="error">{tuning.problem}</p>}
         <ChatTurns
@@ -323,7 +328,7 @@ export function ChatThreadPanel({
             />
           </>
         ) : (
-          <p className="note chat-others">{owner}의 세션이에요. 읽기만 할 수 있어요</p>
+          <TakeOver from={{ chatId: id }} owner={owner} onPick={onPick} />
         )}
         {follow.unseen && (
           <button type="button" className="chat-jump" onClick={follow.jump}>

@@ -25,6 +25,7 @@ import { SessionShareQuery } from '../share/session-share.query';
 import type { SessionCardsInput } from './session-cards.input';
 import { type CardsSkip, SessionCardsView } from './session-cards.view';
 import { SessionEdgeQuery } from './session-edge.query';
+import { SessionTakenQuery } from './session-taken.query';
 
 type SessionRow = {
   id: string;
@@ -49,6 +50,7 @@ export class SessionCardsQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly people: TeamPeople,
+    private readonly taken: SessionTakenQuery,
   ) {
     super(db);
   }
@@ -69,7 +71,10 @@ export class SessionCardsQuery extends BaseQuery {
     const question = PlanQuestionReader.read({ q: req.request }, now);
     const terms = [...new Set([...req.terms, ...question.terms])];
     const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, []);
-    const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
+    const hidden = [
+      ...(await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId)),
+      ...(await this.taken.of(spaceId, chatId)),
+    ];
     const names = await this.people.of(actor);
     if (req.sessions.length > 0) {
       const kept = PlanCards.keep(

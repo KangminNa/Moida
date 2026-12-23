@@ -88,10 +88,17 @@ export {
 } from './capability/capability';
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
-export { type ChatTarget, ChatTargets, type TaskHost } from './directory/chat-targets';
+export {
+  type ChatTarget,
+  ChatTargets,
+  type TakenSources,
+  type TaskHost,
+} from './directory/chat-targets';
 export { Credentials } from './directory/credentials';
 export { HubDevices } from './directory/hub-devices';
 export { type HubFolder, HubFolders } from './directory/hub-folders';
+export { HubRepos, type RepoShip } from './directory/hub-repos';
+export { type PastSession, PastSessions, type PastTurn } from './directory/past-sessions';
 export {
   type ProjectHere,
   type ProjectLinked,

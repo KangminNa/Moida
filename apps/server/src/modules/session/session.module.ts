@@ -1,5 +1,5 @@
 import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
-import { BlobStore, SecretRotation, SystemActor } from '../platform';
+import { BlobStore, PastSessions, SecretRotation, SystemActor } from '../platform';
 import { TaskModule } from '../task';
 import { SessionArchiveQuery } from './archive/session-archive.query';
 import { SessionBudgetController } from './budget/session-budget.api';
@@ -15,6 +15,7 @@ import { SessionLinkQuery } from './plan/session-link.query';
 import { SessionPlanController } from './plan/session-plan.api';
 import { SessionPlanQuery } from './plan/session-plan.query';
 import { SessionPlanService } from './plan/session-plan.service';
+import { SessionTakenQuery } from './plan/session-taken.query';
 import { SessionPrefController } from './pref/session-pref.api';
 import { SessionPrefQuery } from './pref/session-pref.query';
 import { SessionPrefService } from './pref/session-pref.service';
@@ -22,6 +23,7 @@ import { SessionQuery } from './push/session.query';
 import { SessionPushService } from './push/session-push.service';
 import { SessionReparseService } from './push/session-reparse.service';
 import { SessionResealService } from './push/session-reseal.service';
+import { SessionPastQuery } from './read/session-past.query';
 import { SessionReadController } from './read/session-read.api';
 import { SessionReadQuery } from './read/session-read.query';
 import { SessionTurnQuery } from './read/session-turn.query';
@@ -50,6 +52,8 @@ import { SessionShareService } from './share/session-share.service';
     SessionArchiveQuery,
     SessionReadQuery,
     SessionTurnQuery,
+    SessionPastQuery,
+    SessionTakenQuery,
     SessionPlanQuery,
     SessionLinkQuery,
     SessionLearnQuery,
@@ -78,12 +82,20 @@ export class SessionModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly reparse: SessionReparseService,
     private readonly reseal: SessionResealService,
     private readonly rotation: SecretRotation,
+    private readonly past: PastSessions,
+    private readonly pastQuery: SessionPastQuery,
   ) {}
 
   onModuleInit(): void {
     this.blobs.registerUse(['session.raw_chunks.blob_hash'], (actor, hashes) =>
       this.query.usedBlobs(actor, hashes),
     );
+    // 세션 이어받기 (O5c): 사람이 직접 쓴 세션의 회차를 task가 읽는다
+    this.past.register({
+      head: (actor, id) => this.pastQuery.head(actor, id),
+      nameOf: (spaceId, id) => this.pastQuery.nameOf(spaceId, id),
+      turns: (id, to, count, cut) => this.pastQuery.turns(id, to, count, cut),
+    });
     // 서버 키를 바꾸면 원본 조각을 새 키로 다시 잠근다 (S1f, pnpm secret:rotate)
     this.rotation.register('session.raw_chunks', (actor) => this.reseal.resealRaw(actor));
   }

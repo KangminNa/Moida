@@ -12,6 +12,11 @@ export class ChatTurn {
     title: 'chat-title',
     /** 실리지 않은 더 앞 회차 (chat_read로 당긴다) */
     more: 'chat-more',
+    /** 이어받은 세션 (O5c): 머리 한 줄, 앞 회차의 제목, 그 세션의 말 · 답. 모두 자료이고 관리자의 말이 아니다 */
+    taken: 'chat-taken',
+    'taken-title': 'chat-taken-title',
+    'taken-owner': 'chat-taken-owner',
+    'taken-agent': 'chat-taken-agent',
   };
 
   private constructor(

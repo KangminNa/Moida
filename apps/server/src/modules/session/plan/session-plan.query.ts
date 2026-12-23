@@ -20,6 +20,7 @@ import { SessionLexiconQuery } from './session-lexicon.query';
 import { SessionPackQuery } from './session-pack.query';
 import type { SessionPlanInput } from './session-plan.input';
 import { type PlanPickRow, type PlanSignals, SessionPlanView } from './session-plan.view';
+import { SessionTakenQuery } from './session-taken.query';
 
 /** 회차의 사실 + 세션 제목 · cwd */
 type CandidateRow = Pick<
@@ -53,6 +54,7 @@ export class SessionPlanQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly people: TeamPeople,
+    private readonly taken: SessionTakenQuery,
   ) {
     super(db);
   }
@@ -132,7 +134,7 @@ export class SessionPlanQuery extends BaseQuery {
        WHERE s.space_id = ${spaceId}`;
     const ctx: Ctx = {
       spaceId,
-      hidden,
+      hidden: [...hidden, ...(await this.taken.of(spaceId, chatId))],
       req,
       now,
       hits,

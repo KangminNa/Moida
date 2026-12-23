@@ -52,6 +52,7 @@ export type AppNote = AppNoteList['notes'][number];
 export type AppNoteRevisions = ReturnType<AppNoteRevisionsView['toJSON']>;
 export type HubSessions = ReturnType<HubSessionsView['toJSON']>;
 export type HubFolderList = ReturnType<ChatFolderListView['toJSON']>;
+export type ChatFolder = HubFolderList['folders'][number];
 export type HubRepo = ReturnType<RepoView['toJSON']>;
 export type HubCopyList = ReturnType<WorkspaceListView['toJSON']>;
 export type HubCopy = HubCopyList['workspaces'][number];

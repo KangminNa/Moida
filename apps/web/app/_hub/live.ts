@@ -123,13 +123,18 @@ export function useHubSessions(hubId: string) {
   );
 }
 
-/** 그 컴퓨터에서 고를 수 있는 작업 폴더 (L1): 최근 쓴 폴더 + 받은 파일 권한 */
-export function useHubFolders(hubId: string) {
-  return useLiveValue(
-    `hub-folders:${hubId}`,
-    () => api<HubFolderList>('GET', `/api/hubs/${hubId}/folders`),
-    HUB_TOPICS,
-    hubId,
+/** 그 컴퓨터에서 고를 수 있는 작업 폴더 (L1): 최근 쓴 폴더 + 받은 파일 권한. repo를 주면 그 저장소의 폴더인지도 (O5c) */
+export function useHubFolders(hubId: string | null, repo: string | null = null) {
+  const ask = repo ? `?repo=${encodeURIComponent(repo)}` : '';
+  return useLiveValue<HubFolderList | null>(
+    `hub-folders:${hubId ?? ''}:${repo ?? ''}`,
+    async () =>
+      hubId
+        ? api<HubFolderList>('GET', `/api/hubs/${hubId}/folders${ask}`)
+        : { ok: true, data: null },
+    // 저장소를 물으면 앱이 폴더마다 git을 본다: 신호마다 다시 묻지 않는다
+    repo ? null : HUB_TOPICS,
+    hubId ?? undefined,
   );
 }
 

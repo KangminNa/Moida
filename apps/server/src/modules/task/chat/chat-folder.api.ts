@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { type Actor, CurrentActor } from '../../platform';
 import { HubFoldersInput } from './chat-folder.input';
 import { ChatFolderQuery } from './chat-folder.query';
@@ -10,7 +10,11 @@ export class ChatFolderController {
   constructor(private readonly query: ChatFolderQuery) {}
 
   @Get(':id/folders')
-  folders(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<ChatFolderListView> {
-    return this.query.list(actor, HubFoldersInput.from(id).hubId);
+  folders(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Query() query: unknown,
+  ): Promise<ChatFolderListView> {
+    return this.query.list(actor, HubFoldersInput.from(id, query));
   }
 }

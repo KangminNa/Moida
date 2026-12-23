@@ -53,6 +53,13 @@ export class HubQuery extends BaseQuery {
     return row?.id ?? null;
   }
 
+  /** 그 기기의 앱이 도는 컴퓨터 (O5c). 앱의 기기가 아니면 null */
+  async ofDevice(spaceId: string, deviceId: string): Promise<string | null> {
+    const [row] = await this.sql<Pick<HubRow, 'id'>[]>`
+      SELECT id FROM hub.hubs WHERE space_id = ${spaceId} AND device_id = ${deviceId}`;
+    return row?.id ?? null;
+  }
+
   /** 맡기기 전에 볼 허브와 살아 있는 권한 (ScriptService). 준비된 사본(O2)은 원본의 파일 · 셸 권한을 그대로 갖는다 */
   async gateOf(actor: Actor, hubId: string): Promise<HubGateRows> {
     const hub = await this.mine(actor, hubId);

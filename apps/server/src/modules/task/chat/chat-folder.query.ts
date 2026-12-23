@@ -5,11 +5,13 @@ import {
   Conflict,
   Database,
   HubFolders,
+  HubRepos,
   RuleViolation,
 } from '../../platform';
 import { RunnerRepository } from '../runner/runner.repository';
 import { TaskEngine } from '../task/task-engine.policy';
 import type { CreateChatInput, SendChatInput } from './chat.input';
+import type { HubFoldersInput } from './chat-folder.input';
 import { ChatFolderListView, ChatFolderView } from './chat-folder.view';
 import { type ChatCopy, ChatPlace } from './chat-place.policy';
 import { ChatRival } from './chat-rival.policy';
@@ -21,10 +23,13 @@ import { ChatRivals } from './chat-rivals';
 export class ChatFolderQuery extends BaseQuery {
   /** 폴더 목록에 싣는 최근 폴더 수 */
   private static readonly RECENT = 20;
+  /** 같은 저장소인지 물어보는 폴더 수 */
+  private static readonly SAME = 10;
 
   constructor(
     db: Database,
     private readonly folders: HubFolders,
+    private readonly repos: HubRepos,
   ) {
     super(db);
   }
@@ -74,6 +79,7 @@ export class ChatFolderQuery extends BaseQuery {
     if (wish === null) return { workDir, copy: null, rivals };
     if (workDir === null || hubId === null)
       throw new RuleViolation('사본은 작업 폴더를 고른 대화에서만 써요').because('copy_needs_dir');
+    if (wish.fetch) this.repos.open.assertTakes(hubId);
     await this.folders.assertCopyRoom(actor, hubId);
     return { workDir, copy: ChatPlace.copy(wish, now), rivals };
   }
@@ -116,8 +122,14 @@ export class ChatFolderQuery extends BaseQuery {
     return new ChatRivals(this.folders, options);
   }
 
-  /** GET /api/hubs/:id/folders: 그 컴퓨터에서 고를 수 있는 폴더 (받은 파일 권한 + 최근에 쓴 작업 폴더) */
-  async list(actor: Actor, hubId: string): Promise<ChatFolderListView> {
+  /**
+   * GET /api/hubs/:id/folders: 그 컴퓨터에서 고를 수 있는 폴더 (받은 파일 권한 + 최근에 쓴 작업 폴더).
+   * repo를 주면 그 저장소의 폴더를 앞에 둔다 (O5c 이어받기)
+   */
+  async list(
+    actor: Actor,
+    { hubId, repo }: Pick<HubFoldersInput, 'hubId' | 'repo'>,
+  ): Promise<ChatFolderListView> {
     actor.assertPerson();
     const spaceId = actor.requireSpace();
     const granted = await this.folders.granted(actor, hubId);
@@ -139,9 +151,25 @@ export class ChatFolderQuery extends BaseQuery {
         seen.add(g.path);
         lines.push(new ChatFolderView(g.path, g.mode, null));
       }
+    const same = repo === null ? null : await this.sameRepo(actor, hubId, lines, repo);
     return new ChatFolderListView(
-      lines,
+      same === null ? lines : lines.map((l) => l.withSame(same.has(l.path))),
       granted.some((g) => g.path === '' && g.mode === 'write'),
     );
+  }
+
+  /** 앞의 몇 폴더 가운데 그 저장소인 것 (컴퓨터가 꺼져 있으면 없음) */
+  private async sameRepo(
+    actor: Actor,
+    hubId: string,
+    lines: readonly ChatFolderView[],
+    repo: string,
+  ): Promise<ReadonlySet<string>> {
+    const paths = lines
+      .filter((l) => l.granted === 'write')
+      .slice(0, ChatFolderQuery.SAME)
+      .map((l) => l.path);
+    const same = await this.repos.open.sameRepo(actor, hubId, paths, repo);
+    return new Set(paths.filter((_, i) => same[i] === true));
   }
 }

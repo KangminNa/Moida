@@ -37,6 +37,8 @@
 
 팀원의 대화 (O5a 2026-12-23, docs/팀.md): `chats.owner_id` · `tasks.owner_id`(트리거가 물려준다, 코드에서 넣지 않는다). 읽기는 팀 전체, 쓰기는 `assertOwns`. 컴퓨터는 자기 것만(`ChatFolderQuery.assertAim`)이고 서버 러너는 팀원의 일을 빌리지 않는다. 검토 루프 · 후보 견주기 · 승인은 관리자의 대화에만 있다. 팀원의 앱이 쓰는 MCP 도구는 `team = true`를 단 것뿐이다
 
+이어받은 대화 (O5c 2026-12-23, docs/팀.md 8장): `chats.taken_*`가 원본(대화나 세션)과 그 회차. 앞 이야기는 베끼지 않고 `JobContextQuery`가 일을 빌려줄 때 `ChatTakenQuery.payloadOf`로 붙인다(`ChatTaken`: 5단계까지 거슬러, 줄의 `from`은 `taken*`라 관리자의 말이 아니다). 원본의 것(권한 · 승인 · 모델 · 폴더)은 아무것도 옮기지 않는다. 카드 · 관계는 `ChatTakeoverQuery`, 원본의 컴퓨터에는 platform `HubRepos`로 수만 묻는다.
+
 코드와 표를 함께 지운 것 (2026-12-16, 새 방향 R1~R3, 마이그레이션 `20261216110000_drop_retired_tools`): 골든 `golden/` · 설정 견주기 `config-trial/` · 프로젝트 도구 `project-tool/` · 끝까지 모드 `project-run/` · 바깥 에이전트 `outside-agent/` · 웹에서 찾기 `web-find/` · Moda 고치기 `self-fix/` · 바깥 연결 키 `service/`, 일 종류 make · outside · room_review · room_retro · code_review · web_find · self_fix, 캘린더 창구. 남아 있던 그 종류의 열린 일 · 승인은 마이그레이션이 취소했다.
 일감 `work-item/` · 일감 설계서와 프로젝트의 종류 · 앱 · 배포 칸도 지웠다 (2026-12-16 R5, 마이그레이션 `20261216130000_slim_projects`): 프로젝트는 대화 묶음 · 이어 둔 저장소 · 폴더다.
 
@@ -86,7 +88,7 @@
 | `task.chat.said` | `chatId, title, kind, taskId, text`(앞 3500자). 관리자에게 돌아가는 말: 회차의 최종 답(`final`) · 덧붙인 말의 답(`reply`) · 회차 실패(`failed`) (2026-11-23). |
 | `task.chat.changed` | `chatId, turns`. 대화를 열거나 메시지를 보낼 때마다 (화면이 다시 읽는다. 받는 모듈은 없다) |
 | `task.output.filed` | `projectId, projectName?, outputId, taskId, name, kind, mime, sizeBytes, blobHash`. `projectName`은 보관하지 않은 프로젝트의 이름(보관했으면 null): drive가 프로젝트 폴더를 먼저 갖출 때 쓴다(이벤트 순서가 바뀔 수 있다, 2026-12-13). 프로젝트에 묶인 대화 · 스케줄의 일이 결과물을 냈을 때(`OutputRepository.projectOf`), 대화를 프로젝트로 열 때 그 대화의 결과물 모두 (`Output.fileTo`, 화면 찍기 제외). drive가 받아 프로젝트 폴더에 비춘다 (F2, 2026-12-12) |
-| `task.workspace.asked` | `chatId, title, workspaceId, hubId, source, from, branch, taskId, parentId`. 새 대화나 나눈 일(O4a, taskId · parentId)이 사본에서 일하겠다고 할 때 (O2, 받는 쪽은 hub) |
+| `task.workspace.asked` | `chatId, title, workspaceId, hubId, source, from, branch, taskId, parentId, fetch, repo`(뒤의 둘은 이어받기 O5c: 원격에서 받아 시작). 새 대화나 나눈 일(O4a, taskId · parentId)이 사본에서 일하겠다고 할 때 (O2, 받는 쪽은 hub) |
 | `task.workspace.gather` | `workspaceId, taskId, check`. 나눈 일의 사본을 세션의 사본에 합칠 때. check면 이미 합쳐졌는지만 본다 (O4a, 받는 쪽은 hub) |
 | `task.workspace.close` | `workspaceId, taskId`. 고르지 않은 후보의 사본을 커밋하고 폴더를 치울 때 (O4b, 받는 쪽은 hub) |
 | `task.workspace.check` | `batchId, parentId, workspaceIds`. 후보가 모두 끝났거나 다시 돌릴 때. 고르거나 그만두면 `workspaceIds`가 빈 채로: 돌던 테스트를 멈춘다 (O4c, 받는 쪽은 hub) |

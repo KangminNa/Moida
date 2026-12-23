@@ -16,20 +16,30 @@ export type ChatOpening = Pick<
   | 'pending_refs'
   | 'project_id'
   | 'target_hub_id'
+  | 'taken_chat_id'
+  | 'taken_session_id'
+  | 'taken_turn'
 >;
-/** 새 대화가 청한 사본. from: 시작할 브랜치(없으면 원본의 지금 커밋), branch: 새 브랜치 이름(없으면 서버가 짓는다) */
-export type CopyWish = { readonly from: string | null; readonly branch: string | null };
-/** 대화에 붙일 사본 */
-export type ChatCopy = {
-  readonly id: string;
+/**
+ * 새 대화가 청한 사본. from: 시작할 브랜치(없으면 원본의 지금 커밋), branch: 새 브랜치 이름(없으면 서버가 짓는다).
+ * fetch면 원격의 from을 받아 거기서 시작하고, repo는 견줄 저장소의 주소(모르면 null, O5c)
+ */
+export type CopyWish = {
   readonly from: string | null;
-  readonly branch: string;
+  readonly branch: string | null;
+  readonly fetch: boolean;
+  readonly repo: string | null;
 };
+/** 대화에 붙일 사본 */
+export type ChatCopy = CopyWish & { readonly id: string; readonly branch: string };
 
 // 대화의 일이 도는 폴더 (L1 작업 폴더 · O2 작업 공간, docs/허브.md 5k · 5n).
 // work_dir은 늘 원본이고, 사본을 쓰는 대화는 준비된 사본(work_path)에서 일한다. 준비되기 전에는 빌려주지 않는다 (ChatPauseRepository)
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 규칙 한 곳. Chat · Task · DelegationPolicy가 함께 쓴다
 export class ChatPlace {
+  /** 원본의 지금 커밋에서 시작하는 사본 */
+  static readonly HERE: CopyWish = { from: null, branch: null, fetch: false, repo: null };
+
   /** 자리를 정하는 칸들 */
   static readonly COLUMNS = [
     'target_hub_id',
@@ -66,6 +76,8 @@ export class ChatPlace {
       source,
       from: copy.from,
       branch: copy.branch,
+      fetch: copy.fetch,
+      repo: copy.repo,
       taskId: null,
       parentId: null,
     };
@@ -77,7 +89,12 @@ export class ChatPlace {
     const branch = wish.branch ?? `moida/${day}-${randomBytes(2).toString('hex')}`;
     ChatPlace.assertBranch(branch);
     if (wish.from !== null) ChatPlace.assertBranch(wish.from);
-    return { id: BaseEntity.newId(), from: wish.from, branch };
+    // 남의 브랜치 이름을 그대로 쓰면 올릴 때 그 사람의 브랜치에 쌓인다
+    if (wish.fetch && branch === wish.from)
+      throw new RuleViolation('이어받을 브랜치와 다른 이름을 적어 주세요').because(
+        'branch_invalid',
+      );
+    return { ...wish, id: BaseEntity.newId(), branch };
   }
 
   /** git이 받는 브랜치 이름 (git check-ref-format의 규칙). 앱도 만들기 전에 git으로 다시 본다 */

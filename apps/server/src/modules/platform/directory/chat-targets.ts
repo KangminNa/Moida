@@ -13,6 +13,12 @@ export interface TaskHost {
   runsOn: string | null;
 }
 
+/** 이어받은 원본들 (O5c) */
+export interface TakenSources {
+  readonly chatIds: readonly string[];
+  readonly sessionIds: readonly string[];
+}
+
 /** 대화를 가진 모듈(task)이 주는 창구 */
 export interface ChatTargetDesk {
   /** 부른 사람(작업 토큰)의 일이 속한 대화. 작업 토큰이 아니거나 대화의 일이 아니면 null */
@@ -23,6 +29,8 @@ export interface ChatTargetDesk {
   busy(spaceId: string, chatId: string): Promise<boolean>;
   /** 그 컴퓨터에서 지금 도는 대화들이 일하는 폴더 (O3: 그 폴더의 되돌리기를 막는다). 사본이면 사본의 경로 */
   workingIn(spaceId: string, hubId: string): Promise<string[]>;
+  /** 그 대화가 이어받은 대화 · 세션 (거슬러 올라가며, O5c). 이어받지 않았으면 빈 목록 */
+  takenBy(spaceId: string, chatId: string): Promise<TakenSources>;
 }
 
 // 대화의 대상 컴퓨터 (T3 2026-12-18, docs/허브.md 5b장): 관리자가 대화마다 "이 서버" 또는 연결된 컴퓨터 하나를 고른다.
@@ -58,5 +66,10 @@ export class ChatTargets {
   workingIn(spaceId: string, hubId: string): Promise<string[]> {
     if (!this.desk) throw new Error('대화 대상 창구를 등록한 모듈이 없어요');
     return this.desk.workingIn(spaceId, hubId);
+  }
+
+  takenBy(spaceId: string, chatId: string): Promise<TakenSources> {
+    if (!this.desk) throw new Error('대화 대상 창구를 등록한 모듈이 없어요');
+    return this.desk.takenBy(spaceId, chatId);
   }
 }

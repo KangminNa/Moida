@@ -16,19 +16,22 @@ const OTHER = 'other';
  */
 export function FolderPick({
   hubId,
+  repo = null,
   value,
   busy = false,
   problem = null,
   onPick,
 }: {
   hubId: string;
+  /** 이 저장소의 폴더를 먼저 보인다 (이어받기 O5c) */
+  repo?: string | null;
   value: string | null;
   busy?: boolean;
   problem?: string | null;
   /** 고른 폴더 (null이면 폴더 없음). false면 받지 않았다: 적던 경로를 그대로 둔다 */
   onPick: (path: string | null) => boolean | Promise<boolean>;
 }) {
-  const list = useHubFolders(hubId).data;
+  const list = useHubFolders(hubId, repo).data;
   const [typing, setTyping] = useState<string | null>(null);
   const folders = list?.folders ?? [];
   const writable = folders.filter((f) => f.granted === 'write');
@@ -77,8 +80,9 @@ export function FolderPick({
     if (choice === OTHER) setTyping(value ?? '');
     else void save(choice === NONE ? null : choice);
   };
-  const recent = folders.filter((f) => f.recentAt !== null);
-  const granted = folders.filter((f) => f.recentAt === null);
+  const same = folders.filter((f) => f.same === true);
+  const recent = folders.filter((f) => f.same !== true && f.recentAt !== null);
+  const granted = folders.filter((f) => f.same !== true && f.recentAt === null);
   return (
     <>
       <select
@@ -90,6 +94,15 @@ export function FolderPick({
         onChange={(e) => pick(e.target.value)}
       >
         <option value={NONE}>폴더 없음</option>
+        {same.length > 0 && (
+          <optgroup label="같은 저장소">
+            {same.map((f) => (
+              <option key={f.path} value={f.path} disabled={f.granted !== 'write'}>
+                {f.granted === 'write' ? f.name : `${f.name} · 읽기만`}
+              </option>
+            ))}
+          </optgroup>
+        )}
         {recent.length > 0 && (
           <optgroup label="최근">
             {recent.map((f) => (

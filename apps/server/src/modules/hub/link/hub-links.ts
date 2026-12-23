@@ -27,6 +27,8 @@ export class HubLinks {
   private readonly checkers = new Set<string>();
   /** 허락(O5b)을 동작마다 볼 줄 아는 앱 (hello의 shares). 모르는 앱에는 남이 시킨 일을 보내지 않는다 */
   private readonly sharers = new Set<string>();
+  /** 원격 브랜치에서 사본을 만들고 저장소를 견줄 줄 아는 앱 (hello의 takes, O5c) */
+  private readonly takers = new Set<string>();
   /** 이보다 짧게 쉬었으면 사람이 쓰는 중 */
   static readonly IN_USE_S = 60;
   /** 답을 기다리는 물음 (허브:메시지 id) */
@@ -54,6 +56,7 @@ export class HubLinks {
     this.parts.delete(hubId);
     this.checkers.delete(hubId);
     this.sharers.delete(hubId);
+    this.takers.delete(hubId);
     this.sessions.delete(hubId);
   }
 
@@ -82,6 +85,15 @@ export class HubLinks {
 
   shares(hubId: string): boolean {
     return this.links.has(hubId) && this.sharers.has(hubId);
+  }
+
+  noteTakes(hubId: string, able: boolean): void {
+    if (able) this.takers.add(hubId);
+    else this.takers.delete(hubId);
+  }
+
+  takes(hubId: string): boolean {
+    return this.links.has(hubId) && this.takers.has(hubId);
   }
 
   /** 앱이 알린 세션 탭 상태 */

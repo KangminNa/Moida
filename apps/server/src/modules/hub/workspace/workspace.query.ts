@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, Conflict, Database, HubFolders, NotFound } from '../../platform';
+import {
+  type Actor,
+  BaseQuery,
+  Conflict,
+  Database,
+  HubFolders,
+  NotFound,
+  type RepoShip,
+} from '../../platform';
 import { HubQuery } from '../computer/hub.query';
 import type { WorkspaceRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
@@ -26,7 +34,8 @@ export class WorkspaceQuery extends BaseQuery {
     actor.assertPerson();
     const path = HubFolders.normalize(req.path);
     Workspace.assertGranted(await this.hubs.folders(actor, req.hubId), path);
-    const repo = await this.look(req.hubId, path, null);
+    const wish = req.repo === null || !this.links.takes(req.hubId) ? {} : { repo: req.repo };
+    const repo = await this.look(req.hubId, path, null, wish);
     if (repo === null) throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
     return new RepoView(path, repo);
   }
@@ -85,7 +94,45 @@ export class WorkspaceQuery extends BaseQuery {
     return row ?? null;
   }
 
-  private look(hubId: string, path: string, base: string | null): Promise<RepoState | null> {
-    return this.links.ask<RepoState>(hubId, 'repo.look', { path, base }, WorkspaceQuery.LOOK_MS);
+  /** 원격 브랜치에서 사본을 만들 수 있는 컴퓨터인가 (platform HubRepos, O5c) */
+  assertTakes(hubId: string): void {
+    if (!this.links.online(hubId))
+      throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
+    if (!this.links.takes(hubId))
+      throw new Conflict('그 컴퓨터의 Moida 앱을 새 버전으로 올려 주세요').because('old_app');
+  }
+
+  /**
+   * 폴더가 원격에 얼마나 올라가 있는가 (platform HubRepos, O5c). 팀 사람이면 남의 컴퓨터도 묻지만 수만 준다:
+   * 파일 이름은 앱이 보내지 않고, 앱은 주인이 파일 권한을 준 폴더만 본다
+   */
+  async shipOf(hubId: string, path: string, branch: string | null): Promise<RepoShip | null> {
+    if (!this.links.takes(hubId)) return null;
+    const live = await this.look(hubId, path, null, { ship: { branch } });
+    if (!live?.ship) return null;
+    const { remote, branch: at, pushed, ahead: commits } = live.ship;
+    // 커밋하지 않은 파일은 지금 열어 둔 브랜치의 것이다
+    return { remote, branch: at, pushed, commits, files: at === live.branch ? live.changed : 0 };
+  }
+
+  /** 폴더마다 그 저장소인가 (platform HubRepos, O5c). 내 컴퓨터만 */
+  async sameRepo(actor: Actor, hubId: string, paths: readonly string[], repo: string) {
+    await this.hubs.gateOf(actor, hubId);
+    if (!this.links.takes(hubId)) return paths.map(() => false);
+    const seen = await Promise.all(
+      paths.map((path) => this.look(hubId, path, null, { repo, brief: true })),
+    );
+    return seen.map((s) => s?.same === true);
+  }
+
+  /** wish: 앱이 더 볼 것 (O5c). repo면 그 저장소인지만 빨리 보고, ship이면 원격에 올라간 만큼을 센다 */
+  private look(
+    hubId: string,
+    path: string,
+    base: string | null,
+    wish: { repo?: string; brief?: boolean; ship?: { branch: string | null } } = {},
+  ): Promise<RepoState | null> {
+    const data = { path, base, ...wish };
+    return this.links.ask<RepoState>(hubId, 'repo.look', data, WorkspaceQuery.LOOK_MS);
   }
 }

@@ -1,4 +1,5 @@
 import { type Git, GitError } from '../workspace/git';
+import { type RemoteAddress, RepoRemote } from '../workspace/repo-remote';
 import { CodeError } from './code-error';
 import type { CodeFiles } from './code-files';
 import type { CodeRepo } from './code-repo';
@@ -14,7 +15,7 @@ export interface CodeShipState {
   /** 원격에 같은 이름의 브랜치가 있는가 */
   readonly pushed: boolean;
   /** 원격 저장소. 원격이 없으면 null */
-  readonly repo: { readonly host: string; readonly name: string } | null;
+  readonly repo: RemoteAddress | null;
   /** 원격의 기본 브랜치. 모르면 null */
   readonly base: string | null;
 }
@@ -25,17 +26,19 @@ export interface CodeShipState {
 export class CodeShip {
   private static readonly SUBJECT = 200;
   private static readonly MAIN = ['main', 'master'];
-  private static readonly LOGIN =
-    /could not read (Username|Password)|Authentication failed|Permission denied|Host key verification failed|terminal prompts disabled/i;
   private static readonly BEHIND = /\[rejected\]|non-fast-forward|fetch first/i;
   private static readonly WHO =
     /tell me who you are|empty ident|unable to auto-detect email|auto-detection is disabled/i;
+
+  private readonly remotes: RepoRemote;
 
   constructor(
     private readonly git: Git,
     private readonly files: CodeFiles,
     private readonly repo: CodeRepo,
-  ) {}
+  ) {
+    this.remotes = new RepoRemote(git, files.dir);
+  }
 
   async state(): Promise<CodeShipState> {
     await this.repo.base(null);
@@ -43,22 +46,18 @@ export class CodeShip {
       this.branch(),
       this.ask('rev-parse', '--verify', '--quiet', 'HEAD^{commit}'),
       this.ask('log', '-1', '--format=%s', 'HEAD'),
-      this.remote(),
+      this.remotes.name(),
     ]);
-    const mine = remote && branch ? `refs/remotes/${remote}/${branch}` : null;
-    const pushed =
-      mine !== null && (await this.ask('rev-parse', '--verify', '--quiet', mine)) !== null;
-    const from = pushed ? [`^${mine}`] : remote ? ['--not', `--remotes=${remote}`] : [];
-    const [ahead, repo, base] = await Promise.all([
-      head ? this.ask('rev-list', '--count', 'HEAD', ...from) : null,
-      remote ? this.address(remote) : null,
+    const [{ pushed, ahead }, repo, base] = await Promise.all([
+      this.remotes.progress(remote, branch, 'HEAD'),
+      remote ? this.remotes.address(remote) : null,
       remote ? this.ask('symbolic-ref', '--quiet', `refs/remotes/${remote}/HEAD`) : null,
     ]);
     return {
       branch,
       head: head || null,
       subject: subject?.slice(0, CodeShip.SUBJECT) || null,
-      ahead: Number(ahead ?? 0),
+      ahead,
       pushed,
       repo,
       base: base?.slice(`refs/remotes/${remote}/`.length) || null,
@@ -91,7 +90,7 @@ export class CodeShip {
   /** 지금 커밋을 원격의 같은 이름 브랜치로 */
   async push(): Promise<CodeShipState> {
     const { branch, head, repo } = await this.state();
-    const remote = await this.remote();
+    const remote = await this.remotes.name();
     if (!branch || !head) throw new CodeError('no_branch');
     if (!remote || !repo) throw new CodeError('no_remote');
     const base = await this.guarded(() => this.defaultOf(remote));
@@ -121,7 +120,7 @@ export class CodeShip {
       return await work();
     } catch (error) {
       if (!(error instanceof GitError)) throw error;
-      if (CodeShip.LOGIN.test(error.message)) throw new CodeError('push_login');
+      if (RepoRemote.LOGIN.test(error.message)) throw new CodeError('push_login');
       if (CodeShip.BEHIND.test(error.message)) throw new CodeError('push_behind');
       throw new CodeError('push_refused', error.message);
     }
@@ -135,22 +134,6 @@ export class CodeShip {
 
   private async branch(): Promise<string | null> {
     return (await this.ask('symbolic-ref', '--quiet', '--short', 'HEAD')) || null;
-  }
-
-  /** 올릴 원격: origin, 없으면 하나뿐인 것 */
-  private async remote(): Promise<string | null> {
-    const names = ((await this.ask('remote')) ?? '').split('\n').filter(Boolean);
-    return names.includes('origin') ? 'origin' : names.length === 1 ? (names[0] ?? null) : null;
-  }
-
-  /** 주소에서 호스트와 owner/이름만. 주소에 든 자격은 내보내지 않는다 */
-  private async address(remote: string): Promise<CodeShipState['repo']> {
-    const url = (await this.ask('remote', 'get-url', '--push', remote)) ?? '';
-    const found =
-      /^(?:https?|ssh|git):\/\/(?:[^/@]*@)?([^/:]+)(?::\d+)?\/(.+?)(?:\.git)?\/?$/.exec(url) ??
-      /^(?:[^@/\s]+@)?([^:/\s]{2,}):(?!\/)(.+?)(?:\.git)?\/?$/.exec(url);
-    if (!found) return { host: '', name: '' };
-    return { host: (found[1] as string).slice(0, 250), name: (found[2] as string).slice(0, 250) };
   }
 
   /** 경로를 글자 그대로 넘긴다. 많아도 명령 줄 길이에 걸리지 않게 표준 입력으로 */

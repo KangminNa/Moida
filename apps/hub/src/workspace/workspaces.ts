@@ -8,7 +8,7 @@ import type { Envelope, UpType } from '../protocol';
 import { CheckDesk } from './check-desk';
 import { Gather, type GatherAnswer } from './gather';
 import { Git, GitError } from './git';
-import { Repo } from './repo';
+import { Repo, type RepoAsk } from './repo';
 import { WorkspaceBook } from './workspace-book';
 import { type MakeAsk, WorkspaceMaker } from './workspace-maker';
 
@@ -133,16 +133,8 @@ export class Workspaces {
 
   private async look(data: Data): Promise<object> {
     const path = data.path as string;
-    if (!this.allowed(path))
-      return {
-        git: false,
-        reason: 'not_granted',
-        branch: null,
-        branches: [],
-        changed: 0,
-        ahead: 0,
-      };
-    return new Repo(this.git, path).look(data.base as string | null);
+    if (!this.allowed(path)) return { ...Repo.NONE, reason: 'not_granted' };
+    return new Repo(this.git, path).lookFor(data as unknown as RepoAsk);
   }
 
   private async make(data: Data): Promise<object> {

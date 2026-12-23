@@ -284,4 +284,6 @@ export const workspaces = hubSchema.table('workspaces', {
   parent_id: uuid('parent_id'),
   merge: text('merge').$type<WorkspaceMerge>(),
   merge_files: text('merge_files').array().notNull(),
+  from_remote: boolean('from_remote').notNull(),
+  repo: text('repo'),
 });

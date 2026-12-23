@@ -40,6 +40,8 @@ export class MemberRoutes {
     'POST /api/chats/:id/resume',
     'POST /api/chats/:id/trash',
     'POST /api/chats/:id/restore',
+    'GET /api/takeover',
+    'GET /api/takeover/links',
     'GET /api/outputs/:id/file',
     // 컴퓨터: 보기는 팀 전체, 바꾸기 · 코드는 자기 것
     'GET /api/hubs',

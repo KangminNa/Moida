@@ -5,6 +5,8 @@ import { ChatPauseService } from './chat/chat-pause.service';
 import { ChatResultService } from './chat/chat-result.service';
 import { ChatRivalQuery } from './chat/chat-rival.query';
 import { ChatRivalService } from './chat/chat-rival.service';
+import { ChatTakenQuery } from './chat/chat-taken.query';
+import { ChatTakeoverQuery } from './chat/chat-takeover.query';
 import { ChatTrashQuery } from './chat/chat-trash.query';
 import { ChatUpdateQuery } from './chat/chat-update.query';
 import { ChatUpdateService } from './chat/chat-update.service';
@@ -31,6 +33,8 @@ export class TaskChats {
     ChatPauseService,
     ChatRivalQuery,
     ChatRivalService,
+    ChatTakenQuery,
+    ChatTakeoverQuery,
     DecisionService,
     DecisionQuery,
     // 실시간 보기 (2026-12-10): run_live → 메모리 판 → 대화의 SSE

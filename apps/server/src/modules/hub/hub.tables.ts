@@ -379,5 +379,7 @@ export interface WorkspaceRow {
   parent_id: string | null;
   merge: WorkspaceMerge | null;
   merge_files: readonly string[];
+  from_remote: boolean;
+  repo: string | null;
 }
 export type WorkspaceNew = Partial<WorkspaceRow> & Pick<WorkspaceRow, 'id' | 'space_id' | 'hub_id' | 'chat_id' | 'source' | 'branch' | 'state' | 'created_at' | 'updated_at'>;

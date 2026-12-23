@@ -225,6 +225,9 @@ export const chats = taskSchema.table('chats', {
   work_branch: text('work_branch'),
   work_path: text('work_path'),
   owner_id: uuid('owner_id'),
+  taken_chat_id: uuid('taken_chat_id'),
+  taken_session_id: uuid('taken_session_id'),
+  taken_turn: integer('taken_turn'),
 });
 
 /** task.decision_outcomes */

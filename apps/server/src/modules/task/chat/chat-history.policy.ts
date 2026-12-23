@@ -107,7 +107,7 @@ export class ChatHistory {
     return turn.status === Task.CANCELLED ? '(취소됨)' : '(답 없음)';
   }
 
-  private static cut(text: string): string {
+  static cut(text: string): string {
     return text.length > ChatHistory.TEXT_MAX
       ? `${text.slice(0, ChatHistory.TEXT_MAX)} …(줄임)`
       : text;

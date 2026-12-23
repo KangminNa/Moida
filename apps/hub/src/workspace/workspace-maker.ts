@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, rename, rmdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { FilePaths } from '../files/file-paths';
-import type { Git } from './git';
+import { type Git, GitError } from './git';
 import { Repo } from './repo';
+import { RepoRemote } from './repo-remote';
 import type { WorkspaceBook, WorkspaceEntry } from './workspace-book';
 import { WorktreeInclude } from './worktree-include';
 
@@ -14,6 +15,9 @@ export interface MakeAsk {
   readonly from: string | null;
   /** 나눈 일이면 세션의 사본 id (O4a): 원본이 아니라 그 사본의 지금 커밋에서 시작한다 */
   readonly parent?: string;
+  /** 원격의 from 브랜치를 받아 거기서 시작한다 (O5c 이어받기). repo는 견줄 저장소(호스트/이름), 모르면 null */
+  readonly fetch?: boolean;
+  readonly repo?: string | null;
 }
 
 /** 지우지 않은 까닭 */
@@ -99,9 +103,40 @@ export class WorkspaceMaker {
     const { workspaceId: id, source, branch, from } = ask;
     if (!(await repo.validBranch(branch))) throw new WorkspaceError('쓸 수 없는 브랜치 이름이에요');
     if (await repo.hasBranch(branch)) throw new WorkspaceError(`이미 있는 브랜치예요: ${branch}`);
-    const base = await repo.start(from);
+    const base = ask.fetch ? await this.fetched(repo, ask) : await repo.start(from);
     if (base === null) throw new WorkspaceError(`없는 브랜치예요: ${from}`);
     return { id, source, path: this.pathFor(ask), branch, base, state: 'making', copied: [] };
+  }
+
+  /** 원격의 브랜치를 받아 온 커밋. 이 폴더의 브랜치 · 파일은 건드리지 않고 원격을 따라가는 이름만 새로 고친다 */
+  private async fetched(repo: Repo, { from, repo: wanted }: MakeAsk): Promise<string | null> {
+    const remotes = new RepoRemote(this.git, repo.dir);
+    if (wanted && !(await remotes.same(wanted)))
+      throw new WorkspaceError(`다른 저장소의 폴더예요. ${wanted}의 폴더를 골라 주세요`);
+    const remote = await remotes.name();
+    if (remote === null) throw new WorkspaceError('원격 저장소가 없는 폴더예요');
+    if (from === null || !(await repo.validBranch(from)))
+      throw new WorkspaceError('쓸 수 없는 브랜치 이름이에요');
+    const ref = `refs/remotes/${remote}/${from}`;
+    try {
+      const spec = `+refs/heads/${from}:${ref}`;
+      await this.git.run(repo.dir, [
+        'fetch',
+        '--quiet',
+        '--no-tags',
+        '--no-recurse-submodules',
+        remote,
+        spec,
+      ]);
+    } catch (error) {
+      if (!(error instanceof GitError)) throw error;
+      if (/couldn't find remote ref/i.test(error.message))
+        throw new WorkspaceError(`원격에 없는 브랜치예요: ${from}`);
+      if (RepoRemote.LOGIN.test(error.message))
+        throw new WorkspaceError('이 컴퓨터의 git 로그인으로 그 저장소를 받아 오지 못했어요');
+      throw error;
+    }
+    return repo.commit(ref);
   }
 
   /** 새 폴더 자리. 이미 있는 폴더에는 만들지 않는다 */

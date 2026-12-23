@@ -5,6 +5,7 @@ import { Chat } from './chat';
 import { ChatNotes, type CodeNote } from './chat-notes.policy';
 import type { CopyWish } from './chat-place.policy';
 import { ChatRival } from './chat-rival.policy';
+import { type Takeover, TakeoverInput } from './chat-takeover.input';
 
 // 대화 입력의 모양. 뜻(상대가 대표인지, 덧붙인 말의 한도)은 Chat이 검사한다.
 
@@ -82,12 +83,16 @@ function workDirOf(f: RequestFields, body: Record<string, unknown>): string | nu
   return f.optionalText('workDir', 600);
 }
 
-/** 사본 (O2): 시작할 브랜치 · 새 브랜치 이름은 비울 수 있다 (이름 규칙은 ChatPlace) */
+/** 사본 (O2): 시작할 브랜치 · 새 브랜치 이름은 비울 수 있다 (이름 규칙은 ChatPlace). fetch면 원격의 from에서 (O5c) */
 function copyOf(f: RequestFields, body: Record<string, unknown>): CopyWish | null {
   if (body.copy === undefined || body.copy === null) return null;
   const copy = f.nested('copy');
-  const text = (name: string) => copy.optionalText(name, 200)?.trim() || null;
-  return { from: text('from'), branch: text('branch') };
+  const text = (name: string, max = 200) => copy.optionalText(name, max)?.trim() || null;
+  const fetch =
+    (body.copy as { fetch?: unknown }).fetch === undefined ? false : copy.boolean('fetch');
+  const from = text('from');
+  if (fetch && from === null) copy.reject('from', '받아 올 브랜치를 적어요');
+  return { from, branch: text('branch'), fetch, repo: fetch ? text('repo', 500) : null };
 }
 
 /** 같은 일을 맡길 후보 (O4b): [{ engine, model? }] 둘이나 셋. 이름과 겹침은 ChatRival이 본다 */
@@ -124,7 +129,7 @@ function saidOf(f: RequestFields): string {
 }
 
 /**
- * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, target?, workDir?, copy?: { from?, branch? } }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
+ * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, target?, workDir?, copy?: { from?, branch?, fetch?, repo? }, takeover?: { chatId | sessionId, turn } }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
  * 상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다.
  * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만).
  */
@@ -140,12 +145,14 @@ export class CreateChatInput extends BaseRequest {
     readonly refs: readonly RefPick[],
     readonly projectId: string | null,
     /** 일할 컴퓨터 (C2): "server" · 허브 id. 주지 않으면 이 서버 */
-    readonly target: string | null | undefined,
+    readonly target: string | null,
     /** 작업 폴더 (L1): 대상 컴퓨터의 절대 경로. 주지 않거나 비우면 없음 */
     readonly workDir: string | null,
     /** 그 폴더의 사본(git worktree)에서 일한다 (O2). 주지 않거나 null이면 원본에서 */
     readonly copy: CopyWish | null,
     readonly rivals: readonly RivalWish[],
+    /** 이어받을 세션과 회차 (O5c). 없으면 처음부터 */
+    readonly takeover: Takeover | null = null,
   ) {
     super();
   }
@@ -163,10 +170,11 @@ export class CreateChatInput extends BaseRequest {
           f.optionalText('deliver', 20),
           refsOf(f, body),
           body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
-          targetOf(f, f.optionalText('target', 36)),
+          targetOf(f, f.optionalText('target', 36)) ?? null,
           workDirOf(f, body) ?? null,
           copyOf(f, body),
           rivalsOf(f),
+          TakeoverInput.of(f, body),
         ),
     );
   }
