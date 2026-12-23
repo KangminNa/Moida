@@ -1,7 +1,15 @@
+import { useTeam } from '../_account/team';
 import { Icon } from '../_ui/Icon';
 import { ModaFace } from '../_ui/ModaFace';
 import { Tick } from '../_ui/Tick';
-import { APPROVALS_HREF, DOCK, HOME_HREF, SETTINGS_SECTION } from './menu';
+import {
+  APPROVALS_HREF,
+  DOCK,
+  HOME_HREF,
+  MEMBER_SETTINGS_HREF,
+  memberMay,
+  SETTINGS_SECTION,
+} from './menu';
 import { NotificationBell } from './NotificationBell';
 
 // 독 (2026-11-16 떠 있는 화면, 2026-12-05 B2 아래로, 2026-12-18 왼쪽 막대): 데스크톱은 창 왼쪽의 세로 막대(아이콘 + 작은 이름)라
@@ -24,6 +32,7 @@ export function ConsoleDock({
   siteName: string;
   logoUrl: string | null;
 }) {
+  const { admin } = useTeam();
   return (
     <nav className="dock" aria-label="화면">
       {logoUrl && (
@@ -32,7 +41,7 @@ export function ConsoleDock({
           <img className="brand-logo" src={logoUrl} alt={siteName || 'Moida'} />
         </a>
       )}
-      {DOCK.map((s) => (
+      {DOCK.filter((s) => admin || memberMay(s.href)).map((s) => (
         <a
           key={s.key}
           className="dock-item"
@@ -52,10 +61,10 @@ export function ConsoleDock({
         </a>
       ))}
       <div className="dock-extra">
-        <NotificationBell />
+        {admin && <NotificationBell />}
         <a
           className="dock-item"
-          href={SETTINGS_SECTION.href}
+          href={admin ? SETTINGS_SECTION.href : MEMBER_SETTINGS_HREF}
           aria-current={here === SETTINGS_SECTION.key ? 'page' : undefined}
         >
           <Icon name={SETTINGS_SECTION.icon} />

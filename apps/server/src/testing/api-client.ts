@@ -4,63 +4,9 @@ import type { INestApplication } from '@nestjs/common';
 import { InstallPolicy, ServerRunnerPolicy } from '../modules/account';
 import { Database, type RequestLogSink } from '../modules/platform';
 import { MoidaApp } from '../moida-app';
+import { ApiResult, TestUser } from './api-result';
 
-/** blogApp이 읽는 앱 목록의 줄 */
-
-/** 테스트에서 요청하는 사람: 쿠키 묶음. 방문자는 쿠키가 없다 */
-export class TestUser {
-  static readonly visitor = new TestUser({});
-
-  constructor(readonly cookies: Readonly<Record<string, string>>) {}
-
-  with(more: Readonly<Record<string, string>>): TestUser {
-    return new TestUser({ ...this.cookies, ...more });
-  }
-
-  get header(): string {
-    return Object.entries(this.cookies)
-      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-      .join('; ');
-  }
-}
-
-/** 응답 하나: 상태 코드, 본문, 머리글 (쿠키, 다른 주소로 보내기) */
-export class ApiResult {
-  constructor(
-    readonly status: number,
-    readonly text: string,
-    private readonly headers: Headers,
-  ) {}
-
-  /** 본문을 JSON으로 (테스트에서 값을 꺼내 비교할 때) */
-  json(): Record<string, unknown> {
-    return JSON.parse(this.text) as Record<string, unknown>;
-  }
-
-  get location(): string | null {
-    return this.headers.get('location');
-  }
-
-  header(name: string): string | null {
-    return this.headers.get(name);
-  }
-
-  /** 서버가 새로 준 쿠키 (지운 쿠키는 빈 문자열) */
-  /** Set-Cookie 줄 그대로 (Secure · Path 같은 속성을 볼 때) */
-  setCookies(): string[] {
-    return this.headers.getSetCookie();
-  }
-
-  cookies(): Record<string, string> {
-    const found: Record<string, string> = {};
-    for (const line of this.headers.getSetCookie()) {
-      const [pair] = line.split(';');
-      const at = (pair ?? '').indexOf('=');
-      if (at > 0) found[(pair ?? '').slice(0, at)] = decodeURIComponent((pair ?? '').slice(at + 1));
-    }
-    return found;
-  }
-}
+export { ApiResult, TestUser } from './api-result';
 
 // API 테스트 도구: 실제 서버(AppModule)를 테스트 안에서 임의 포트로 띄우고 HTTP로 부른다.
 // 로그인은 진짜 흐름 그대로 (설치 코드 → 주인 계정, 또는 아이디·비밀번호 로그인).
@@ -241,6 +187,32 @@ export class ApiClient {
     return new TestUser({ moida_session: session });
   }
 
+  /** 초대 링크로 들어온 팀원 (O5a). 로그인한 채로, 메일은 부를 때마다 다르다 */
+  async joinMember(owner: TestUser, name: string): Promise<{ user: TestUser; id: string }> {
+    const invite = { confirmed: true };
+    const made = await this.request('POST', '/api/members/invites', owner, invite);
+    if (made.status !== 201) throw new Error(`초대 실패: ${made.text}`);
+    const joined = await this.request(
+      'POST',
+      `/api/join/${made.json().token}`,
+      TestUser.visitor,
+      {
+        email: `m-${randomBytes(6).toString('hex')}@example.com`,
+        password: ApiClient.OWNER_PASSWORD,
+        displayName: name,
+      },
+      { 'user-agent': 'test' },
+    );
+    const session = joined.cookies().moida_session;
+    if (joined.status !== 201 || !session) throw new Error(`가입 실패: ${joined.text}`);
+    const user = new TestUser({ moida_session: session });
+    const list = (await this.get('/api/members', user)).json().members as {
+      id: string;
+      me: boolean;
+    }[];
+    return { user, id: String(list.find((m) => m.me)?.id) };
+  }
+
   /**
    * 기기를 연결하고 access 토큰을 돌려준다. AI 도구가 하는 순서 그대로:
    * 스스로 등록 → 승인 요청 → 주인이 승인 화면에서 연결 → 코드를 토큰으로 (PKCE).
@@ -313,7 +285,7 @@ export class ApiClient {
   ): Promise<{ id: string; token: string; version: number }> {
     // OAuth 등록을 거치지 않는다: 스스로 등록은 한 곳에서 1시간 20번이라 시험 파일 하나가 다 쓸 수 있다
     const [member] = await this.service(Database).sql<{ space_id: string; user_id: string }[]>`
-      SELECT space_id, user_id FROM account.space_members LIMIT 1`;
+      SELECT space_id, user_id FROM account.space_members WHERE role = 'owner' LIMIT 1`;
     if (!member) throw new Error('주인이 없어요: signIn 먼저');
     const [made] = await this.service(Database).sql<{ id: string }[]>`
       INSERT INTO account.devices (space_id, user_id, name, scopes, meta)

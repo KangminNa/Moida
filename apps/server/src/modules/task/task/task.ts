@@ -533,14 +533,9 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   actorFor(agent: Agent): AgentActor {
     const [tools, more] = TaskKinds.tokenOf(this.row.kind, this.payload);
     const reads = new Set([...this.refs.readIds, ...more]);
-    return new AgentActor(
-      this.row.space_id,
-      agent.id,
-      this.id,
-      new Set(agent.scopes),
-      reads,
-      tools,
-    );
+    const { space_id, owner_id } = this.row;
+    const scopes = new Set(agent.scopes);
+    return new AgentActor(space_id, agent.id, this.id, scopes, reads, tools, owner_id);
   }
 
   /** 바꾼 작업 하나. 목록의 한 줄과 같은 모양이고, 화면은 이 version으로 다음 변경을 보낸다 */
@@ -700,6 +695,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
         taskId: this.id,
         status: this.row.status,
         title: this.row.title,
+        ...(this.row.owner_id ? { member: true } : {}),
         ...more,
       }),
     );

@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import type { AppBridge, AppCommands } from './app-bridge';
+import type { AppBridge } from './app-bridge';
+import type { AppCommands } from './app-commands';
 
 // 개발용 앱 화면 (`main.ts preview`, docs/허브.md 8d장). Tauri 없이 같은 앱 화면을 브라우저로 연다.
 // 127.0.0.1에만 열고, 실행마다 새 토큰을 쓴다. Host가 다르면(DNS rebinding) 막고, 보내기는 토큰 머리 + 같은 Origin만.
@@ -17,6 +18,7 @@ const FILES: Readonly<Record<string, string>> = {
   '/talk.js': 'talk.js',
   '/commands.js': 'commands.js',
   '/share.js': 'share.js',
+  '/own.js': 'own.js',
   '/od.js': 'od.js',
 };
 const TYPES: Readonly<Record<string, string>> = {

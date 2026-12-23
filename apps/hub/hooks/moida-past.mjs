@@ -97,7 +97,7 @@ async function call(name, args) {
     const res = await fetch(new URL('/past', url), {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${secret}` },
-      body: JSON.stringify({ tool: process.argv[2], name, args }),
+      body: JSON.stringify({ tool: process.argv[2], name, args, cwd: process.cwd() }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(String(res.status));

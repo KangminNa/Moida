@@ -1,9 +1,12 @@
+import { AiLogins } from './ai-login';
+import { EngineAdapters } from './engine-adapter';
 import { Json } from './json';
 import { McpClient } from './mcp-client';
 import { MoidaServer } from './moida-server';
 import { PromptPack } from './prompt-pack';
+import { QuickModels } from './quick-models';
 import type { RunnerConfig } from './runner-config';
-import { SessionChooser } from './session-chooser';
+import type { SessionChooser } from './session-chooser';
 
 /** 붙일 것을 찾은 결과. none: 볼 지난 세션이 없음, failed: 늦거나 고르지 못함 */
 export type ContextState = 'attached' | 'none' | 'failed';
@@ -22,7 +25,7 @@ interface Ask {
 /**
  * 사람의 Claude Code · Codex 첫 질문에 붙일 지난 세션 (F1, docs/세션.md 11장). 앱 안의 러너만 한다:
  *   앱의 "context <JSON>" 줄 → 빠른 모델이 고르기(SessionChooser) → session_plan의 chosen → "context <JSON>" 줄로 답
- * 카드 · 계획은 지난 세션 읽기 기기의 토큰으로, 빠른 모델의 로그인은 러너의 토큰으로 받는다.
+ * 카드 · 계획은 지난 세션 읽기 기기의 토큰으로, 빠른 모델의 로그인은 이 컴퓨터의 것, 없으면 러너의 토큰으로 서버에서 받는다.
  * 고르지 못하면 점수로 고르지 않고 붙이지 않는다: 사람의 질문 앞에 틀린 것을 붙이는 것보다 낫다 (점수의 정확도 0.10, 세션.md 10장)
  */
 export class ContextDesk {
@@ -44,7 +47,8 @@ export class ContextDesk {
   static of(config: RunnerConfig, token: () => string): ContextDesk {
     const server = new MoidaServer(new McpClient(config.mcpUrl, token), null);
     const prompts = PromptPack.read(config.skillsDir);
-    const chooser = new SessionChooser(server, prompts);
+    const logins = new AiLogins(server, config.ownLogins, EngineAdapters.ownMethodOf);
+    const { chooser } = new QuickModels(server, logins, config.skillsDir);
     return new ContextDesk(chooser, prompts, (t) => new McpClient(config.mcpUrl, t));
   }
 

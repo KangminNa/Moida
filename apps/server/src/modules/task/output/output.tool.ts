@@ -21,6 +21,7 @@ import type {
 @Injectable()
 export class BeginUploadTool extends BaseTool {
   readonly name = 'begin_upload';
+  override readonly team = true;
   readonly scope = Actor.RUN;
   readonly readOnly = false;
   readonly inputSchema = {

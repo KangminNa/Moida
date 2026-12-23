@@ -10,6 +10,7 @@ import type { ChatReadView } from './chat-read.view';
 @Injectable()
 export class ChatReadTool extends BaseTool {
   readonly name = 'chat_read';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
   readonly inputSchema = {

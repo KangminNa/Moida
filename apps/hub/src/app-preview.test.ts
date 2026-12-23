@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs';
 import { request } from 'node:http';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
-import { AppBridge, type AppCommands } from './app-bridge';
+import { AppBridge } from './app-bridge';
+import type { AppCommands } from './app-commands';
 import { AppPreview } from './app-preview';
 import type { HubStatus } from './hub-link';
 
@@ -29,6 +30,9 @@ const commands: AppCommands = {
   sessionsScan: () => log.push('sessionsScan'),
   sessionsImport: () => log.push('sessionsImport'),
   sessionsAuto: () => log.push('sessionsAuto'),
+  skipLook: () => log.push('skipLook'),
+  skipFolder: (path, on) => log.push(`skipFolder:${path}:${on}`),
+  claudeLogin: (token) => log.push(`claudeLogin:${token}`),
   share: () => log.push('share'),
   shareMark: (at) => log.push(`shareMark:${at.mark}`),
   ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),

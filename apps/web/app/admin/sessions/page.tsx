@@ -1,3 +1,4 @@
+import { AdminOnly } from '../AdminOnly';
 import { PlanStats } from './PlanStats';
 import { SessionsPanel } from './SessionsPanel';
 import { Withheld } from './Withheld';
@@ -14,8 +15,10 @@ export default async function SessionsPage({
       <header className="page-head">
         <h1>세션</h1>
       </header>
-      <PlanStats />
-      <Withheld />
+      <AdminOnly>
+        <PlanStats />
+        <Withheld />
+      </AdminOnly>
       <SessionsPanel
         q={q ?? ''}
         tool={tool ?? null}

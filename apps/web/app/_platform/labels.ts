@@ -16,6 +16,8 @@ export const SECURITY_KINDS: Readonly<Record<string, string>> = {
   'device.revoked': '기기 연결 해제',
   'device.token_reused': '갱신 토큰 재사용 · 기기 끊음',
   'runner.paired': '러너 연결',
+  'member.joined': '팀원 들어옴',
+  'member.removed': '팀원 내보냄',
   'access.denied': '거부된 접근',
 };
 
@@ -27,6 +29,7 @@ export const SECURITY_GROUPS: readonly (readonly [string, string])[] = [
   ['access', '거부된 접근'],
   ['device', '기기'],
   ['runner', '러너'],
+  ['member', '팀원'],
   ['password', '비밀번호'],
   ['install', '설치'],
 ];

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { useTeam } from '../../_account/team';
 import { ago } from '../../_lib/time-ago';
 import { LINE_ROLE, PARENT_KIND, SIGNAL_KIND, sessionSource } from '../../_session/labels';
 import { useSessionLines, useSessionOutline } from '../../_session/live';
@@ -121,10 +122,13 @@ function SessionCard({
   session: SessionItem;
   subs: SessionOutline['children'];
 }) {
+  const { ownerOf } = useTeam();
+  const owner = ownerOf(s.ownerId);
   const where = [s.cwd, s.branch].filter(Boolean).join(' · ');
   return (
     <div className="session-card">
       <p className="note">
+        {owner && `${owner} · `}
         {sessionSource(s)}
         {s.lastAt && ` · ${ago(String(s.lastAt))}`} · 줄 {s.lineCount}
         {where && ` · ${where}`}
@@ -146,7 +150,7 @@ function SessionCard({
           </Link>
         ))}
         {s.chatId && (
-          <Link className="chip" href={`/admin/chats/${s.chatId}`}>
+          <Link className="chip" href={`/admin?open=${s.chatId}&at=${s.chatId}`}>
             대화로
           </Link>
         )}

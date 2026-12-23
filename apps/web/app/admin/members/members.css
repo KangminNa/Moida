@@ -1,0 +1,68 @@
+/* 팀원 (O5a) */
+.member-row {
+  padding: 12px 14px;
+}
+
+.member-row .pill {
+  margin-left: 6px;
+}
+
+.member-gone {
+  margin-top: 16px;
+}
+
+.invite-first,
+.invite-made {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.invite-first h2,
+.invite-made h2,
+.invite-first p,
+.invite-made p {
+  margin: 0;
+}
+
+.invite-link,
+.invite-folders {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--subtle);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.invite-folders {
+  max-height: 260px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.invite-folders li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.invite-folders small {
+  flex: none;
+  color: var(--muted);
+}
+
+.invite-ask {
+  justify-content: space-between;
+}
+
+.invite-ask .note {
+  margin: 0;
+}
+
+.member-gone summary {
+  margin-bottom: 8px;
+  cursor: pointer;
+}

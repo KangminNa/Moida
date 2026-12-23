@@ -1,10 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
+import { useTeam } from '../../_account/team';
 import { useHubRepo } from '../../_hub/live';
 import type { Hub } from '../../_hub/types';
 import { useLead } from '../../_task/live';
 import { ModaFace } from '../../_ui/ModaFace';
+import { HUBS_HREF } from '../menu';
 import type { ChatMessageBody } from './ChatForm';
 import { ChatNewPanel } from './ChatNewPanel';
 import { FolderPick } from './FolderPick';
@@ -25,16 +28,18 @@ export function WorkFresh({
   onStarted,
 }: {
   hubs: readonly Hub[];
-  /** 일할 컴퓨터 ("server"나 허브 id) */
-  target: string;
+  /** 일할 컴퓨터 ("server"나 허브 id). 팀원이 아직 컴퓨터를 연결하지 않았으면 null (O5a) */
+  target: string | null;
   onTarget: (target: string) => void;
   onStarted: (id: string) => void;
 }) {
+  const { admin } = useTeam();
   // 고른 자리는 그 컴퓨터의 것이다: 컴퓨터를 바꾸면 처음부터 고른다
   const [picked, setPicked] = useState({ target, place: NO_PLACE });
   const place = picked.target === target ? picked.place : NO_PLACE;
   const setPlace = (next: typeof NO_PLACE) => setPicked({ target, place: next });
   const hubId = target === 'server' ? null : target;
+  const hub = hubs.find((h) => h.id === hubId);
   const look = useHubRepo(hubId, place.workDir);
   const repo = place.workDir ? look.data : null;
   const note = placeNote(place, look);
@@ -55,6 +60,23 @@ export function WorkFresh({
     if (slash?.cmd === 'new') return slash.text ? { ...body, message: slash.text } : null;
     return body;
   }
+
+  if (!target)
+    return (
+      <div className="work-fresh">
+        <div className="work-hello">
+          <ModaFace size={56} />
+          <h1>먼저 컴퓨터를 연결해요</h1>
+          <p>
+            내 컴퓨터에 Moida 앱을 설치하고 이 주소로 로그인하면 여기서 바로 일을 맡길 수 있어요
+          </p>
+          <p>
+            팀의 세션은 왼쪽 목록에서, 팀의 컴퓨터는 <Link href={HUBS_HREF}>컴퓨터</Link>에서 볼 수
+            있어요
+          </p>
+        </div>
+      </div>
+    );
 
   return (
     <div className="work-fresh">
@@ -90,7 +112,7 @@ export function WorkFresh({
               value={target}
               onChange={(e) => onTarget(e.target.value)}
             >
-              <option value="server">이 서버</option>
+              {admin && <option value="server">이 서버</option>}
               {hubs.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.online ? h.name : `${h.name} · 꺼짐`}
@@ -140,6 +162,12 @@ export function WorkFresh({
           </>
         }
       />
+      {!admin && hub && !hub.online && (
+        <p className="note">
+          {hub.name}의 Moida 앱을 켜고 내 Claude 로그인을 넣으면 시작해요. 그 전에 보낸 일은
+          기다려요
+        </p>
+      )}
       {note && (
         <p className="note" aria-live="polite">
           {note}

@@ -20,6 +20,7 @@ import { CommandTakeInput, CommandTidyAnswerInput } from './command-tidy.input';
 @Injectable()
 export class HubCommandsTool extends BaseTool {
   readonly name = 'hub_commands';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
   readonly inputSchema = {
@@ -43,6 +44,7 @@ export class HubCommandsTool extends BaseTool {
 @Injectable()
 export class HubCommandRunTool extends BaseTool {
   readonly name = 'hub_command_run';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {

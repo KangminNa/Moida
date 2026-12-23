@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, Database, NotFound, RuleViolation } from '../../platform';
-import type { ScriptEventRow, ScriptRow } from '../hub.tables';
+import type { HubRow, ScriptEventRow, ScriptRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import type { ScriptIdInput, ScriptListInput } from './script.input';
 import { ScriptDetailView, ScriptListView, ScriptView } from './script.view';
 import { ScriptSteps } from './script-steps.policy';
 
-// 스크립트 읽기 (H1 2026-12-17). 관리자와 Moda(작업 토큰)만. 끝 결과 본문은 서버 메모리에서 (10분)
+// 스크립트 읽기 (H1 2026-12-17). 로그인한 사람은 공간의 것을 보고, Moda(작업 토큰)는 맡긴 사람의 컴퓨터 것만 (O5a). 끝 결과 본문은 서버 메모리에서 (10분)
 @Injectable()
 export class ScriptQuery extends BaseQuery {
   private static readonly LIST_MAX = 50;
@@ -20,7 +20,6 @@ export class ScriptQuery extends BaseQuery {
 
   /** 스크립트 하나. waitMs가 있고 아직 돌면 물음 · 끝까지 기다린다 (hub_status) */
   async one(actor: Actor, scriptId: string, waitMs = 0): Promise<ScriptView> {
-    actor.assertCan(Actor.AGENT);
     let row = await this.rowOf(actor, scriptId);
     if (waitMs > 0 && (row.status === 'sent' || row.status === 'running')) {
       await this.links.wait(scriptId, waitMs);
@@ -36,7 +35,7 @@ export class ScriptQuery extends BaseQuery {
 
   /** 스크립트 하나와 계획 · 사건 (관리자 화면) */
   async detail(actor: Actor, req: ScriptIdInput): Promise<ScriptDetailView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const row = await this.rowOf(actor, req.scriptId);
     const events = await this.sql<ScriptEventRow[]>`
       SELECT * FROM hub.script_events WHERE script_id = ${row.id} ORDER BY seq`;
@@ -45,7 +44,7 @@ export class ScriptQuery extends BaseQuery {
 
   /** 허브의 최근 스크립트 */
   async recent(actor: Actor, req: ScriptListInput): Promise<ScriptListView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const rows = await this.sql<ScriptRow[]>`
       SELECT * FROM hub.scripts WHERE space_id = ${actor.requireSpace()} AND hub_id = ${req.hubId}
       ORDER BY id DESC LIMIT ${ScriptQuery.LIST_MAX}`;
@@ -60,9 +59,22 @@ export class ScriptQuery extends BaseQuery {
     return row;
   }
 
-  private async rowOf(actor: Actor, scriptId: string): Promise<ScriptRow> {
-    const [row] = await this.sql<ScriptRow[]>`
-      SELECT * FROM hub.scripts WHERE id = ${scriptId} AND space_id = ${actor.requireSpace()}`;
+  /** 답하거나 멈춰도 되는가: 자기 컴퓨터의 스크립트만 (O5a) */
+  async assertMine(actor: Actor, scriptId: string): Promise<void> {
+    const row = await this.rowOf(actor, scriptId);
+    if (!actor.can(Actor.AGENT) || actor.kind === 'owner') actor.assertOwns(row.owner_id);
+  }
+
+  private async rowOf(
+    actor: Actor,
+    scriptId: string,
+  ): Promise<ScriptRow & Pick<HubRow, 'owner_id'>> {
+    const person = actor.kind === 'owner' || actor.kind === 'member';
+    if (!person) actor.assertCan(Actor.AGENT);
+    const [row] = await this.sql<(ScriptRow & Pick<HubRow, 'owner_id'>)[]>`
+      SELECT s.*, h.owner_id FROM hub.scripts s JOIN hub.hubs h ON h.id = s.hub_id
+      WHERE s.id = ${scriptId} AND s.space_id = ${actor.requireSpace()}
+        AND (${person} OR h.owner_id IS NOT DISTINCT FROM ${actor.ownerId}::uuid)`;
     if (!row) throw new NotFound('스크립트를 찾을 수 없어요');
     return row;
   }

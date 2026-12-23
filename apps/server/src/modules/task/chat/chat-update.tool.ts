@@ -29,6 +29,7 @@ import { TurnDeliver } from './turn-deliver.policy';
 @Injectable()
 export class AgentUpdatesTool extends BaseTool {
   readonly name = 'agent_updates';
+  override readonly team = true;
   readonly scope = Actor.DELEGATE;
   override readonly orScope = Actor.NEWS;
   readonly readOnly = true;
@@ -54,6 +55,7 @@ export class AgentUpdatesTool extends BaseTool {
 @Injectable()
 export class PostUpdateTool extends BaseTool {
   readonly name = 'post_update';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {
@@ -98,6 +100,7 @@ export class PostUpdateTool extends BaseTool {
 @Injectable()
 export class SetDeliverTool extends BaseTool {
   readonly name = 'set_deliver';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   override readonly idempotent = true;
@@ -122,6 +125,7 @@ export class SetDeliverTool extends BaseTool {
 @Injectable()
 export class AskBriefTool extends BaseTool {
   readonly name = 'ask_brief';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {
@@ -164,6 +168,7 @@ export class AskBriefTool extends BaseTool {
 @Injectable()
 export class NoteProgressTool extends BaseTool {
   readonly name = 'note_progress';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {

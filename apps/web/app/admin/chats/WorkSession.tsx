@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useTeam } from '../../_account/team';
 import { CodePanel } from '../../_code/CodePanel';
 import { useHubCopy } from '../../_hub/live';
 import type { ChatSummary } from '../../_task/types';
@@ -27,7 +28,9 @@ export function WorkSession({
   children,
   ...shown
 }: Shown & { chat: ChatSummary | null; children: ReactNode }) {
-  const code = chat?.targetHubId && chat.workDir ? chat : null;
+  // 코드는 그 컴퓨터의 앱이 읽는다: 남의 세션은 대화만 (O5a)
+  const { mine } = useTeam();
+  const code = chat?.targetHubId && chat.workDir && mine(chat.ownerId) ? chat : null;
   const pane = code ? shown.pane : 'chat';
   return (
     <div className="work-session">

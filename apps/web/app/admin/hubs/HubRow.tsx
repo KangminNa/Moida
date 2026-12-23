@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useTeam } from '../../_account/team';
 import { hubLine } from '../../_hub/labels';
 import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
@@ -19,6 +20,8 @@ export function HubRow({
   action: Action;
   reload: () => unknown;
 }) {
+  const team = useTeam();
+  const owner = team.ownerOf(hub.ownerId);
   const working = hub.online && !hub.paused && hub.now !== null;
   const dot = working ? 'hub-dot work' : hub.online ? 'hub-dot on' : 'hub-dot';
 
@@ -43,10 +46,13 @@ export function HubRow({
         <span className={dot} aria-hidden />
         <span className="item-main">
           <b>{hub.name}</b>
-          <small>{hubLine(hub)}</small>
+          <small>
+            {owner && `${owner} · `}
+            {hubLine(hub)}
+          </small>
         </span>
       </Link>
-      {working && (
+      {working && !owner && (
         <button
           type="button"
           className="ghost small"

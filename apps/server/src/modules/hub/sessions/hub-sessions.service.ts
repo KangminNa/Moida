@@ -9,7 +9,7 @@ import type { HubSessionsView } from './hub-sessions.view';
 
 // 앱의 세션 탭을 웹에서 (L1 2026-12-20, docs/허브.md 5k). DB에 쓰지 않아 트랜잭션이 없다 (HubL2Service와 같은 자리).
 // 앱이 sessions.state로 알린 마지막 상태를 연결 메모리(HubLinks)에 두고(읽기는 HubSessionsQuery), 웹의 누름은 sessions.set · sessions.import로 앱에 보낸다.
-// 실제 켜기 · 보내기는 앱이 한다: 세션 파일은 그 컴퓨터에 있고, 앱의 설정 파일이 원본이다. 관리자만
+// 실제 켜기 · 보내기는 앱이 한다: 세션 파일은 그 컴퓨터에 있고, 앱의 설정 파일이 원본이다. 그 컴퓨터의 주인만
 @Injectable()
 export class HubSessionsService {
   /** 가져오는 중(busy)의 알림은 이 간격에 한 번만 웹을 깨운다. 끝난 상태는 늘 */
@@ -52,7 +52,7 @@ export class HubSessionsService {
     type: string,
     data: Readonly<Record<string, unknown>>,
   ): Promise<HubSessionsView> {
-    actor.assertOwner();
+    actor.assertPerson();
     await this.query.gateOf(actor, hubId);
     if (!this.links.send(hubId, type, data))
       throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');

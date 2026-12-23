@@ -14,6 +14,8 @@ export class AccountSecurity implements OnModuleInit {
     'account.session.ended': (d) => (d.how === 'logout' ? 'session.logout' : 'session.ended'),
     'account.password.changed': () => 'password.changed',
     'account.login.changed': () => 'login.changed',
+    'account.member.joined': () => 'member.joined',
+    'account.member.removed': () => 'member.removed',
     'account.device.connected': () => 'device.connected',
     'account.device.revoked': (d) =>
       d.reason === 'token_reused' ? 'device.token_reused' : 'device.revoked',

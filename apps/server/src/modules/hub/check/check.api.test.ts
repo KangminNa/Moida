@@ -302,9 +302,12 @@ describe('후보마다 같은 테스트', () => {
     await settled();
     assert.equal((await recheck(chatId)).json().reason, 'offline');
     hub = await TestHub.ready(api, runner, { name: '테스트 노트북', parts: true, checks: true });
+    // 요즘 멈춘 것도 다시 알린다: 끊긴 사이에 멈췄으면 앱이 듣지 못했다
+    const old = (await hub.next('check.stop')).data.checkIds as string[];
+    assert.ok(again.every((a) => old.includes(a.checkId)));
     assert.equal((await nextCheck()).checkId, last[1]?.checkId);
     await close(chatId);
-    await hub.next('check.stop');
+    assert.deepEqual((await hub.next('check.stop')).data.checkIds, [last[1]?.checkId]);
     assert.equal((await stateOf(last[1]?.workspaceId, 'stopped')).state, 'stopped');
   });
 

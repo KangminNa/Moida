@@ -175,6 +175,7 @@ export const hubs = hubSchema.table('hubs', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   procs: jsonb('procs').notNull(),
+  owner_id: uuid('owner_id'),
 });
 
 /** hub.script_events */

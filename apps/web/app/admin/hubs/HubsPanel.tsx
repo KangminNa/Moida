@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useTeam } from '../../_account/team';
 import { useHubs } from '../../_hub/live';
 import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
@@ -14,18 +15,21 @@ import './hubs.css';
 // 지금 하는 일 · 권한 · 최근 일 · 정보. 고른 컴퓨터는 주소 ?hub=<id>(허브 앱의 "웹에서 열기"도 이 주소로 온다).
 // 권한은 사람만 준다 (원칙 7). 보내기 · 지우기 같은 확인은 그 컴퓨터 화면에서만 풀어 여기에는 길이 없다.
 export function HubsPanel({ picked }: { picked: string | null }) {
+  const team = useTeam();
   const hubs = useHubs();
   const action = useAction();
   const { reload } = hubs;
   const error = action.problem ?? hubs.error;
-  const list = [...(hubs.data?.hubs ?? [])].sort((a, b) => rank(a) - rank(b));
+  const list = [...(hubs.data?.hubs ?? [])].sort(
+    (a, b) => Number(team.mine(b.ownerId)) - Number(team.mine(a.ownerId)) || rank(a) - rank(b),
+  );
   const hub = list.find((h) => h.id === picked) ?? list[0] ?? null;
-  const running = list.filter((h) => !h.paused).length;
+  const running = list.filter((h) => !h.paused && team.mine(h.ownerId)).length;
 
   const pauseAll = () => {
     if (
       !window.confirm(
-        `컴퓨터 ${running}대를 모두 멈출까요? 하던 일도 멈추고, 다시 켜기는 컴퓨터마다 해요`,
+        `${team.many ? '내 ' : ''}컴퓨터 ${running}대를 모두 멈출까요? 하던 일도 멈추고, 다시 켜기는 컴퓨터마다 해요`,
       )
     )
       return;

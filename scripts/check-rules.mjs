@@ -110,9 +110,9 @@ for (const file of webFiles) {
   // 플러그인 화면은 react와 자기 폴더만 가져올 수 있어 공용 훅을 쓰지 못한다 (서버는 props의 call로 부른다)
   if (at(file).startsWith('plugins/')) continue;
   if (/\bsetBusy\(/.test(text)) busyHits.add(at(file));
-  // 화면이 뜰 때 손으로 읽는 모양: useEffect와 GET 호출이 있는데 useLiveValue가 없다 (읽기 훅 파일 자신은 뺀다)
+  // 화면이 뜰 때 손으로 읽는 모양: useEffect와 GET 호출이 있는데 useLiveValue(관리자만 읽는 값은 useAdminValue)가 없다 (읽기 훅 파일 자신은 뺀다)
   const reads = /\bapi(<[^>]*>)?\(\s*'GET'/.test(text) && /\buseEffect\(/.test(text);
-  if (reads && !/\buseLiveValue\b/.test(text)) loadHits.add(at(file));
+  if (reads && !/\buse(Live|Admin)Value\b/.test(text)) loadHits.add(at(file));
 }
 checkList(
   'handWrittenBusy',

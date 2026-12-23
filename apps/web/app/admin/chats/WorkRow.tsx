@@ -28,6 +28,7 @@ export function WorkKids({ kids }: { kids: ChatSummary['kids'] }) {
 export function WorkRow({
   chat,
   place,
+  owner,
   on,
   open,
   onPick,
@@ -35,6 +36,8 @@ export function WorkRow({
   chat: ChatSummary;
   /** 컴퓨터 이름 (상태로 묶을 때만. 컴퓨터로 묶으면 위에 있다) */
   place: string | null;
+  /** 남의 세션이면 그 사람의 이름 (O5a) */
+  owner: string | null;
   on: boolean;
   open: boolean;
   onPick: () => void;
@@ -55,6 +58,7 @@ export function WorkRow({
         <time dateTime={at}>{ago(at)}</time>
       </span>
       <span className="work-row-sub">
+        {owner && <span className="work-chip">{owner}</span>}
         {place && <span className="work-chip">{place}</span>}
         {chat.copy && (
           <span className="work-chip" title={`사본의 브랜치 ${chat.copy.branch}`}>

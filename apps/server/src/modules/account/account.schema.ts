@@ -42,6 +42,20 @@ export const enterTickets = accountSchema.table('enter_tickets', {
   used_at: timestamp('used_at', { withTimezone: true }),
 });
 
+/** account.invites */
+export const invites = accountSchema.table('invites', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  token_hash: text('token_hash').notNull(),
+  created_by: uuid('created_by').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  used_at: timestamp('used_at', { withTimezone: true }),
+  used_by: uuid('used_by'),
+  cancelled_at: timestamp('cancelled_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
+});
+
 /** account.login_links */
 export const loginLinks = accountSchema.table('login_links', {
   method: text('method').notNull(),
@@ -98,6 +112,7 @@ export const spaceMembers = accountSchema.table('space_members', {
   user_id: uuid('user_id').notNull(),
   role: text('role').$type<SpaceMemberRole>().notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  ended_at: timestamp('ended_at', { withTimezone: true }),
 });
 
 /** account.spaces */

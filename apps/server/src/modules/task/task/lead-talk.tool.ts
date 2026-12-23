@@ -9,6 +9,7 @@ import type { LeadAskedView, WorkersRepliedView } from './lead-talk.view';
 @Injectable()
 export class AskLeadTool extends BaseTool {
   readonly name = 'ask_lead';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {
@@ -29,6 +30,7 @@ export class AskLeadTool extends BaseTool {
 @Injectable()
 export class ReplyWorkerTool extends BaseTool {
   readonly name = 'reply_worker';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {

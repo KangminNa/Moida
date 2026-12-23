@@ -19,6 +19,8 @@ export class HubView {
     const r = this.row;
     return {
       id: r.id,
+      /** 이 컴퓨터를 연결한 팀원 (api/members의 id). null이면 관리자 (O5a) */
+      ownerId: r.owner_id,
       name: r.name,
       os: r.os,
       arch: r.arch,

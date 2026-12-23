@@ -10,6 +10,7 @@
 
 ## 데이터 묶음
 - 받기 (`push/`): `Session`(엔티티, 파일 하나 = 세션 하나) · `SessionPushService` · MCP `session_push`(`Actor.SESSIONS` 기기, 또는 `Actor.RUN` 러너 + `task_id`).
+  - 주인 (O5a 2026-12-23, docs/팀.md): `sessions.owner_id`는 올린 기기의 주인. 읽기 · 찾기 · 계획은 팀 전체의 세션을 본다 (거르지 않는다). 폴더별 셈 `GET api/sessions/folders`는 첫 초대의 확인용으로 관리자만
   - 러너의 Moda 세션(S1c): `task_id`가 있으면 task의 `TaskQuery.ranBy`가 이 러너가 돌린 일 · 세션을 남기는 일인지 보고 맨 위 대화를 알려 준다. `Session.madeBy`가 origin(device · moda)이 섞이지 않게 막고 `task_id` · `chat_id`(처음 한 번)를 적는다
   - 원본 조각은 트랜잭션 밖에서 gzip → `SecretBox.sealBytes` → `BlobStore.save` (`SessionRaw`). 서버 키를 바꾸면 `MOIDA_SECRET_KEY_OLD`가 있는 동안 열리고, `pnpm secret:rotate`가 다시 잠근다 (아래)
   - 트랜잭션 안에서 세션 줄을 잠그고(`SessionRepository.lockFile`) 자리를 본다: 이어짐 · 겹침(`duplicate`) · 409 `session_gap`(`expected`)

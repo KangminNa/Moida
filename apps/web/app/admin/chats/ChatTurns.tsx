@@ -1,5 +1,6 @@
 'use client';
 
+import { useTeam } from '../../_account/team';
 import type { SessionUses } from '../../_session/types';
 import { ApprovalDetail } from '../../_task/ApprovalDetail';
 import { actionLabel, DELIVER_LABELS, when } from '../../_task/labels';
@@ -86,11 +87,14 @@ export function ChatTurns({
   deliver: string | null;
   /** 지금 취소하는 회차의 작업 id */
   busy: string | null;
-  onCancel: (taskId: string, version: number) => void;
+  /** 없으면 취소하지 못한다 (팀원은 멈추기로, 남의 세션은 읽기만, O5a) */
+  onCancel: ((taskId: string, version: number) => void) | null;
   /** 판단 바꾸기를 보내는 중 (L1) */
   changing: boolean;
-  onChangeDecision: (news: ChatNews, decision: Decision, change: string) => void;
+  onChangeDecision: ((news: ChatNews, decision: Decision, change: string) => void) | null;
 }) {
+  // 후보 견주기 · 승인은 관리자만 읽는다 (O5a)
+  const { admin } = useTeam();
   const before = news.filter((n) => isBefore(n, turns));
   return (
     <ol className="chat-log" aria-label="대화 내용">
@@ -210,7 +214,7 @@ export function ChatTurns({
                     )}
                   </>
                 )}
-                {(last.status === 'queued' || last.status === 'running') && (
+                {onCancel && (last.status === 'queued' || last.status === 'running') && (
                   <div className="row">
                     <button
                       type="button"
@@ -224,9 +228,11 @@ export function ChatTurns({
                 )}
               </div>
             )}
-            {last.rivals && <ChatRivals chatId={chatId} turn={last.turn} onPart={onPart} />}
+            {last.rivals && admin && (
+              <ChatRivals chatId={chatId} turn={last.turn} onPart={onPart} />
+            )}
             {/* 결과 카드에 싣지 않는 승인(사이트 로그인 등)도 대표의 말로 한 묶음에 보인다 (F2, 2026-11-21: 대화에는 AI 하나. 2026-12-10 사람 일은 모아서) */}
-            {last.approvalIds.length > 0 && (
+            {admin && last.approvalIds.length > 0 && (
               <div className="bubble theirs">
                 <ModaHead
                   mood="wait"

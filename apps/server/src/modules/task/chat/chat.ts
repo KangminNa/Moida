@@ -14,7 +14,7 @@ import { TaskRefs } from '../task/task-refs.policy';
 import type { ChatNew, ChatRow, ChatUpdateKind, ChatUpdateNew, TaskNew } from '../task.tables';
 import { ChatView } from './chat.view';
 import { ChatHistory, type ChatTurnExtra, type ChatTurnRow } from './chat-history.policy';
-import { type ChatCopy, ChatPlace } from './chat-place.policy';
+import { type ChatCopy, type ChatOpening, ChatPlace } from './chat-place.policy';
 import { ChatRequest } from './chat-request.policy';
 import { type ChatSaid, ChatUpdates, type SettledLine } from './chat-update.policy';
 import { TurnDeliver } from './turn-deliver.policy';
@@ -53,10 +53,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     requestId: string,
     message: string,
     now: Date,
-    opening: Pick<
-      ChatNew,
-      'device_id' | 'goal' | 'project' | 'deliver' | 'pending_refs' | 'project_id' | 'target_hub_id'
-    > = {},
+    opening: ChatOpening = {},
   ): Chat {
     const text = message.trim();
     if (!text) throw new RuleViolation('메시지를 적어요');
@@ -84,6 +81,11 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
 
   get spaceId(): string {
     return this.row.space_id;
+  }
+
+  /** 대화를 연 팀원 (O5a). null이면 관리자 */
+  get ownerId(): string | null {
+    return this.row.owner_id;
   }
 
   /** 맡은 에이전트 (대표). 맡기 전(O-2 전에 배정을 기다리던 대화)이면 null */
@@ -368,7 +370,8 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
    */
   settled({ kind, text, said }: SettledLine, taskId: string, agentId: string | null, now: Date) {
     this.note(kind, text, taskId, agentId, now);
-    if (kind === ChatUpdates.FINAL || kind === ChatUpdates.QUESTION)
+    // 알림은 관리자의 것이라 팀원의 대화(O5a)는 알리지 않는다
+    if (!this.ownerId && (kind === ChatUpdates.FINAL || kind === ChatUpdates.QUESTION))
       this.announce(Chat.ANSWERED, { text: text.slice(0, 300) });
     if (said !== undefined) this.announce('task.chat.said', { kind, taskId, ...said });
   }

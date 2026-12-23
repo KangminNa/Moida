@@ -15,6 +15,7 @@ const ROW = {
   version: 1,
   created_at: NOW,
   space_id: 'space-1',
+  role: 'owner',
 } as unknown as LoadedOwner;
 
 function sessionRow(id: string, token: string, ended = false): WebSessionRow {
@@ -38,6 +39,9 @@ describe('로그인 사건', () => {
     owner.startSession('2001:db8:1:2::9', 'b', NOW, 'password', ['2001:db8:1:2::1']);
     owner.startSession('198.51.100.1', 'b', NOW, 'password', ['203.0.113.7']);
     owner.startSession('198.51.100.2', 'b', NOW, 'install');
+    const member = Owner.restore({ ...ROW, role: 'editor' });
+    member.startSession('198.51.100.1', 'b', NOW, 'password', ['203.0.113.7']);
+    assert.equal(member.pullEvents()[0]?.data.newPlace, false, '새 곳 알림은 관리자의 로그인만');
     const events = owner.pullEvents();
     assert.deepEqual(
       events.map((e) => [e.name, e.data.newPlace, e.data.method]),

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTeam } from '../../_account/team';
 import { HAND_LABEL } from '../../_hub/labels';
 import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
@@ -22,6 +23,8 @@ export function HubDetail({
   action: Action;
   reload: () => unknown;
 }) {
+  const team = useTeam();
+  const mine = team.mine(hub.ownerId);
   const [naming, setNaming] = useState<string | null>(null);
   const busy = action.busy?.startsWith(hub.id) === true;
 
@@ -53,26 +56,37 @@ export function HubDetail({
         <div className="item-main">
           <h2>{hub.name}</h2>
           <small>
+            {!mine && `${team.ownerOf(hub.ownerId)} · `}
             {hub.online ? '연결됨' : '연결 안 됨'}
             {hub.lastSeenAt ? ` · 마지막 연결 ${ago(hub.lastSeenAt)}` : ''}
           </small>
         </div>
         {hub.paused && <span className="pill strong">멈춤</span>}
-        <button type="button" className="ghost small" disabled={busy} onClick={pause}>
-          {hub.paused ? '다시 켜기' : '멈추기'}
-        </button>
+        {mine && (
+          <button type="button" className="ghost small" disabled={busy} onClick={pause}>
+            {hub.paused ? '다시 켜기' : '멈추기'}
+          </button>
+        )}
       </header>
 
       <h3>지금</h3>
       <HubNow hub={hub} />
-      <HubProcs hub={hub} action={action} reload={reload} />
-
-      <HubGrants hub={hub} action={action} reload={reload} />
-      <HubCopies hub={hub} action={action} />
+      {mine ? (
+        <>
+          <HubProcs hub={hub} action={action} reload={reload} />
+          <HubGrants hub={hub} action={action} reload={reload} />
+          <HubCopies hub={hub} action={action} />
+        </>
+      ) : (
+        <p className="note">
+          {team.ownerOf(hub.ownerId)}의 컴퓨터예요. 하는 일은 볼 수 있고 권한 · 이름 · 멈춤은 주인만
+          바꿔요
+        </p>
+      )}
 
       <details className="hub-more">
         <summary>최근 일</summary>
-        <HubScripts hubId={hub.id} action={action} />
+        <HubScripts hubId={hub.id} action={action} readOnly={!mine} />
       </details>
       <details className="hub-more">
         <summary>정보</summary>
@@ -86,7 +100,7 @@ export function HubDetail({
           {' · 손 '}
           {hub.hands.length ? hub.hands.map((h) => HAND_LABEL[h]).join(' · ') : '아직 없음'}
         </p>
-        {naming === null ? (
+        {!mine ? null : naming === null ? (
           <button type="button" className="ghost small" onClick={() => setNaming(hub.name)}>
             이름 바꾸기
           </button>

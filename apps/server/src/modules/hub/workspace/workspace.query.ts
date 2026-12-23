@@ -7,7 +7,7 @@ import { Workspace } from './workspace';
 import type { RepoLookInput } from './workspace.input';
 import { type RepoState, RepoView, WorkspaceListView, WorkspaceView } from './workspace.view';
 
-// 작업 공간 읽기 (O2 2026-12-22, docs/허브.md 5n). 표의 줄과, 켜진 컴퓨터의 앱에 물은 저장소 상태. 관리자만
+// 작업 공간 읽기 (O2 2026-12-22, docs/허브.md 5n). 표의 줄과, 켜진 컴퓨터의 앱에 물은 저장소 상태. 그 컴퓨터의 주인만 (O5a)
 @Injectable()
 export class WorkspaceQuery extends BaseQuery {
   /** 앱의 답을 기다리는 시간 (큰 저장소의 git status) */
@@ -23,7 +23,7 @@ export class WorkspaceQuery extends BaseQuery {
 
   /** 고른 폴더가 사본을 만들 수 있는 저장소인가. 컴퓨터가 꺼져 있으면 409 offline */
   async repo(actor: Actor, req: RepoLookInput): Promise<RepoView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const path = HubFolders.normalize(req.path);
     Workspace.assertGranted(await this.hubs.folders(actor, req.hubId), path);
     const repo = await this.look(req.hubId, path, null);
@@ -32,7 +32,7 @@ export class WorkspaceQuery extends BaseQuery {
   }
 
   async list(actor: Actor, hubId: string): Promise<WorkspaceListView> {
-    actor.assertOwner();
+    actor.assertPerson();
     await this.hubs.gateOf(actor, hubId);
     return new WorkspaceListView(
       await this.sql<WorkspaceRow[]>`
@@ -44,9 +44,10 @@ export class WorkspaceQuery extends BaseQuery {
 
   /** 사본 하나. 컴퓨터가 켜져 있으면 바뀐 파일 수 · 새 커밋 수도 */
   async one(actor: Actor, id: string): Promise<WorkspaceView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const row = await this.rowOf(actor.requireSpace(), id);
     if (!row) throw new NotFound('사본을 찾을 수 없어요');
+    await this.hubs.gateOf(actor, row.hub_id);
     const live =
       row.state === 'ready' && row.path !== null
         ? await this.look(row.hub_id, row.path, row.base)

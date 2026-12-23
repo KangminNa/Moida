@@ -170,6 +170,12 @@ export class DelegationPolicy {
     const needs = TaskKinds.SCOPES[kind] ?? [];
     DelegationPolicy.assert(manager, worker, kind, TaskKinds.DELEGABLE, needs);
     DelegationChain.assertNew(parent, worker.id, fields.instruction);
+    // 팀원의 일(O5a)은 서버 러너가 하지 않는다: 그 컴퓨터에서 도는 종류만 나눈다
+    const runsOn = TaskKinds.runsOnOf(kind, parent.runs_on);
+    if (parent.owner_id && runsOn === null)
+      throw new RuleViolation('이 일은 서버에서만 돌아서 팀원의 대화에서는 나눌 수 없어요').because(
+        'team_server_runner',
+      );
     // 모델 상한: 맡기는 일이 쓰는 모델(대화가 정한 것 → 맡기는 에이전트의 설정) 이하에서 (ModelTier)
     // 엔진을 고르면(2026-11-28 TaskEngine) 그 엔진으로 돌고 에이전트의 모델은 넘기지 않는다 (다른 엔진의 이름)
     const engine = TaskEngine.forSubtask(order.engine, worker.tool);
@@ -197,7 +203,7 @@ export class DelegationPolicy {
         // 검증받기 (L2): 끝나면 SubtaskService가 검증 일을 연다 (SubtaskVerify)
         ...(order.verify ? { verify: true } : {}),
         // 작업 폴더 (L1): 같은 컴퓨터에서 도는 나눈 일도 대화의 폴더에서
-        ...DelegationPolicy.workDirOf(parent, TaskKinds.runsOnOf(kind, parent.runs_on)),
+        ...DelegationPolicy.workDirOf(parent, runsOn),
         // 고른 모델 · 낮춘 모델: JobView가 팀원의 설정 대신 보내고, 이 일이 다시 맡기면 그 상한이 된다
         ...(model || engine
           ? { runtime: { ...(model ? { model } : {}), ...(engine ? { tool: engine } : {}) } }
@@ -205,7 +211,7 @@ export class DelegationPolicy {
       },
       priority: parent.priority,
       // 위 작업이 컴퓨터에서 돌면 나눈 일반 일도 같은 컴퓨터에서 (M2)
-      runs_on: TaskKinds.runsOnOf(kind, parent.runs_on),
+      runs_on: runsOn,
       parent_id: parent.id,
       depth: parent.depth + 1,
     };

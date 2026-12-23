@@ -155,6 +155,8 @@ function take(line) {
   if (msg.type === 'osPerm') state.osPerm = msg;
   if (msg.type === 'sessions') state.sessions = msg;
   if (msg.type === 'share') state.share = msg;
+  if (msg.type === 'skip') state.skip = msg;
+  if (msg.type === 'claude') state.claude = msg;
   if (msg.type === 'buddyPrefs')
     state.buddyPrefs = { show: msg.show === true, thoughts: msg.thoughts === true };
   if (msg.type === 'ready') state.ready = msg;
@@ -541,14 +543,20 @@ function readyView() {
     ],
     ['shell', '빠른 모델', l2 ?? '확인 중', r.l2 !== 'none'],
   ];
-  const ask = autoAskView();
+  const ask = [autoAskView(), claudeView()];
   if (rows.every((x) => x[3]))
-    return (
-      ask ??
-      h('div', { class: 'hint' }, icon('check', 14), '준비됨: 화면 손(브라우저 포함) · 빠른 모델')
-    );
+    return [
+      ask[0] ??
+        h(
+          'div',
+          { class: 'hint' },
+          icon('check', 14),
+          '준비됨: 화면 손(브라우저 포함) · 빠른 모델',
+        ),
+      ask[1],
+    ];
   return [
-    ask,
+    ...ask,
     h('div', { class: 'lab' }, '준비'),
     h(
       'div',
@@ -918,6 +926,7 @@ function sessionsView() {
       autoView(),
       shareView(),
       sharedView(),
+      skipView(),
       h('div', { class: 'lab' }, '이 컴퓨터의 세션'),
       h(
         'div',
@@ -956,7 +965,9 @@ function render() {
   // 새 화면을 만들며 칸이 옮겨지면 포커스가 빠지므로 만들기 전에 적어 둔다
   const focused = document.activeElement;
   const range =
-    focused?.tagName === 'TEXTAREA' ? [focused.selectionStart, focused.selectionEnd] : null;
+    focused?.tagName === 'TEXTAREA' || focused === claudeInput
+      ? [focused.selectionStart, focused.selectionEnd]
+      : null;
   const confirm = [...state.confirms.values()][0] ?? null;
   const tabs = ['지금', '일', '세션', '권한', '되돌리기'];
   state.tick = null;

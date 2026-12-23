@@ -24,6 +24,8 @@ export class HubNotices implements OnModuleInit {
     scriptId: string,
     data: Readonly<Record<string, unknown>>,
   ): Promise<void> {
+    // 알림은 관리자의 것이다: 팀원의 컴퓨터가 묻는 것은 그 사람의 화면에만 (O5a)
+    if (hub.owner_id !== null) return Promise.resolve();
     return new Notices(tx).post(HubNotices.waitOf(hub, scriptId, data));
   }
 

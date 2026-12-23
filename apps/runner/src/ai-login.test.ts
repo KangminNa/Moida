@@ -50,6 +50,18 @@ describe('AI 토큰 고르기', () => {
     assert.deepEqual(server.asked, []);
   });
 
+  test('빠른 모델도 이 컴퓨터의 로그인이 먼저고, 없는 엔진만 서버에서 받는다', async () => {
+    const server = new FakeServer(() => 'console-token');
+    const logins = new AiLogins(server, OWN);
+    assert.deepEqual(await logins.aiLogin('claude'), {
+      token: 'env-token',
+      version: null,
+      method: 'subscription',
+    });
+    assert.deepEqual(server.asked, [], '팀원의 일이 서버의 구독으로 돌지 않는다');
+    assert.equal((await logins.aiLogin('codex')).token, 'console-token');
+  });
+
   test('환경 변수가 없으면 일의 도구로 서버에서 받는다', async () => {
     const server = new FakeServer(() => 'console-token');
     const login = await new AiLogins(server, {}).forJob(job('general'));

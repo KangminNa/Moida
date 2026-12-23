@@ -68,6 +68,8 @@ export class AiLoginQuery extends BaseQuery {
   async token(actor: Actor, req: AiLoginInput): Promise<AiTokenView> {
     actor.assertCan(Actor.RUN);
     if (actor.kind !== 'device' || !actor.spaceId) throw new Forbidden(Actor.RUN);
+    // 서버의 로그인은 관리자의 것 (원칙 9): 팀원의 컴퓨터는 앱에 넣은 자기 로그인만 쓴다 (O5a)
+    if (actor.ownerId !== null) throw new Forbidden(Actor.RUN).because('own_login_only');
     const login = await new AiLoginRepository(this.sql).byTool(actor.spaceId, req.tool);
     if (!login)
       throw new RuleViolation('AI 토큰을 아직 넣지 않았어요. 콘솔의 AI 메뉴에서 넣어 주세요');

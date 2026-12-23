@@ -21,6 +21,7 @@ import { RepoStateInput, WorkspaceStateInput } from '../workspace/workspace.inpu
 import type { WorkspaceService } from '../workspace/workspace.service';
 import { HubLinks } from './hub-links';
 import { HubMessageInput } from './hub-message.input';
+import type { HubRelay } from './hub-relay';
 
 /** 허브 연결 하나를 맡는 서비스들 (HubModule이 한 번 모아 둔다) */
 export interface HubSocketServices {
@@ -28,6 +29,7 @@ export interface HubSocketServices {
   readonly grants: HubGrantService;
   readonly scripts: ScriptService;
   readonly links: HubLinks;
+  readonly relay: HubRelay;
   readonly l2: HubL2Service;
   readonly commands: CommandQuery;
   readonly sessions: HubSessionsService;
@@ -42,6 +44,8 @@ export interface HubSocketServices {
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
+  private quiet: (() => void) | null = null;
+  private gone = false;
 
   constructor(
     private readonly link: SocketLink,
@@ -74,6 +78,8 @@ export class HubSocket implements SocketChannel {
 
   closed(): void {
     const hubId = this.hubId;
+    this.gone = true;
+    this.quiet?.();
     if (hubId === null) return;
     this.services.links.detach(hubId, this.link);
     this.services.hubs.left(this.link.actor, hubId).catch((error: Error) => {
@@ -100,6 +106,17 @@ export class HubSocket implements SocketChannel {
       if (notes.version !== hello.notesVersion) links.send(hubId, 'notes', notes.toJSON());
     }
     await scripts.resend(this.link.actor, hubId);
+    this.quiet = await this.services.relay.listen(hubId, () => {
+      this.resend(hubId).catch((error: Error) => {
+        this.log.warn(`앱에 보낼 것을 보내지 못했어요: ${error.message}`);
+      });
+    });
+    if (this.gone) this.quiet();
+    await this.resend(hubId);
+  }
+
+  /** 표에서 기다리는 것을 보낸다: 다시 붙었을 때 · 에이전트 프로세스가 알렸을 때 (HubRelay) */
+  private async resend(hubId: string): Promise<void> {
     await this.services.workspaces.resend(this.link.actor, hubId);
     await this.services.checks.resend(this.link.actor, hubId);
   }
@@ -142,7 +159,7 @@ export class HubSocket implements SocketChannel {
       case 'check.state':
         return this.services.checks.settled(actor, hubId, CheckStateInput.from(msg.data));
       case 'l2.ask':
-        return this.services.l2.ask(hubId, msg.id, HubL2AskInput.from(msg.data));
+        return this.services.l2.ask(actor, hubId, msg.id, HubL2AskInput.from(msg.data));
       case 'hello':
         this.link.send(HubLinks.envelope('error', { re: msg.id, code: 'already_hello' }));
         return;

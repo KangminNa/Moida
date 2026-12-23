@@ -10,6 +10,7 @@ import {
 import { Hub } from '../computer/hub';
 import { HubQuery } from '../computer/hub.query';
 import { HubLinks } from '../link/hub-links';
+import { HubRelay } from '../link/hub-relay';
 import { Workspace, type WorkspaceAsk } from './workspace';
 import type { WorkspaceIdInput, WorkspaceStateInput } from './workspace.input';
 import { WorkspaceQuery } from './workspace.query';
@@ -28,6 +29,7 @@ export class WorkspaceService extends EntityService<Workspace> {
     private readonly hubs: HubQuery,
     private readonly query: WorkspaceQuery,
     private readonly links: HubLinks,
+    private readonly relay: HubRelay,
     private readonly targets: ChatTargets,
   ) {
     super(db);
@@ -46,7 +48,7 @@ export class WorkspaceService extends EntityService<Workspace> {
       await store.save(workspace);
       return workspace;
     });
-    if (made) this.tell(made);
+    if (made) await this.tell(made);
   }
 
   /** 나눈 일이 끝났다 (이벤트 task.workspace.gather, O4a): 그 컴퓨터의 앱에 합치기를 시킨다. 꺼져 있으면 다시 붙을 때 */
@@ -67,22 +69,23 @@ export class WorkspaceService extends EntityService<Workspace> {
       await store.save(found);
       return found;
     });
-    if (workspace.waiting) this.tell(workspace);
+    if (workspace.waiting) await this.tell(workspace);
   }
 
   async retry(actor: Actor, req: WorkspaceIdInput): Promise<WorkspaceView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const before = await this.edit(actor, req.id, () => {});
     Workspace.assertGranted(await this.hubs.folders(actor, before.hubId), before.source);
-    this.tell(await this.edit(actor, req.id, (w) => w.retry(new Date())));
+    await this.tell(await this.edit(actor, req.id, (w) => w.retry(new Date())));
     return this.query.one(actor, req.id);
   }
 
   /** 지우기: 앱이 커밋하지 않은 파일이 없는지 보고 지운다. 거절하면 409 (workspace_dirty · workspace_leftover …)와 까닭 */
   async remove(actor: Actor, req: WorkspaceIdInput): Promise<WorkspaceView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
     const before = await this.edit(actor, req.id, () => {});
+    await this.hubs.gateOf(actor, before.hubId);
     if (!this.links.online(before.hubId))
       throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
     const busy = await this.targets.busy(spaceId, before.chatId);
@@ -111,19 +114,24 @@ export class WorkspaceService extends EntityService<Workspace> {
     if (input.re !== null) this.links.answer(hubId, input.re, input);
     // 만드는 사이에 치우기로 했으면 이어서 치운다 (O4b)
     if (settled.waiting && input.report.merge === null && input.report.state === 'ready')
-      this.tell(settled);
+      await this.tell(settled);
   }
 
   /** 앱이 다시 붙었을 때: 답을 받지 못한 만들기 · 지우기 · 합치기를 다시 보낸다 (앱은 id마다 한 번만 한다) */
   async resend(actor: Actor, hubId: string): Promise<void> {
     Hub.deviceOf(actor);
     const waiting = await this.transaction((tx) => this.store(tx).waiting(hubId));
-    for (const workspace of waiting) this.tell(workspace);
+    for (const workspace of waiting) this.send(workspace);
   }
 
-  private tell(workspace: Workspace): void {
+  /** 앱에 보낸다. 연결이 이 프로세스에 없으면(이벤트는 에이전트가 받는다) 쥔 쪽에 알린다 */
+  private async tell(workspace: Workspace): Promise<void> {
+    if (!this.send(workspace)) await this.relay.call(workspace.spaceId, workspace.hubId);
+  }
+
+  private send(workspace: Workspace): boolean {
     const { type, data } = workspace.message();
-    this.links.send(workspace.hubId, type, data);
+    return this.links.send(workspace.hubId, type, data);
   }
 
   private edit(actor: Actor, id: string, act: (w: Workspace) => void): Promise<Workspace> {

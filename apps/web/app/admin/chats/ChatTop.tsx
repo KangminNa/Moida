@@ -35,6 +35,7 @@ export function ChatTop({
   tool,
   tuneBusy,
   onTune,
+  readOnly = false,
 }: {
   d: ChatDetail;
   reload: () => unknown;
@@ -42,6 +43,8 @@ export function ChatTop({
   onGone?: () => void;
   /** 맡은 에이전트의 도구 (모르면 null: 실행 설정을 감춘다) */
   tool: string | null;
+  /** 남의 세션 (O5a): 이름과 상태만, 바꾸는 단추는 없다 */
+  readOnly?: boolean;
   tuneBusy: boolean;
   onTune: (body: { model: string | null; effort: string | null; stop_mode?: string }) => void;
 }) {
@@ -82,8 +85,9 @@ export function ChatTop({
           state={asksMe(d) ? 'asking' : d.state}
           since={d.turns.at(-1)?.createdAt ?? null}
           onChanged={reload}
+          readOnly={readOnly}
         />
-        {(RUNNING.includes(d.state) || d.card) && (
+        {!readOnly && (RUNNING.includes(d.state) || d.card) && (
           <button
             type="button"
             className="ghost small"
@@ -93,7 +97,7 @@ export function ChatTop({
             {stopping.busy ? '멈추는 중' : '멈추기'}
           </button>
         )}
-        <ChatPauseButton detail={d} onChanged={reload} />
+        {!readOnly && <ChatPauseButton detail={d} onChanged={reload} />}
         <ChatBudget percent={d.usage.budget} />
         <ChatMore>
           {d.usage.tokens > 0 && (
@@ -111,7 +115,7 @@ export function ChatTop({
               자동화 · {scheduleLabel(a)}
             </Link>
           ))}
-          {tool && (
+          {tool && !readOnly && (
             <ChatRuntimeForm
               key={d.chat.version}
               tool={tool}
@@ -120,14 +124,16 @@ export function ChatTop({
               onSubmit={onTune}
             />
           )}
-          <button
-            type="button"
-            className="ghost small"
-            disabled={trashing.busy !== null}
-            onClick={trash}
-          >
-            휴지통으로
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="ghost small"
+              disabled={trashing.busy !== null}
+              onClick={trash}
+            >
+              휴지통으로
+            </button>
+          )}
         </ChatMore>
       </header>
       {stopping.problem && <p className="error">{stopping.problem}</p>}

@@ -68,11 +68,13 @@ export class SessionImport {
     private readonly pushed: () => PushedFiles | null,
     private readonly caller: PushCaller,
     private readonly changed: (view: SessionsView) => void,
+    /** 모으지 않을 폴더의 세션인가 (O5a, SessionSkip) */
+    private readonly skips: (file: SessionFile) => boolean = () => false,
   ) {}
 
   /** 파일을 다시 찾고 화면에 알린다 */
   scan(): SessionsView {
-    this.found = this.files.find();
+    this.found = this.files.find().filter((f) => !this.skips(f));
     this.titleOf = this.titles();
     return this.post();
   }
@@ -105,6 +107,8 @@ export class SessionImport {
     const worker = async () => {
       while (stopped === null && next < due.length) {
         const file = due[next++] as SessionFile;
+        // 보내는 사이에 뺀 폴더
+        if (this.skips(file)) continue;
         try {
           if ((await uploader.push(file, titles(file))) !== 'same') sent++;
         } catch (error) {

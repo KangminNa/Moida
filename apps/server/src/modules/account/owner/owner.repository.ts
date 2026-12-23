@@ -3,14 +3,14 @@ import { loginLinks, spaceMembers, webSessions } from '../account.schema';
 import type { UserRow, WebSessionRow } from '../account.tables';
 import { type LoadedOwner, Owner, WebSession } from './owner';
 
-// account.users + space_members(주인) + web_sessions + login_links ↔ Owner.
+// account.users + space_members(주인 · 팀원) + web_sessions + login_links ↔ Owner.
 // users에는 space_id도 version도 없어 TableRepository가 맞지 않는다. 계정 행은 여기서 바뀐 칸으로 저장한다.
 export class OwnerRepository extends BaseRepository<Owner> {
   protected toEntity(row: LoadedOwner): Owner {
     return Owner.restore(row);
   }
 
-  /** 아이디로 주인을 찾는다 (주인이 아닌 계정은 없다) */
+  /** 아이디로 찾는다 (내보낸 팀원은 없는 것과 같다) */
   async findByLogin(login: string): Promise<Owner | null> {
     return this.maybeOne(await this.sql`${this.owners} WHERE u.login = ${login}`);
   }
@@ -30,7 +30,7 @@ export class OwnerRepository extends BaseRepository<Owner> {
 
   /** 공간의 주인 (명령줄의 비밀번호 다시 정하기) */
   async findOnly(): Promise<Owner | null> {
-    return this.maybeOne(await this.sql`${this.owners} ORDER BY m.created_at LIMIT 1`);
+    return this.maybeOne(await this.sql`${this.owners} WHERE m.role = 'owner' LIMIT 1`);
   }
 
   /** 로그인 토큰으로 찾는다 (로그아웃, 비밀번호 바꾸기). 그 로그인 하나만 함께 불러온다 */
@@ -76,11 +76,15 @@ export class OwnerRepository extends BaseRepository<Owner> {
     try {
       await this.saveAccount(owner);
     } catch (error) {
+      if (Database.isUniqueViolation(error, 'users_login_key'))
+        throw new Conflict('이미 쓰는 메일이에요').because('login_taken');
       // 두 브라우저가 동시에 주인이 되려 하면 DB의 "주인은 한 명" 규칙이 하나만 들인다
       if (Database.isUniqueViolation(error))
         throw new Conflict('관리자 계정은 하나만 만들 수 있어요');
       throw error;
     }
+    if (owner.leftAt)
+      await this.updateRows(spaceMembers, { ended_at: owner.leftAt }, { user_id: owner.id });
     if (owner.endsOtherSessions)
       await this.sql`
         UPDATE account.web_sessions SET revoked_at = now()
@@ -120,10 +124,10 @@ export class OwnerRepository extends BaseRepository<Owner> {
     if (row) owner.saved(row);
   }
 
-  /** 주인 자리까지 함께 읽는 SQL의 앞부분 */
+  /** 자리까지 함께 읽는 SQL의 앞부분 */
   private get owners() {
     return this.sql`
-      SELECT u.*, m.space_id FROM account.users u
-      JOIN account.space_members m ON m.user_id = u.id AND m.role = 'owner'`;
+      SELECT u.*, m.space_id, m.role FROM account.users u
+      JOIN account.space_members m ON m.user_id = u.id AND m.ended_at IS NULL`;
   }
 }

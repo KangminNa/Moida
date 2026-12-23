@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, test } from 'node:test';
+import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { TestHub } from '../../../testing/hub-app';
+
+// 팀의 대화 · 세션 · 컴퓨터 (O5a 2026-12-23, docs/팀.md): 모두가 읽고, 바꾸는 것은 자기 것만.
+// 팀원의 일은 자기 컴퓨터의 앱만 빌리고 관리자의 구독(서버 러너 · 관리자의 앱)으로 돌지 않는다
+
+// biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
+type Json = Record<string, any>;
+
+let api: ApiClient;
+let owner: TestUser;
+let member: TestUser;
+let memberId: string;
+let server: string;
+const hubs: Record<'owner' | 'member', { id: string; token: string; link: TestHub }> = {} as never;
+
+function ok(res: ApiResult, status = 200): Json {
+  assert.equal(res.status, status, res.text);
+  return res.json();
+}
+const post = (path: string, who: TestUser, body: Json = {}) => api.request('POST', path, who, body);
+const open = (who: TestUser, target: string | null, message = '정리해 줘') =>
+  post('/api/chats', who, {
+    requestId: randomUUID(),
+    message,
+    ...(target ? { target } : {}),
+  });
+
+async function call(token: string, name: string, args: Json): Promise<Json> {
+  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const { result } = res.json() as Json;
+  assert.ok(result, res.text);
+  if (result.isError) return { error: JSON.parse(result.content[0]?.text ?? '{}') };
+  return result.structuredContent;
+}
+/** 빌린 일의 수. own: 그 컴퓨터에 자기 Claude 로그인이 있다 (앱의 "내 Claude 로그인") */
+const lease = async (token: string, own = false): Promise<number> => {
+  const args = { tools: ['claude'], own_logins: own ? ['claude'] : [], wait_seconds: 0, limit: 10 };
+  const got = await call(token, 'next_jobs', args);
+  assert.ok(got.jobs, JSON.stringify(got));
+  return got.jobs.length;
+};
+
+async function computer(who: TestUser, name: string) {
+  const token = await TestHub.device(api, who, name);
+  const link = await TestHub.ready(api, token, { name });
+  const list = ok(await api.get('/api/hubs', who)).hubs as Json[];
+  return { id: String(list.find((h) => h.name === name)?.id), token, link };
+}
+
+const push = (token: string, sessionId: string, cwd: string) =>
+  call(token, 'session_push', {
+    request_id: randomUUID(),
+    tool: 'claude_code',
+    file_key: `projects/-w/${sessionId}.jsonl`,
+    from_byte: 0,
+    data: Buffer.from(
+      `${JSON.stringify({
+        type: 'user',
+        uuid: randomUUID(),
+        sessionId,
+        cwd,
+        version: '2.1.300',
+        timestamp: '2026-12-23T00:00:01Z',
+        message: { role: 'user', content: '배포 순서 정리' },
+      })}\n`,
+    ).toString('base64'),
+  });
+
+before(async () => {
+  api = await ApiClient.start();
+  owner = await api.signIn();
+  await api.useSiteUrl(owner);
+  ({ user: member, id: memberId } = await api.joinMember(owner, '민지'));
+  hubs.owner = await computer(owner, `관리자 PC ${randomUUID().slice(0, 4)}`);
+  hubs.member = await computer(member, `민지 PC ${randomUUID().slice(0, 4)}`);
+  server = (await api.runnerDevice(owner, 'team 서버 러너', ['run', 'server'])).token;
+});
+after(() => {
+  hubs.owner.link.close();
+  hubs.member.link.close();
+  return api.close();
+});
+
+describe('팀의 대화', () => {
+  test('팀원은 자기 컴퓨터를 골라야 하고, 남의 컴퓨터는 쓰지 못한다', async () => {
+    const none = await open(member, null);
+    assert.deepEqual([none.status, none.json().reason], [422, 'team_needs_computer'], none.text);
+    const other = await open(member, hubs.owner.id);
+    assert.deepEqual([other.status, other.json().reason], [403, 'not_mine'], other.text);
+    assert.equal((await open(owner, hubs.member.id)).status, 403, '관리자도 팀원의 컴퓨터는');
+  });
+
+  test('팀원의 일은 그 사람의 앱만 빌린다. 서버 러너 · 관리자의 앱은 보지 못한다', async () => {
+    const mine = ok(await open(member, hubs.member.id), 201);
+    assert.equal(mine.ownerId, memberId);
+    assert.equal(await lease(server, true), 0, '서버 러너');
+    assert.equal(await lease(hubs.owner.token, true), 0, '관리자의 앱');
+    assert.equal(await lease(hubs.member.token), 0, '자기 로그인이 없으면 기다린다');
+    assert.equal(await lease(server, true), 0, '앱에 로그인이 없어도 서버가 대신하지 않는다');
+    const theirs = ok(await open(owner, hubs.owner.id), 201);
+    assert.equal(theirs.ownerId, null);
+    assert.equal(await lease(hubs.member.token, true), 1);
+    assert.equal(await lease(hubs.owner.token, true), 1);
+  });
+
+  test('팀원의 앱에는 관리자의 AI 로그인을 받는 도구가 없다', async () => {
+    const got = await call(hubs.member.token, 'ai_login', { tool: 'claude' });
+    assert.equal(got.error?.code, 'forbidden', JSON.stringify(got));
+  });
+
+  test('서로의 대화를 읽지만 말하기 · 이름 · 멈춤 · 휴지통은 주인만 (403 not_mine)', async () => {
+    const chats = {
+      member: ok(await open(member, hubs.member.id), 201),
+      owner: ok(await open(owner, hubs.owner.id), 201),
+    };
+    for (const [who, chat] of [
+      [member, chats.owner],
+      [owner, chats.member],
+    ] as const) {
+      ok(await api.get(`/api/chats/${chat.id}`, who));
+      const list = ok(await api.get('/api/chats', who)).chats as Json[];
+      assert.ok(list.some((c) => c.id === chat.id));
+      const tries = [
+        await post(`/api/chats/${chat.id}/messages`, who, {
+          requestId: randomUUID(),
+          version: chat.version,
+          message: '이것도',
+        }),
+        await api.request('PATCH', `/api/chats/${chat.id}`, who, {
+          version: chat.version,
+          title: '바꿈',
+        }),
+        await post(`/api/chats/${chat.id}/pause`, who, { version: chat.version }),
+        await post(`/api/chats/${chat.id}/trash`, who, { version: chat.version }),
+      ];
+      assert.deepEqual(
+        tries.map((r) => [r.status, r.json().reason]),
+        tries.map(() => [403, 'not_mine']),
+        tries.map((r) => r.text).join('\n'),
+      );
+    }
+  });
+});
+
+describe('팀의 세션 · 컴퓨터', () => {
+  test('올린 사람이 주인으로 보이고, 모두가 목록과 내용을 읽는다', async () => {
+    const [a, b] = [randomUUID(), randomUUID()];
+    assert.ok(!(await push(hubs.owner.token, a, '/w/admin')).error);
+    assert.ok(!(await push(hubs.member.token, b, '/w/minji')).error);
+    for (const who of [owner, member]) {
+      const list = ok(await api.get('/api/sessions', who)).sessions as Json[];
+      const ownerOf = (cwd: string) => list.find((s) => s.cwd === cwd);
+      assert.equal(ownerOf('/w/admin')?.ownerId, null);
+      assert.equal(ownerOf('/w/minji')?.ownerId, memberId);
+      for (const s of [ownerOf('/w/admin'), ownerOf('/w/minji')])
+        ok(await api.get(`/api/sessions/${s?.id}`, who));
+    }
+    // 첫 초대 앞의 확인에 쓰는 폴더 목록은 관리자만
+    assert.equal((await api.get('/api/sessions/folders', member)).status, 403);
+    const { sessions, folders } = ok(await api.get('/api/sessions/folders', owner));
+    assert.ok(sessions >= 2);
+    assert.ok((folders as Json[]).some((f) => f.cwd === '/w/minji' && f.sessions === 1));
+  });
+
+  test('컴퓨터는 서로 보이지만 권한 · 이름 · 멈춤 · 파일은 주인만', async () => {
+    const list = ok(await api.get('/api/hubs', member)).hubs as Json[];
+    assert.equal(list.find((h) => h.id === hubs.owner.id)?.ownerId, null);
+    assert.equal(list.find((h) => h.id === hubs.member.id)?.ownerId, memberId);
+    const grant = { hand: 'files', target: '/Users/me', mode: 'write' };
+    for (const [who, id] of [
+      [member, hubs.owner.id],
+      [owner, hubs.member.id],
+    ] as const) {
+      const tries = [
+        await post(`/api/hubs/${id}/grants`, who, grant),
+        await post(`/api/hubs/${id}/pause`, who, { paused: true }),
+        await api.get(`/api/hubs/${id}/tree?dir=/Users/me`, who),
+        await api.get(`/api/hubs/${id}/folders`, who),
+      ];
+      assert.deepEqual(
+        tries.map((r) => r.status),
+        [403, 403, 403, 403],
+        tries.map((r) => r.text).join('\n'),
+      );
+    }
+    ok(await post(`/api/hubs/${hubs.member.id}/grants`, member, grant), 201);
+  });
+});

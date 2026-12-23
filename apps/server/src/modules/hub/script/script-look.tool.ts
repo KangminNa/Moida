@@ -15,6 +15,7 @@ const MONITOR = { type: 'integer', minimum: 1, maximum: 8 };
 @Injectable()
 export class HubLookTool extends BaseTool {
   readonly name = 'hub_look';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
   readonly inputSchema = {
@@ -38,6 +39,7 @@ export class HubLookTool extends BaseTool {
 @Injectable()
 export class HubActTool extends BaseTool {
   readonly name = 'hub_act';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {
@@ -77,6 +79,7 @@ export class HubActTool extends BaseTool {
 @Injectable()
 export class HubDoTool extends BaseTool {
   readonly name = 'hub_do';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {

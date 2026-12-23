@@ -4,6 +4,7 @@ import type {
 } from '../../../server/src/modules/session/plan/session-plan.view';
 import type {
   SessionFindView,
+  SessionFoldersView,
   SessionLinesView,
   SessionOutlineView,
   SessionTrailView,
@@ -13,6 +14,7 @@ import type { SessionWithheldView } from '../../../server/src/modules/session/sh
 // 세션(session)의 응답 모양 (S1f, 2026-12-16): 서버 view에서 그대로 가져온다
 
 export type SessionList = ReturnType<SessionFindView['toJSON']>;
+export type SessionFolders = ReturnType<SessionFoldersView['toJSON']>;
 export type SessionItem = SessionList['sessions'][number];
 export type SessionOutline = ReturnType<SessionOutlineView['toJSON']>;
 export type SessionLines = ReturnType<SessionLinesView['toJSON']>;

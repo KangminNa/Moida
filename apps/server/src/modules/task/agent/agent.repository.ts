@@ -261,7 +261,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
           sum(e.tokens) FILTER (WHERE e.at > ${now}::timestamptz - interval '5 hours') AS five_hour,
           sum(e.tokens) FILTER (WHERE e.at >= date_trunc('month', ${now}::timestamptz)) AS month
         FROM task.task_events e JOIN task.tasks t ON t.id = e.task_id
-        WHERE t.agent_id = a.id AND e.tokens > 0
+        WHERE t.agent_id = a.id AND t.owner_id IS NULL AND e.tokens > 0
           AND e.at >= least(
             ${now}::timestamptz - interval '5 hours',
             date_trunc('month', ${now}::timestamptz)
@@ -285,7 +285,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     const [row] = await this.sql<{ used: number }[]>`
       SELECT coalesce(sum(e.tokens), 0)::bigint AS used
       FROM task.task_events e JOIN task.tasks t ON t.id = e.task_id
-      WHERE t.agent_id = ${agentId} AND e.tokens > 0
+      WHERE t.agent_id = ${agentId} AND t.owner_id IS NULL AND e.tokens > 0
         AND e.at >= date_trunc('month', ${now}::timestamptz)`;
     return row?.used ?? 0;
   }

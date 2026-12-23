@@ -11,6 +11,12 @@ import type {
   LoginMethodView,
 } from '../../../server/src/modules/account/owner/external-login.view';
 import type {
+  InviteCreatedView,
+  InviteListView,
+  JoinView,
+  MemberListView,
+} from '../../../server/src/modules/account/owner/member.view';
+import type {
   OwnerView,
   WebSessionListView,
 } from '../../../server/src/modules/account/owner/owner.view';
@@ -35,6 +41,15 @@ export type DeviceSaved = ReturnType<DeviceSavedView['toJSON']>;
 export type Consent = ReturnType<ConsentView['toJSON']>;
 /** 승인 · 거절 뒤 돌아갈 주소 */
 export type ConsentResult = ReturnType<ConsentResultView['toJSON']>;
+/** 팀원들 (O5a, docs/팀.md) */
+export type MemberList = ReturnType<MemberListView['toJSON']>;
+export type Member = MemberList['members'][number];
+/** 쓰지 않은 초대들과 첫 초대인지 */
+export type InviteList = ReturnType<InviteListView['toJSON']>;
+/** 새 초대. 토큰은 이번 한 번만 실린다 */
+export type InviteCreated = ReturnType<InviteCreatedView['toJSON']>;
+/** 초대받은 사람이 보는 것 (/join/<토큰>) */
+export type Join = ReturnType<JoinView['toJSON']>;
 /** 로그인한 주인 (관리 화면 위쪽) */
 export type Owner = ReturnType<OwnerView['toJSON']>;
 /** 끝나지 않은 로그인들과 보안 설정 값 (설정 › 보안) */

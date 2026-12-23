@@ -103,6 +103,7 @@ export const sessions = sessionSchema.table('sessions', {
   chat_id: uuid('chat_id'),
   task_id: uuid('task_id'),
   given_title: text('given_title'),
+  owner_id: uuid('owner_id'),
 });
 
 /** session.share_marks */

@@ -33,6 +33,7 @@ import type {
 import { ChatRepository } from './chat.repository';
 import { ChatFolderQuery } from './chat-folder.query';
 import { ChatHistory } from './chat-history.policy';
+import { ChatMine } from './chat-mine';
 import { ChatProject } from './chat-project.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatTalk } from './chat-talk';
@@ -64,7 +65,7 @@ export class ChatService extends BaseService {
 
   /** 새 대화와 첫 메시지: 대표가 맡아 첫 회차를 연다 (O-2). 같은 requestId는 처음 만든 대화 */
   async create(actor: Actor, req: CreateChatInput): Promise<Chat> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
     const refs = await this.refsOf(actor, req.refs);
     // 대화의 프로젝트 (docs/운영.md 13.2): 고른 것은 이 공간의 보관하지 않은 프로젝트여야 한다
@@ -83,6 +84,7 @@ export class ChatService extends BaseService {
         pending_refs: refs.empty ? null : refs.lines,
         project_id: req.projectId,
         target_hub_id: hubId,
+        owner_id: actor.ownerId,
       });
       chat.aimAt(undefined, place.workDir, now, place.copy);
       return new ChatTalk(tx).open(chat, now, place.rivals);
@@ -94,13 +96,13 @@ export class ChatService extends BaseService {
    * 같은 requestId를 다시 보내면 그대로 (본 version이 낡았어도)
    */
   async send(actor: Actor, req: SendChatInput): Promise<Chat> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
     const now = new Date();
     const refs = await this.refsOf(actor, req.refs);
     const rivals = await this.folders.rivalsFor(actor, req);
     return this.transaction(async (tx) => {
-      const chat = await new ChatRepository(tx).lock(spaceId, req.id);
+      const chat = await ChatMine.lock(tx, actor, req.id);
       chat.assertSender(null);
       const seen = chat.agentId === null ? undefined : req.version; // 맡으면(partnerOf) 판이 오른다
       const talk = new ChatTalk(tx);
@@ -135,6 +137,7 @@ export class ChatService extends BaseService {
     const now = new Date();
     // 허브 앱이 연 대화는 그 컴퓨터에서 한다 (T7, docs/허브.md 8d장)
     const hubId = req.chatId === null ? await this.hubDevices.hubOf(actor) : null;
+    if (req.chatId === null) await this.folders.assertAim(actor, hubId);
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
       if (req.chatId === null) {
@@ -144,6 +147,7 @@ export class ChatService extends BaseService {
         const chat = Chat.open(spaceId, req.requestId, req.message, now, {
           device_id: deviceId,
           target_hub_id: hubId,
+          owner_id: actor.ownerId,
           goal: req.goal,
           project: ChatProject.of(req.project),
           deliver: ChatResult.deliverOf(req.deliver),
@@ -162,17 +166,16 @@ export class ChatService extends BaseService {
 
   /** 대화의 모델 · 생각 강도 (2026-11-15 B). 맡은 대화에만: 강도는 대표의 도구가 받는 것만 */
   async tune(actor: Actor, req: TuneChatInput): Promise<Chat> {
-    actor.assertOwner();
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
-      const chat = await chats.lock(spaceId, req.id);
+      const chat = await ChatMine.lock(tx, actor, req.id, req.version);
       chat.assertSender(null);
-      chat.assertVersion(req.version);
       const agent = await new AgentRepository(tx).load(spaceId, chat.partnerId);
       chat.tune(req.model, req.effort, agent.tool, new Date());
       if (req.stopMode !== null) chat.stopAt(req.stopMode);
       const hubId = req.targetHub === undefined ? chat.view().toJSON().targetHubId : req.targetHub;
+      if (req.targetHub !== undefined) await this.folders.assertAim(actor, req.targetHub);
       // 작업 폴더 (L1): 고른 컴퓨터의 파일 쓰기 권한이 덮어야 한다
       const workDir =
         req.workDir === undefined
@@ -190,15 +193,13 @@ export class ChatService extends BaseService {
     });
   }
 
-  /** 대화 관리 (Moida 2 S6): 이름 바꾸기 · 고정. 관리자만, 휴지통의 대화는 404 */
+  /** 대화 관리 (Moida 2 S6): 이름 바꾸기 · 고정. 연 사람만, 휴지통의 대화는 404 */
   async arrange(actor: Actor, req: ArrangeChatInput): Promise<Chat> {
-    actor.assertOwner();
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
-      const chat = await chats.lock(spaceId, req.id);
+      const chat = await ChatMine.lock(tx, actor, req.id, req.version);
       chat.assertSender(null);
-      chat.assertVersion(req.version);
       const now = new Date();
       chat.arrange(req.title, req.pinned, now);
       await chats.save(chat);
@@ -211,11 +212,13 @@ export class ChatService extends BaseService {
 
   /** 관리자가 대화를 멈춘다 (2차 2단계): 도는 일(회차 · 덧붙인 말의 답 · 검토와 그 아래)과 기다리는 결재 · 결과 카드를 모두 취소 */
   async stop(actor: Actor, req: VersionInput): Promise<Chat> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
     const now = new Date();
     return this.transaction(async (tx) => {
       const chat = await new ChatRepository(tx).lock(spaceId, req.id);
+      // 관리자는 팀원의 대화도 멈출 수 있다 (O5a)
+      if (!actor.canManage()) actor.assertOwns(chat.ownerId);
       chat.assertVersion(req.version);
       await new ChatWithdraw(tx).openWork(
         spaceId,
@@ -246,13 +249,11 @@ export class ChatService extends BaseService {
    * 이 대화로 보내는 자동화가 있으면 409 (자동화가 휴지통의 대화에 회차를 보내지 않게, 자동화를 먼저 바꾼다)
    */
   async trash(actor: Actor, req: VersionInput): Promise<Chat> {
-    actor.assertOwner();
     const spaceId = actor.requireSpace();
     const now = new Date();
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
-      const chat = await chats.lock(spaceId, req.id);
-      chat.assertVersion(req.version);
+      const chat = await ChatMine.lock(tx, actor, req.id, req.version);
       if (chat.trashed) return chat;
       if (await new ScheduleRepository(tx).boundToChat(spaceId, chat.id))
         throw new Conflict(
@@ -272,12 +273,9 @@ export class ChatService extends BaseService {
 
   /** 휴지통에서 꺼낸다. 멈춘 일은 다시 돌지 않는다 (다음 메시지부터 이어서) */
   async restore(actor: Actor, req: VersionInput): Promise<Chat> {
-    actor.assertOwner();
-    const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
-      const chat = await chats.lock(spaceId, req.id);
-      chat.assertVersion(req.version);
+      const chat = await ChatMine.lock(tx, actor, req.id, req.version);
       if (!chat.trashed) return chat;
       chat.trash(null);
       await chats.save(chat);

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useRef } from 'react';
 import { useMe } from '../../_account/live';
+import { useTeam } from '../../_account/team';
 import { api, uploadFile } from '../../_lib/client-api';
 import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
 import { useAction } from '../../_lib/use-action';
@@ -69,6 +70,7 @@ export function ChatNewPanel({
   above?: ReactNode;
 }) {
   const me = useMe();
+  const { admin } = useTeam();
   const action = useAction();
   const uploading = useAction();
   const router = useRouter();
@@ -137,7 +139,7 @@ export function ChatNewPanel({
       hint={null}
       rows={bare ? 1 : 3}
       refsEnabled
-      onUpload={upload}
+      onUpload={admin ? upload : null}
       onSubmit={start}
       placeholder={placeholder}
       onTyped={onTyped}

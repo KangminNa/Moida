@@ -14,6 +14,7 @@ import { ToolMcp } from './tool-mcp';
 export function openShare(
   hubHome: string,
   push: () => Promise<void>,
+  skips: ContextParts['skips'],
   runner: ContextParts['runner'],
   changed: (view: ShareView) => void,
 ): SessionShare {
@@ -31,11 +32,13 @@ export function openShare(
   const desk = new PastDesk({
     on: (tool) => share.has(tool),
     push,
+    skips,
     server: (tool, args) => server.call(tool, args),
   });
   const maker = new ContextMaker({
     on: (tool) => share.has(tool),
     push,
+    skips,
     token: () => share.token(),
     runner,
     done: (last) => share.note(last),

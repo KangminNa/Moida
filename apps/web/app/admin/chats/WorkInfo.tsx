@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useTeam } from '../../_account/team';
 import { useChatSessionUses } from '../../_session/live';
 import type { ChatSummary } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
@@ -24,6 +25,8 @@ export function WorkInfo({
   /** 나눈 일의 사본에서 바뀐 것 보기 (사본 id) */
   onPart: (copy: string) => void;
 }) {
+  const team = useTeam();
+  const mine = team.mine(chat.ownerId);
   const state = workState(chat);
   const seen = useChatSessionUses(chat.id, `${chat.turns}:${chat.state}`);
   const used = new Map(
@@ -36,8 +39,9 @@ export function WorkInfo({
         <p className="work-info-state">
           <WorkDot state={state} />
           {WORK_STATE[state]}
+          {!mine && <span className="work-chip">{team.ownerOf(chat.ownerId)}</span>}
         </p>
-        {(state === 'ask' || state === 'review') && (
+        {mine && (state === 'ask' || state === 'review') && (
           <div className="work-askbox">
             <p>
               {state === 'ask'
@@ -52,11 +56,11 @@ export function WorkInfo({
           </div>
         )}
       </section>
-      <WorkCopy chat={chat} when={`${chat.turns}:${chat.state}`} />
+      {mine && <WorkCopy chat={chat} when={`${chat.turns}:${chat.state}`} />}
       {chat.kids.length > 0 && (
         <section className="work-info">
           <h3>나눈 일</h3>
-          <WorkParts chat={chat} onShow={onPart} />
+          <WorkParts chat={chat} mine={mine} onShow={onPart} />
         </section>
       )}
       {used.size > 0 && (

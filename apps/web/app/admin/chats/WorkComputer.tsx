@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
+import { useTeam } from '../../_account/team';
 import { hubLine } from '../../_hub/labels';
 import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
@@ -21,6 +22,8 @@ import { folderName } from './work-rail';
 const TABS = { now: '지금', log: '기록', shell: '셸', sessions: '세션', grants: '권한' } as const;
 type Tab = keyof typeof TABS;
 const TAB_KEYS = Object.keys(TABS) as Tab[];
+/** 남의 컴퓨터는 하는 일과 기록만 본다 (O5a) */
+const OTHERS: readonly Tab[] = ['now', 'log'];
 
 // 작업 화면의 오른쪽 칸 아래쪽, 컴퓨터 (C2 2026-12-18, 위쪽은 WorkInfo): 보고 있는 세션이 일하는 컴퓨터. ⌘J로 접고 편다.
 // 허브면 탭 셋: 지금(켜짐 · 지금 하는 단계 HubNow · 확인 기다림 · 멈추기) · 기록(맡긴 스크립트) · 셸(오래 도는 명령).
@@ -38,6 +41,7 @@ export function WorkComputer({
   /** 세션을 고르기 전에 보일 허브 (허브 앱에서 연 콘솔의 ?pc=, 허브.md 5f) */
   fallback?: string | null;
 }) {
+  const team = useTeam();
   const action = useAction();
   const [tab, setTab] = useState<Tab>('now');
   useEffect(() => {
@@ -68,10 +72,14 @@ export function WorkComputer({
           이 서버
         </h2>
         <p className="note">{CHAT_STATE[chat.state] ?? chat.state} · 서버 러너가 맡아요</p>
-        <Link className="ghost small" href={BROWSER_HREF}>
-          서버 브라우저 보기
-        </Link>
-        <p className="note">/pc 이름으로 다른 컴퓨터에 맡겨요</p>
+        {team.admin && (
+          <>
+            <Link className="ghost small" href={BROWSER_HREF}>
+              서버 브라우저 보기
+            </Link>
+            <p className="note">/pc 이름으로 다른 컴퓨터에 맡겨요</p>
+          </>
+        )}
       </section>
     );
 
@@ -82,6 +90,9 @@ export function WorkComputer({
       </section>
     );
 
+  const mine = team.mine(hub.ownerId);
+  const shown: readonly Tab[] = mine ? TAB_KEYS : OTHERS;
+  const at = shown.includes(tab) ? tab : 'now';
   const stop = () => {
     const now = hub.now;
     if (!now || !window.confirm(`"${now.goal}"를 멈출까요? 하던 단계에서 멈추고 이어지지 않아요`))
@@ -102,7 +113,7 @@ export function WorkComputer({
           </p>
         )}
         {hub.online ? <HubNow hub={hub} /> : <p className="note rows-empty">꺼져 있어요</p>}
-        {hub.now && (
+        {mine && hub.now && (
           <button
             type="button"
             className="ghost small"
@@ -114,7 +125,7 @@ export function WorkComputer({
         )}
       </>
     ),
-    log: <HubScripts hubId={hub.id} action={action} />,
+    log: <HubScripts hubId={hub.id} action={action} readOnly={!mine} />,
     shell:
       hub.procs.length > 0 ? (
         <HubProcs hub={hub} action={action} reload={reload} />
@@ -133,15 +144,16 @@ export function WorkComputer({
           aria-hidden
         />
         <Link href={`${HUBS_HREF}?hub=${hub.id}`}>{hub.name}</Link>
+        {!mine && <span className="work-chip">{team.ownerOf(hub.ownerId)}</span>}
       </h2>
       <div className="work-pc-tabs" role="tablist" aria-label="컴퓨터 칸">
-        {TAB_KEYS.map((k, i) => (
+        {shown.map((k, i) => (
           <button
             key={k}
             type="button"
             role="tab"
-            aria-selected={tab === k}
-            className={tab === k ? 'on' : undefined}
+            aria-selected={at === k}
+            className={at === k ? 'on' : undefined}
             title={`⌘${i + 1}`}
             onClick={() => setTab(k)}
           >
@@ -150,7 +162,7 @@ export function WorkComputer({
           </button>
         ))}
       </div>
-      {panes[tab]}
+      {panes[at]}
       {action.problem && <p className="error">{action.problem}</p>}
     </section>
   );

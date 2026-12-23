@@ -1,8 +1,8 @@
 import type { Hub } from '../../_hub/types';
 import type { ChatSummary } from '../../_task/types';
 
-/** 세션 목록을 묶는 기준: 컴퓨터 › 프로젝트 (O1 2026-12-22부터 기본) · 상태 */
-export type RailBy = 'state' | 'pc';
+/** 세션 목록을 묶는 기준: 컴퓨터 › 프로젝트 (O1 2026-12-22부터 기본) · 상태 · 사람 (O5a) */
+export type RailBy = 'state' | 'pc' | 'who';
 
 /** 세션의 상태 (O1): 답을 기다림 · 일하는 중 · 검토할 것 · 끝남 · 실패. 색은 이 상태에만 쓴다 */
 export type WorkState = 'ask' | 'run' | 'review' | 'ok' | 'fail';
@@ -10,7 +10,7 @@ export type WorkState = 'ask' | 'run' | 'review' | 'ok' | 'fail';
 /** 세션 목록이 쓰는 대화의 칸 */
 type RailChat = Pick<
   ChatSummary,
-  'id' | 'state' | 'ask' | 'targetHubId' | 'projectId' | 'workDir' | 'title' | 'last'
+  'id' | 'state' | 'ask' | 'targetHubId' | 'projectId' | 'workDir' | 'title' | 'last' | 'ownerId'
 >;
 type Named = { id: string; name: string };
 /** 목록의 묶음 하나와 그 안의 작은 묶음 (프로젝트). 상태로 묶으면 작은 묶음은 이름 없는 하나 */
@@ -106,6 +106,8 @@ export function railGroups<T extends RailChat>(
   projects: readonly Named[] = [],
   /** 컴퓨터로 묶을 때 맨 위에 둘 허브 (앱에서 연 "이 컴퓨터", ?pc=) */
   first: string | null = null,
+  /** 사람으로 묶을 때의 사람들 (이 차례로, 나부터) */
+  people: readonly { ownerId: string | null; name: string }[] = [],
 ): RailGroup<T>[] {
   if (by === 'state')
     return WORK_COLUMNS.map((g) => ({
@@ -120,6 +122,14 @@ export function railGroups<T extends RailChat>(
         count: rows.length,
         parts: [{ key, name: null, rows }],
       }));
+  if (by === 'who')
+    return people
+      .map((who) => {
+        const rows = chats.filter((c) => c.ownerId === who.ownerId);
+        const parts = partsOf(rows, projects);
+        return { key: who.ownerId ?? 'admin', name: who.name, count: rows.length, parts };
+      })
+      .filter((g) => g.count > 0);
   const known = new Set(hubs.map((h) => h.id));
   const keyOf = (c: T) =>
     !c.targetHubId ? 'server' : known.has(c.targetHubId) ? c.targetHubId : 'gone';

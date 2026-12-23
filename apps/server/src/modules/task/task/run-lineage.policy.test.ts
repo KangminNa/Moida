@@ -26,6 +26,7 @@ function task(more: Partial<TaskRow> = {}): TaskRow {
     priority: 0,
     lease_until: new Date(NOW.getTime() + 60_000),
     leased_by: 'runner-1',
+    owner_id: null,
     attempts: 1,
     wait_until: null,
     request_id: 'req-1',

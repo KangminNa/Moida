@@ -105,10 +105,15 @@ export class ShareWindow {
 
   private static callOf(body: string): PastCall | null {
     try {
-      const { tool, name, args } = JSON.parse(body) as Record<string, unknown>;
+      const { tool, name, args, cwd } = JSON.parse(body) as Record<string, unknown>;
       if (tool !== 'claude_code' && tool !== 'codex') return null;
       if (typeof name !== 'string' || !args || typeof args !== 'object') return null;
-      return { tool, name, args: args as Record<string, unknown> };
+      return {
+        tool,
+        name,
+        args: args as Record<string, unknown>,
+        cwd: typeof cwd === 'string' ? cwd : null,
+      };
     } catch {
       return null;
     }

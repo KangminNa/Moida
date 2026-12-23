@@ -98,7 +98,8 @@ export class ScriptService extends EntityService<Script> {
         plan,
         dryRun,
         open,
-        this.l2.serving(Date.now()),
+        // 서버의 빠른 모델은 관리자의 구독이라 팀원의 컴퓨터에는 없다 (O5a)
+        gate.hub.owner_id === null && this.l2.serving(Date.now()),
       );
       const opened = Script.open(
         spaceId,
@@ -121,6 +122,7 @@ export class ScriptService extends EntityService<Script> {
   /** Moda가 물음에 답한다: 물은 자리부터 이어 할 단계를 보낸다 */
   async reply(actor: Actor, req: ScriptReplyInput): Promise<ScriptView> {
     actor.assertCan(Actor.AGENT);
+    await this.scripts.assertMine(actor, req.scriptId);
     const script = await this.edit(actor, req.scriptId, (s) =>
       s.reply(req.steps.written.length, new Date()),
     );
@@ -128,10 +130,10 @@ export class ScriptService extends EntityService<Script> {
     return this.scripts.one(actor, script.id, req.waitSeconds * 1000);
   }
 
-  /** 멈춘다 (Moda나 관리자). 허브에도 알린다. 이미 끝났으면 그대로 */
+  /** 멈춘다 (Moda나 그 컴퓨터의 주인). 허브에도 알린다. 이미 끝났으면 그대로 */
   async stop(actor: Actor, req: ScriptIdInput): Promise<ScriptView> {
-    if (!actor.can(Actor.AGENT)) actor.assertOwner();
-    const by = actor.kind === 'owner' ? '관리자' : 'Moda';
+    await this.scripts.assertMine(actor, req.scriptId);
+    const by = actor.kind === 'owner' ? '관리자' : actor.kind === 'member' ? '팀원' : 'Moda';
     const script = await this.transaction(async (tx) => {
       const scripts = this.store(tx);
       const stopped = await scripts.lock(actor.requireSpace(), req.scriptId);

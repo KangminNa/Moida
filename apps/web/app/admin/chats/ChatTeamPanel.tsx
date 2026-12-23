@@ -29,7 +29,8 @@ export function ChatTeamPanel({
   /** 지금 누르고 있는 줄의 동작 이름 (hurry:<작업>) */
   busy: string | null;
   problem: string | null;
-  onHurry: (taskId: string) => void;
+  /** 없으면 깨우지 못한다 (팀원 · 남의 세션) */
+  onHurry: ((taskId: string) => void) | null;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const browse = useBrowseShown();
@@ -80,14 +81,16 @@ export function ChatTeamPanel({
                     {t.waitUntil && (
                       <span className="label-mono">{remaining(t.waitUntil, now)}</span>
                     )}
-                    <button
-                      type="button"
-                      className="ghost"
-                      disabled={busy !== null}
-                      onClick={() => onHurry(t.taskId)}
-                    >
-                      {busy === `hurry:${t.taskId}` ? '깨우는 중…' : '지금까지로 답하기'}
-                    </button>
+                    {onHurry && (
+                      <button
+                        type="button"
+                        className="ghost"
+                        disabled={busy !== null}
+                        onClick={() => onHurry(t.taskId)}
+                      >
+                        {busy === `hurry:${t.taskId}` ? '깨우는 중…' : '지금까지로 답하기'}
+                      </button>
+                    )}
                   </p>
                 )}
               </div>

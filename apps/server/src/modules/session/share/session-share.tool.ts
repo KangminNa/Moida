@@ -19,6 +19,7 @@ abstract class ShareTool extends BaseTool {
 @Injectable()
 export class SessionSharedTool extends ShareTool {
   readonly name = 'session_shared';
+  override readonly team = true;
   readonly readOnly = true;
   readonly inputSchema = { properties: {} };
 
@@ -35,6 +36,7 @@ export class SessionSharedTool extends ShareTool {
 @Injectable()
 export class SessionShareMarkTool extends ShareTool {
   readonly name = 'session_share_mark';
+  override readonly team = true;
   readonly readOnly = false;
   override readonly idempotent = true;
   readonly inputSchema = {

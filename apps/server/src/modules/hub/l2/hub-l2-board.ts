@@ -50,6 +50,11 @@ export class HubL2Board {
     for (const wake of [...this.wakers]) wake();
   }
 
+  /** 이 컴퓨터는 서버의 빠른 모델을 쓰지 못한다 */
+  decline(hubId: string, re: string): void {
+    this.reply(hubId, re, { error: 'no_server' });
+  }
+
   /** 꺼내지 않은 물음을 max개까지. 없으면 waitMs까지 기다린다 */
   async take(max: number, waitMs: number, now: number): Promise<{ id: string; ask: string }[]> {
     this.takenAt = now;

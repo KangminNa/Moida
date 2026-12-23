@@ -30,6 +30,8 @@ export interface RunnerAnswer {
 export interface ContextParts {
   /** 이 도구에 붙이기로 켜 두었는가 */
   readonly on: (tool: Tool) => boolean;
+  /** 모으지 않을 폴더인가 (O5a): 거기서 한 질문은 서버로 보내지 않는다 */
+  readonly skips: (cwd: string | null) => boolean;
   /** 방금 바뀐 세션을 서버로 (저절로 모으기를 켜 둔 때만) */
   readonly push: () => Promise<unknown>;
   /** 지난 세션 읽기 기기의 토큰 */
@@ -66,7 +68,8 @@ export class ContextMaker {
     const client = `${ask.tool}:${ask.sessionId}`;
     const prompt = ask.prompt.trim();
     // 빗금 명령은 도구에게 하는 말이다
-    if (!this.parts.on(ask.tool) || !prompt || prompt.startsWith('/')) return '';
+    if (!this.parts.on(ask.tool) || this.parts.skips(ask.cwd) || !prompt || prompt.startsWith('/'))
+      return '';
     const asksPast = PastHint.fits(prompt);
     const first = !this.seen.has(client);
     if (first) this.mark(client);

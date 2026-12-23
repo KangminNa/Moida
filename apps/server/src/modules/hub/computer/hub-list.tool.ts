@@ -7,6 +7,7 @@ import type { HubListView } from './hub.view';
 @Injectable()
 export class HubListTool extends BaseTool {
   readonly name = 'hub_list';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
   readonly inputSchema = { properties: {} };

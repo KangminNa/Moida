@@ -14,8 +14,8 @@ import { HubQuery } from './hub.query';
 import { HubRepository } from './hub.repository';
 import type { HubListView, HubView } from './hub.view';
 
-// 허브 쓰기 (H1 2026-12-17). hello · state는 허브 앱(프로필 hub의 기기)만, 이름은 관리자만,
-// 멈추기는 관리자(웹)나 그 허브 앱(그 컴퓨터의 사람). 멈춤 · 권한이 바뀌면 연결된 허브에 바로 알린다 (pushState)
+// 허브 쓰기 (H1 2026-12-17). hello · state는 허브 앱(프로필 hub의 기기)만, 이름은 그 컴퓨터의 주인(관리자나 팀원, O5a)만,
+// 멈추기는 주인(웹)이나 그 허브 앱(그 컴퓨터의 사람). 멈춤 · 권한이 바뀌면 연결된 허브에 바로 알린다 (pushState)
 @Injectable()
 export class HubService extends EntityService<Hub> {
   constructor(
@@ -38,7 +38,7 @@ export class HubService extends EntityService<Hub> {
       const hubs = this.store(tx);
       const now = new Date();
       const found = await hubs.lockByDevice(spaceId, deviceId);
-      const hub = found ?? Hub.open(spaceId, deviceId, req.columns, now);
+      const hub = found ?? Hub.open(spaceId, deviceId, actor.ownerId, req.columns, now);
       if (found) found.greet(req.columns, now);
       await hubs.save(hub);
       return hub.id;
@@ -71,12 +71,12 @@ export class HubService extends EntityService<Hub> {
     await this.ownHub(actor, req.hubId, (h) => h.halt(req.reason, new Date()));
   }
 
-  /** 모두 멈추기 (웹, 관리자만). 멈추지 않은 허브를 한 번에 멈추고 연결된 허브에 알린다. 다시 켜기는 하나씩 */
+  /** 모두 멈추기 (웹, 자기 컴퓨터만). 멈추지 않은 허브를 한 번에 멈추고 연결된 허브에 알린다. 다시 켜기는 하나씩 */
   async pauseAll(actor: Actor): Promise<HubListView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const ids = await this.transaction(async (tx) => {
       const hubs = this.store(tx);
-      const running = await hubs.lockRunning(actor.requireSpace());
+      const running = await hubs.lockRunning(actor.requireSpace(), actor.ownerId);
       const now = new Date();
       for (const hub of running) {
         hub.pause(true, now);
@@ -98,7 +98,7 @@ export class HubService extends EntityService<Hub> {
    * 그 컴퓨터가 연결돼 있지 않으면 409 offline (앱을 끄면 명령도 함께 끝난다)
    */
   async stopProc(actor: Actor, req: HubProcStopInput): Promise<HubView> {
-    actor.assertOwner();
+    await this.hubs.gateOf(actor, req.hubId);
     const view = await this.hubs.one(actor, req.hubId);
     if (!this.links.send(req.hubId, 'proc.stop', { procId: req.procId }))
       throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
@@ -112,12 +112,13 @@ export class HubService extends EntityService<Hub> {
     return view;
   }
 
-  /** 관리자가 고친다 (멈추기 · 이름: 몇 번 눌러도 같은 결과라 version을 묻지 않는다) */
+  /** 그 컴퓨터의 주인이 웹에서 고친다 (멈추기 · 이름: 몇 번 눌러도 같은 결과라 version을 묻지 않는다) */
   private async edit(actor: Actor, hubId: string, act: (hub: Hub) => void): Promise<void> {
-    actor.assertOwner();
+    actor.assertPerson();
     await this.transaction(async (tx) => {
       const hubs = this.store(tx);
       const hub = await hubs.lock(actor.requireSpace(), hubId);
+      actor.assertOwns(hub.ownerId);
       act(hub);
       await hubs.save(hub);
     });

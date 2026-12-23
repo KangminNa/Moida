@@ -50,7 +50,7 @@ export class EnterTicketService extends BaseService {
       const now = new Date();
       found.use(now);
       await tickets.save(found);
-      if (actor.kind === 'owner') return null;
+      if (actor.kind === 'owner' || actor.kind === 'member') return null;
       const owner = await owners.findById(found.userId);
       if (!owner) throw EnterTicket.wrong();
       const since = new Date(now.getTime() - WebSession.KNOWN_DAYS * 86_400_000);

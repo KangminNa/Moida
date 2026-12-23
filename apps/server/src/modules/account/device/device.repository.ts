@@ -35,6 +35,12 @@ export class DeviceRepository extends TableRepository<DeviceRow, Device> {
     return this.findOne({ space_id: spaceId, name, revoked_at: null }, { lock: true });
   }
 
+  /** 그 사람이 연결한 살아 있는 기기들 */
+  lockOf(spaceId: string, userId: string): Promise<Device[]> {
+    const mine = { space_id: spaceId, user_id: userId, revoked_at: null };
+    return this.find(mine, { order: ['id'], lock: true });
+  }
+
   /** 갱신 토큰으로 기기를 찾아 잠근다 (이미 무효인 토큰도 찾는다: 재사용 감지) */
   async lockByRefresh(tokenHash: string): Promise<Device | null> {
     const [row] = await this.sql<
@@ -42,7 +48,8 @@ export class DeviceRepository extends TableRepository<DeviceRow, Device> {
     >`
       SELECT d.*, t.expires_at AS token_expires_at, t.revoked_at AS token_revoked_at
       FROM account.oauth_tokens t JOIN account.devices d ON d.id = t.device_id
-      WHERE t.token_hash = ${tokenHash} AND t.kind = 'refresh'
+      WHERE t.token_hash = ${tokenHash} AND t.kind = 'refresh' AND NOT EXISTS (
+        SELECT 1 FROM account.space_members m WHERE m.user_id = d.user_id AND m.ended_at IS NOT NULL)
       FOR UPDATE OF d`;
     if (!row) return null;
     const presented = DeviceCredential.restore(

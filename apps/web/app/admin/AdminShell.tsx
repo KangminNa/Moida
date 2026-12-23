@@ -2,7 +2,8 @@
 
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
-import type { SpaceInfo } from '../_account/types';
+import { TeamProvider, useTeam } from '../_account/team';
+import type { Owner, SpaceInfo } from '../_account/types';
 import type { PackageEntry } from '../_plugins/package-types';
 import { useActivePackages } from '../_plugins/packages';
 import { countOf, usePendingApprovals } from '../_task/live';
@@ -10,7 +11,7 @@ import { Icon } from '../_ui/Icon';
 import { NotifyContext } from '../_ui/notify';
 import { useToast } from '../_ui/useToast';
 import { ConsoleDock } from './ConsoleDock';
-import { placeOf, SIDE_COOKIE } from './menu';
+import { memberMay, placeOf, SIDE_COOKIE } from './menu';
 import { SectionTabs } from './SectionTabs';
 import { ConsoleFoot, SettingsNav } from './SettingsNav';
 import { SignedOutBar } from './SignedOutBar';
@@ -25,6 +26,20 @@ const PHONE = '(max-width: 760px)';
 // 탭이 있는 화면은 카드 위에 탭 줄. 독의 화면 사이를 오가면 카드가 옆으로 넘어간다 (page-flip.ts).
 // U2의 서버 브라우저 옆 칸(ConsoleAside)은 브라우저가 독의 화면이 되며 없앴다.
 export function AdminShell({
+  owner,
+  ...rest
+}: Omit<Parameters<typeof Shell>[0], 'ownerName'> & {
+  /** 로그인한 사람 (관리자나 팀원, O5a) */
+  owner: Pick<Owner, 'id' | 'role' | 'name'>;
+}) {
+  return (
+    <TeamProvider me={owner}>
+      <Shell {...rest} ownerName={owner.name} />
+    </TeamProvider>
+  );
+}
+
+function Shell({
   ownerName,
   siteName,
   logoUrl,
@@ -56,6 +71,9 @@ export function AdminShell({
   const toDecide = pending.data?.approvals ?? [];
   const pendingCount = toDecide.length ? countOf(toDecide, pending.data?.next) : null;
   const { section } = place;
+  const { admin } = useTeam();
+  const tabs = admin ? section.tabs : section.tabs.filter((t) => memberMay(t.href));
+  const open = admin || memberMay(pathname);
 
   useEffect(() => {
     if (!drawer) return;
@@ -139,14 +157,18 @@ export function AdminShell({
                 <b>{titleOf(place, packages, pathname)}</b>
               </span>
             </header>
-            {section.tabs.length > 0 && (
-              <SectionTabs
-                label={section.name}
-                tabs={section.tabs}
-                current={place.page?.href ?? null}
-              />
+            {tabs.length > 1 && (
+              <SectionTabs label={section.name} tabs={tabs} current={place.page?.href ?? null} />
             )}
-            <div className="console-page">{children}</div>
+            <div className="console-page">
+              {open ? (
+                children
+              ) : (
+                <div className="console-inner narrow">
+                  <p className="rows-empty">관리자만 볼 수 있는 화면이에요</p>
+                </div>
+              )}
+            </div>
           </main>
         </div>
       </div>
@@ -156,7 +178,7 @@ export function AdminShell({
         </div>
       )}
       <SignedOutBar />
-      <SiteAddressBar space={space} />
+      {admin && <SiteAddressBar space={space} />}
     </NotifyContext.Provider>
   );
 }

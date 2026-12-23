@@ -1,10 +1,22 @@
 import { randomBytes } from 'node:crypto';
 import { BaseEntity, Conflict, RuleViolation } from '../../platform';
-import type { ChatRow } from '../task.tables';
+import type { ChatNew, ChatRow } from '../task.tables';
 
 type PlaceRow = Pick<ChatRow, 'work_dir' | 'work_path' | 'work_branch' | 'workspace_id'>;
 type AimRow = PlaceRow & Pick<ChatRow, 'target_hub_id'>;
 type Payload = Readonly<Record<string, unknown>>;
+/** 새 대화를 열 때 정하는 칸 (Chat.open) */
+export type ChatOpening = Pick<
+  ChatNew,
+  | 'device_id'
+  | 'owner_id'
+  | 'goal'
+  | 'project'
+  | 'deliver'
+  | 'pending_refs'
+  | 'project_id'
+  | 'target_hub_id'
+>;
 /** 새 대화가 청한 사본. from: 시작할 브랜치(없으면 원본의 지금 커밋), branch: 새 브랜치 이름(없으면 서버가 짓는다) */
 export type CopyWish = { readonly from: string | null; readonly branch: string | null };
 /** 대화에 붙일 사본 */

@@ -9,6 +9,7 @@ import {
 import type {
   LoginLinkNew,
   SpaceMemberNew,
+  SpaceMemberRow,
   UserNew,
   UserRow,
   WebSessionNew,
@@ -17,7 +18,7 @@ import type {
 import { OwnerView } from './owner.view';
 
 /** 주인 한 줄: 계정에 주인 자리의 공간을 더해 읽는다 */
-export type LoadedOwner = UserRow & { space_id: string };
+export type LoadedOwner = UserRow & Pick<SpaceMemberRow, 'space_id' | 'role'>;
 
 /** 관리 화면 로그인 한 번 (web_sessions). 토큰 원문은 만든 순간에만 메모리에 있고, DB에는 해시만 둔다 */
 export class WebSession extends TableEntity<WebSessionRow, WebSessionNew> {
@@ -96,8 +97,8 @@ export class WebSession extends TableEntity<WebSessionRow, WebSessionNew> {
 // 주인: 계정(users: 아이디·비밀번호) + 주인 자리(space_members) + 로그인들(web_sessions) + 연결한 외부 계정(login_links).
 // 주인은 공간마다 한 명이고, 설치 통행증을 가진 브라우저에서 만든 계정이 된다 (확인은 InstallPolicy).
 // 비밀번호는 바꾼 값(PasswordHasher)만 들고 있다.
+// 팀원(O5a, docs/팀.md)도 같은 계정이다: 자리(role)만 editor이고 초대로 만든다. 내보내면 자리에 끝난 때를 적는다.
 export class Owner extends TableEntity<UserRow, UserNew> {
-  private static readonly ROLE = 'owner';
   /** 화면에 보일 이름의 길이 (DB CHECK users_display_name_len과 같다) */
   static readonly NAME_MAX = 40;
   private readonly sessions: WebSession[] = [];
@@ -106,11 +107,13 @@ export class Owner extends TableEntity<UserRow, UserNew> {
   private keptSession: string | null = null;
   private readonly linked: LoginLinkNew[] = [];
   private readonly unlinked = new Set<string>();
+  private left: Date | null = null;
 
   private constructor(
     row: UserRow | UserNew,
-    /** 주인 자리의 공간 (보안 기록 · 알림이 쓴다) */
+    /** 자리의 공간 (보안 기록 · 알림이 쓴다) */
     readonly spaceId: string,
+    private readonly role: SpaceMemberRow['role'],
     fresh = false,
   ) {
     super(row, fresh);
@@ -120,14 +123,47 @@ export class Owner extends TableEntity<UserRow, UserNew> {
     const owner = new Owner(
       { id: BaseEntity.newId(), login, password_hash: passwordHash, password_changed_at: now },
       spaceId,
+      'owner',
       true,
     );
     owner.record(new DomainEvent('account.owner.claimed', 1, spaceId, { userId: owner.id, login }));
     return owner;
   }
 
+  /** 초대로 들어온 팀원 (O5a) */
+  static join(spaceId: string, login: string, hash: string, name: string, now: Date): Owner {
+    const row = { id: BaseEntity.newId(), login, password_hash: hash, password_changed_at: now };
+    const member = new Owner({ ...row, display_name: Owner.nameOf(name) }, spaceId, 'editor', true);
+    member.record(
+      new DomainEvent('account.member.joined', 1, spaceId, {
+        userId: member.id,
+        name: member.row.display_name ?? login,
+      }),
+    );
+    return member;
+  }
+
+  /** 내보내기: 모든 로그인이 끝난다. 기기는 이벤트를 받는 쪽이 끊는다 */
+  leave(now: Date): void {
+    if (this.role === 'owner') throw new RuleViolation('관리자는 내보낼 수 없어요');
+    this.left = now;
+    this.othersEnd = true;
+    this.keptSession = null;
+    this.record(
+      new DomainEvent('account.member.removed', 1, this.spaceId, {
+        userId: this.id,
+        name: this.row.display_name ?? this.row.login,
+      }),
+    );
+  }
+
+  /** 내보낸 때 (저장할 것). 아니면 null */
+  get leftAt(): Date | null {
+    return this.left;
+  }
+
   static restore(row: LoadedOwner, sessions: readonly WebSession[] = []): Owner {
-    const owner = new Owner(row, row.space_id);
+    const owner = new Owner(row, row.space_id, row.role);
     owner.sessions.push(...sessions);
     return owner;
   }
@@ -148,7 +184,7 @@ export class Owner extends TableEntity<UserRow, UserNew> {
 
   /** 주인 자리 행. 새 주인을 저장할 때 Repository가 부른다 */
   get membership(): SpaceMemberNew {
-    return { space_id: this.spaceId, user_id: this.id, role: Owner.ROLE };
+    return { space_id: this.spaceId, user_id: this.id, role: this.role };
   }
 
   /** 다른 로그인을 끝내야 하는가 */
@@ -227,7 +263,9 @@ export class Owner extends TableEntity<UserRow, UserNew> {
     const session = WebSession.start(this.id, ip, userAgent, now);
     this.sessions.push(session);
     const place = ip ? AttemptLimiter.place(ip) : null;
+    // 새 곳 알림은 관리자의 로그인만: 팀원의 것은 보안 기록에만 남는다
     const newPlace =
+      this.role === 'owner' &&
       knownIps !== null &&
       place !== null &&
       !knownIps.some((k) => AttemptLimiter.place(k) === place);
@@ -291,15 +329,20 @@ export class Owner extends TableEntity<UserRow, UserNew> {
    */
   rename(name: string | null, seen: number): void {
     this.assertVersion(seen);
+    this.put('display_name', Owner.nameOf(name));
+    this.put('version', this.version + 1);
+  }
+
+  /** 다듬은 이름. 비었으면 null */
+  private static nameOf(name: string | null): string | null {
     const value = (name ?? '').replace(/\s+/g, ' ').trim();
     if (value.length > Owner.NAME_MAX)
       throw new RuleViolation(`이름은 ${Owner.NAME_MAX}자까지예요`);
     if (/\p{Cc}/u.test(value)) throw new RuleViolation('이름에 쓸 수 없는 글자가 있어요');
-    this.put('display_name', value || null);
-    this.put('version', this.version + 1);
+    return value || null;
   }
 
   view(): OwnerView {
-    return new OwnerView(this.row);
+    return new OwnerView(this.row as UserRow, this.role);
   }
 }

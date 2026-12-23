@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { useTeam } from '../../_account/team';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import type { SessionUses } from '../../_session/types';
@@ -45,6 +46,7 @@ export function ChatPlan({
   onChanged: () => unknown;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  const { admin } = useTeam();
   const marking = useAction();
   if (!plan) return null;
   const inside = (at: unknown) => String(at) >= from && (until === null || String(at) < until);
@@ -130,16 +132,18 @@ export function ChatPlan({
                     )}
                     {mark === 'drop' && <span className="pill">다음부터 뺌</span>}
                     {seen && <span className="pill on">읽음</span>}
-                    <button
-                      type="button"
-                      className="icon-button plan-more"
-                      aria-label="계획 고치기"
-                      aria-expanded={open === key}
-                      disabled={marking.busy !== null}
-                      onClick={() => setOpen(open === key ? null : key)}
-                    >
-                      ⋯
-                    </button>
+                    {admin && (
+                      <button
+                        type="button"
+                        className="icon-button plan-more"
+                        aria-label="계획 고치기"
+                        aria-expanded={open === key}
+                        disabled={marking.busy !== null}
+                        onClick={() => setOpen(open === key ? null : key)}
+                      >
+                        ⋯
+                      </button>
+                    )}
                     {open === key && (
                       <div className="plan-menu" role="menu">
                         {mark ? (

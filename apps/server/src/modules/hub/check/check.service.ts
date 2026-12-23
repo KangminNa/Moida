@@ -3,6 +3,7 @@ import { type Actor, Conflict, Database, EntityService, type Sql } from '../../p
 import { CheckCommandQuery } from '../check-command/check-command.query';
 import { Hub } from '../computer/hub';
 import { HubLinks } from '../link/hub-links';
+import { HubRelay } from '../link/hub-relay';
 import { Check } from './check';
 import type { CheckStateInput } from './check.input';
 import { CheckRepository } from './check.repository';
@@ -12,12 +13,15 @@ import { CheckRepository } from './check.repository';
 // 잠그는 순서는 세션(advisory) → 줄. 앱에 보내는 것은 트랜잭션 밖
 @Injectable()
 export class CheckService extends EntityService<Check> {
+  /** 다시 보낼 멈춤: 이만큼 안에 멈춘 것 */
+  private static readonly STOP_AGAIN_MS = 3_600_000;
   private static readonly OLD = '이 컴퓨터의 Moida 앱이 오래돼 테스트를 돌리지 못했어요';
 
   constructor(
     db: Database,
     private readonly commands: CheckCommandQuery,
     private readonly links: HubLinks,
+    private readonly relay: HubRelay,
   ) {
     super(db);
   }
@@ -51,11 +55,11 @@ export class CheckService extends EntityService<Check> {
       for (const check of fresh) await store.save(check);
       return [open, fresh];
     });
-    const first = stopped[0];
-    if (first)
-      this.links.send(first.hubId, 'check.stop', {
-        checkIds: stopped.slice(0, 20).map((c) => c.id),
-      });
+    const at = stopped[0] ?? made[0];
+    if (!at) return;
+    // 이벤트는 에이전트가 받는다: 연결을 쥔 쪽이 표에서 읽어 보낸다
+    if (!this.links.online(at.hubId)) return this.relay.call(spaceId, at.hubId);
+    this.stop(at.hubId, stopped);
     await this.tell(made);
   }
 
@@ -84,7 +88,19 @@ export class CheckService extends EntityService<Check> {
   /** 앱이 다시 붙었을 때: 끝나지 않은 것을 다시 보낸다. 끝낸 것이면 앱이 그 결과로 답한다 */
   async resend(actor: Actor, hubId: string): Promise<void> {
     Hub.deviceOf(actor);
-    await this.tell(await this.transaction((tx) => this.store(tx).waiting(hubId)));
+    const since = new Date(Date.now() - CheckService.STOP_AGAIN_MS);
+    const [stopped, waiting] = await this.transaction(async (tx) => {
+      const store = this.store(tx);
+      return [await store.stoppedSince(hubId, since), await store.waiting(hubId)];
+    });
+    this.stop(hubId, stopped);
+    await this.tell(waiting);
+  }
+
+  /** 앱에서 도는 것을 멈춘다. 이미 끝난 것이면 앱이 넘어간다 */
+  private stop(hubId: string, checks: readonly Check[]): void {
+    if (checks.length > 0)
+      this.links.send(hubId, 'check.stop', { checkIds: checks.slice(0, 20).map((c) => c.id) });
   }
 
   /** 앱에 보낸다. 꺼져 있으면 다시 붙을 때. 테스트를 모르는 옛 앱이면 돌리지 못함으로 끝낸다 */

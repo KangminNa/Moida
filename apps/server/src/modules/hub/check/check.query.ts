@@ -17,7 +17,7 @@ import { WorkspaceQuery } from '../workspace/workspace.query';
 import { Check } from './check';
 import { CheckView } from './check.view';
 
-// 후보의 테스트 읽기 (O4c, docs/허브.md 5u). 관리자만
+// 후보의 테스트 읽기 (O4c, docs/허브.md 5u). 그 컴퓨터의 주인만, 돌리기는 관리자만
 @Injectable()
 export class CheckQuery extends BaseQuery {
   constructor(
@@ -31,13 +31,16 @@ export class CheckQuery extends BaseQuery {
   }
 
   async one(actor: Actor, workspaceId: string): Promise<CheckView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
+    const [copy] = await this.sql<{ hub_id: string }[]>`
+      SELECT hub_id FROM hub.workspaces WHERE space_id = ${spaceId} AND id = ${workspaceId}`;
+    if (!copy) throw new NotFound('사본을 찾을 수 없어요');
+    await this.hubs.gateOf(actor, copy.hub_id);
     const [last] = await this.sql<CheckRow[]>`
       SELECT * FROM hub.checks WHERE space_id = ${spaceId} AND workspace_id = ${workspaceId}
       ORDER BY id DESC LIMIT 1`;
     const done = last && ['passed', 'failed'].includes(last.state);
-    // 없는 사본이면 여기서 404
     const live = await this.copies.standing(spaceId, workspaceId, Boolean(done));
     if (!last) return new CheckView(null, null, null);
     const [baseline] = await this.sql<CheckRow[]>`

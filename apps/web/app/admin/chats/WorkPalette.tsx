@@ -1,6 +1,7 @@
 'use client';
 
 import { type KeyboardEvent, useState } from 'react';
+import { useTeam } from '../../_account/team';
 import type { Hub } from '../../_hub/types';
 import type { ChatSummary } from '../../_task/types';
 import { HomeFind } from './HomeFind';
@@ -26,12 +27,17 @@ export function WorkPalette({
   onComputer: (target: string) => void;
   onClose: () => void;
 }) {
+  const team = useTeam();
   const [q, setQ] = useState('');
   const want = q.trim().toLowerCase();
   const sessions = chats
     .filter((c) => !want || c.title.toLowerCase().includes(want))
     .slice(0, SHOWN);
-  const computers = [{ id: 'server', name: '서버' }, ...hubs]
+  // 일을 시킬 수 있는 컴퓨터만 (O5a): 내 것과, 관리자면 서버
+  const computers = [
+    ...(team.admin ? [{ id: 'server', name: '서버' }] : []),
+    ...hubs.filter((h) => team.mine(h.ownerId)),
+  ]
     .filter((h) => !want || h.name.toLowerCase().includes(want))
     .slice(0, SHOWN);
 
@@ -52,7 +58,7 @@ export function WorkPalette({
           // biome-ignore lint/a11y/noAutofocus: ⌘K로 연 고르기 칸은 바로 친다
           autoFocus
           value={q}
-          placeholder="세션 · 컴퓨터 · 내 것 찾기"
+          placeholder={team.admin ? '세션 · 컴퓨터 · 내 것 찾기' : '세션 · 컴퓨터 찾기'}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={keys}
         />
@@ -67,7 +73,11 @@ export function WorkPalette({
                 onClick={() => onSession(c.id)}
               >
                 <b className="clamp-1">{c.title}</b>
-                <small>{computerName(c.targetHubId, hubs)}</small>
+                <small>
+                  {[team.ownerOf(c.ownerId), computerName(c.targetHubId, hubs)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
               </button>
             ))}
           </section>
@@ -88,7 +98,7 @@ export function WorkPalette({
             ))}
           </section>
         )}
-        {want.length >= FIND_FROM && <HomeFind q={q.trim()} />}
+        {team.admin && want.length >= FIND_FROM && <HomeFind q={q.trim()} />}
       </div>
     </div>
   );

@@ -67,6 +67,7 @@ export class DecisionsTool extends BaseTool {
 @Injectable()
 export class TurnStopTool extends BaseTool {
   readonly name = 'turn_stop';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   override readonly idempotent = true;

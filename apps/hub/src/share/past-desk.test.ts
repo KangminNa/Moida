@@ -51,9 +51,11 @@ const REPLIES: Record<string, unknown> = {
     ],
   },
 };
+let hidden = false;
 const desk = new PastDesk(
   {
     on: (tool) => tool === 'claude_code',
+    skips: (cwd) => cwd === process.cwd() && hidden,
     push: () => new Promise(() => {}),
     server: async (tool, args) => {
       calls.push({ tool, args: args as Record<string, unknown> });
@@ -125,6 +127,16 @@ test('인사하고 읽기만 하는 도구 셋을 준다. 알림에는 답하지
     ],
   );
   assert.equal(got[2]?.error?.code, -32601);
+});
+
+test('모으지 않는 폴더에서 부르면 서버에 묻지 않는다 (O5a)', posix, async () => {
+  hidden = true;
+  calls.length = 0;
+  const [got] = await mcp([use(1, 'past_find', { request: '비밀' })]);
+  hidden = false;
+  assert.equal(got?.result.isError, true);
+  assert.match(textOf(got), /모으지 않는 폴더/);
+  assert.equal(calls.length, 0);
 });
 
 test('찾고 읽는다: 서버의 도구로 옮기고 답은 지난 기록이라고 밝힌 짧은 글이다', posix, async () => {

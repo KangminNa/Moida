@@ -20,6 +20,7 @@ const chat = (id: string, state: string, targetHubId: string | null, more: objec
   workDir: null as string | null,
   title: id,
   last: null,
+  ownerId: null as string | null,
   ...more,
 });
 const hubs = [{ id: 'h1', name: '회사 PC' }];
@@ -109,4 +110,21 @@ test('나눈 일: 끝났어도 충돌이면 볼 것이 남고, 합치기의 결�
   // 고르지 않은 후보 (O4b)
   assert.equal(kidState('cancelled', 'passed'), 'ok');
   assert.equal(mergeLabel('closing'), '고르지 않음');
+});
+
+test('사람별: 준 차례(나부터)로 묶고 세션이 없는 사람은 뺀다', () => {
+  const rows = [chat('x', 'done', 'h1', { ownerId: 'u1' }), chat('y', 'done', null)];
+  const people = [
+    { ownerId: 'u1', name: '민지' },
+    { ownerId: null, name: '관리자' },
+    { ownerId: 'u2', name: '수진' },
+  ];
+  const groups = railGroups(rows, 'who', hubs, projects, null, people);
+  assert.deepEqual(
+    groups.map((g) => [g.key, g.name, g.count]),
+    [
+      ['u1', '민지', 1],
+      ['admin', '관리자', 1],
+    ],
+  );
 });

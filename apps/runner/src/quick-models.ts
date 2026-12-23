@@ -1,3 +1,4 @@
+import type { AiLogins } from './ai-login';
 import { HubFastPick } from './hub-fast-pick';
 import type { MoidaServer } from './moida-server';
 import { PromptPack } from './prompt-pack';
@@ -8,9 +9,19 @@ export class QuickModels {
   readonly fastPick: HubFastPick;
   readonly chooser: SessionChooser;
 
-  constructor(server: MoidaServer, skillsDir: string) {
+  constructor(
+    server: Pick<MoidaServer, 'live'>,
+    logins: Pick<AiLogins, 'aiLogin'>,
+    skillsDir: string,
+  ) {
     const prompts = PromptPack.read(skillsDir);
-    this.fastPick = new HubFastPick(server, prompts);
-    this.chooser = new SessionChooser(server, prompts);
+    this.fastPick = new HubFastPick(logins, prompts);
+    this.chooser = new SessionChooser(
+      {
+        aiLogin: (tool, stop) => logins.aiLogin(tool, stop),
+        live: (...said) => server.live(...said),
+      },
+      prompts,
+    );
   }
 }

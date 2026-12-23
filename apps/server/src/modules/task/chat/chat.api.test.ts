@@ -4,6 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { DesignPlan } from '../../../testing/design-plan';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
+import { TestHub } from '../../../testing/hub-app';
 import { Database, OutboxWorker } from '../../platform';
 
 // 대화: 관리자만. 상대는 늘 공간의 대표 (O-2). 메시지 하나 = 대표에게 맡긴 작업 하나 (회차).
@@ -40,6 +41,14 @@ async function tool(token: string, name: string, args: Json = {}): Promise<Json>
   const result = res.json().result as { isError?: boolean; structuredContent?: Json };
   assert.ok(!result.isError, JSON.stringify(result));
   return result.structuredContent ?? {};
+}
+
+/** 연결했던 관리자의 컴퓨터 하나 (허브 id) */
+async function computer(): Promise<string> {
+  const name = `맥 ${randomUUID().slice(0, 6)}`;
+  (await TestHub.ready(api, await TestHub.device(api, owner, name), { name })).close();
+  const hubs = ok(await api.get('/api/hubs', owner)).hubs as Json[];
+  return String(hubs.find((h) => h.name === name)?.id);
 }
 
 const agent = async (name: string, more: Json = {}) =>
@@ -588,7 +597,7 @@ describe('대화 입력창 (2026-11-15 B): 참조 · 모델', () => {
 
   test('대화의 대상 컴퓨터 (T3): 허브 id를 고르고 "server"로 되돌린다, 다른 글자는 400, 방문자는 403', async () => {
     const chat = ok(await open('맥에서 할 일'), 201);
-    const hubId = randomUUID();
+    const hubId = await computer();
     const aimed = ok(
       await api.request('PATCH', `/api/chats/${chat.id}`, owner, {
         version: chat.version,
@@ -616,7 +625,7 @@ describe('대화 입력창 (2026-11-15 B): 참조 · 모델', () => {
   });
 
   test('작업 화면 (C2): 만들 때 컴퓨터를 정하고, 목록에 마지막 한 줄이 실린다', async () => {
-    const hubId = randomUUID();
+    const hubId = await computer();
     const body = { requestId: randomUUID(), message: '회사 PC에서\n  근무 시간 넣기' };
     const made = ok(
       await api.request('POST', '/api/chats', owner, { ...body, target: hubId }),

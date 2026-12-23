@@ -125,7 +125,7 @@ export class OwnerService extends BaseService {
   }
 
   async logout(actor: Actor, token: string | null, ip = '', userAgent = ''): Promise<void> {
-    if (actor.kind !== 'owner' || !token) throw new Unauthenticated('로그인해 주세요');
+    if (!OwnerService.person(actor) || !token) throw new Unauthenticated('로그인해 주세요');
     await this.transaction(async (tx) => {
       const owners = new OwnerRepository(tx);
       const owner = await owners.findBySession(WebSession.hash(token));
@@ -137,7 +137,7 @@ export class OwnerService extends BaseService {
 
   /** 다른 곳의 로그인 하나를 끝낸다 (보안 화면). 지금 로그인은 로그아웃으로 */
   async endSession(actor: Actor, token: string | null, req: SessionIdInput): Promise<void> {
-    actor.assertOwner();
+    actor.assertPerson();
     if (!token) throw new Unauthenticated('로그인해 주세요');
     await this.transaction(async (tx) => {
       const owners = new OwnerRepository(tx);
@@ -150,7 +150,7 @@ export class OwnerService extends BaseService {
 
   /** 지금 로그인 말고 모두 끝낸다 ("다른 곳 모두 로그아웃") */
   async endOtherSessions(actor: Actor, token: string | null): Promise<void> {
-    actor.assertOwner();
+    actor.assertPerson();
     if (!token) throw new Unauthenticated('로그인해 주세요');
     const tokenHash = WebSession.hash(token);
     await this.transaction(async (tx) => {
@@ -183,7 +183,7 @@ export class OwnerService extends BaseService {
     token: string | null,
     req: ChangePasswordInput,
   ): Promise<void> {
-    if (actor.kind !== 'owner' || !token) throw new Unauthenticated('로그인해 주세요');
+    if (!OwnerService.person(actor) || !token) throw new Unauthenticated('로그인해 주세요');
     const tokenHash = WebSession.hash(token);
     const found = await new OwnerRepository(this.db.sql).findBySession(tokenHash);
     if (!found) throw new Unauthenticated('로그인해 주세요');
@@ -263,9 +263,9 @@ export class OwnerService extends BaseService {
     });
   }
 
-  /** 화면에 보일 이름 (주인만) */
+  /** 화면에 보일 이름 (자기 것) */
   async rename(actor: Actor, req: RenameOwnerInput): Promise<Owner> {
-    actor.assertOwner();
+    actor.assertPerson();
     return this.transaction(async (tx) => {
       const owners = new OwnerRepository(tx);
       const owner = await owners.findById(actor.id ?? '');
@@ -291,6 +291,10 @@ export class OwnerService extends BaseService {
       await owners.save(owner);
       return owner;
     });
+  }
+
+  private static person(actor: Actor): boolean {
+    return actor.kind === 'owner' || actor.kind === 'member';
   }
 
   /** 최근 로그인한 주소들 (새 곳에서 로그인했는지 보려고) */

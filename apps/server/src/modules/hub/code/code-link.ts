@@ -24,7 +24,7 @@ type CodeAsk = {
   text?: string;
 };
 
-// 코드 화면의 물음을 그 컴퓨터의 앱에 넘기고 답을 기다린다 (O3 2026-12-22, docs/허브.md 5o). 관리자만.
+// 코드 화면의 물음을 그 컴퓨터의 앱에 넘기고 답을 기다린다 (O3 2026-12-22, docs/허브.md 5o). 그 컴퓨터의 주인만.
 // 파일 쓰기를 준 폴더와 그 안 저장소의 사본만. 앱도 같은 규칙을 다시 본다 (실제 경로 · 비밀 파일)
 @Injectable()
 export class CodeLink {
@@ -63,7 +63,7 @@ export class CodeLink {
     ask: CodeAsk,
     late = CodeLink.LATE,
   ): Promise<T> {
-    actor.assertOwner();
+    actor.assertPerson();
     const dir = HubFolders.normalize(rawDir);
     const { hub, grants } = await this.hubs.gateOf(actor, hubId);
     const folders = grants

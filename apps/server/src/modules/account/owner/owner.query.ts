@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, OwnerActor, Rule, Unauthenticated } from '../../platform';
+import {
+  type Actor,
+  BaseQuery,
+  MemberActor,
+  OwnerActor,
+  Rule,
+  Unauthenticated,
+} from '../../platform';
 import { users, webSessions } from '../account.schema';
 import type { SpaceMemberRow } from '../account.tables';
 import { WebSession } from './owner';
@@ -8,29 +15,33 @@ import { OwnerView, WebSessionListView } from './owner.view';
 // 주인 읽기: 로그인 쿠키 → 요청자(Guard), 로그인한 사람 정보, 끝나지 않은 로그인들(보안 화면).
 @Injectable()
 export class OwnerQuery extends BaseQuery {
-  /** Guard가 부른다: 끝나지 않은 로그인이면 주인, 아니면 null */
-  async actorFor(token: string): Promise<OwnerActor | null> {
+  /** Guard가 부른다: 끝나지 않은 로그인이면 관리자나 팀원, 아니면 null. 내보낸 팀원이면 null */
+  async actorFor(token: string): Promise<OwnerActor | MemberActor | null> {
     const [row] = await this.sql<SpaceMemberRow[]>`
       SELECT m.* FROM account.web_sessions w
-      JOIN account.space_members m ON m.user_id = w.user_id AND m.role = 'owner'
+      JOIN account.space_members m ON m.user_id = w.user_id AND m.ended_at IS NULL
       WHERE w.token_hash = ${WebSession.hash(token)} AND w.revoked_at IS NULL AND w.expires_at > now()`;
-    return row ? new OwnerActor(row.space_id, row.user_id) : null;
+    if (!row) return null;
+    return row.role === 'owner'
+      ? new OwnerActor(row.space_id, row.user_id)
+      : new MemberActor(row.space_id, row.user_id);
   }
 
   async me(actor: Actor): Promise<OwnerView> {
-    if (actor.kind !== 'owner' || !actor.id) throw new Unauthenticated('로그인해 주세요');
+    if ((actor.kind !== 'owner' && actor.kind !== 'member') || !actor.id)
+      throw new Unauthenticated('로그인해 주세요');
     const row = await this.row(
       users,
       { id: actor.id },
-      { columns: ['login', 'display_name', 'version'] },
+      { columns: ['id', 'login', 'display_name', 'version'] },
     );
     if (!row) throw new Unauthenticated('로그인해 주세요');
-    return new OwnerView(row);
+    return new OwnerView(row, actor.kind === 'owner' ? 'owner' : 'editor');
   }
 
   /** 끝나지 않은 로그인들 (최근부터)과 보안 설정 값. token: 이 브라우저의 로그인 쿠키 (지금 로그인 표시) */
   async sessions(actor: Actor, token: string | null): Promise<WebSessionListView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const rows = await this.rows(
       webSessions,
       { user_id: actor.id ?? '', revoked_at: null, expires_at: Rule.after(new Date()) },

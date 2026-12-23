@@ -48,7 +48,8 @@ export function ChatDecisions({
 }: {
   items: readonly ChatNews[];
   busy: boolean;
-  onChange: (news: ChatNews, decision: Decision, change: string) => void;
+  /** 없으면 보기만 한다 */
+  onChange: ((news: ChatNews, decision: Decision, change: string) => void) | null;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const [text, setText] = useState('');
@@ -76,7 +77,7 @@ export function ChatDecisions({
               {d.asked ? ' · 회차 아래 승인에서 골라요' : ''}
             </small>
           )}
-          {open === n.n ? (
+          {onChange === null ? null : open === n.n ? (
             <div className="decision-change">
               <textarea
                 className="input"

@@ -27,6 +27,7 @@ const WAIT = { type: 'integer', minimum: 0, maximum: 120 };
 @Injectable()
 export class HubRunTool extends BaseTool {
   readonly name = 'hub_run';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {
@@ -80,6 +81,7 @@ export class HubRunTool extends BaseTool {
 @Injectable()
 export class HubStatusTool extends BaseTool {
   readonly name = 'hub_status';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
   readonly inputSchema = {
@@ -100,6 +102,7 @@ export class HubStatusTool extends BaseTool {
 @Injectable()
 export class HubReplyTool extends BaseTool {
   readonly name = 'hub_reply';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {
@@ -120,6 +123,7 @@ export class HubReplyTool extends BaseTool {
 @Injectable()
 export class HubStopTool extends BaseTool {
   readonly name = 'hub_stop';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {

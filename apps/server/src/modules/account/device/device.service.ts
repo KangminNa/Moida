@@ -26,6 +26,7 @@ import {
   type UpdateDeviceInput,
 } from './device.input';
 import { DeviceRepository } from './device.repository';
+import { DeviceScopes } from './device-scope.policy';
 import { OAuthClient } from './oauth-client';
 import { OAuthClientRepository } from './oauth-client.repository';
 import { OAuthError } from './oauth-error';
@@ -146,7 +147,8 @@ export class DeviceService extends EntityService<Device> {
 
   /** 주인이 승인 화면에서 "연결"을 누름 → 5분짜리 일회용 코드 (기기는 코드를 토큰으로 바꿀 때 생긴다) */
   async approve(actor: Actor, req: ConsentInput): Promise<AuthorizationCode> {
-    actor.assertOwner();
+    actor.assertPerson();
+    DeviceScopes.assertAsks(actor.ownerId !== null, req.scopes);
     if (!actor.spaceId || !actor.id) throw new RuleViolation('로그인해 주세요');
     if (await new DeviceRepository(this.db.sql).nameTaken(actor.spaceId, req.name))
       throw new RuleViolation(
@@ -198,6 +200,17 @@ export class DeviceService extends EntityService<Device> {
   /** 끊기: 모든 토큰이 바로 무효. 기기 기록은 남는다 */
   revoke(actor: Actor, id: string): Promise<Device> {
     return this.changeAnyVersion(actor, id, (device) => device.revoke(new Date()));
+  }
+
+  /** 내보낸 팀원의 기기를 모두 끊는다 (이벤트 account.member.removed, O5a). 두 번 불려도 하나 */
+  async revokeOf(spaceId: string, userId: string): Promise<void> {
+    await this.transaction(async (tx) => {
+      const devices = this.store(tx);
+      for (const device of await devices.lockOf(spaceId, userId)) {
+        device.revoke(new Date());
+        await devices.save(device);
+      }
+    });
   }
 
   /** 예비 기기 토큰: OAuth를 못 쓰는 도구용. 원문은 이번 응답에만 */

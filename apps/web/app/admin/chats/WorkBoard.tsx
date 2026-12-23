@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTeam } from '../../_account/team';
 import type { Hub } from '../../_hub/types';
 import { ago } from '../../_lib/time-ago';
 import type { ChatSummary, ProjectList } from '../../_task/types';
@@ -23,6 +24,7 @@ export function WorkBoard({
   projects: ProjectList['items'];
   onPick: (id: string) => void;
 }) {
+  const { ownerOf } = useTeam();
   const [all, setAll] = useState(false);
   if (!chats) return <p className="label-mono loading">불러오는 중…</p>;
   return (
@@ -50,6 +52,7 @@ export function WorkBoard({
                   {state === 'run' && <WorkKids kids={c.kids} />}
                   <span className="work-card-foot">
                     <span className="clamp-1">
+                      {ownerOf(c.ownerId) ? `${ownerOf(c.ownerId)} · ` : ''}
                       {computerName(c.targetHubId, hubs)}
                       {project ? ` · ${project}` : ''}
                     </span>

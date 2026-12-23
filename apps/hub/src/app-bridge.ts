@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import type { Tool } from '@moida/transcript';
+import type { AppCommands } from './app-commands';
 import type { TalkView } from './ask/hub-talk';
 import type { BuddyView } from './buddy/buddy';
 import type { BuddyChoice } from './buddy/buddy-prefs';
@@ -10,8 +11,10 @@ import type { OsPerm } from './desktop/desk-permit';
 import type { UndoItem } from './files/file-undo';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
 import type { HubStatus } from './hub-link';
+import type { OwnClaudeView } from './own-claude';
 import type { RunView, TodayItem } from './run-board';
 import type { SessionsScreen } from './sessions/session-auto';
+import type { SkipView } from './sessions/session-skip';
 import type { ShareView } from './share/session-share';
 import type { ShareMark } from './share/share-book';
 import type { ProcInfo } from './shell/shell-procs';
@@ -23,61 +26,17 @@ import type { ProcInfo } from './shell/shell-procs';
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
+//             skip{folders, seen}(모으지 않을 폴더) · claude{on, error}(내 Claude 로그인, O5a) ·
 //             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김) · buddyPrefs{show, thoughts} · aside{on, id}(누르기 전에 비키기, V2)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
+//             skipLook(고를 폴더 찾기) · skipFolder{path, on} · claudeLogin{token|null}(O5a) ·
 //             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?} · console{chatId?}(V2)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
-
-export interface AppCommands {
-  pause(paused: boolean): void;
-  grantOff(grantId: string): void;
-  stop(scriptId: string): void;
-  watch(open: boolean): void;
-  quit(): void;
-  /** 서버 주소로 로그인 (브라우저로 승인, H1b) */
-  login(site: string): void;
-  /** 열쇠를 지우고 로그인 전으로 */
-  logout(): void;
-  /** 오래 도는 명령 하나 끄기 (H3b) */
-  procStop(procId: string): void;
-  /** 덮어쓰기 전 사본 하나를 되돌리기 (H3b) */
-  undo(id: string): void;
-  /** macOS 권한의 묻는 창 띄우기 (사람이 누를 때만, H4b) */
-  osPermAsk(): void;
-  /** 켰는데도 꺼짐일 때: 이 앱의 권한 기록을 지우고 다시 묻기 */
-  osPermReset(): void;
-  /** 시스템 설정의 손쉬운 사용 · 화면 기록 칸 열기 */
-  osPermOpen(pane: 'accessibility' | 'screen'): void;
-  /** 이 컴퓨터의 세션 파일을 다시 찾기 (T6) */
-  sessionsScan(): void;
-  /** 아직 보내지 않은 세션을 서버로 가져오기 (사람이 누를 때만, T6) */
-  sessionsImport(): void;
-  /** 세션 저절로 모으기 켜기 · 끄기 · 도구 고르기 (B1). from은 처음 켤 때 지금부터 · 전부 */
-  sessionsAuto(on: boolean, from: 'now' | 'all' | null, tools: Tool[] | null): void;
-  /** 지난 세션을 붙일 도구 고르기 (F1). 비면 끈다 */
-  share(tools: Tool[]): void;
-  /** 붙인 회차 고치기 (F3): 안 맞음 · 다시 보내지 않기. 되돌리기는 웹에서만 */
-  shareMark(at: ShareMark): void;
-  /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서, redirect면 하던 차례를 바꿔서 (H4h) */
-  ask(text: string, redirect: boolean): void;
-  /** 멈춤 단축키 · 트레이의 멈추기 (H4h): 이 컴퓨터의 스크립트 · 셸을 멈추고 서버에 알린다 */
-  halt(reason: 'hotkey' | 'tray'): void;
-  /** 미리 보기 모드 켜기 · 끄기 (H4h) */
-  preview(on: boolean): void;
-  /** 새 대화로 시작 (T7) */
-  askNew(): void;
-  /** 웹 콘솔을 로그인한 채로 열 주소를 만들어 달라 (5f). 답은 consoleAt. chatId면 그 세션을 연다 (V2) */
-  console(chatId: string | null): void;
-  /** O.D 숨기기: 지금 하는 일이 끝날 때까지 (V2) */
-  buddyHide(): void;
-  /** O.D 보이기 · 생각 보이기 (V2) */
-  buddyPrefs(choice: Partial<BuddyChoice>): void;
-}
 
 /** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
 export interface HubReady {
@@ -194,6 +153,15 @@ export class AppBridge implements Confirm {
 
   sessions(view: SessionsScreen): void {
     this.post({ type: 'sessions', ...view });
+  }
+
+  skip(view: SkipView): void {
+    this.post({ type: 'skip', ...view });
+  }
+
+  /** 내 Claude 로그인이 있는지만 (O5a). 토큰은 싣지 않는다 */
+  claude(view: OwnClaudeView): void {
+    this.post({ type: 'claude', ...view });
   }
 
   /** 지난 세션 붙이기 (F1). 이 앱에 러너가 실려 있을 때만 보낸다 */
@@ -328,6 +296,11 @@ export class AppBridge implements Confirm {
       const from = msg.from === 'now' || msg.from === 'all' ? msg.from : null;
       commands.sessionsAuto(on, from, tools);
     }
+    if (msg.type === 'skipLook') commands.skipLook();
+    const path = str('path');
+    if (msg.type === 'skipFolder' && path && on !== null) commands.skipFolder(path, on);
+    const token = str('token');
+    if (msg.type === 'claudeLogin' && (token || msg.token === null)) commands.claudeLogin(token);
     if (msg.type === 'share' && tools) commands.share(tools);
     const planId = str('planId');
     const sessionId = str('sessionId');
