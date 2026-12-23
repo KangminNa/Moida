@@ -12,6 +12,7 @@ M1 A(설치·주인 로그인)와 B(기기 연결, MCP OAuth 2.1)까지 있다.
   허브 앱의 콘솔 바로 들어가기 (2026-12-18, docs/허브.md 5f, `EnterTicket` · `EnterTicketService` · `EnterTicketController`): 허브 기기가 `POST api/auth/enter-tickets`로 60초 1회용 입장권(해시만 `enter_tickets`, 1분 6장)을 받고, 앱 창이 `GET api/auth/enter`(`@CrossSiteEntry()`)로 열면 그 기기를 승인한 관리자의 보통 로그인(방법 `hub`)을 만들어 쿠키를 심는다. Guard는 `api/auth/enter-tickets`만 기기 토큰을 기기로 본다
   외부 로그인(`ExternalLoginQuery`·`ExternalLoginController`): 로그인 플러그인(`login:<이름>`)의 경로·확인값·쿠키, 계정 연결·끊기
 - `device/`: 기기(`Device` + `DeviceCredential`), OAuth 클라이언트(`OAuthClient`), 승인 코드(`AuthorizationCode`), 승인 요청 규칙(`AuthorizationPolicy`).
+- 팀원 (O5a 2026-12-23, docs/팀.md): `owner/member*`(목록 · 초대 · 들어오기 · 내보내기) · `Invite`(7일 · 한 번 · 해시만) · `MemberRoutes`(`guard/`: 팀원의 쿠키로 닿는 REST 길의 목록, 없는 길에서는 방문자). 새 길을 팀원에게 열려면 여기 적고 서비스도 `assertPerson()` · `assertOwns()`로 본다. 내보내면 `account.member.removed` → `MemberDevicesHandler`가 기기를 끊는다
   `OAuthController`(`/.well-known/*`, `/oauth/*`: 표준 경로라 /api 아래가 아님), `DeviceController`(`api/connect` 승인 화면, `api/devices` 기기 화면)
 - 기기 권한 `delegate`(에이전트에게 맡기기, 2026-11-14): 관리자가 켠다. 그 기기의 AI 도구가 task의 MCP `ask_agent`로 서버 팀에 일을 맡기고 `agent_updates`로 그 대화의 소식 · 답을 읽는다 (스킬 `moida-team`) (칸 기기는 받지 못한다: `devices_sandbox_only`)
 - 기기 권한 `news`(소식 읽기, 2차 1-3): `moida connect`가 OAuth 승인 요청에 `scope=news`를 실어 만드는 소식 기기만 갖는다 (내 컴퓨터의 훅 · 상태 줄이 task의 MCP `agent_updates`로 대화의 소식을 읽는다). 요청한 권한은 승인 요청(`ConsentInput`) → 승인 코드(`device_draft.scopes`) → `Device.connect`로 간다. 규칙은 `AuthorizationPolicy`: `news`만 보고, 다른 권한과 섞이거나 앱의 주소면 `invalid_scope`, `news`가 없으면 지금처럼 기본 권한
@@ -31,7 +32,7 @@ M1 A(설치·주인 로그인)와 B(기기 연결, MCP OAuth 2.1)까지 있다.
 - 토큰 · 해시 · 비밀번호 해시는 어떤 View에도 없다. 원문은 만든 순간의 응답에만 실린다 (`DeviceSavedView`의 token, `TokenView`, 로그인 쿠키)
 
 ## 소유 데이터
-스키마 `account`: spaces, users, login_links, space_members, settings, devices, oauth_clients, oauth_codes, oauth_tokens, device_tokens, web_sessions, enter_tickets(2026-12-18) (OIDC 표 oidc_keys · oidc_codes는 2026-12-16에 Penpot과 함께 지웠다, 회원 표 members · member_sessions · terms는 2026-12-09에 지웠다, `20261209200000_drop_retired`)
+스키마 `account`: spaces, users, login_links, space_members, settings, devices, oauth_clients, oauth_codes, oauth_tokens, device_tokens, web_sessions, enter_tickets(2026-12-18), invites(O5a) (OIDC 표 oidc_keys · oidc_codes는 2026-12-16에 Penpot과 함께 지웠다, 회원 표 members · member_sessions · terms는 2026-12-09에 지웠다, `20261209200000_drop_retired`)
 
 ## 데이터 묶음
 - 공간: spaces + settings (사이트 이름·소개, 스토어 한 줄 소개 · 소개 글, GitHub 앱, 사이트 주소, 앱 연결 허용 `connect.hosted_apps`)

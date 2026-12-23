@@ -8,6 +8,7 @@ export class AccountNotices implements OnModuleInit {
   static readonly DEVICE_CONNECTED = 'account.device.connected';
   static readonly LOGIN_NEW_PLACE = 'account.login.new_place';
   static readonly LOGIN_BLOCKED = 'account.login.blocked';
+  static readonly MEMBER_JOINED = 'account.member.joined';
 
   constructor(private readonly catalog: NoticeCatalog) {}
 
@@ -41,6 +42,18 @@ export class AccountNotices implements OnModuleInit {
                 data: {},
               }
             : null,
+      ),
+    );
+    this.catalog.define(
+      new NoticeKind(AccountNotices.MEMBER_JOINED, '팀원이 들어옴', NoticeKind.IMMEDIATE).from(
+        ['account.member.joined'],
+        (e) => ({
+          title: '팀원이 들어왔어요',
+          body: e.text('name') ?? '',
+          link: '/admin/members',
+          group_key: `member:${e.data.userId}`,
+          data: {},
+        }),
       ),
     );
     // 이벤트 없이 OwnerService가 남긴다 (틀린 로그인은 저장할 엔티티가 없다). 설정 화면에 보이게 종류만 등록

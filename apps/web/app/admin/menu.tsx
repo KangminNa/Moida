@@ -32,6 +32,11 @@ export const BROWSER_PLUGIN = 'browser-tabs';
 const PROJECT_PAGES = [{ href: PROJECTS_HREF, name: '프로젝트' }];
 /** 보관함 (2차 5단계): 결과물 · 스크랩을 한 목록으로. U4부터 설정 나무의 묶음 */
 export const LIBRARY_HREF = '/admin/library';
+/** 팀원 (O5a): 초대 · 내보내기 */
+export const MEMBERS_HREF = '/admin/members';
+/** 세션: 모인 세션 찾기 (팀원의 설정은 여기서 시작한다) */
+const SESSIONS_HREF = '/admin/sessions';
+const ACCOUNT_HREF = '/admin/account';
 /** 설정 › AI 계정 */
 export const AI_HREF = '/admin/ai';
 
@@ -157,7 +162,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
       { href: '/admin/skills', name: '스킬', icon: 'puzzle', hint: '지시문 판' },
       { href: '/admin/profile', name: '나에 대한 기록', icon: 'user', hint: '선호 메모' },
       { href: '/admin/tasks', name: '작업 기록', icon: 'task', hint: '실행 기록' },
-      { href: '/admin/sessions', name: '세션', icon: 'chat', hint: 'Claude Code Codex Moda 세션' },
+      { href: SESSIONS_HREF, name: '세션', icon: 'chat', hint: 'Claude Code Codex Moda 세션' },
     ],
   },
   {
@@ -179,7 +184,8 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
   {
     label: '사람 · 보안',
     items: [
-      { href: '/admin/account', name: '계정', icon: 'user', hint: '비밀번호 이름' },
+      { href: MEMBERS_HREF, name: '팀원', icon: 'user', hint: '초대 내보내기 팀' },
+      { href: ACCOUNT_HREF, name: '계정', icon: 'user', hint: '비밀번호 이름' },
       { href: '/admin/security', name: '보안', icon: 'lock', hint: '로그인 기록' },
       { href: '/admin/devices', name: '연결된 기기', icon: 'device', hint: '확장 CLI 토큰' },
     ],
@@ -197,6 +203,30 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
     ],
   },
 ];
+
+/** 팀원에게 여는 콘솔 화면 (O5a, docs/팀.md): 작업 화면 · 컴퓨터 · 세션 · 팀원 · 계정. 나머지는 관리자만 */
+const MEMBER_HREFS = [HOME_HREF, HUBS_HREF, SESSIONS_HREF, MEMBERS_HREF, ACCOUNT_HREF];
+/** 팀원의 설정은 세션에서 시작한다 */
+export const MEMBER_SETTINGS_HREF = SESSIONS_HREF;
+
+/** 팀원이 이 주소를 볼 수 있는가. 컴퓨터의 명령 · 사용법은 관리자만 */
+export function memberMay(pathname: string | null): boolean {
+  const path = pathname ?? '';
+  if (path.startsWith(HUB_COMMANDS_HREF) || path.startsWith(HUB_NOTES_HREF)) return false;
+  return MEMBER_HREFS.some((h) => path === h || (h !== HOME_HREF && path.startsWith(`${h}/`)));
+}
+
+/** 팀원에게 보이는 잎만 남긴 설정 나무 */
+export function memberTree(groups: readonly SettingsGroup[]): SettingsGroup[] {
+  return groups
+    .map((g) => ({
+      label: g.label,
+      items: g.items.flatMap((i): (SettingsLeaf | SettingsGroup)[] =>
+        'href' in i ? (memberMay(i.href) ? [i] : []) : memberTree([i]),
+      ),
+    }))
+    .filter((g) => g.items.length > 0);
+}
 
 /** 나무의 잎을 모두 (차례대로) */
 export function settingsLeaves(

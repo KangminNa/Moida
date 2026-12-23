@@ -32,6 +32,7 @@ function maker(over: Partial<ContextParts> = {}, ms?: number) {
   const it = new ContextMaker(
     {
       on: (tool) => tool === 'claude_code',
+      skips: () => false,
       push: async () => void order.push('push'),
       token: async () => 'mem',
       runner: async (a): Promise<RunnerAnswer> => {
@@ -63,6 +64,13 @@ test('첫 질문이면 방금 바뀐 세션을 올린 뒤 고르게 하고, 지�
   assert.equal(m.lasts[0]?.result, 'attached');
   assert.equal(await m.it.make(ask('a')), '', '같은 세션의 다음 질문');
   assert.equal(m.asked.length, 1);
+});
+
+test('모으지 않는 폴더의 질문은 고르지도 올리지도 않는다 (O5a)', async () => {
+  const m = maker({ skips: (cwd) => cwd === '/srv/app', past: () => true });
+  assert.equal(await m.it.make(ask('hidden')), '');
+  assert.equal(await m.it.make(ask('hidden', { prompt: '지난번에 정한 거 뭐였지' })), '');
+  assert.deepEqual(m.order, []);
 });
 
 test('이미 답이 있는 세션(이어 연 것)에는 붙이지 않는다. 질문만 있으면 첫 질문이다', async () => {

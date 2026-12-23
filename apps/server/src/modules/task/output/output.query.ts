@@ -215,9 +215,9 @@ export class OutputQuery extends BaseQuery {
     return new Set(rows.map((r) => r.id));
   }
 
-  /** 파일 하나. 휴지통에 있어도 주인은 받는다 (되살리기 전에 볼 수 있게) */
+  /** 파일 하나. 휴지통에 있어도 사람은 받는다 (되살리기 전에 볼 수 있게) */
   async file(actor: Actor, req: OutputFileInput): Promise<OutputFile> {
-    actor.assertOwner();
+    actor.assertPerson();
     const row = await this.row(outputs, { space_id: actor.requireSpace(), id: req.id });
     if (!row) throw new NotFound('결과물을 찾을 수 없어요');
     if (req.inline && !OutputPolicy.canInline(row.mime))

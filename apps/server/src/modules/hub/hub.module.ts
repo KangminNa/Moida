@@ -35,6 +35,7 @@ import { HubTools } from './hub-tools';
 import { HubL2Service } from './l2/hub-l2.service';
 import { HubL2Board } from './l2/hub-l2-board';
 import { HubLinks } from './link/hub-links';
+import { HubRelay } from './link/hub-relay';
 import { HubSocket } from './link/hub-socket';
 import { AppNoteController } from './note/app-note.api';
 import { AppNoteQuery } from './note/app-note.query';
@@ -74,6 +75,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
   ],
   providers: [
     HubLinks,
+    HubRelay,
     HubL2Board,
     HubL2Service,
     HubSessionsService,
@@ -118,6 +120,7 @@ export class HubModule implements OnModuleInit {
     private readonly grants: HubGrantService,
     private readonly scripts: ScriptService,
     private readonly links: HubLinks,
+    private readonly relay: HubRelay,
     private readonly blobs: BlobStore,
     private readonly transfers: HubTransferQuery,
     private readonly l2: HubL2Service,
@@ -170,6 +173,7 @@ export class HubModule implements OnModuleInit {
       grants: this.grants,
       scripts: this.scripts,
       links: this.links,
+      relay: this.relay,
       l2: this.l2,
       commands: this.commands,
       sessions: this.sessions,

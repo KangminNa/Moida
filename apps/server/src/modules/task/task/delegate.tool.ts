@@ -25,6 +25,7 @@ import { TaskRefs } from './task-refs.policy';
 @Injectable()
 export class DelegateTaskTool extends BaseTool {
   readonly name = 'split';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   override readonly idempotent = true;
@@ -119,6 +120,7 @@ export class DelegateTaskTool extends BaseTool {
 @Injectable()
 export class WaitSubtasksTool extends BaseTool {
   readonly name = 'wait_subtasks';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {
@@ -143,6 +145,7 @@ export class WaitSubtasksTool extends BaseTool {
 @Injectable()
 export class SetPlanTool extends BaseTool {
   readonly name = 'set_plan';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   readonly inputSchema = {

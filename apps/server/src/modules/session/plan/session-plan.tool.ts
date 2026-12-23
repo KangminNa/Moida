@@ -17,6 +17,7 @@ import type { SessionPlanView, SessionRelatedView } from './session-plan.view';
 @Injectable()
 export class SessionPlanTool extends BaseTool {
   readonly name = 'session_plan';
+  override readonly team = true;
   readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {
@@ -79,6 +80,7 @@ export class SessionPlanTool extends BaseTool {
 @Injectable()
 export class SessionCardsTool extends BaseTool {
   readonly name = 'session_cards';
+  override readonly team = true;
   readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {
@@ -121,6 +123,7 @@ export class SessionCardsTool extends BaseTool {
 @Injectable()
 export class SessionRelatedTool extends BaseTool {
   readonly name = 'session_related';
+  override readonly team = true;
   readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {

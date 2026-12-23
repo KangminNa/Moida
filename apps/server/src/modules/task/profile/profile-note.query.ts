@@ -96,7 +96,7 @@ export class ProfileNoteQuery extends BaseQuery {
     ProfileNoteQuery.assertSpace(actor, spaceId);
     return this.sql<OwnerMessage[]>`
       SELECT instruction, created_at FROM task.tasks
-      WHERE space_id = ${spaceId} AND request_id ~ ${ProfileNoteQuery.TURN}
+      WHERE space_id = ${spaceId} AND owner_id IS NULL AND request_id ~ ${ProfileNoteQuery.TURN}
         AND payload->'chat'->>'via' IS NULL AND payload->'chat'->>'fix' IS NULL
         AND coalesce(payload->'chat'->>'requestId', '') NOT LIKE 'schedule:%'
         AND (${since}::timestamptz IS NULL OR created_at > ${since}::timestamptz)

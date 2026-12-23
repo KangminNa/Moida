@@ -98,6 +98,12 @@ export class NotFound extends DomainError {
   readonly status = 404;
 }
 
+/** ④ 불러오기: 있었지만 끝난 것 (쓴 초대 링크, 시간이 지난 초대 링크) */
+export class Gone extends DomainError {
+  readonly code = 'gone';
+  readonly status = 410;
+}
+
 /** ⑤ 규칙: 그사이 다른 쪽이 먼저 바꿈 (version 불일치) */
 export class Conflict extends DomainError {
   readonly code = 'conflict';

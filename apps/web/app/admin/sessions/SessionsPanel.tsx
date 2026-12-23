@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRef } from 'react';
 import { useDevices } from '../../_account/live';
+import { useTeam } from '../../_account/team';
 import { ago } from '../../_lib/time-ago';
 import { SESSION_FILTERS, SIGNAL_KIND, sessionSource, TARGET_QUERY } from '../../_session/labels';
 import { useSessionList } from '../../_session/live';
@@ -42,6 +43,7 @@ export function SessionsPanel({
   const query = queryOf({ q: target ? null : q, target, tool, origin, device });
   const list = useSessionList(query, () => pages.current);
   const devices = useDevices();
+  const { ownerOf } = useTeam();
   const deviceName = (id: string | null) =>
     devices.data?.devices.find((d) => d.id === id)?.name ?? null;
   const used = [...new Set((list.data?.sessions ?? []).map((s) => s.deviceId))];
@@ -103,13 +105,13 @@ export function SessionsPanel({
         !list.error && <p className="label-mono loading">불러오는 중…</p>
       ) : sessions.length === 0 ? (
         <p className="rows-empty">
-          {query ? '맞는 세션 없음' : '모인 세션 없음. 기기에서 pnpm moida session push로 옮겨요'}
+          {query ? '맞는 세션 없음' : '모인 세션 없음. Moida 앱의 세션 탭에서 옮겨요'}
         </p>
       ) : (
         <ul className="list">
           {sessions.map((s) => (
             <li key={s.id}>
-              <SessionRow session={s} device={deviceName(s.deviceId)} />
+              <SessionRow session={s} owner={ownerOf(s.ownerId)} device={deviceName(s.deviceId)} />
             </li>
           ))}
         </ul>
@@ -130,7 +132,16 @@ export function SessionsPanel({
   );
 }
 
-function SessionRow({ session: s, device }: { session: SessionItem; device: string | null }) {
+function SessionRow({
+  session: s,
+  owner,
+  device,
+}: {
+  session: SessionItem;
+  /** 남의 세션이면 그 사람의 이름 (O5a) */
+  owner: string | null;
+  device: string | null;
+}) {
   const where = [s.cwd, s.branch].filter(Boolean).join(' · ');
   const signals = Object.entries(s.signals).filter(([k]) => k in SIGNAL_KIND);
   return (
@@ -138,6 +149,7 @@ function SessionRow({ session: s, device }: { session: SessionItem; device: stri
       <div className="item-main">
         <b>{s.title ?? s.card.firstAsk ?? '제목 없음'}</b>
         <small>
+          {owner && `${owner} · `}
           {sessionSource(s)}
           {device && ` · ${device}`}
           {s.lastAt && ` · ${ago(String(s.lastAt))}`} · 줄 {s.lineCount}

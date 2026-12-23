@@ -1,6 +1,13 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { BlobStore, EventCatalog, HostGate, PasswordHasher, SecretBox } from '../platform';
+import {
+  BlobStore,
+  CoreWorkers,
+  EventCatalog,
+  HostGate,
+  PasswordHasher,
+  SecretBox,
+} from '../platform';
 import events from './account.events.json';
 import { AccountNotices } from './account-notices';
 import { AccountSecurity } from './account-security';
@@ -8,6 +15,7 @@ import { AccountSettings } from './account-settings';
 import { DeviceController } from './device/device.api';
 import { DeviceQuery } from './device/device.query';
 import { DeviceService } from './device/device.service';
+import { MemberDevicesHandler } from './device/member-devices.handler';
 import { OAuthController } from './device/oauth.api';
 import { ServerRunnerGateway } from './device/server-runner.gateway';
 import { ServerRunnerPolicy } from './device/server-runner.policy';
@@ -17,6 +25,9 @@ import { EnterTicketService } from './owner/enter-ticket.service';
 import { ExternalLoginController } from './owner/external-login.api';
 import { ExternalLoginQuery } from './owner/external-login.query';
 import { LoginController } from './owner/login.api';
+import { MemberController } from './owner/member.api';
+import { MemberQuery } from './owner/member.query';
+import { MemberService } from './owner/member.service';
 import { OwnerQuery } from './owner/owner.query';
 import { OwnerService } from './owner/owner.service';
 import { OwnerMailController } from './owner/owner-mail.api';
@@ -63,9 +74,12 @@ import { SpaceService } from './space/space.service';
     ExternalLoginQuery,
     OwnerService,
     EnterTicketService,
+    MemberQuery,
+    MemberService,
     OwnerMailService,
     DeviceQuery,
     DeviceService,
+    MemberDevicesHandler,
     ActorGuard,
     { provide: APP_GUARD, useExisting: ActorGuard },
   ],
@@ -73,6 +87,7 @@ import { SpaceService } from './space/space.service';
     InstallController,
     SpaceController,
     LoginController,
+    MemberController,
     OwnerMailController,
     ExternalLoginController,
     EnterTicketController,
@@ -86,10 +101,14 @@ export class AccountModule implements OnModuleInit {
     private readonly blobs: BlobStore,
     private readonly spaces: SpaceQuery,
     private readonly gate: HostGate,
+    private readonly workers: CoreWorkers,
+    private readonly memberDevices: MemberDevicesHandler,
   ) {}
 
   onModuleInit(): void {
     EventCatalog.define('account', events);
+    // 내보낸 팀원의 기기 끊기 (O5a)
+    this.workers.on(MemberDevicesHandler.TOPIC, this.memberDevices);
     // 로고가 가리키는 파일: 쓰는 동안 platform이 지우지 않게
     this.blobs.registerUse(['account.spaces.logo_blob_hash'], (actor, hashes) =>
       this.spaces.usedBlobs(actor, hashes),

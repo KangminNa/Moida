@@ -15,6 +15,7 @@ import { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task.inpu
 @Injectable()
 export class NextJobsTool extends BaseTool {
   readonly name = 'next_jobs';
+  override readonly team = true;
   readonly scope = Actor.RUN;
   readonly readOnly = false;
   override readonly polled = true;
@@ -77,6 +78,7 @@ export class NextJobsTool extends BaseTool {
 @Injectable()
 export class ReportProgressTool extends BaseTool {
   readonly name = 'report_progress';
+  override readonly team = true;
   readonly scope = Actor.RUN;
   readonly readOnly = false;
   override readonly idempotent = true;
@@ -159,6 +161,7 @@ export class ReportProgressTool extends BaseTool {
 @Injectable()
 export class SubmitResultTool extends BaseTool {
   readonly name = 'submit_result';
+  override readonly team = true;
   readonly scope = Actor.RUN;
   readonly readOnly = false;
   override readonly idempotent = true;
@@ -188,6 +191,7 @@ export class SubmitResultTool extends BaseTool {
 @Injectable()
 export class ReleaseJobTool extends BaseTool {
   readonly name = 'release_job';
+  override readonly team = true;
   readonly scope = Actor.RUN;
   readonly readOnly = false;
   readonly inputSchema = {

@@ -11,6 +11,7 @@ import { SessionPushService } from './session-push.service';
 @Injectable()
 export class SessionPushTool extends BaseTool {
   readonly name = 'session_push';
+  override readonly team = true;
   readonly scope = Actor.SESSIONS;
   /** 서버 러너는 run 권한으로 Moda 세션을 넣는다 (task_id와 함께, S1c) */
   override readonly orScope = Actor.RUN;

@@ -32,18 +32,22 @@ export class DeviceQuery extends BaseQuery {
     this.policy = new AuthorizationPolicy(box);
   }
 
-  /** Guard가 부른다: 끊지 않은 기기의 살아 있는 토큰(OAuth access 또는 예비 기기 토큰)이면 기기, 아니면 null */
+  /** Guard가 부른다: 팀원이 연결한 기기면 그 팀원의 것으로 (내보낸 팀원이면 null). 끊지 않은 기기의 살아 있는 토큰(OAuth access 또는 예비 기기 토큰)이면 기기, 아니면 null */
   async actorFor(token: string): Promise<DeviceActor | null> {
     const hash = DeviceCredential.hash(token);
-    const [row] = await this.sql<Pick<DeviceRow, 'id' | 'space_id' | 'scopes'>[]>`
-      SELECT d.id, d.space_id, d.scopes FROM account.devices d
-      WHERE d.revoked_at IS NULL AND d.id IN (
+    const [row] = await this.sql<
+      (Pick<DeviceRow, 'id' | 'space_id' | 'scopes'> & { member: string | null })[]
+    >`
+      SELECT d.id, d.space_id, d.scopes, CASE WHEN m.role <> 'owner' THEN m.user_id END AS member
+      FROM account.devices d LEFT JOIN account.space_members m ON m.user_id = d.user_id
+      WHERE d.revoked_at IS NULL AND m.ended_at IS NULL AND d.id IN (
         SELECT device_id FROM account.oauth_tokens
         WHERE token_hash = ${hash} AND kind = 'access' AND revoked_at IS NULL AND expires_at > now()
         UNION
         SELECT device_id FROM account.device_tokens
         WHERE token_hash = ${hash} AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))`;
-    return row ? new DeviceActor(row.space_id, row.id, new Set(row.scopes)) : null;
+    if (!row) return null;
+    return new DeviceActor(row.space_id, row.id, new Set(row.scopes), row.member);
   }
 
   /** 살아 있는 기기부터, 새로 연결한 순서로. 마지막으로 OAuth 토큰을 받은 때를 함께 */
@@ -81,9 +85,10 @@ export class DeviceQuery extends BaseQuery {
     return this.policy.redirectFor(siteUrl, client, req, hostedApps);
   }
 
-  /** 승인 화면 (로그인한 주인만). 권한은 앱이 요청한 기기 모양의 것(소식 · 수집 · 확장), 없으면 새 기기의 기본 권한 */
+  /** 승인 화면 (로그인한 사람. 팀원은 자기 컴퓨터의 앱만). 권한은 앱이 요청한 기기 모양의 것(소식 · 수집 · 확장), 없으면 새 기기의 기본 권한 */
   consent(actor: Actor, req: ConsentInput): ConsentView {
-    actor.assertOwner();
+    actor.assertPerson();
+    DeviceScopes.assertAsks(actor.ownerId !== null, req.scopes);
     return new ConsentView(
       req.clientName,
       new URL(req.redirectUri).host,
@@ -96,7 +101,7 @@ export class DeviceQuery extends BaseQuery {
 
   /** 거절: 오류를 붙여 AI 도구에게 돌려보낼 주소 */
   deniedRedirect(actor: Actor, req: ConsentInput): ConsentResultView {
-    actor.assertOwner();
+    actor.assertPerson();
     return new ConsentResultView(this.policy.deniedRedirect(req));
   }
 }

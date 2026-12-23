@@ -34,6 +34,9 @@
 | `inbox/` | 나를 기다리는 것 (MCP `inbox`, 브라우저 확장의 배지, 읽기만) |
 
 없앤 것 (표만 기록으로): 목표 나무 `goal/` · 목표 실행 `goal-run/`(2026-11-28), 검수 승인 `reviewer_approves`(2026-12-05).
+
+팀원의 대화 (O5a 2026-12-23, docs/팀.md): `chats.owner_id` · `tasks.owner_id`(트리거가 물려준다, 코드에서 넣지 않는다). 읽기는 팀 전체, 쓰기는 `assertOwns`. 컴퓨터는 자기 것만(`ChatFolderQuery.assertAim`)이고 서버 러너는 팀원의 일을 빌리지 않는다. 검토 루프 · 후보 견주기 · 승인은 관리자의 대화에만 있다. 팀원의 앱이 쓰는 MCP 도구는 `team = true`를 단 것뿐이다
+
 코드와 표를 함께 지운 것 (2026-12-16, 새 방향 R1~R3, 마이그레이션 `20261216110000_drop_retired_tools`): 골든 `golden/` · 설정 견주기 `config-trial/` · 프로젝트 도구 `project-tool/` · 끝까지 모드 `project-run/` · 바깥 에이전트 `outside-agent/` · 웹에서 찾기 `web-find/` · Moda 고치기 `self-fix/` · 바깥 연결 키 `service/`, 일 종류 make · outside · room_review · room_retro · code_review · web_find · self_fix, 캘린더 창구. 남아 있던 그 종류의 열린 일 · 승인은 마이그레이션이 취소했다.
 일감 `work-item/` · 일감 설계서와 프로젝트의 종류 · 앱 · 배포 칸도 지웠다 (2026-12-16 R5, 마이그레이션 `20261216130000_slim_projects`): 프로젝트는 대화 묶음 · 이어 둔 저장소 · 폴더다.
 

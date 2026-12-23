@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useDevices } from '../_account/live';
+import { useAdminValue } from '../_account/team';
 import type { Device } from '../_account/types';
 import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
@@ -98,7 +99,7 @@ export function useAgents() {
  * 이번 달 사용량까지 따라가려면 usage (설정 › AI의 대표 칸). 아니면 설정이 바뀔 때만 다시 읽는다
  */
 export function useLead({ usage = false }: { usage?: boolean } = {}) {
-  return useLiveValue(
+  return useAdminValue(
     'agent-lead',
     () => api<AgentLead>('GET', '/api/agents/lead'),
     usage ? AGENT_TOPICS : LEAD_TOPICS,
@@ -143,7 +144,8 @@ export function useAiTools() {
 /** 엔진 목록 (리팩토링 E1). 서버의 파일이라 바뀌지 않아 신호 없이 한 번 읽는다. 읽기 전에는 빈 목록 */
 export function useEngines(): readonly Engine[] {
   return (
-    useLiveValue('engines', () => api<EngineList>('GET', '/api/ai/engines'), []).data?.engines ?? []
+    useAdminValue('engines', () => api<EngineList>('GET', '/api/ai/engines'), []).data?.engines ??
+    []
   );
 }
 
@@ -160,7 +162,7 @@ export function useProfile() {
 const PROJECT_TOPICS = ['task.project.changed'];
 
 export function useProjects() {
-  return useLiveValue('projects', () => api<ProjectList>('GET', '/api/projects'), PROJECT_TOPICS);
+  return useAdminValue('projects', () => api<ProjectList>('GET', '/api/projects'), PROJECT_TOPICS);
 }
 
 export function useProject(id: string) {
@@ -203,7 +205,7 @@ export function useLessons() {
 /** 구독 창마다 쓴 비율 (작업 화면의 상태 줄, O1). 러너가 새 사용률을 알릴 때만 다시 읽는다 */
 export function usePlanWindows(): Usage['plan'] {
   return (
-    useLiveValue('usage:plan', () => api<Usage>('GET', '/api/usage'), PLAN_TOPICS).data?.plan ?? []
+    useAdminValue('usage:plan', () => api<Usage>('GET', '/api/usage'), PLAN_TOPICS).data?.plan ?? []
   );
 }
 
@@ -237,7 +239,7 @@ export function useTasksIn(status: string) {
 }
 
 export function usePendingApprovals() {
-  return useLiveValue(
+  return useAdminValue(
     'approvals:pending',
     () => api<ApprovalPage>('GET', '/api/approvals?status=pending'),
     APPROVAL_TOPICS,

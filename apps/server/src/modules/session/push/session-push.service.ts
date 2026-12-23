@@ -68,6 +68,7 @@ export class SessionPushService extends BaseService {
         now,
         ran?.id ?? null,
         fromHub,
+        actor.ownerId,
       );
       const session = await repo.lockFile(fresh, deviceId, tool, input.fileKey);
       session.madeBy(ran?.id ?? null, ran?.chat_id ?? null);

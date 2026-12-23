@@ -9,6 +9,7 @@ import {
   RuleViolation,
   type Sql,
 } from '../../platform';
+import { HubRepository } from '../computer/hub.repository';
 import type { CommandRevisionBy } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import { ScriptQuery } from '../script/script.query';
@@ -88,6 +89,8 @@ export class CommandService extends EntityService<Command> {
     await this.transaction(async (tx) => {
       const feedback = new CommandFeedbackRepository(tx);
       if (await feedback.hasScript(end.scriptId)) return;
+      // 정리는 관리자의 구독으로 한다: 팀원의 컴퓨터에서 한 일은 세지도 세우지도 않는다 (O5a)
+      if ((await new HubRepository(tx).load(spaceId, end.hubId)).ownerId !== null) return;
       if (end.command === null && (await feedback.byScreen(end.scriptId))) return;
       const now = new Date();
       const since = new Date(now.getTime() - CommandFeedback.RECOVER_MS);

@@ -92,6 +92,11 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 에이전트 훅 (docs/운영.md D28 · 13.5 P5): 관리자만
   'GET /api/hooks': 403,
   'GET /api/projects/:id/hooks': 403,
+  // 팀원 (O5a): 목록은 로그인한 사람만, 초대 화면은 누구나 (없는 초대는 404)
+  'GET /api/members': 403,
+  'GET /api/members/invites': 403,
+  'GET /api/join/:token': 404,
+  'GET /api/sessions/folders': 403,
   'GET /api/lessons': 403,
   'GET /api/skill-drafts': 403,
   'GET /api/skill-roles/:role': 403,

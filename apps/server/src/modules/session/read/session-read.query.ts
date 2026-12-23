@@ -10,6 +10,7 @@ import {
 } from './session-read.input';
 import {
   SessionFindView,
+  SessionFoldersView,
   type SessionHitRow,
   SessionLinesView,
   SessionOutlineView,
@@ -42,7 +43,7 @@ export class SessionReadQuery extends BaseQuery {
     const hidden = await SessionShareQuery.hiddenFrom(sql, actor, spaceId);
     const like = req.query === null ? null : `%${SessionReadQuery.escape(req.query)}%`;
     const rows = await sql<SessionHitRow[]>`
-      SELECT s.id, s.origin, s.tool, s.device_id, coalesce(s.given_title, s.title) AS title, s.cwd, s.branch, s.started_at, s.last_at, s.line_count,
+      SELECT s.id, s.origin, s.tool, s.device_id, s.owner_id, coalesce(s.given_title, s.title) AS title, s.cwd, s.branch, s.started_at, s.last_at, s.line_count,
              coalesce(s.last_at, s.created_at) AS sort_at,
              s.chat_id, s.parent_id, s.parent_kind,
              ${SessionReadQuery.signalsOf(sql)} AS signals,
@@ -189,13 +190,22 @@ export class SessionReadQuery extends BaseQuery {
   }
 
   /** 공간의 세션 하나 (없거나 이 요청자에게 숨긴 것이면 404) */
+  /** 첫 초대 전에 보일 것 (O5a): 팀에 보일 세션의 수와 폴더마다 몇 개인지. 관리자만 */
+  async folders(actor: Actor): Promise<SessionFoldersView> {
+    actor.assertOwner();
+    const rows = await this.sql<{ cwd: string | null; sessions: number }[]>`
+      SELECT cwd, count(*)::int AS sessions FROM session.sessions
+       WHERE space_id = ${actor.requireSpace()} GROUP BY cwd ORDER BY 2 DESC, 1`;
+    return new SessionFoldersView(rows);
+  }
+
   private async headOf(
     spaceId: string,
     sessionId: string,
     hidden: readonly string[],
   ): Promise<SessionHitRow> {
     const [row] = await this.sql<SessionHitRow[]>`
-      SELECT id, origin, tool, device_id, coalesce(given_title, title) AS title, coalesce(last_at, created_at) AS sort_at, cwd, branch, started_at, last_at, line_count, chat_id,
+      SELECT id, origin, tool, device_id, owner_id, coalesce(given_title, title) AS title, coalesce(last_at, created_at) AS sort_at, cwd, branch, started_at, last_at, line_count, chat_id,
              parent_id, parent_kind, ${SessionReadQuery.signalsOf(this.sql)} AS signals, '[]'::jsonb AS hits,
              ${SessionReadQuery.cardOf(this.sql)} AS card, '[]'::jsonb AS turns
         FROM session.sessions s WHERE space_id = ${spaceId} AND id = ${sessionId}`;
@@ -203,12 +213,13 @@ export class SessionReadQuery extends BaseQuery {
     return row;
   }
 
-  /** 읽을 공간: 작업 토큰(Moda)이면 그 공간, 아니면 주인만 */
+  /** 읽을 공간: 작업 토큰(Moda)이면 그 공간, 아니면 로그인한 사람만 */
   static spaceOf(actor: Actor): string {
     if (actor instanceof AgentActor) return AgentActor.require(actor).spaceId;
     // 기억 읽기 기기 (B1): 관리자가 memory를 켠 내 AI 도구. 그 기기의 공간만
     if (actor.kind === 'device' && actor.can(Actor.MEMORY)) return actor.requireSpace();
-    actor.assertOwner();
+    // 팀의 세션은 로그인한 사람 모두가 본다 (O5a, docs/팀.md)
+    actor.assertPerson();
     return actor.requireSpace();
   }
 

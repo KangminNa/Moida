@@ -35,10 +35,13 @@ type ChannelOpen = (link: SocketLink) => Promise<SocketChannel>;
 // 웹소켓 입구 (H1 2026-12-17, docs/허브.md 4장): HTTP 서버의 업그레이드를 경로마다 나눈다.
 // ws를 가져오는 곳은 이 파일과 같이 쓰기(CollabHub)뿐이다 (외부 라이브러리는 platform/base 안에서만, 객체설계 10장).
 // 길마다 요청자를 정하는 법이 하나다: 같이 쓰기는 쿠키(주인), 허브는 Bearer 기기 토큰. 둘을 섞지 않는다.
-// JSON 길(channel)은 20초마다 ping을 보내고 40초 동안 pong이 없으면 끊는다. 메시지는 연결마다 차례로 처리한다
+// JSON 길(channel)은 20초마다 ping을 보내며 요청자를 다시 확인하고(끊은 기기면 4003), 40초 동안 pong이 없으면 끊는다. 메시지는 연결마다 차례로 처리한다
 @Injectable()
 export class SocketGate implements OnApplicationShutdown {
-  static readonly PING_MS = 20_000;
+  /** 시험은 짧게 (MOIDA_SOCKET_PING_MS) */
+  static get PING_MS(): number {
+    return Number(process.env.MOIDA_SOCKET_PING_MS) || 20_000;
+  }
   /** JSON 메시지 하나의 한도 (코드 화면의 앞뒤 내용이 가장 크다: 256KB씩 둘, O3) */
   static readonly MESSAGE_MAX = 2 * 1024 * 1024;
   private readonly logger = new Logger('웹소켓');
@@ -57,7 +60,10 @@ export class SocketGate implements OnApplicationShutdown {
     const wss = new WebSocketServer({ noServer: true, maxPayload: SocketGate.MESSAGE_MAX });
     this.servers.push(wss);
     this.route(path, via, (request, socket, head, actor) =>
-      wss.handleUpgrade(request, socket, head, (ws) => void this.connect(ws, actor, open)),
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        const still = async () => (await this.actors?.[via](request)) != null;
+        void this.connect(ws, actor, open, still);
+      }),
     );
   }
 
@@ -98,7 +104,12 @@ export class SocketGate implements OnApplicationShutdown {
     found.route(request, socket, head, actor);
   }
 
-  private async connect(ws: WebSocket, actor: Actor, open: ChannelOpen): Promise<void> {
+  private async connect(
+    ws: WebSocket,
+    actor: Actor,
+    open: ChannelOpen,
+    still: () => Promise<boolean>,
+  ): Promise<void> {
     const link: SocketLink = {
       actor,
       send: (message) => {
@@ -116,6 +127,15 @@ export class SocketGate implements OnApplicationShutdown {
       if (!alive) return ws.terminate();
       alive = false;
       ws.ping();
+      // 연 뒤에 끊은 기기 · 내보낸 팀원의 연결을 닫는다. 확인하지 못했으면(DB 오류) 다음에 다시 본다
+      still().then(
+        (ok) => {
+          if (ok) return;
+          link.send({ type: 'refused', code: 'revoked' });
+          ws.close(4003, 'revoked');
+        },
+        (error: unknown) => this.logger.warn(`연결을 다시 확인하지 못했어요: ${String(error)}`),
+      );
     }, SocketGate.PING_MS);
     ws.on('pong', () => {
       alive = true;

@@ -35,12 +35,15 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
     taskId: string | null = null,
     /** 허브 앱이 올리는 그 컴퓨터의 L2 세션인가 (H1, origin hub) */
     fromHub = false,
+    /** 올린 기기의 팀원 (O5a). null이면 관리자 */
+    ownerId: string | null = null,
   ): Session {
     return new Session(
       {
         id: BaseEntity.newId(),
         space_id: spaceId,
         device_id: deviceId,
+        owner_id: ownerId,
         tool,
         file_key: fileKey,
         origin: taskId !== null ? 'moda' : fromHub ? 'hub' : 'device',

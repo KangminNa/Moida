@@ -1,4 +1,4 @@
-import { Actor } from '../../platform';
+import { Actor, RuleViolation } from '../../platform';
 import type { DeviceRow } from '../account.tables';
 
 // 새 기기가 받는 권한 (2026-11-27 device.ts에서 나눔): 앱이 요청한 기기 모양(PROFILES), 관리자가 승인 화면에서 고른 묶음(PRESETS),
@@ -40,6 +40,18 @@ export class DeviceScopes {
     memory: [Actor.MEMORY],
     hub: [Actor.HUB, Actor.SESSIONS, Actor.DELEGATE, Actor.RUN],
   };
+
+  /** 팀원이 스스로 연결하는 기기 모양 (O5a, docs/팀.md): Moida 앱 · 세션 올리기 · 지난 세션 읽기 */
+  private static readonly MEMBER: readonly string[] = ['hub', 'sessions', 'memory'];
+
+  /** 팀원이면 정한 모양만 승인한다. 나머지(맡기기 · 쓰기 묶음)는 관리자가 */
+  static assertAsks(member: boolean, requested: readonly string[] | null): void {
+    const [name] = requested ?? [];
+    if (!member || (requested?.length === 1 && name && DeviceScopes.MEMBER.includes(name))) return;
+    throw new RuleViolation('이 연결은 관리자만 할 수 있어요. Moida 앱을 연결해 주세요').because(
+      'admin_only',
+    );
+  }
 
   /** 앱이 요청한 기기 모양이 있으면 그 권한, 없으면 관리자가 고른 묶음(PRESETS), 그것도 없으면 기본 권한 */
   static of(

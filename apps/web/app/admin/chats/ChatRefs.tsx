@@ -1,6 +1,7 @@
 'use client';
 
 import { type ChangeEvent, useState } from 'react';
+import { useTeam } from '../../_account/team';
 import { REF_KINDS } from '../../_task/labels';
 import type { ChatRef } from '../../_task/types';
 import { PhotoThumbs } from './PhotoThumbs';
@@ -82,7 +83,9 @@ export function RefPicker({
   onUpload: ((file: File) => Promise<RefChoice | null>) | null;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<'library' | 'session' | 'url'>('library');
+  // 보관함 · 주소 읽기 · 올리기는 관리자만 (O5a): 팀원은 지난 세션만 넣는다
+  const { admin } = useTeam();
+  const [tab, setTab] = useState<'library' | 'session' | 'url'>(admin ? 'library' : 'session');
   const [url, setUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const goodUrl = /^https?:\/\/\S+$/i.test(url.trim());
@@ -100,13 +103,15 @@ export function RefPicker({
   return (
     <div className="ref-picker" role="dialog" aria-label="참조 넣기">
       <div className="row">
-        <button
-          type="button"
-          className={tab === 'library' ? 'ghost small on' : 'ghost small'}
-          onClick={() => setTab('library')}
-        >
-          보관함
-        </button>
+        {admin && (
+          <button
+            type="button"
+            className={tab === 'library' ? 'ghost small on' : 'ghost small'}
+            onClick={() => setTab('library')}
+          >
+            보관함
+          </button>
+        )}
         <button
           type="button"
           className={tab === 'session' ? 'ghost small on' : 'ghost small'}
@@ -114,13 +119,15 @@ export function RefPicker({
         >
           세션
         </button>
-        <button
-          type="button"
-          className={tab === 'url' ? 'ghost small on' : 'ghost small'}
-          onClick={() => setTab('url')}
-        >
-          주소
-        </button>
+        {admin && (
+          <button
+            type="button"
+            className={tab === 'url' ? 'ghost small on' : 'ghost small'}
+            onClick={() => setTab('url')}
+          >
+            주소
+          </button>
+        )}
         {onUpload && (
           <label className="ghost small file-pick">
             {uploading ? '올리는 중' : '파일 올리기'}

@@ -36,10 +36,8 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
 
   /** 공간과 request_id로 한 줄. 없으면 NotFound */
   async findByRequest(spaceId: string, requestId: string): Promise<Task> {
-    return this.one(
-      await this.rows(tasks, { space_id: spaceId, request_id: requestId }),
-      this.noun,
-    );
+    const found = await this.rows(tasks, { space_id: spaceId, request_id: requestId });
+    return this.one(found, this.noun);
   }
 
   /**
@@ -71,6 +69,8 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
        * 없으면(서버 러너 · 칸) 서버의 일과, 대상 컴퓨터에 Moda를 돌릴 앱 러너(일 받기 · 엔진 있음)가 없는 일 (옛 앱 · CLI 없음)
        */
       runsOn?: string | null;
+      /** 앱 러너의 컴퓨터를 가진 팀원 (O5a). null이면 관리자 */
+      owner?: string | null;
     },
   ): Promise<readonly Task[]> {
     const { ready, able, work } = pool;
@@ -88,7 +88,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
         ${tools.localMcp ? this.sql`` : this.sql`AND NOT (kind = ${Task.TOOL_CHECK} AND coalesce(payload->>'local', '') = 'true')`}
         AND (kind = ANY(${Task.SANDBOXED as string[]}::text[])) = ${tools.sandbox}
         AND id <> ALL(${[...tools.held]}::uuid[])
-        ${this.onComputer(tools.runsOn ?? null)}
+        ${this.onComputer(tools.runsOn ?? null, tools.owner ?? null)}
       ORDER BY priority DESC, id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED`;
@@ -112,9 +112,12 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
   }
 
   /** 일이 도는 컴퓨터로 거른다 (M2, TaskKinds.runsOnOf). 앱 러너가 끊겨도 일은 기다린다: 서버로 옮기는 것은 사람이 (대화의 target) */
-  private onComputer(hubId: string | null) {
-    if (hubId !== null) return this.sql`AND runs_on = ${hubId}`;
-    return this.sql`AND (runs_on IS NULL OR NOT EXISTS (SELECT 1 FROM task.runners r WHERE
+  private onComputer(hubId: string | null, owner: string | null) {
+    // 남의 구독으로 돌지 않게 (O5a, 원칙 9): 앱 러너는 그 컴퓨터 주인의 일만, 서버 러너는 관리자의 일만
+    if (hubId !== null)
+      return this.sql`AND runs_on = ${hubId} AND owner_id IS NOT DISTINCT FROM ${owner}`;
+    return this
+      .sql`AND owner_id IS NULL AND (runs_on IS NULL OR NOT EXISTS (SELECT 1 FROM task.runners r WHERE
       r.space_id = task.tasks.space_id AND r.hub_id = task.tasks.runs_on AND r.accepting AND cardinality(r.engines) > 0))`;
   }
 
@@ -130,7 +133,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
   async runningAgentTools(spaceId: string): Promise<readonly string[]> {
     const rows = await this.sql<{ tool: string }[]>`
       SELECT DISTINCT coalesce(t.payload->'runtime'->>'tool', a.tool) AS tool FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
-      WHERE t.space_id = ${spaceId} AND t.status = ${Task.RUNNING}`;
+      WHERE t.space_id = ${spaceId} AND t.status = ${Task.RUNNING} AND t.owner_id IS NULL`;
     return rows.map((r) => r.tool);
   }
 

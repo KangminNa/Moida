@@ -12,6 +12,12 @@
     "account.login.succeeded": {
       "fields": ["userId", "sessionId", "method", "ip", "userAgent", "newPlace"]
     },
+    "account.member.joined": {
+      "fields": ["userId", "name"]
+    },
+    "account.member.removed": {
+      "fields": ["userId", "name"]
+    },
     "account.owner.claimed": {
       "fields": ["userId", "login"]
     },

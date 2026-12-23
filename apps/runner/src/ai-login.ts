@@ -66,6 +66,12 @@ export class AiLogins {
     }
   }
 
+  /** 빠른 모델이 쓸 로그인: 이 컴퓨터의 것이 먼저다 (O5a: 팀원의 앱은 서버의 로그인을 받지 못한다) */
+  async aiLogin(tool: string, stop?: AbortSignal): ReturnType<MoidaServer['aiLogin']> {
+    if (!Object.hasOwn(this.own, tool)) return this.server.aiLogin(tool, stop);
+    return { token: this.own[tool] as string, version: null, method: this.ownMethodOf(tool) };
+  }
+
   /** 시간이 지나거나 주인이 토큰을 넣으면 풀리는 실패 */
   private static passing(error: unknown): boolean {
     return (

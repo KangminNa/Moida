@@ -18,12 +18,13 @@ export class ChatPauseService extends BaseService {
   static readonly RESUMED_LINE = '이어서 해요';
 
   async pause(actor: Actor, req: VersionInput): Promise<Chat> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
     const now = new Date();
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
       const chat = await chats.lock(spaceId, req.id);
+      actor.assertOwns(chat.ownerId);
       chat.assertVersion(req.version);
       const pauses = new ChatPauseRepository(tx);
       if (await pauses.lockOpen(spaceId, chat.id)) return chat;
@@ -42,12 +43,13 @@ export class ChatPauseService extends BaseService {
   }
 
   async resume(actor: Actor, req: VersionInput): Promise<Chat> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
     const now = new Date();
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
       const chat = await chats.lock(spaceId, req.id);
+      actor.assertOwns(chat.ownerId);
       chat.assertVersion(req.version);
       const pause = await new ChatPauseRepository(tx).lockOpen(spaceId, chat.id);
       if (!pause) throw new Conflict('멈춘 대화가 아니에요 (요청 시간이 지나 끝났을 수 있어요)');

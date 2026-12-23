@@ -5,6 +5,8 @@ export interface PastCall {
   readonly tool: Tool;
   readonly name: string;
   readonly args: Readonly<Record<string, unknown>>;
+  /** 도구가 도는 폴더 */
+  readonly cwd: string | null;
 }
 
 export interface PastAnswer {
@@ -14,6 +16,8 @@ export interface PastAnswer {
 
 export interface PastParts {
   readonly on: (tool: Tool) => boolean;
+  /** 모으지 않을 폴더인가 (O5a) */
+  readonly skips: (cwd: string | null) => boolean;
   /** 방금 바뀐 세션을 서버로 (저절로 모으기를 켜 둔 때만) */
   readonly push: () => Promise<unknown>;
   /** 지난 세션 읽기 기기의 토큰으로 서버의 도구를 부른다 */
@@ -41,8 +45,10 @@ export class PastDesk {
     private readonly pushMs = PastDesk.PUSH_MS,
   ) {}
 
-  async call({ tool, name, args }: PastCall): Promise<PastAnswer> {
+  async call({ tool, name, args, cwd }: PastCall): Promise<PastAnswer> {
     if (!this.parts.on(tool)) return PastDesk.no('이 도구의 지난 세션 붙이기가 꺼져 있어요');
+    if (this.parts.skips(cwd))
+      return PastDesk.no('모으지 않는 폴더예요. 지난 세션 없이 이어서 하세요');
     try {
       const text = await this.text(name, args);
       return { text: `${PastDesk.NOTE}\n\n${text}`, isError: false };

@@ -79,7 +79,9 @@ export class ChatResultService extends BaseService {
       const chats = new ChatRepository(tx);
       const chat = await chats.lock(spaceId, chatId);
       // 휴지통의 대화(2026-11-19 휴지통 A)는 다시 맡기거나 카드를 만들지 않는다
-      if (chat.agentId === null || chat.trashed || (await chats.busy(chat))) return;
+      // 팀원의 대화(O5a)는 검토 루프 · 결과 카드 없이 답과 결과물을 대화에 바로 둔다 (카드의 승인은 관리자만)
+      if (chat.agentId === null || chat.trashed || chat.ownerId !== null) return;
+      if (await chats.busy(chat)) return;
       const approvals = new ApprovalRepository(tx);
       const outputs = new OutputRepository(tx);
       const tasks = new TaskRepository(tx);

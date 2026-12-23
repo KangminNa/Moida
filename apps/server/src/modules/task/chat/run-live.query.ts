@@ -57,9 +57,9 @@ export class RunLiveQuery extends BaseQuery {
     };
   }
 
-  /** 관리자가 여는 대화: 자기 공간 · 휴지통 밖. 아니면 404 */
+  /** 사람이 여는 대화 (팀원도 모두 본다, O5a): 자기 공간 · 휴지통 밖. 아니면 404 */
   private async assertChat(actor: Actor, chatId: string): Promise<void> {
-    actor.assertOwner();
+    actor.assertPerson();
     const [row] = await this.sql`
       SELECT 1 FROM task.chats
       WHERE id = ${chatId} AND space_id = ${actor.spaceId}

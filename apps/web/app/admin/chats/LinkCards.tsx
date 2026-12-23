@@ -1,7 +1,7 @@
 'use client';
 
+import { useAdminValue } from '../../_account/team';
 import { api } from '../../_lib/client-api';
-import { useLiveValue } from '../../_lib/use-live';
 import type { LinkPreview } from '../../_task/types';
 import { NewTabLink } from '../../_ui/NewTabLink';
 
@@ -31,7 +31,7 @@ export function LinkCards({ text }: { text: string }) {
 
 function LinkCard({ url }: { url: string }) {
   const q = encodeURIComponent(url);
-  const { data } = useLiveValue(
+  const { data } = useAdminValue(
     `link-preview:${url}`,
     () => api<LinkPreview>('GET', `/api/link-preview?url=${q}`),
     [],

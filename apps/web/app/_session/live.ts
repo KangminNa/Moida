@@ -1,8 +1,10 @@
 'use client';
 
+import { useAdminValue } from '../_account/team';
 import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type {
+  SessionFolders,
   SessionLines,
   SessionList,
   SessionOutline,
@@ -13,6 +15,15 @@ import type {
 } from './types';
 
 // 세션 화면의 읽기 (S1f). 세션에는 변경 신호가 없어 처음과 다시 읽기에만 읽는다 (topics null)
+
+/** 첫 초대 전에 보일 것: 모인 세션 수와 폴더 (O5a) */
+export function useSessionFolders() {
+  return useAdminValue(
+    'session-folders',
+    () => api<SessionFolders>('GET', '/api/sessions/folders'),
+    null,
+  );
+}
 
 /** 목록: 거르기(q · tool · origin · device의 쿼리)로 pages쪽까지 이어 읽는다 */
 export function useSessionList(query: string, pages: () => number) {
@@ -78,7 +89,7 @@ export function useChatSessionUses(chatId: string, stamp: string) {
 
 /** 계획 성적 (C3c): 일 종류(chat · code · browser)마다 */
 export function usePlanStats(kind: string) {
-  return useLiveValue(
+  return useAdminValue(
     `session-plan-stats:${kind}`,
     () => api<SessionPlanStats>('GET', `/api/sessions/plan-stats?for=${kind}`),
     null,
@@ -87,7 +98,7 @@ export function usePlanStats(kind: string) {
 
 /** 사람의 AI 도구에 보내지 않는 세션 (F3) */
 export function useWithheld() {
-  return useLiveValue(
+  return useAdminValue(
     'session-withheld',
     () => api<SessionWithheld>('GET', '/api/sessions/withheld'),
     null,

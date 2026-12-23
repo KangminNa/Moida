@@ -11,7 +11,16 @@ import type { Action } from '../../_lib/use-action';
 const LIVE: readonly HubScript['status'][] = ['sent', 'running', 'escalated'];
 
 /** 허브 하나의 최근 스크립트: 목표 · 상태 · 요약 · 빠른 모델을 쓴 횟수, 도는 것은 멈추기 */
-export function HubScripts({ hubId, action }: { hubId: string; action: Action }) {
+export function HubScripts({
+  hubId,
+  action,
+  readOnly = false,
+}: {
+  hubId: string;
+  action: Action;
+  /** 남의 컴퓨터 (O5a) */
+  readOnly?: boolean;
+}) {
   const scripts = useHubScripts(hubId);
   const { reload } = scripts;
 
@@ -43,7 +52,7 @@ export function HubScripts({ hubId, action }: { hubId: string; action: Action })
             <span className={s.status === 'failed' ? 'pill strong' : 'pill'}>
               {waitingLabel(s.waiting) ?? SCRIPT_STATUS_LABEL[s.status]}
             </span>
-            {LIVE.includes(s.status) && (
+            {!readOnly && LIVE.includes(s.status) && (
               <button
                 type="button"
                 className="ghost"

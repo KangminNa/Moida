@@ -2,6 +2,7 @@
 
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
+import { useAdminValue } from './team';
 import type { DeviceList, Owner, SpaceInfo } from './types';
 
 // 여러 화면이 함께 쓰는 읽기 (account).
@@ -11,7 +12,7 @@ const DEVICE_TOPICS = ['account.device.*'];
 
 /** 기기 목록. 끊은 기기도 들어 있다 */
 export function useDevices() {
-  return useLiveValue('devices', () => api<DeviceList>('GET', '/api/devices'), DEVICE_TOPICS);
+  return useAdminValue('devices', () => api<DeviceList>('GET', '/api/devices'), DEVICE_TOPICS);
 }
 
 /** 로그인한 관리자와 화면에 보일 이름 (승인 도장 · 대화). 신호가 없어 처음과 다시 연결될 때만 읽는다 */

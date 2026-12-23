@@ -25,6 +25,7 @@ import { SessionTurnQuery } from './session-turn.query';
 @Injectable()
 export class SessionFindTool extends BaseTool {
   readonly name = 'session_find';
+  override readonly team = true;
   readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {
@@ -66,6 +67,7 @@ export class SessionFindTool extends BaseTool {
 @Injectable()
 export class SessionOutlineTool extends BaseTool {
   readonly name = 'session_outline';
+  override readonly team = true;
   readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {
@@ -86,6 +88,7 @@ export class SessionOutlineTool extends BaseTool {
 @Injectable()
 export class SessionReadTool extends BaseTool {
   readonly name = 'session_read';
+  override readonly team = true;
   readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {
@@ -113,6 +116,7 @@ export class SessionReadTool extends BaseTool {
 @Injectable()
 export class SessionTrailTool extends BaseTool {
   readonly name = 'session_trail';
+  override readonly team = true;
   readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {

@@ -24,6 +24,7 @@ export type SessionHitRow = Pick<
   | 'origin'
   | 'tool'
   | 'device_id'
+  | 'owner_id'
   | 'title'
   | 'cwd'
   | 'branch'
@@ -84,6 +85,8 @@ export class SessionFindView {
         origin: r.origin,
         tool: r.tool,
         deviceId: r.device_id,
+        /** 올린 팀원 (O5a). null이면 관리자 */
+        ownerId: r.owner_id ?? null,
         title: r.title,
         cwd: r.cwd,
         branch: r.branch,
@@ -99,6 +102,18 @@ export class SessionFindView {
         turns: r.turns,
       })),
       next: this.next,
+    };
+  }
+}
+
+/** 모인 세션의 폴더 (O5a, 첫 초대 전 확인). 폴더를 모르는 세션은 cwd null */
+export class SessionFoldersView {
+  constructor(private readonly rows: readonly { cwd: string | null; sessions: number }[]) {}
+
+  toJSON() {
+    return {
+      sessions: this.rows.reduce((sum, r) => sum + r.sessions, 0),
+      folders: this.rows.map((r) => ({ cwd: r.cwd, sessions: r.sessions })),
     };
   }
 }

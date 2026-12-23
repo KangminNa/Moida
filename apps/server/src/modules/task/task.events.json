@@ -1,7 +1,7 @@
 {
   "topics": {
     "task.task.changed": {
-      "fields": ["taskId", "status", "title", "error?"]
+      "fields": ["taskId", "status", "title", "error?", "member?"]
     },
     "task.task.requested": {
       "fields": [

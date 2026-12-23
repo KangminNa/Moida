@@ -44,6 +44,21 @@ export interface EnterTicketRow {
 }
 export type EnterTicketNew = Partial<EnterTicketRow> & Pick<EnterTicketRow, 'ticket_hash' | 'device_id' | 'user_id' | 'expires_at'>;
 
+/** account.invites */
+export interface InviteRow {
+  id: string;
+  space_id: string;
+  token_hash: string;
+  created_by: string;
+  expires_at: Date;
+  used_at: Date | null;
+  used_by: string | null;
+  cancelled_at: Date | null;
+  created_at: Date;
+  version: number;
+}
+export type InviteNew = Partial<InviteRow> & Pick<InviteRow, 'id' | 'space_id' | 'token_hash' | 'created_by' | 'expires_at'>;
+
 /** account.login_links */
 export interface LoginLinkRow {
   method: string;
@@ -111,6 +126,7 @@ export interface SpaceMemberRow {
   user_id: string;
   role: SpaceMemberRole;
   created_at: Date;
+  ended_at: Date | null;
 }
 export type SpaceMemberNew = Partial<SpaceMemberRow> & Pick<SpaceMemberRow, 'space_id' | 'user_id' | 'role'>;
 

@@ -10,9 +10,10 @@ import { HubL2Board } from './hub-l2-board';
 export class HubL2Service {
   constructor(private readonly board: HubL2Board) {}
 
-  /** 허브의 l2.ask (연결이 hello를 마친 허브) */
-  ask(hubId: string, re: string, input: HubL2AskInput): void {
-    this.board.put(hubId, re, input.ask, Date.now());
+  /** 허브의 l2.ask (연결이 hello를 마친 허브). 팀원의 컴퓨터에는 서버의 빠른 모델(관리자의 구독)이 없다 (O5a) */
+  ask(actor: Actor, hubId: string, re: string, input: HubL2AskInput): void {
+    if (actor.ownerId !== null) this.board.decline(hubId, re);
+    else this.board.put(hubId, re, input.ask, Date.now());
   }
 
   async take(actor: Actor, input: HubL2TakeInput): Promise<HubL2TakeView> {

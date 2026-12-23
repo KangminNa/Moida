@@ -2,6 +2,7 @@
 
 import { type ReactNode, useRef, useState } from 'react';
 import { useMe } from '../../_account/live';
+import { useTeam } from '../../_account/team';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLive, useLiveValue } from '../../_lib/use-live';
@@ -72,6 +73,7 @@ export function ChatThreadPanel({
   // 대화 옆 칸 브라우저 화면이 이 대화의 일의 탭만 고르고, 브라우저 일을 맡기자마자 열리게 (2026-11-30 · 12-01)
   useChatTasks(id, detail.data?.team ?? []);
   const me = useMe();
+  const team = useTeam();
   const sending = useAction();
   const cancelling = useAction();
   const deciding = useAction();
@@ -118,6 +120,10 @@ export function ChatThreadPanel({
       <p className="label-mono loading">불러오는 중…</p>
     );
 
+  // 남의 세션은 읽기만 (O5a, docs/팀.md). 작업 하나씩의 취소 · 깨우기 · 후보는 관리자만
+  const mine = team.mine(d.chat.ownerId);
+  const steer = mine && team.admin;
+  const owner = team.ownerOf(d.chat.ownerId);
   // 상대가 없으면(O-2 전에 맡기 전이던 대화) 보내는 말에 대표가 맡는다
   const { partner } = d;
   const blocked = partner?.paused
@@ -133,7 +139,7 @@ export function ChatThreadPanel({
   // 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 받지 않는다 (서버 ChatHistory.waiting과 같은 규칙)
   const refsEnabled = !!partner && !TURN_OPEN.includes(d.turns.at(-1)?.status ?? '');
   // 후보는 사본에서 일하는 세션의 새 회차에만
-  const rivalsOn = refsEnabled && d.chat.copy?.ready === true;
+  const rivalsOn = steer && refsEnabled && d.chat.copy?.ready === true;
   const asRivals = rivalsOn ? rivals : null;
 
   /** redirect (H4h): 하던 회차를 멈추고 이 말로 새 회차를 연다. 참조는 싣지 않는다 */
@@ -229,6 +235,7 @@ export function ChatThreadPanel({
           tool={tool}
           tuneBusy={tuning.busy !== null}
           onTune={tune}
+          readOnly={!mine}
         />
         {detail.error && <p className="error">{detail.error}</p>}
         {tuning.problem && <p className="error">{tuning.problem}</p>}
@@ -239,13 +246,13 @@ export function ChatThreadPanel({
           news={d.news}
           pending={d.chat.pending}
           pendingRefs={d.chat.pendingRefs}
-          me={me.data?.name ?? '관리자'}
+          me={owner ?? me.data?.name ?? '나'}
           partner={partner?.name ?? null}
           deliver={d.chat.deliver}
           busy={cancelling.busy}
-          onCancel={cancel}
+          onCancel={steer ? cancel : null}
           changing={sending.busy !== null || waking.busy !== null}
-          onChangeDecision={changeDecision}
+          onChangeDecision={steer ? changeDecision : null}
           best={d.card?.gate?.best ?? null}
           live={live}
           plan={seen.data}
@@ -254,52 +261,63 @@ export function ChatThreadPanel({
         />
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}
-        {/* 목표 확인 질문 · 시안 고르기: 마지막 회차가 묻고 끝났으면 */}
-        <ChatAskPanel chat={d.chat} turn={last} sending={sending.busy !== null} send={send} />
-        {d.card ? (
-          <ChatCardForm
-            key={`${d.card.id}:${d.card.version}`}
-            card={d.card}
-            busy={deciding.busy !== null}
-            problem={deciding.problem}
-            onDecide={decide}
-          />
-        ) : (
-          settled && <CardSettled key={settled.card.id} settled={settled} />
-        )}
-        <WorkCopyWait chat={d.chat} />
-        {chips}
-        <ChatForm
-          above={
-            asRivals && (
-              <RivalPick
-                rows={asRivals}
-                place={checkPlace(d.chat.targetHubId, d.chat.workDir, d.chat.projectId)}
-                onChange={setRivals}
+        {mine ? (
+          <>
+            {/* 목표 확인 질문 · 시안 고르기: 마지막 회차가 묻고 끝났으면 */}
+            <ChatAskPanel chat={d.chat} turn={last} sending={sending.busy !== null} send={send} />
+            {d.card ? (
+              <ChatCardForm
+                key={`${d.card.id}:${d.card.version}`}
+                card={d.card}
+                busy={deciding.busy !== null}
+                problem={deciding.problem}
+                onDecide={decide}
               />
-            )
-          }
-          key={sent}
-          busy={sending.busy !== null}
-          problem={sending.problem ?? uploading.problem ?? (asRivals && rivalProblem(asRivals))}
-          blocked={blocked}
-          hint={hint}
-          refsEnabled={refsEnabled}
-          onUpload={uploading.upload}
-          onSubmit={send}
-          onRedirect={d.state === 'working' ? (body) => send(body, true) : null}
-          slash={slash}
-          tools={
-            <>
-              <ChatTargetPick chat={d.chat} moda={d.computerModa} onChanged={detail.reload} />
-              <ChatFolderPick chat={d.chat} onChanged={detail.reload} />
-              {tool && (
-                <ChatPicks tool={tool} chat={d.chat} busy={tuning.busy !== null} onSubmit={tune} />
-              )}
-              {rivalsOn && <RivalToggle rows={rivals} tool={tool} onChange={setRivals} />}
-            </>
-          }
-        />
+            ) : (
+              settled && <CardSettled key={settled.card.id} settled={settled} />
+            )}
+            <WorkCopyWait chat={d.chat} />
+            {chips}
+            <ChatForm
+              above={
+                asRivals && (
+                  <RivalPick
+                    rows={asRivals}
+                    place={checkPlace(d.chat.targetHubId, d.chat.workDir, d.chat.projectId)}
+                    onChange={setRivals}
+                  />
+                )
+              }
+              key={sent}
+              busy={sending.busy !== null}
+              problem={sending.problem ?? uploading.problem ?? (asRivals && rivalProblem(asRivals))}
+              blocked={blocked}
+              hint={hint}
+              refsEnabled={refsEnabled}
+              onUpload={team.admin ? uploading.upload : null}
+              onSubmit={send}
+              onRedirect={d.state === 'working' ? (body) => send(body, true) : null}
+              slash={slash}
+              tools={
+                <>
+                  <ChatTargetPick chat={d.chat} moda={d.computerModa} onChanged={detail.reload} />
+                  <ChatFolderPick chat={d.chat} onChanged={detail.reload} />
+                  {tool && (
+                    <ChatPicks
+                      tool={tool}
+                      chat={d.chat}
+                      busy={tuning.busy !== null}
+                      onSubmit={tune}
+                    />
+                  )}
+                  {rivalsOn && <RivalToggle rows={rivals} tool={tool} onChange={setRivals} />}
+                </>
+              }
+            />
+          </>
+        ) : (
+          <p className="note chat-others">{owner}의 세션이에요. 읽기만 할 수 있어요</p>
+        )}
         {follow.unseen && (
           <button type="button" className="chat-jump" onClick={follow.jump}>
             새 메시지 ↓
@@ -312,7 +330,7 @@ export function ChatThreadPanel({
         team={d.team}
         busy={hurrying.busy}
         problem={hurrying.problem}
-        onHurry={hurry}
+        onHurry={steer ? hurry : null}
       />
     </div>
   );

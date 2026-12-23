@@ -19,9 +19,10 @@ export class HubRepository extends TableRepository<HubRow, Hub> {
     return row ? Hub.restore(row) : null;
   }
 
-  /** 멈추지 않은 허브 모두 (잠근다, 모두 멈추기) */
-  async lockRunning(spaceId: string): Promise<Hub[]> {
-    return this.find({ space_id: spaceId, paused: false }, { order: ['id'], lock: true });
+  /** 그 사람의 멈추지 않은 허브 모두 (잠근다, 모두 멈추기) */
+  async lockRunning(spaceId: string, ownerId: string | null): Promise<Hub[]> {
+    const mine = { space_id: spaceId, owner_id: ownerId, paused: false };
+    return this.find(mine, { order: ['id'], lock: true });
   }
 
   /** 연결 · 멈춤 · 이름 · 빠른 모델이 바뀌었다: 웹에 알린다 */

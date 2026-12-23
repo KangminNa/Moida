@@ -8,6 +8,7 @@ import type { SkillUsedView } from './skill-use.view';
 @Injectable()
 export class UseSkillTool extends BaseTool {
   readonly name = 'use_skill';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   override readonly idempotent = true;

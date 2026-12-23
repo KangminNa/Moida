@@ -66,6 +66,14 @@ export class CheckRepository extends TableRepository<CheckRow, Check> {
     return rows.map((r) => Check.restore(r));
   }
 
+  /** 요즘 멈춘 것 (앱이 멈추라는 말을 듣지 못했을 수 있다) */
+  async stoppedSince(hubId: string, since: Date): Promise<Check[]> {
+    const rows = await this.sql<CheckRow[]>`
+      SELECT * FROM hub.checks WHERE hub_id = ${hubId} AND state = 'stopped' AND updated_at > ${since}
+      ORDER BY updated_at DESC LIMIT 20`;
+    return rows.map((r) => Check.restore(r));
+  }
+
   protected override async saveParts(check: Check): Promise<void> {
     await ChangeSignal.send(this.sql, [new ChangeSignal(check.spaceId, 'hub.check', check.hubId)]);
   }

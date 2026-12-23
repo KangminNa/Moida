@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { PushCaller } from '@moida/transcript';
-import type { AppBridge, AppCommands } from '../app-bridge';
+import type { AppBridge } from '../app-bridge';
+import type { AppCommands } from '../app-commands';
 import type { RunView } from '../run-board';
 import { Buddy, type ChatStanding } from './buddy';
 import { type BuddyChoice, BuddyPrefs } from './buddy-prefs';

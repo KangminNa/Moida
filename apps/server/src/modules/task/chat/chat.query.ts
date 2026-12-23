@@ -63,7 +63,7 @@ export class ChatQuery extends BaseQuery {
   }
 
   async get(actor: Actor, req: ChatIdInput): Promise<ChatDetailView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
     const [chat] = await this.sql<ChatRow[]>`
       SELECT * FROM task.chats WHERE space_id = ${spaceId} AND id = ${req.id} AND deleted_at IS NULL`;

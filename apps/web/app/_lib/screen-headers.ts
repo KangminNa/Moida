@@ -23,6 +23,7 @@ export const WEB_ROUTES: readonly string[] = [
   'api',
   'connect',
   'install',
+  'join',
   'login',
   'mcp',
   'oauth',

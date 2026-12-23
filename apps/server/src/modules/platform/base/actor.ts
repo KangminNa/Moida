@@ -96,6 +96,27 @@ export abstract class Actor {
     if (this.kind !== 'system') this.assertOwner();
   }
 
+  /**
+   * 누구의 것인가 (O5a 2026-12-23, docs/팀.md): 팀원 · 팀원의 기기 · 팀원의 일이면 그 팀원의 id, 나머지(관리자 · 서버)는 null.
+   * 표의 owner_id와 같은 값이라 그대로 견준다
+   */
+  get ownerId(): string | null {
+    return null;
+  }
+
+  /** 로그인한 사람(관리자 · 팀원)이 하는 일. 기기 · 에이전트는 403 */
+  assertPerson(): void {
+    if (this.kind !== 'owner' && this.kind !== 'member')
+      throw new Forbidden('owner', '로그인한 사람만 할 수 있어요');
+  }
+
+  /** 로그인한 사람이 자기 것에 하는 일. 다른 사람의 것이면 403 (관리자도: 팀원의 컴퓨터는 그 팀원의 것) */
+  assertOwns(ownerId: string | null): void {
+    this.assertPerson();
+    if (this.ownerId !== ownerId)
+      throw new Forbidden('owner', '다른 사람의 것이에요. 보기만 할 수 있어요').because('not_mine');
+  }
+
   /** 관리 화면의 정보(설정 칸, 필요한 권한 등)를 볼 수 있는가: 주인이나 서버 자신. 권한 이름이 아니라 종류로 */
   canManage(): boolean {
     return this.kind === 'owner' || this.kind === 'system';
@@ -172,6 +193,29 @@ export class OwnerActor extends Actor {
   }
 }
 
+/**
+ * 팀원 (O5a 2026-12-23, docs/팀.md). 권한 이름으로는 아무것도 통과하지 않는다: 팀원에게 여는 일은
+ * assertPerson · assertOwns로 하나씩 연다 (assertOwner는 그대로 막는다)
+ */
+export class MemberActor extends Actor {
+  readonly kind = 'member';
+
+  constructor(
+    spaceId: string,
+    private readonly userId: string,
+  ) {
+    super(spaceId, userId);
+  }
+
+  override get ownerId(): string {
+    return this.userId;
+  }
+
+  can(): boolean {
+    return false;
+  }
+}
+
 /** 연결된 기기의 AI 도구 (MCP). 기기에 준 권한만 */
 export class DeviceActor extends Actor {
   readonly kind = 'device';
@@ -180,8 +224,14 @@ export class DeviceActor extends Actor {
     spaceId: string,
     deviceId: string,
     private readonly scopes: ReadonlySet<string>,
+    /** 팀원이 연결한 기기면 그 팀원 */
+    private readonly member: string | null = null,
   ) {
     super(spaceId, deviceId);
+  }
+
+  override get ownerId(): string | null {
+    return this.member;
   }
 
   can(scope: string): boolean {
@@ -214,8 +264,14 @@ export class AgentActor extends Actor {
     private readonly reads: ReadonlySet<string> = new Set(),
     /** 이 작업이 쓸 수 있는 도구 (작업 종류가 정함). null이면 권한대로 모두 */
     private readonly tools: ReadonlySet<string> | null = null,
+    /** 팀원이 맡긴 일이면 그 팀원 */
+    private readonly member: string | null = null,
   ) {
     super(spaceId, agentId);
+  }
+
+  override get ownerId(): string | null {
+    return this.member;
   }
 
   /** 작업 토큰의 에이전트면 공간 · 에이전트 id가 채워진 그 요청자, 아니면 403 agent */
@@ -241,6 +297,7 @@ export class AgentActor extends Actor {
       scopes: string[];
       reads?: string[];
       tools?: string[] | null;
+      member?: string | null;
     };
     const tools = Array.isArray(v.tools) ? new Set(v.tools) : null;
     return new AgentActor(
@@ -250,6 +307,7 @@ export class AgentActor extends Actor {
       new Set(v.scopes),
       new Set(v.reads),
       tools,
+      v.member ?? null,
     );
   }
 
@@ -266,6 +324,7 @@ export class AgentActor extends Actor {
       scopes: [...this.scopes],
       reads: [...this.reads],
       tools: this.tools ? [...this.tools] : null,
+      member: this.member,
     });
     return `${AgentActor.PREFIX}${box.pack(AgentActor.PURPOSE, value, seconds)}`;
   }

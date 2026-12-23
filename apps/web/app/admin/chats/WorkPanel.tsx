@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTeam } from '../../_account/team';
 import { useHubs } from '../../_hub/live';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
@@ -8,6 +9,7 @@ import { useChats, usePendingApprovals, useProjects } from '../../_task/live';
 import type { Chat } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
 import { ChatThreadPanel } from './ChatThreadPanel';
+import { startTarget } from './start-target';
 import { WorkBoard } from './WorkBoard';
 import { WorkComputer } from './WorkComputer';
 import { WorkFresh } from './WorkFresh';
@@ -47,7 +49,9 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
   const starting = useAction();
   const hubList = hubs.data?.hubs ?? [];
   const list = chats.data?.chats ?? null;
-  const order = railOrder(list ?? [], by, hubList, projects, pc).map((c) => c.id);
+  const team = useTeam();
+  const mine = hubList.filter((h) => team.mine(h.ownerId));
+  const order = railOrder(list ?? [], by, hubList, projects, pc, team.people).map((c) => c.id);
   const current = list?.find((c) => c.id === tabs.at) ?? null;
   const beside = besideOf(tabs);
 
@@ -72,11 +76,12 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
 
   /** 새 세션: 글이 있으면 바로 만들고, 없으면 새 세션 칸을 열어 입력으로 */
   const fresh = useCallback(
-    (text: string, target: string) => {
-      setNewTarget(target);
+    (text: string, wanted: string) => {
+      const target = startTarget(wanted, mine, team.admin);
+      setNewTarget(wanted);
       setPalette(false);
       setView('main');
-      if (!text) {
+      if (!text || !target) {
         setTabs((t) => ({ ...t, at: null, split: false, board: false }));
         setTimeout(
           () => document.querySelector<HTMLTextAreaElement>('.work-main textarea')?.focus(),
@@ -94,10 +99,10 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
         )
         .then((reply) => reply?.ok && pick(reply.data.id));
     },
-    [starting, pick],
+    [starting, pick, mine, team.admin],
   );
 
-  const commands = useWorkCommands({ hubs: hubList, onNew: fresh, reload: chats.reload });
+  const commands = useWorkCommands({ hubs: mine, onNew: fresh, reload: chats.reload });
 
   // 화면 전체의 키 (입력 칸 안에서도: 조합키만 쓴다)
   useEffect(() => {
@@ -132,8 +137,8 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
   /** 컴퓨터 고르기(⌘K): 지금 세션이면 /pc와 같고, 없으면 새 세션의 컴퓨터 */
   function computer(target: string) {
     setPalette(false);
-    // 진행판에서는 뒤에 열린 세션이 보이지 않는다: 그 세션을 바꾸지 않고 그 컴퓨터의 새 세션으로
-    if (tabs.board) {
+    // 남의 세션은 바꾸지 않는다 (O5a). 진행판에서는 뒤에 열린 세션이 보이지 않는다: 그 세션을 바꾸지 않고 그 컴퓨터의 새 세션으로
+    if (tabs.board || (current && !team.mine(current.ownerId))) {
       fresh('', target);
       return;
     }
@@ -266,7 +271,12 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
                 </WorkSession>
               ))
           ) : (
-            <WorkFresh hubs={hubList} target={newTarget} onTarget={setNewTarget} onStarted={pick} />
+            <WorkFresh
+              hubs={mine}
+              target={startTarget(newTarget, mine, team.admin)}
+              onTarget={setNewTarget}
+              onStarted={pick}
+            />
           )}
         </div>
       </main>

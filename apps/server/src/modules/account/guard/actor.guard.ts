@@ -12,10 +12,12 @@ import {
 } from '../../platform';
 import { DeviceQuery } from '../device/device.query';
 import { DeviceService } from '../device/device.service';
+import { MemberQuery } from '../owner/member.query';
 import { WebSession } from '../owner/owner';
 import { OwnerQuery } from '../owner/owner.query';
 import { OwnerService } from '../owner/owner.service';
 import { SpaceQuery } from '../space/space.query';
+import { MemberRoutes } from './member-routes.policy';
 
 // 모든 요청에서 요청자를 정한다: 작업 토큰 → 에이전트, 그 밖의 Bearer 토큰 → 기기 (모두 /mcp에서만),
 // 로그인 쿠키 → 주인, 없으면 방문자. 바깥 연결의 키는 2026-12-16에 지웠다.
@@ -28,6 +30,7 @@ import { SpaceQuery } from '../space/space.query';
 // 다른 사이트의 링크로 연 GET(Sec-Fetch-Site: cross-site)은 쿠키를 보지 않고 방문자로 둔다 (GET 정리 G1, 2026-12-06:
 // SameSite=Lax 쿠키는 맨 위 이동에 실려, 링크 하나로 로그인한 사람의 이름으로 읽기 · 기록 · 횟수 쓰기가 일어나지 않게).
 // 바깥 사이트가 보내 주는 로그인 흐름(OAuth 승인과 돌아오는 곳)만 platform `@CrossSiteEntry()`로 예외다.
+// 팀원의 로그인(O5a, docs/팀.md)은 정한 길(MemberRoutes)에서만 팀원이고 나머지에서는 방문자다. 같이 쓰기 웹소켓에도 붙지 못한다.
 // 그 밖의 권한은 Service 첫 줄에서 확인한다 (/mcp는 기기나 살아 있는 작업이 아니면 401).
 // 알아본 로그인 · 기기는 마지막 접근을 남긴다 (보안 화면, Service가 5분에 한 번만 적는다).
 // 마지막 접근을 적지 못해도 요청은 막지 않는다 (서버 로그에 남긴다).
@@ -49,6 +52,7 @@ export class ActorGuard implements CanActivate {
     private readonly spaces: SpaceQuery,
     private readonly box: SecretBox,
     private readonly reflector: Reflector,
+    private readonly members: MemberQuery,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -64,7 +68,7 @@ export class ActorGuard implements CanActivate {
       if (request.path !== ActorGuard.MCP && !deviceRest) return true;
       if (AgentActor.isToken(bearer)) {
         if (deviceRest) return true;
-        request.actor = AgentActor.open(this.box, bearer) ?? undefined;
+        request.actor = (await this.liveAgent(bearer)) ?? undefined;
         return true;
       }
       const device = await this.devices.actorFor(bearer);
@@ -127,12 +131,20 @@ export class ActorGuard implements CanActivate {
     return device;
   }
 
-  /** 로그인 쿠키 → 주인 */
-  private async fromCookies(request: HttpRequest): Promise<void> {
+  /** 작업 토큰 → 에이전트. 내보낸 팀원이 맡긴 일이면 null */
+  private async liveAgent(token: string): Promise<Actor | null> {
+    const agent = AgentActor.open(this.box, token);
+    if (agent === null || agent.ownerId === null) return agent;
+    return (await this.members.live(agent.ownerId)) ? agent : null;
+  }
+
+  /** 로그인 쿠키 → 관리자, 팀원은 정한 길에서만 */
+  private async fromCookies(request: HttpRequest & { path?: string }): Promise<void> {
     const token = Cookies.read(request, WebSession.COOKIE);
     if (!token) return;
     const owner = await this.owners.actorFor(token);
-    request.actor = owner ?? undefined;
+    const open = owner?.kind !== 'member' || MemberRoutes.open(request.method, request.path ?? '');
+    request.actor = open ? (owner ?? undefined) : undefined;
     if (owner) await this.note(this.ownerSessions.seen(token, request.ip ?? '', new Date()));
   }
 

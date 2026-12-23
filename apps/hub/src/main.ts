@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
-import { PushedFiles, SessionFiles } from '@moida/transcript';
+import { PushedFiles } from '@moida/transcript';
 import pkg from '../package.json';
-import { AppBridge, type AppCommands, type HubReady } from './app-bridge';
+import { AppBridge, type HubReady } from './app-bridge';
+import type { AppCommands } from './app-commands';
 import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
 import { HubTalk } from './ask/hub-talk';
@@ -20,12 +21,12 @@ import { HubBooks } from './hub-books';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
+import { OwnClaude } from './own-claude';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { PreferLocalL2, ServerL2 } from './server-l2';
 import { HubMcp } from './sessions/hub-mcp';
-import { SessionAuto, type SessionsScreen } from './sessions/session-auto';
-import { SessionImport } from './sessions/session-import';
+import { openSessions } from './sessions/open-sessions';
 import { openShare } from './share/open-share';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
@@ -81,7 +82,10 @@ function run(preview: boolean): void {
   let server: string | null = null;
   let loggingIn = false;
   let token: (() => Promise<string>) | null = null;
-  const moda = new AppModa((body) => (body === null ? od.buddy.clear() : od.buddy.heard(body)));
+  const moda = new AppModa(
+    (body) => (body === null ? od.buddy.clear() : od.buddy.heard(body)),
+    new OwnClaude(join(hubHome, 'hub-claude.json')),
+  );
   const undo = new FileUndo();
   void undo.prune();
   const transfers = new HubTransfers(
@@ -96,29 +100,22 @@ function run(preview: boolean): void {
     () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
   );
   // 세션 탭은 앱 화면과 서버(웹의 컴퓨터 칸, L1) 둘에
-  const showSessions = (screen: SessionsScreen): void => {
-    bridge.sessions(screen);
-    link?.sessionsState(screen);
-  };
-  const sessions = new SessionImport(
-    new SessionFiles(),
-    () => pushed,
+  const tab = openSessions(hubHome, {
+    pushed: () => pushed,
     mcp,
-    (view) => showSessions({ ...view, auto: auto.view() }),
-  );
-  // 세션 저절로 모으기 (B1): 켜 두면 붙어 있는 동안 5분마다 바뀐 세션만 (설정은 이 컴퓨터에 하나)
-  const auto = new SessionAuto(
-    join(hubHome, 'hub-sessions-auto.json'),
-    sessions,
-    () => token !== null && pushed !== null,
-    () => showSessions({ ...sessions.view(), auto: auto.view() }),
-    join(hubHome, 'sessions-pushed.json'),
-  );
+    show: (screen) => {
+      bridge.sessions(screen);
+      link?.sessionsState(screen);
+    },
+    showSkip: (view) => bridge.skip(view),
+  });
+  const { sessions, auto } = tab;
   // 지난 세션 붙이기 (F1): 고르기는 앱 안의 러너가 하므로 러너가 없는 빌드에는 없다
   const share = moda.files
     ? openShare(
         hubHome,
         () => auto.flush(),
+        (cwd) => tab.skip.covers(cwd),
         (ask) => moda.context(ask),
         (view) => bridge.share(view),
       )
@@ -166,6 +163,8 @@ function run(preview: boolean): void {
   const od = openBuddy(hubHome, mcp, bridge);
   const previewMode = new PreviewMode((on, skipped) => bridge.preview(on, skipped));
   previewMode.set(false);
+  bridge.skip(tab.skip.view());
+  if (moda.files) bridge.claude(moda.claudeView());
   const board = new RunBoard({
     thumb: () => hands.thumb(),
     changed: (what) => (what === 'run' ? od.ran(board.run) : bridge.today(board.today)),
@@ -241,13 +240,13 @@ function run(preview: boolean): void {
       preview: previewMode,
       sessions: {
         set: (on, from, tools) => auto.set(on, from, tools),
-        importNow: () => void sessions.run().catch(() => sessions.scan()),
+        importNow: tab.commands.sessionsImport,
       },
     });
     serverL2.attach(link);
     bridge.login('done', site);
     share?.attach(site, device);
-    link.sessionsState({ ...sessions.view(), auto: auto.view() });
+    link.sessionsState(tab.screen());
     link.connect();
     moda.start(site, token, link.local);
   };
@@ -290,6 +289,7 @@ function run(preview: boolean): void {
       auto.halt();
       talk.stop();
       login.forget();
+      bridge.claude(moda.useClaude(null));
       bridge.login('needed');
     },
     procStop: (procId) => {
@@ -301,9 +301,8 @@ function run(preview: boolean): void {
     osPermAsk: () => void permit?.ask(),
     osPermReset: () => void permit?.reset(),
     osPermOpen: (pane) => permit?.open(pane),
-    sessionsScan: () => void sessions.scan(),
-    sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
-    sessionsAuto: (on, from, tools) => auto.set(on, from, tools),
+    ...tab.commands,
+    claudeLogin: (value) => bridge.claude(moda.useClaude(value)),
     share: (tools) => void share?.set(tools),
     shareMark: (at) => void share?.mark(at),
     ask: (text, redirect) => void talk.send(text, redirect),

@@ -30,11 +30,21 @@ export class ChatFolderQuery extends BaseQuery {
   }
 
   /**
+   * 대화를 향할 수 있는 컴퓨터인가 (O5a): 자기 컴퓨터만 (403 not_mine. 관리자도 팀원의 컴퓨터는 고르지 못한다).
+   * 팀원은 서버의 Moda를 쓰지 않는다 (422 team_needs_computer)
+   */
+  async assertAim(actor: Actor, hubId: string | null): Promise<void> {
+    if (hubId !== null) await this.folders.granted(actor, hubId);
+    else if (actor.ownerId !== null)
+      throw new RuleViolation('일할 컴퓨터를 골라요').because('team_needs_computer');
+  }
+
+  /**
    * 대화에 둘 폴더를 다듬고 확인한다. null이면 폴더 없음.
    * 서버를 고른 대화면 work_dir_needs_hub, 그 컴퓨터의 파일 쓰기 권한이 덮지 않으면 work_dir_not_granted (422)
    */
   async checked(actor: Actor, hubId: string | null, raw: string | null): Promise<string | null> {
-    actor.assertOwner();
+    actor.assertPerson();
     if (raw === null || raw.trim() === '') return null;
     if (hubId === null)
       throw new RuleViolation('작업 폴더는 컴퓨터를 고른 대화에서만 써요').because(
@@ -58,6 +68,7 @@ export class ChatFolderQuery extends BaseQuery {
     }: Pick<CreateChatInput, 'workDir' | 'copy' | 'rivals'>,
     now: Date,
   ): Promise<{ workDir: string | null; copy: ChatCopy | null; rivals: ChatRivals | null }> {
+    await this.assertAim(actor, hubId);
     const workDir = await this.checked(actor, hubId, raw);
     const rivals = await this.rivals(actor, wish === null ? null : hubId, wanted, 1);
     if (wish === null) return { workDir, copy: null, rivals };
@@ -69,7 +80,7 @@ export class ChatFolderQuery extends BaseQuery {
 
   /** 이어 보내는 말을 후보 여럿에게 (O4b). 사본에서 도는 대화에서만 */
   async rivalsFor(actor: Actor, { id, rivals }: SendChatInput): Promise<ChatRivals | null> {
-    actor.assertOwner();
+    actor.assertPerson();
     if (rivals.length === 0) return null;
     const [chat] = await this.sql<{ hub: string | null }[]>`
       SELECT target_hub_id AS hub FROM task.chats
@@ -85,6 +96,7 @@ export class ChatFolderQuery extends BaseQuery {
     more: number,
   ): Promise<ChatRivals | null> {
     if (wanted.length === 0) return null;
+    actor.assertOwner();
     const options = ChatRival.options(wanted);
     if (hubId === null)
       throw new RuleViolation('여럿에게 맡기기는 사본에서 일하는 세션에서만 써요').because(
@@ -106,7 +118,7 @@ export class ChatFolderQuery extends BaseQuery {
 
   /** GET /api/hubs/:id/folders: 그 컴퓨터에서 고를 수 있는 폴더 (받은 파일 권한 + 최근에 쓴 작업 폴더) */
   async list(actor: Actor, hubId: string): Promise<ChatFolderListView> {
-    actor.assertOwner();
+    actor.assertPerson();
     const spaceId = actor.requireSpace();
     const granted = await this.folders.granted(actor, hubId);
     const recent = await this.sql<{ work_dir: string; at: Date }[]>`

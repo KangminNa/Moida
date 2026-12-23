@@ -12,7 +12,15 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { Actor, AgentActor, DeviceActor, OwnerActor, SystemActor, VisitorActor } from './actor';
+import {
+  Actor,
+  AgentActor,
+  DeviceActor,
+  MemberActor,
+  OwnerActor,
+  SystemActor,
+  VisitorActor,
+} from './actor';
 import { AttemptLimiter } from './attempt-limiter';
 import { BaseEntity } from './base-entity';
 import { BaseQuery } from './base-query';
@@ -216,6 +224,38 @@ describe('Actor', () => {
     assert.equal(SystemActor.require(system), system);
     for (const other of [new OwnerActor('s', 'u'), everything, agent, new VisitorActor()])
       assert.throws(() => SystemActor.require(other), Forbidden);
+  });
+});
+
+describe('Actor: 팀원 (O5a)', () => {
+  test('팀원은 관리 일도 권한 이름도 통과하지 못하고, 사람의 일과 자기 것만', () => {
+    const member = new MemberActor('s', 'm');
+    assert.throws(() => member.assertOwner(), Forbidden);
+    assert.throws(() => member.assertOwnerOrSystem(), Forbidden);
+    assert.equal(member.can(), false);
+    assert.equal(member.canManage(), false);
+    member.assertPerson();
+    member.assertOwns('m');
+    assert.throws(() => member.assertOwns(null), Forbidden);
+    assert.throws(() => member.assertOwns('other'), Forbidden);
+  });
+
+  test('관리자의 것은 owner_id가 null: 관리자도 팀원의 것은 바꾸지 못한다', () => {
+    const owner = new OwnerActor('s', 'u');
+    assert.equal(owner.ownerId, null);
+    owner.assertOwns(null);
+    assert.throws(() => owner.assertOwns('m'), Forbidden);
+  });
+
+  test('기기 · 일은 누구의 것인지 들고 다니지만 사람의 일은 하지 못한다', () => {
+    const device = new DeviceActor('s', 'd', new Set([DeviceActor.RUN]), 'm');
+    assert.equal(device.ownerId, 'm');
+    assert.throws(() => device.assertPerson(), Forbidden);
+    const box = SecretBox.fromEnv({ MOIDA_SECRET_KEY: SecretBox.newKey() });
+    const sealed = new AgentActor('s', 'a', 't', new Set(), new Set(), null, 'm').seal(box, 60);
+    assert.equal(AgentActor.open(box, sealed)?.ownerId, 'm');
+    const plain = new AgentActor('s', 'a', 't', new Set()).seal(box, 60);
+    assert.equal(AgentActor.open(box, plain)?.ownerId, null);
   });
 });
 

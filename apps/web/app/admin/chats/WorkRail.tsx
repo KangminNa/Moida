@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTeam } from '../../_account/team';
 import type { Hub } from '../../_hub/types';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
@@ -38,7 +39,12 @@ export function WorkRail({
   const [find, setFind] = useState('');
   /** 끝난 세션까지 편 묶음 */
   const [more, setMore] = useState<readonly string[]>([]);
-  const groups = railGroups(railFind(chats ?? [], find), by, hubs, projects, first);
+  const team = useTeam();
+  const groups = railGroups(railFind(chats ?? [], find), by, hubs, projects, first, team.people);
+  const hubOwner = (id: string) => {
+    const hub = hubs.find((h) => h.id === id);
+    return hub ? team.ownerOf(hub.ownerId) : null;
+  };
   const confirming = (id: string) =>
     (hubs.find((h) => h.id === id)?.now?.waiting as { for?: unknown } | null)?.for === 'confirm';
   return (
@@ -64,6 +70,7 @@ export function WorkRail({
         >
           <option value="pc">컴퓨터별</option>
           <option value="state">상태별</option>
+          {team.many && <option value="who">사람별</option>}
         </select>
         <button
           type="button"
@@ -82,9 +89,11 @@ export function WorkRail({
       )}
       {groups.map((g) => (
         <section key={g.key} className="work-group">
-          <h3 className={by === 'pc' ? 'work-pc-line' : undefined}>
+          <h3 className={by === 'state' ? undefined : 'work-pc-line'}>
             {by === 'pc' && <Icon name={g.key === 'server' ? 'runner' : 'device'} />}
+            {by === 'who' && <Icon name="user" />}
             <span className="clamp-1">{g.name}</span>
+            {by === 'pc' && hubOwner(g.key) && <span className="work-chip">{hubOwner(g.key)}</span>}
             {first && g.key === first && <span className="work-chip">이 컴퓨터</span>}
             {by === 'pc' && confirming(g.key) && <span className="work-chip wait">확인 필요</span>}
             <small>{g.count}</small>
@@ -106,7 +115,8 @@ export function WorkRail({
                     <li key={c.id}>
                       <WorkRow
                         chat={c}
-                        place={by === 'state' ? computerName(c.targetHubId, hubs) : null}
+                        place={by === 'pc' ? null : computerName(c.targetHubId, hubs)}
+                        owner={by === 'who' ? null : team.ownerOf(c.ownerId)}
                         on={c.id === at}
                         open={open.includes(c.id)}
                         onPick={() => onPick(c.id)}

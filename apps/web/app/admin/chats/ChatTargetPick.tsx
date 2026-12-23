@@ -1,5 +1,6 @@
 'use client';
 
+import { useTeam } from '../../_account/team';
 import { useHubs } from '../../_hub/live';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
@@ -21,7 +22,9 @@ export function ChatTargetPick({
   onChanged: () => unknown;
 }) {
   const acting = useAction();
-  const hubs = useHubs().data?.hubs ?? [];
+  const team = useTeam();
+  // 자기 컴퓨터에서만 (O5a): 남의 컴퓨터는 고를 수 없다
+  const hubs = (useHubs().data?.hubs ?? []).filter((h) => team.mine(h.ownerId));
   if (hubs.length === 0 && chat.targetHubId === null) return null;
   const known = hubs.some((h) => h.id === chat.targetHubId);
   const pick = (target: string) =>
@@ -44,7 +47,7 @@ export function ChatTargetPick({
         disabled={acting.busy !== null}
         onChange={(e) => pick(e.target.value)}
       >
-        <option value="server">이 서버</option>
+        {team.admin && <option value="server">이 서버</option>}
         {hubs.map((h) => (
           <option key={h.id} value={h.id}>
             {h.online ? h.name : `${h.name} · 꺼짐`}
@@ -56,16 +59,19 @@ export function ChatTargetPick({
         <>
           <small className="note">
             {hubs.find((h) => h.id === chat.targetHubId)?.name ?? '컴퓨터'}의 Moda가 꺼져 있어요
+            {!team.admin && '. Moida 앱을 켜고 내 Claude 로그인을 넣으면 시작해요'}
           </small>
-          <button
-            type="button"
-            className="ghost"
-            title="기다리는 일을 이 서버의 Moda로 옮겨요"
-            disabled={acting.busy !== null}
-            onClick={() => pick('server')}
-          >
-            서버로 옮기기
-          </button>
+          {team.admin && (
+            <button
+              type="button"
+              className="ghost"
+              title="기다리는 일을 이 서버의 Moda로 옮겨요"
+              disabled={acting.busy !== null}
+              onClick={() => pick('server')}
+            >
+              서버로 옮기기
+            </button>
+          )}
         </>
       )}
       {acting.problem && <small className="error">{acting.problem}</small>}

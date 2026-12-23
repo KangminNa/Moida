@@ -160,7 +160,7 @@ export class ChatUpdateQuery extends BaseQuery {
     q: string | null = null,
     projectId: string | null = null,
   ) {
-    actor.assertOwner();
+    actor.assertPerson();
     return this.board(actor.requireSpace(), null, chatId, null, limit, q, projectId);
   }
 
@@ -242,10 +242,11 @@ export class ChatUpdateQuery extends BaseQuery {
          FROM (SELECT x.id, x.title, x.status, x.payload, x.created_at FROM task.tasks x WHERE x.parent_id = last.id
            ORDER BY x.created_at, x.id LIMIT 6) k) AS kids,
         -- 대상 컴퓨터의 Moda (M2): 그 컴퓨터의 앱 러너가 2분 안에 닿았으면 on, 아니면 off. 앱 러너가 없으면 서버가 해서 null
-        (SELECT CASE WHEN r.last_seen_at > now() - interval '2 minutes' THEN 'on' ELSE 'off' END
+        -- 팀원의 대화(O5a)는 서버가 하지 않으므로 앱 러너가 없어도 off
+        coalesce((SELECT CASE WHEN r.last_seen_at > now() - interval '2 minutes' THEN 'on' ELSE 'off' END
          FROM task.runners r
          WHERE r.space_id = c.space_id AND r.hub_id = c.target_hub_id AND r.accepting AND cardinality(r.engines) > 0
-         ORDER BY r.last_seen_at DESC LIMIT 1) AS computer_moda,
+         ORDER BY r.last_seen_at DESC LIMIT 1), CASE WHEN c.owner_id IS NOT NULL THEN 'off' END) AS computer_moda,
         (WITH RECURSIVE tree AS (
            SELECT t.id, t.status FROM task.tasks t
            WHERE t.space_id = c.space_id AND t.request_id = ANY(

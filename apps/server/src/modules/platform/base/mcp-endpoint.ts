@@ -44,6 +44,11 @@ export class McpEndpoint {
     ) => Promise<void>,
   ) {}
 
+  /** 이 요청자에게 있는 도구인가: 작업 종류가 좁힌 목록, 팀원이면 팀원에게 연 도구만 */
+  private static open(actor: Actor, tool: BaseTool): boolean {
+    return actor.mayUseTool(tool.name) && (actor.ownerId === null || tool.team);
+  }
+
   /** 인증된 요청자(기기) 하나의 HTTP 요청 하나 (POST·GET·DELETE /mcp). site: 서버의 사이트 주소 */
   async handle(
     actor: Actor,
@@ -58,7 +63,7 @@ export class McpEndpoint {
       { capabilities: { tools: {} }, instructions: this.instructions },
     );
     const tools = this.toolsNow();
-    const visible = tools.filter((t) => actor.mayUseTool(t.name) && t.allows(actor));
+    const visible = tools.filter((t) => McpEndpoint.open(actor, t) && t.allows(actor));
     server.setRequestHandler(ListToolsRequestSchema, async () => {
       trace?.called('tools/list');
       const described = await this.describe(actor, visible);
@@ -83,7 +88,7 @@ export class McpEndpoint {
       const tool = tools.find((t) => t.name === request.params.name);
       trace?.called(request.params.name);
       try {
-        if (!tool || !actor.mayUseTool(tool.name))
+        if (!tool || !McpEndpoint.open(actor, tool))
           throw new Forbidden('tool', `${request.params.name} 도구가 없어요`);
         if (!tool.allows(actor)) throw new Forbidden(tool.scope);
         const args = request.params.arguments ?? {};

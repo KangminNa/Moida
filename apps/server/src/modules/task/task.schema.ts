@@ -224,6 +224,7 @@ export const chats = taskSchema.table('chats', {
   workspace_id: uuid('workspace_id'),
   work_branch: text('work_branch'),
   work_path: text('work_path'),
+  owner_id: uuid('owner_id'),
 });
 
 /** task.decision_outcomes */
@@ -641,6 +642,7 @@ export const tasks = taskSchema.table('tasks', {
   wait_until: timestamp('wait_until', { withTimezone: true }),
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
   runs_on: uuid('runs_on'),
+  owner_id: uuid('owner_id'),
 });
 
 /** task.verdicts */

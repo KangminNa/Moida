@@ -9,6 +9,7 @@ import type { WebPageView } from './web.view';
 @Injectable()
 export class ReadUrlTool extends BaseTool {
   readonly name = 'read_url';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
   override readonly idempotent = true;

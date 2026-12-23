@@ -115,8 +115,11 @@ export class JobService extends BaseService {
         for (const e of req.events) task.log(e.kind, e.body, e.tokens, now);
         await tasks.saveLease(task);
         await tasks.noteRun(task.id, runnerId, req);
-        await this.charge(tx, task, req.tokens, now);
-        await this.noteUsage(tx, task, runnerId, req, now);
+        // 팀원의 일은 팀원의 구독으로 돈다 (O5a): 관리자의 한도 · 구독 사용률에 넣지 않는다
+        if (actor.ownerId === null) {
+          await this.charge(tx, task, req.tokens, now);
+          await this.noteUsage(tx, task, runnerId, req, now);
+        }
         await once?.remember({ reported: true });
       }
       // 일하는 동안에는 next_jobs를 부르지 않으므로 진행 보고로 닿은 때를 남긴다 (잠그는 순서의 맨 뒤)
@@ -154,9 +157,11 @@ export class JobService extends BaseService {
       await this.expire(tx, now);
       // 러너가 할 수 있는 일만: 가진 CLI와 쓸 수 있는 로그인 (LeasePolicy). 빌렸다가 돌려주지 않는다
       const logins = new AiLoginRepository(tx);
-      const usable = await logins.usableTools(spaceId, now);
-      const apiKeyTools = await logins.apiKeyTools(spaceId);
-      const running = await tasks.runningAgentTools(spaceId);
+      // 팀원의 컴퓨터(O5a)는 서버의 로그인을 쓰지 않는다: 자기 로그인(own_logins)의 엔진만, 관리자의 한도로 쉬지 않는다
+      const owner = actor.ownerId;
+      const usable = owner ? [] : await logins.usableTools(spaceId, now);
+      const apiKeyTools = owner ? [] : await logins.apiKeyTools(spaceId);
+      const running = owner ? [] : await tasks.runningAgentTools(spaceId);
       const workTools = LeasePolicy.workTools(req.tools, req.ownLogins, usable, running);
       // 대표가 엔진을 고를 때 볼 수 있게 이 러너가 돌릴 수 있는 엔진을 적는다 (runners.engines, 2026-11-28).
       // 지금 도는 일로 잠깐 막힌 엔진(바뀌는 자격)도 돌릴 수 있는 엔진이라 도는 일을 빼고 센다
@@ -164,7 +169,7 @@ export class JobService extends BaseService {
       if (engines !== null) await new RunnerRepository(tx).noteEngines(runnerId, engines);
       // 쉬는지는 작업을 잠그기 전에 따진다: 쉬는 에이전트의 일은 빌렸다가 돌려주지 않고 처음부터 건너뛴다
       const usage = await agents.usage(spaceId, now);
-      const able = usage.filter((u) => u.ready).map((u) => u.agent);
+      const able = usage.filter((u) => (owner ? !u.agent.paused : u.ready)).map((u) => u.agent);
       // 담당 없는 일은 도구가 맞는 에이전트만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 에이전트의 도구)으로 거른다 (lockNext)
       const ready = able.filter((a) => workTools === null || workTools.includes(a.tool));
       const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
@@ -195,6 +200,7 @@ export class JobService extends BaseService {
         sandbox,
         held: [...paused, ...folders],
         runsOn: runner.hub_id,
+        owner,
       });
       const dirs = hubId === null ? null : await spots.foldersOf(picked.map((t) => t.id));
       const used = new Set<string>();

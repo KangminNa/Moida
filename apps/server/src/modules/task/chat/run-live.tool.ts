@@ -8,6 +8,7 @@ import type { RunLiveKeptView } from './run-live.view';
 @Injectable()
 export class RunLiveTool extends BaseTool {
   readonly name = 'run_live';
+  override readonly team = true;
   readonly scope = Actor.RUN;
   readonly readOnly = false;
   override readonly idempotent = true;

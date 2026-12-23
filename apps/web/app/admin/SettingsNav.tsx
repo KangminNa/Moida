@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useAdminValue, useTeam } from '../_account/team';
 import { api } from '../_lib/client-api';
-import { useLiveValue } from '../_lib/use-live';
 import type { FailedEventList } from '../_platform/types';
 import type { PackageEntry } from '../_plugins/package-types';
 import { Icon } from '../_ui/Icon';
@@ -9,6 +9,7 @@ import { SOURCE_URL } from '../_ui/source';
 import { ThemeToggle } from '../_ui/ThemeToggle';
 import {
   FAILED_EVENTS_HREF,
+  memberTree,
   PACKAGE_GROUP,
   SETTINGS_TREE,
   type SettingsGroup,
@@ -45,13 +46,14 @@ export function SettingsNav({
       // 기억이 없거나 막혀 있으면 기본대로
     }
   }, []);
-  const failed = useLiveValue(
+  const { admin } = useTeam();
+  const failed = useAdminValue(
     'failed-events',
     () => api<FailedEventList>('GET', '/api/events/failed'),
     FAILED_TOPICS,
   );
   const failedCount = failed.data?.items.length ?? 0;
-  const tree = withPackages(SETTINGS_TREE, packages);
+  const tree = admin ? withPackages(SETTINGS_TREE, packages) : memberTree(SETTINGS_TREE);
   const here = (href: string) => Boolean(pathname?.startsWith(href));
 
   function toggle(label: string) {

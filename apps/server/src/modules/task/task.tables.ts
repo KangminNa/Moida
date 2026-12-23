@@ -281,6 +281,7 @@ export interface ChatRow {
   workspace_id: string | null;
   work_branch: string | null;
   work_path: string | null;
+  owner_id: string | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 
@@ -829,6 +830,7 @@ export interface TaskRow {
   wait_until: Date | null;
   deleted_at: Date | null;
   runs_on: string | null;
+  owner_id: string | null;
 }
 export type TaskNew = Partial<TaskRow> & Pick<TaskRow, 'id' | 'space_id' | 'kind' | 'title'>;
 

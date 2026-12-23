@@ -20,7 +20,7 @@ export class SkillReviewQuery extends BaseQuery {
       SELECT g.id AS agent_id, t.kind AS role FROM task.tasks t
       JOIN task.agents g ON g.id = t.agent_id
       WHERE t.space_id = ${spaceId} AND t.id = ${taskId} AND t.status = 'done'
-        AND g.lead AND g.deleted_at IS NULL
+        AND g.lead AND g.deleted_at IS NULL AND t.owner_id IS NULL
         AND (t.request_id IS NULL OR t.request_id NOT LIKE ${`${SkillReviews.PREFIX}%`})`;
     return row ?? null;
   }
@@ -44,7 +44,7 @@ export class SkillReviewQuery extends BaseQuery {
     if (actor.spaceId !== null) throw new Forbidden('system');
     const [row] = await this.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM task.tasks
-      WHERE agent_id = ${agentId} AND status = 'done'
+      WHERE agent_id = ${agentId} AND status = 'done' AND owner_id IS NULL
         AND (request_id IS NULL OR request_id NOT LIKE ${`${SkillReviews.PREFIX}%`})
         AND (${since}::timestamptz IS NULL OR finished_at > ${since}::timestamptz)`;
     return Number(row?.n ?? 0);

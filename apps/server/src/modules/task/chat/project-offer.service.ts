@@ -53,6 +53,7 @@ export class ProjectOfferService extends BaseService {
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
       const chat = await chats.lock(spaceId, req.id);
+      actor.assertOwns(chat.ownerId);
       chat.assertSender(null);
       if (chat.projectId !== null) return chat;
       chat.assertVersion(req.version);

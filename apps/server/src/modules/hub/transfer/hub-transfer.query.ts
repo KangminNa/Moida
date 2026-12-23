@@ -83,8 +83,9 @@ export class HubTransferQuery extends BaseQuery {
   private async agentRow(actor: Actor, id: string, direction: 'up' | 'down'): Promise<TransferRow> {
     const spaceId = AgentActor.require(actor).spaceId;
     const [row] = await this.sql<TransferRow[]>`
-      SELECT * FROM hub.transfers WHERE id = ${id} AND space_id = ${spaceId}
-         AND direction = ${direction}`;
+      SELECT t.* FROM hub.transfers t JOIN hub.hubs h ON h.id = t.hub_id
+       WHERE t.id = ${id} AND t.space_id = ${spaceId} AND t.direction = ${direction}
+         AND h.owner_id IS NOT DISTINCT FROM ${actor.ownerId}::uuid`;
     if (!row) throw new NotFound('옮긴 파일을 찾을 수 없어요');
     HubTransfer.restore(row).assertLive(new Date());
     return row;

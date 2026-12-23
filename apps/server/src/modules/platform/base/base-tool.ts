@@ -45,6 +45,11 @@ export abstract class BaseTool {
    * 성공한 부름은 요청 로그에 남기지 않는다: 아무 일이 없어도 로그가 몇 초마다 쌓이지 않게 (실패 · 거절은 남는다)
    */
   readonly polled: boolean = false;
+  /**
+   * 팀원의 기기 · 팀원이 맡긴 일에도 여는 도구인가 (O5a 2026-12-23, docs/팀.md). 새 도구는 닫혀 있다:
+   * 여는 도구는 actor.ownerId로 그 팀원의 것만 바꾸는지 먼저 본다
+   */
+  readonly team: boolean = false;
 
   /** 이 요청자가 쓸 수 있는 도구인가. 권한은 actor.can으로만 묻는다 (Actor 종류를 보지 않는다) */
   allows(actor: Actor): boolean {

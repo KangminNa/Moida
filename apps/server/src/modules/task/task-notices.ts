@@ -98,7 +98,8 @@ export class TaskNotices implements OnModuleInit {
       new NoticeKind(TaskNotices.FAILED, '작업 실패', NoticeKind.IMMEDIATE).from(
         ['task.task.changed'],
         (e) =>
-          e.data.status !== 'failed'
+          // 팀원의 일(member, O5a)은 관리자에게 알리지 않는다
+          e.data.status !== 'failed' || e.data.member
             ? null
             : {
                 title: `작업이 실패했어요: ${String(e.data.title ?? '')}`.slice(0, 200),

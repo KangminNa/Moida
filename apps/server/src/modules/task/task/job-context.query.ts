@@ -57,7 +57,11 @@ export class JobContextQuery extends BaseQuery {
     view.withChat(await this.chats.forJob(actor, task.id));
     // 나에 대한 기록 (Moida 2 S4b): 모든 에이전트의 일 맨 앞에 (끝내지 않은 줄)
     // 훅 (docs/운영.md D28 · 13.5 P5): Moida 전체와 그 프로젝트의 훅 (저장소 파일의 훅은 러너가 직접 읽는다)
-    if (agent) {
+    // 팀원의 일(O5a)에는 나에 대한 기록 · 프로젝트 · 커넥터를 싣지 않는다 (관리자의 것). 훅은 지킨다
+    const mine = actor.ownerId === null;
+    if (agent && !mine)
+      view.withProfile([], null, await this.hooks.forJob(actor, task.spaceId, null));
+    if (agent && mine) {
       const here = await this.projects.hereOf(actor, task.id);
       view.withProfile(
         await this.profile.forJob(actor, task.spaceId),
@@ -74,6 +78,7 @@ export class JobContextQuery extends BaseQuery {
       );
     // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다.
     // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너(내 컴퓨터)에게만: 서버 러너 · 칸에는 패키지도 환경 변수도 가지 않는다
+    if (!mine) return view.withPrompt(prompt?.jobView() ?? null).withTools([]);
     const { extra, localMcp } = tooling;
     const tools = await this.tools.forJob(actor, agent, task.checkedToolId, extra, localMcp);
     return view.withPrompt(prompt?.jobView() ?? null).withTools(tools);

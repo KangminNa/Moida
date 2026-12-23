@@ -79,7 +79,10 @@ describe('처음 설치', () => {
     assert.ok(cookies.moida_session);
     assert.equal(cookies.moida_install, '', '통행증은 다 썼으니 지운다');
     owner = new TestUser({ moida_session: cookies.moida_session ?? '' });
-    assert.deepEqual((await api.get('/api/auth/me', owner)).json(), {
+    const { id, ...me } = (await api.get('/api/auth/me', owner)).json() as { id: string };
+    assert.match(id, /^[0-9a-f-]{36}$/);
+    assert.deepEqual(me, {
+      role: 'admin',
       login: 'owner@example.com',
       displayName: null,
       name: 'owner',
@@ -138,7 +141,7 @@ describe('설치가 끝난 뒤', () => {
 
 describe('사이트 정보', () => {
   test('방문자는 바꿀 수 없고(403), 주인은 version을 맞춰 이름·소개·사이트 주소를 바꾼다', async () => {
-    const { version } = (await api.get('/api/space')).json() as { version: number };
+    const { version } = (await api.get('/api/space')).json() as { id: string; version: number };
     const visitor = await api.request('PUT', '/api/space', TestUser.visitor, {
       name: '해킹',
       version,
@@ -168,7 +171,7 @@ describe('사이트 정보', () => {
   });
 
   test('소개를 비우면 지워지고, 사이트 주소를 비우면 그대로 둔다', async () => {
-    const { version } = (await api.get('/api/space')).json() as { version: number };
+    const { version } = (await api.get('/api/space')).json() as { id: string; version: number };
     const res = await api.request('PUT', '/api/space', owner, {
       name: '돌무더기',
       description: '',
@@ -182,7 +185,7 @@ describe('사이트 정보', () => {
 
   test('스토어 소개(한 줄 · 글): 보내면 저장해 방문자도 보고, 보내지 않으면 그대로 (2026-11-26)', async () => {
     const put = async (body: Record<string, unknown>) => {
-      const { version } = (await api.get('/api/space')).json() as { version: number };
+      const { version } = (await api.get('/api/space')).json() as { id: string; version: number };
       const res = await api.request('PUT', '/api/space', owner, {
         name: '돌무더기',
         version,
@@ -214,7 +217,7 @@ describe('사이트 정보', () => {
     const named = await put({ naming: '모이다에서 왔다' });
     assert.equal((named as { naming?: string }).naming, '모이다에서 왔다');
     assert.equal((await put({ tagline: '', about: '' })).tagline, '', '빈 글이면 지운다');
-    const { version } = (await api.get('/api/space')).json() as { version: number };
+    const { version } = (await api.get('/api/space')).json() as { id: string; version: number };
     const long = await api.request('PUT', '/api/space', owner, {
       name: '돌무더기',
       version,
@@ -225,7 +228,7 @@ describe('사이트 정보', () => {
 
   test('소스 코드 주소 (2026-11-29): https 저장소만, 방문자도 보고, 보내지 않으면 그대로 · 빈 글이면 지운다', async () => {
     const put = async (body: Record<string, unknown>) => {
-      const { version } = (await api.get('/api/space')).json() as { version: number };
+      const { version } = (await api.get('/api/space')).json() as { id: string; version: number };
       return api.request('PUT', '/api/space', owner, { name: '돌무더기', version, ...body });
     };
     const visitor = await api.request('PUT', '/api/space', TestUser.visitor, {
@@ -257,7 +260,7 @@ describe('사이트 정보', () => {
   });
 
   test('주소 모양이 아니면 422, 그사이 바뀐 것을 모르고 저장하면 409', async () => {
-    const { version } = (await api.get('/api/space')).json() as { version: number };
+    const { version } = (await api.get('/api/space')).json() as { id: string; version: number };
     const bad = await api.request('PUT', '/api/space', owner, {
       name: '돌무더기',
       siteUrl: 'ftp://x',
@@ -270,7 +273,7 @@ describe('사이트 정보', () => {
 
   test('사이트 주소는 https만. 이 컴퓨터 안의 주소(localhost 등)만 http도 된다', async () => {
     const put = async (siteUrl: string) => {
-      const { version } = (await api.get('/api/space')).json() as { version: number };
+      const { version } = (await api.get('/api/space')).json() as { id: string; version: number };
       return api.request('PUT', '/api/space', owner, { name: '돌무더기', siteUrl, version });
     };
     for (const lan of ['http://192.168.0.10:3000', 'http://blog.example.com']) {
@@ -308,7 +311,7 @@ describe('표시 이름과 로고', () => {
     });
 
   test('이름: 주인만 정하고, 비우면 아이디로 돌아간다. 낡은 version은 409, 40자를 넘으면 422', async () => {
-    const me = (await api.get('/api/auth/me', owner)).json() as { version: number };
+    const me = (await api.get('/api/auth/me', owner)).json() as { id: string; version: number };
     const visitor = await api.request('PUT', '/api/auth/me/profile', TestUser.visitor, {
       displayName: '남',
       version: me.version,
@@ -320,6 +323,8 @@ describe('표시 이름과 로고', () => {
     });
     assert.equal(named.status, 200, named.text);
     assert.deepEqual(named.json(), {
+      id: me.id,
+      role: 'admin',
       login: 'owner@example.com',
       displayName: '나 강민',
       name: '나 강민',
@@ -347,7 +352,7 @@ describe('표시 이름과 로고', () => {
   });
 
   test('로고: 주인만 올리고 누구나 본다. 그림이 아니면 415, 1MB를 넘으면 413, 빼면 404', async () => {
-    let { version } = (await api.get('/api/space')).json() as { version: number };
+    let { version } = (await api.get('/api/space')).json() as { id: string; version: number };
     assert.equal((await putLogo(version, PNG, 'image/png', TestUser.visitor)).status, 403);
     const svg = Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',

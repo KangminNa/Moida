@@ -17,6 +17,7 @@ export function AccountPage({ owner: first, error }: { owner: Owner; error: stri
   const router = useRouter();
   const [owner, setOwner] = useState(first);
   const save = useAction();
+  const admin = owner.role === 'admin';
 
   async function rename(displayName: string) {
     const reply = await save.run(
@@ -46,15 +47,17 @@ export function AccountPage({ owner: first, error }: { owner: Owner; error: stri
         problem={save.problem}
         onSubmit={rename}
       />
-      <LoginEmail
-        owner={owner}
-        onChanged={(changed) => {
-          setOwner(changed);
-          router.refresh();
-        }}
-      />
+      {admin && (
+        <LoginEmail
+          owner={owner}
+          onChanged={(changed) => {
+            setOwner(changed);
+            router.refresh();
+          }}
+        />
+      )}
       <AccountForm onChanged={() => notify('비밀번호를 바꾸고 다른 기기의 로그인을 끝냈어요')} />
-      <LinkedLogins onMessage={notify} />
+      {admin && <LinkedLogins onMessage={notify} />}
     </section>
   );
 }

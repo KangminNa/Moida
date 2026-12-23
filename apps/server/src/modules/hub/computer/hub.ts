@@ -45,16 +45,28 @@ export class Hub extends TableEntity<HubRow, HubNew> {
     return this.row.space_id;
   }
 
+  /** 이 컴퓨터를 연결한 팀원. null이면 관리자 (O5a) */
+  get ownerId(): string | null {
+    return this.row.owner_id ?? null;
+  }
+
   get os(): string {
     return this.row.os;
   }
 
-  static open(spaceId: string, deviceId: string, hello: HelloColumns, now: Date): Hub {
+  static open(
+    spaceId: string,
+    deviceId: string,
+    ownerId: string | null,
+    hello: HelloColumns,
+    now: Date,
+  ): Hub {
     const hub = new Hub(
       {
         id: BaseEntity.newId(),
         space_id: spaceId,
         device_id: deviceId,
+        owner_id: ownerId,
         name: '',
         os: 'linux',
         arch: '',

@@ -36,7 +36,7 @@ export class TurnBudgetQuery extends BaseQuery {
 
   /** 대화 화면의 "예산 82%" (관리자): 일하는 중인 요청이 쓴 몫. 일하지 않으면 null */
   async percentOf(actor: Actor, chatId: string, now: Date): Promise<number | null> {
-    actor.assertOwner();
+    actor.assertPerson();
     const [found] = await this.requests(chatId, now);
     return found ? TurnBudget.percent(found.usage, found.limits) : null;
   }

@@ -15,6 +15,7 @@ const UUID = { type: 'string', format: 'uuid' } as const;
 @Injectable()
 export class HubFileTool extends BaseTool {
   readonly name = 'hub_file';
+  override readonly team = true;
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
   readonly inputSchema = { properties: { transfer_id: UUID }, required: ['transfer_id'] };

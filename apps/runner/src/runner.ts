@@ -300,7 +300,7 @@ export class Runner {
       ).perform();
     if (this.ability.tools.includes('claude')) {
       // 한 번에 끝나는 짧은 동작이면 명령 하나로 끝낸다. 아니면 Moda가 생각하고 계획한다 (막힌 사정을 단락으로 받는다)
-      this.quick ??= new QuickModels(this.server, this.config.skillsDir);
+      this.quick ??= new QuickModels(this.server, this.logins, this.config.skillsDir);
       const fast = await this.quick.fastPick.before(job, this.config.mcpUrl, this.stopper.signal);
       if ('answer' in fast)
         return this.server.submit(job.taskId, RunResult.done(fast.answer, this.redactor));

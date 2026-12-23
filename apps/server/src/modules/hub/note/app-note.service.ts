@@ -49,6 +49,8 @@ export class AppNoteService extends EntityService<AppNote> {
     const spaceId = actor.requireSpace();
     const changed = await this.transaction(async (tx) => {
       const hub = await new HubRepository(tx).load(spaceId, hubId);
+      // 정리는 관리자의 구독으로 한다: 팀원의 컴퓨터에서 한 일은 큐에 세우지 않는다 (O5a)
+      if (hub.ownerId !== null) return false;
       const trails = new AppTrailRepository(tx);
       if (await trails.hasScript(input.end.scriptId)) return false;
       const place = AppPlacePolicy.of(hub.os, input.app, input.site);

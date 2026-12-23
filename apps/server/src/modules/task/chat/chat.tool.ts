@@ -14,6 +14,7 @@ import type { AskedView } from './chat-update.view';
 @Injectable()
 export class AskAgentTool extends BaseTool {
   readonly name = 'ask_agent';
+  override readonly team = true;
   readonly scope = Actor.DELEGATE;
   readonly readOnly = false;
   readonly inputSchema = {

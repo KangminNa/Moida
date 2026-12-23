@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
-import { AppBridge, type AppCommands } from './app-bridge';
+import { AppBridge } from './app-bridge';
+import type { AppCommands } from './app-commands';
 import type { HubStatus } from './hub-link';
 
 const STATUS: HubStatus = {
@@ -41,6 +42,9 @@ function commands(log: string[]): AppCommands {
     sessionsImport: () => log.push('sessionsImport'),
     sessionsAuto: (on, from, tools) =>
       log.push(`sessionsAuto:${on}:${from}:${tools?.join('+') ?? '-'}`),
+    skipLook: () => log.push('skipLook'),
+    skipFolder: (path, on) => log.push(`skipFolder:${path}:${on}`),
+    claudeLogin: (token) => log.push(`claudeLogin:${token}`),
     share: (tools) => log.push(`share:${tools.join('+')}`),
     shareMark: (at) => log.push(`shareMark:${Object.values(at).join(':')}`),
     ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
@@ -110,6 +114,12 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"sessionsAuto","on":true,"tools":["codex","cursor"]}', c);
   bridge.receive('{"type":"sessionsAuto","on":false,"from":"later"}', c);
   bridge.receive('{"type":"sessionsAuto"}', c);
+  bridge.receive('{"type":"skipLook"}', c);
+  bridge.receive('{"type":"skipFolder","path":"/a","on":true}', c);
+  bridge.receive('{"type":"skipFolder","path":"/a"}', c);
+  bridge.receive('{"type":"claudeLogin","token":"t"}', c);
+  bridge.receive('{"type":"claudeLogin","token":null}', c);
+  bridge.receive('{"type":"claudeLogin"}', c);
   bridge.receive('{"type":"share","tools":["claude_code","cursor"]}', c);
   bridge.receive('{"type":"share","tools":[]}', c);
   bridge.receive('{"type":"share"}', c);
@@ -138,6 +148,10 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'sessionsAuto:true:now:-',
     'sessionsAuto:true:null:codex',
     'sessionsAuto:false:null:-',
+    'skipLook',
+    'skipFolder:/a:true',
+    'claudeLogin:t',
+    'claudeLogin:null',
     'share:claude_code',
     'share:',
     'shareMark:p1:s1:2:withhold',

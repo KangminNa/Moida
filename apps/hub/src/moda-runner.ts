@@ -52,6 +52,8 @@ export class ModaRunner {
     private readonly node: string = process.execPath,
     /** 따라다니는 O.D(V2)에: 러너의 "live <JSON>" 줄의 본문. 러너가 끝나면 null */
     private readonly live: (body: string | null) => void = () => {},
+    /** 이 컴퓨터 사람의 Claude 로그인 (O5a, OwnClaude) */
+    private readonly own: () => NodeJS.ProcessEnv = () => ({}),
   ) {}
 
   /** 앱에 실은 러너 (core의 dist/src 옆). 개발 빌드처럼 없으면 null: Moda는 서버가 한다 */
@@ -145,6 +147,7 @@ export class ModaRunner {
     if (!files || this.stopped) return;
     const child = this.launch(this.node, [files.main], {
       ...process.env,
+      ...this.own(),
       MOIDA_RUNNER_URL: this.server,
       MOIDA_RUNNER_TOKEN_STDIN: '1',
       MOIDA_SKILLS_DIR: files.skills,
