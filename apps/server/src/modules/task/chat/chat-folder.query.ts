@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  type Actor,
+  Actor,
   BaseQuery,
   Conflict,
   Database,
@@ -10,7 +10,7 @@ import {
 } from '../../platform';
 import { RunnerRepository } from '../runner/runner.repository';
 import { TaskEngine } from '../task/task-engine.policy';
-import type { CreateChatInput, SendChatInput } from './chat.input';
+import type { AskAgentInput, CreateChatInput, SendChatInput } from './chat.input';
 import type { HubFoldersInput } from './chat-folder.input';
 import { ChatFolderListView, ChatFolderView } from './chat-folder.view';
 import { type ChatCopy, ChatPlace } from './chat-place.policy';
@@ -50,6 +50,10 @@ export class ChatFolderQuery extends BaseQuery {
    */
   async checked(actor: Actor, hubId: string | null, raw: string | null): Promise<string | null> {
     actor.assertPerson();
+    return this.within(actor, hubId, raw);
+  }
+
+  private async within(actor: Actor, hubId: string | null, raw: string | null) {
     if (raw === null || raw.trim() === '') return null;
     if (hubId === null)
       throw new RuleViolation('작업 폴더는 컴퓨터를 고른 대화에서만 써요').because(
@@ -77,11 +81,33 @@ export class ChatFolderQuery extends BaseQuery {
     const workDir = await this.checked(actor, hubId, raw);
     const rivals = await this.rivals(actor, wish === null ? null : hubId, wanted, 1);
     if (wish === null) return { workDir, copy: null, rivals };
-    if (workDir === null || hubId === null)
-      throw new RuleViolation('사본은 작업 폴더를 고른 대화에서만 써요').because('copy_needs_dir');
+    if (workDir === null || hubId === null) throw ChatFolderQuery.needsDir();
     if (wish.fetch) this.repos.open.assertTakes(hubId);
     await this.folders.assertCopyRoom(actor, hubId);
     return { workDir, copy: ChatPlace.copy(wish, now), rivals };
+  }
+
+  /**
+   * 기기가 맡긴 새 대화의 폴더와 사본 (A2, docs/허브.md 5v). 사람이 고를 때와 같은 권한 · 같은 사본 수를 본다.
+   * 폴더는 Moida 앱의 기기만 줄 수 있다 (대상 컴퓨터가 그 앱의 것이라)
+   */
+  async askedPlace(
+    actor: Actor,
+    hubId: string | null,
+    { workDir: raw, copy }: Pick<AskAgentInput, 'workDir' | 'copy'>,
+    now: Date,
+  ): Promise<{ workDir: string | null; copy: ChatCopy | null }> {
+    actor.assertCan(Actor.DELEGATE);
+    await this.assertAim(actor, hubId);
+    const workDir = await this.within(actor, hubId, raw);
+    if (!copy) return { workDir, copy: null };
+    if (workDir === null || hubId === null) throw ChatFolderQuery.needsDir();
+    await this.folders.assertCopyRoom(actor, hubId);
+    return { workDir, copy: ChatPlace.copy(ChatPlace.HERE, now) };
+  }
+
+  private static needsDir(): RuleViolation {
+    return new RuleViolation('사본은 작업 폴더를 고른 대화에서만 써요').because('copy_needs_dir');
   }
 
   /** 이어 보내는 말을 후보 여럿에게 (O4b). 사본에서 도는 대화에서만 */

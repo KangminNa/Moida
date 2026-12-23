@@ -123,6 +123,8 @@ export class ChatView {
       turns: r.turns,
       /** 기기(MCP ask_agent)가 연 대화면 그 기기 (기기 목록의 id). 관리자가 연 대화면 null */
       deviceId: r.device_id ?? null,
+      /** 사람의 Claude Code · Codex가 앱을 거쳐 연 대화면 그 도구 (A2). 아니면 null */
+      askedFrom: r.asked_from ?? null,
       /** 목표 한 줄과 프로젝트(host/owner/repo). 새 대화를 열 때 정한다 */
       goal: r.goal ?? null,
       project: r.project ?? null,
@@ -271,8 +273,6 @@ type ProjectOffer = { lanes: { kind: string; note: string }[] };
 const listOf = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : null);
 /** 글자면 그대로, 아니면 null */
 const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
-/** 바꾸는 설정 (agent · goal · notice …, 2026-11-15 D). 설정 바꾸기가 아니면 null */
-const settingOf = (payload: unknown) => textOf((payload as { setting?: unknown } | null)?.setting);
 
 /** 작업 결과의 하네스 검사 (러너가 submit_result의 result.checks로 보냈고 서버가 모양을 봤다). 없으면 null */
 const checksOf = (result: unknown) =>
@@ -325,7 +325,8 @@ export class ChatCardView {
           note: a.note,
           mime: null as string | null,
           changes: changesOf(a.payload),
-          setting: settingOf(a.payload),
+          /** 바꾸는 설정 (agent · goal · notice …, 2026-11-15 D). 설정 바꾸기가 아니면 null */
+          setting: textOf((a.payload as { setting?: unknown } | null)?.setting),
           /** 이 항목을 낸 작업의 하네스 검사 (없으면 null) */
           checks: this.checksFor(a.task_id),
           /** 승인 카드의 줄 (2026-12-14): 무엇을 · 승인하면 · 반려하면 · 왜 */

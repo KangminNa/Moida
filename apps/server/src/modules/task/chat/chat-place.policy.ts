@@ -19,6 +19,7 @@ export type ChatOpening = Pick<
   | 'taken_chat_id'
   | 'taken_session_id'
   | 'taken_turn'
+  | 'asked_from'
 >;
 /**
  * 새 대화가 청한 사본. from: 시작할 브랜치(없으면 원본의 지금 커밋), branch: 새 브랜치 이름(없으면 서버가 짓는다).

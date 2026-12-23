@@ -438,6 +438,14 @@ button:focus-visible,
   margin: 0;
   font-weight: 550;
   overflow-wrap: anywhere;
+  /* 맡기는 말(A2)은 길어도 줄이지 않고 칸 안에서 넘겨 본다 */
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.ask-today {
+  align-self: center;
+  margin: 0 16px 8px;
 }
 .grants {
   padding: 4px 12px;

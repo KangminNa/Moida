@@ -65,7 +65,7 @@ export class ShellProcs {
       shell: false,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
     });
     const id = `p${randomBytes(6).toString('hex')}`;
     const proc: Proc = {

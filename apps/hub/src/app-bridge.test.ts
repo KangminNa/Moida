@@ -48,6 +48,7 @@ function commands(log: string[]): AppCommands {
     skipFolder: (path, on) => log.push(`skipFolder:${path}:${on}`),
     claudeLogin: (token) => log.push(`claudeLogin:${token}`),
     share: (tools) => log.push(`share:${tools.join('+')}`),
+    handoff: (tools) => log.push(`handoff:${tools.join('+')}`),
     shareMark: (at) => log.push(`shareMark:${Object.values(at).join(':')}`),
     ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
     askNew: () => log.push('askNew'),
@@ -213,6 +214,29 @@ test('확인: 화면에 대상 · 일 · 그림을 싣고, 누른 답을 돌려�
   bridge.receive(JSON.stringify({ type: 'confirm', id: ask?.id, ok: true }), commands([]));
   assert.equal(await answer, true);
   assert.ok(read(got).some((m) => m.type === 'confirmDone' && m.id === ask?.id));
+});
+
+test('맡기기의 확인 (A2): 화면을 찍지 않고, 오늘 묻지 않기를 함께 받는다', async () => {
+  const bridge = new AppBridge({ thumb: async () => 'data:image/jpeg;base64,AAAA' });
+  const got: string[] = [];
+  bridge.attach((l) => got.push(l));
+  const q = { title: 'Codex가 Moda에게 맡기려고 해요', fields: [], today: true };
+  const press = (more: object) => {
+    const id = read(got).findLast((m) => m.type === 'confirm')?.id;
+    bridge.receive(JSON.stringify({ type: 'confirm', id, ...more }), commands([]));
+  };
+  const first = bridge.askHandoff(q, 120_000);
+  const ask = read(got).find((m) => m.type === 'confirm');
+  assert.deepEqual([ask?.title, ask?.shot, ask?.seconds, ask?.today], [q.title, null, 120, true]);
+  press({ ok: true, today: true });
+  assert.equal(await first, 'today');
+  const second = bridge.askHandoff(q, 120_000);
+  press({ ok: true });
+  assert.equal(await second, 'once');
+  const third = bridge.askHandoff(q, 120_000);
+  press({ ok: false, today: true });
+  assert.equal(await third, 'no');
+  assert.equal(await bridge.askHandoff(q, 10), 'timeout');
 });
 
 test('확인에 답이 없으면 시간이 지나 막는다', async () => {

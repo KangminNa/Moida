@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { Chat } from './chat';
 import { AskAgentInput } from './chat.input';
-import { ChatService } from './chat.service';
+import { ChatAskService } from './chat-ask.service';
 import type { AskedView } from './chat-update.view';
 
 // 내 컴퓨터의 AI 도구가 서버 팀에 일을 맡기는 MCP 도구 (기기 권한 delegate, 관리자가 기기 메뉴에서 켠다, 2026-11-14).
@@ -33,15 +33,18 @@ export class AskAgentTool extends BaseTool {
       deliver: { type: 'string', enum: ['html', 'browser', 'code'] },
       wait_seconds: { type: 'integer', minimum: 0, maximum: AskAgentInput.WAIT_MAX },
       redirect: { type: 'boolean' },
+      work_dir: { type: 'string', maxLength: 600 },
+      copy: { type: 'boolean' },
+      from: { type: 'string', enum: [...AskAgentInput.FROM] },
     },
     required: ['request_id', 'message'],
   };
 
-  constructor(private readonly chats: ChatService) {
+  constructor(private readonly asks: ChatAskService) {
     super();
   }
 
   handle(actor: Actor, raw: unknown): Promise<AskedView> {
-    return this.chats.askWaiting(actor, AskAgentInput.from(raw));
+    return this.asks.askWaiting(actor, AskAgentInput.from(raw));
   }
 }

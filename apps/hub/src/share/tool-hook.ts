@@ -38,6 +38,8 @@ export class ToolHook {
     private readonly platform: NodeJS.Platform = process.platform,
     private readonly env: NodeJS.ProcessEnv = process.env,
     private readonly home: string = homedir(),
+    /** 스크립트 이름과 기다리는 동안 보일 글. 맡긴 일의 소식(A2)은 moida-done */
+    private readonly kind = { name: ToolHook.NAME, status: '지난 세션을 고르는 중' },
   ) {}
 
   /** 고칠 설정 파일. 폴더를 여럿 적어 두었으면(쉼표) 첫째 */
@@ -52,14 +54,14 @@ export class ToolHook {
 
   has(): boolean {
     const settings = this.read();
-    return settings !== null && this.handlers(settings).some((h) => ToolHook.ours(h));
+    return settings !== null && this.handlers(settings).some((h) => this.ours(h));
   }
 
   /** 우리 훅을 넣는다. 있으면 지금 명령으로 고친다 */
   install(): void {
     const settings = this.readable();
     const ours = this.handler();
-    const mine = this.handlers(settings).find((h) => ToolHook.ours(h));
+    const mine = this.handlers(settings).find((h) => this.ours(h));
     if (mine) {
       if (JSON.stringify(mine) === JSON.stringify(ours)) return;
       for (const key of Object.keys(mine)) delete (mine as Shape)[key];
@@ -79,12 +81,12 @@ export class ToolHook {
   remove(): void {
     if (!existsSync(this.file)) return;
     const settings = this.readable();
-    if (!this.handlers(settings).some((h) => ToolHook.ours(h))) return;
+    if (!this.handlers(settings).some((h) => this.ours(h))) return;
     const hooks = settings.hooks as Shape;
     const kept = (hooks[ToolHook.EVENT] as unknown[]).flatMap((group) => {
       const list = (group as { hooks?: unknown } | null)?.hooks;
       if (!Array.isArray(list)) return [group];
-      const left = list.filter((h) => !ToolHook.ours(h));
+      const left = list.filter((h) => !this.ours(h));
       if (left.length === list.length) return [group];
       return left.length === 0 ? [] : [{ ...(group as object), hooks: left }];
     });
@@ -96,7 +98,7 @@ export class ToolHook {
 
   /** 넣을 훅. Windows의 Claude Code는 셸이 사람마다 달라(Git Bash · PowerShell) 셸 없이 cmd로 바로 부른다 */
   private handler(): Shape {
-    const rest = { timeout: ToolHook.TIMEOUT_S, statusMessage: '지난 세션을 고르는 중' };
+    const rest = { timeout: ToolHook.TIMEOUT_S, statusMessage: this.kind.status };
     if (this.platform !== 'win32') {
       const quoted = `'${this.bin.replaceAll("'", "'\\''")}'`;
       return { type: 'command', command: `${quoted} ${this.tool}`, ...rest };
@@ -111,10 +113,10 @@ export class ToolHook {
     };
   }
 
-  private static ours(handler: unknown): boolean {
+  private ours(handler: unknown): boolean {
     const h = handler as Handler | null;
     const words = [h?.command, ...(Array.isArray(h?.args) ? h.args : [])];
-    return words.some((w) => typeof w === 'string' && w.includes(ToolHook.NAME));
+    return words.some((w) => typeof w === 'string' && w.includes(this.kind.name));
   }
 
   private handlers(settings: Shape): Handler[] {

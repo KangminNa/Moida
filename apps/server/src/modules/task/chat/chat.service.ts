@@ -4,8 +4,6 @@ import {
   BaseService,
   Conflict,
   Database,
-  Forbidden,
-  HubDevices,
   Idempotency,
   LibraryQuery,
   SystemActor,
@@ -23,13 +21,7 @@ import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { type RefPick, TaskRefs } from '../task/task-refs.policy';
 import { Chat } from './chat';
-import type {
-  ArrangeChatInput,
-  AskAgentInput,
-  CreateChatInput,
-  SendChatInput,
-  TuneChatInput,
-} from './chat.input';
+import type { ArrangeChatInput, CreateChatInput, SendChatInput, TuneChatInput } from './chat.input';
 import { ChatRepository } from './chat.repository';
 import { ChatFolderQuery } from './chat-folder.query';
 import { ChatHistory } from './chat-history.policy';
@@ -38,11 +30,9 @@ import { ChatProject } from './chat-project.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatTakeoverQuery } from './chat-takeover.query';
 import { ChatTalk } from './chat-talk';
-import { ChatUpdateQuery } from './chat-update.query';
-import { AskedView } from './chat-update.view';
 import { ChatWithdraw } from './chat-withdraw';
 
-// 대화 쓰기: 관리자(콘솔), 그리고 "에이전트에게 맡기기" 권한을 받은 기기(MCP ask_agent, 자기가 연 대화만). 대화와 회차 작업은 함께 바뀌어야 해서 같은 트랜잭션에서 쓴다 (목표 실행과 같은 이유).
+// 대화 쓰기: 관리자(콘솔). 기기가 맡기는 길(MCP ask_agent)은 ChatAskService. 대화와 회차 작업은 함께 바뀌어야 해서 같은 트랜잭션에서 쓴다 (목표 실행과 같은 이유).
 // 대화 줄을 잠그고 앞 회차를 읽어서, 동시에 두 메시지를 보내도 회차는 하나만 생긴다 (둘째는 그 회차에 덧붙인 말이 된다, 2차 1-1).
 // 상대(에이전트)는 잠그지 않는다: 바뀐 상대(팀원으로 옮김 · 멈춤 · 삭제)는 다음 메시지에서 걸린다.
 // O-2 (2026-11-18): 상대는 늘 공간의 대표 (AgentEdit.lead, 없으면 만든다). 새 대화는 열 때 대표가 첫 회차를 맡고,
@@ -56,9 +46,7 @@ export class ChatService extends BaseService {
     private readonly skills: SkillQuery,
     private readonly library: LibraryQuery,
     private readonly outputs: OutputQuery,
-    private readonly updates: ChatUpdateQuery,
     private readonly projects: ProjectQuery,
-    private readonly hubDevices: HubDevices,
     private readonly folders: ChatFolderQuery,
     private readonly takeovers: ChatTakeoverQuery,
   ) {
@@ -112,58 +100,6 @@ export class ChatService extends BaseService {
       const lead = await talk.partnerOf(chat, now, req.version);
       const text = { ...req, refs, rivals };
       return (await talk.talk(actor.id ?? spaceId, chat, lead, text, now, null, seen)).chat;
-    });
-  }
-
-  /**
-   * MCP ask_agent: "에이전트에게 맡기기"(delegate) 권한을 받은 기기(내 컴퓨터의 AI 도구)가 서버 팀(대표)에 메시지를 보낸다.
-   * chatId가 없으면 새 대화(목표 · 프로젝트와 함께), 있으면 그 기기가 연 대화에 이어 보낸다.
-   * 같은 requestId는 한 번만. 기기의 메시지라고 남긴다 (read_url의 기준에 넣지 않게). 결재는 이 길로 하지 못한다
-   */
-  /**
-   * MCP ask_agent: 보내고, wait_seconds를 주면 그 안에 온 이 대화의 답까지 함께 (2026-11-27). 기다림은 트랜잭션 밖이고,
-   * 커서는 보내기 전에 잡아 이번 메시지 뒤의 소식만 본다. 답이 늦으면 agent_updates로 이어 받는다
-   */
-  async askWaiting(actor: Actor, req: AskAgentInput): Promise<AskedView> {
-    const after = req.waitSeconds > 0 ? await this.updates.cursorNow(actor) : null;
-    const chat = await this.ask(actor, req);
-    const answer =
-      after === null ? null : await this.updates.answer(actor, chat.id, after, req.waitSeconds);
-    return new AskedView(chat.view(), answer);
-  }
-
-  async ask(actor: Actor, req: AskAgentInput): Promise<Chat> {
-    actor.assertCan(Actor.DELEGATE);
-    if (actor.kind !== 'device' || !actor.id) throw new Forbidden(Actor.DELEGATE);
-    const deviceId = actor.id;
-    const spaceId = actor.requireSpace();
-    const now = new Date();
-    // 허브 앱이 연 대화는 그 컴퓨터에서 한다 (T7, docs/허브.md 8d장)
-    const hubId = req.chatId === null ? await this.hubDevices.hubOf(actor) : null;
-    if (req.chatId === null) await this.folders.assertAim(actor, hubId);
-    return this.transaction(async (tx) => {
-      const chats = new ChatRepository(tx);
-      if (req.chatId === null) {
-        const before = await chats.findByRequest(spaceId, req.requestId);
-        before?.assertSender(deviceId);
-        if (before) return before;
-        const chat = Chat.open(spaceId, req.requestId, req.message, now, {
-          device_id: deviceId,
-          target_hub_id: hubId,
-          owner_id: actor.ownerId,
-          goal: req.goal,
-          project: ChatProject.of(req.project),
-          deliver: ChatResult.deliverOf(req.deliver),
-        });
-        return new ChatTalk(tx).open(chat, now);
-      }
-      const chat = await chats.lock(spaceId, req.chatId);
-      chat.assertSender(deviceId);
-      const talk = new ChatTalk(tx);
-      const lead = await talk.partnerOf(chat, now);
-      const { requestId, message, redirect } = req;
-      const text = { requestId, message, refs: TaskRefs.of(null), redirect };
-      return (await talk.talk(deviceId, chat, lead, text, now, deviceId)).chat;
     });
   }
 

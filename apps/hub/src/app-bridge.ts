@@ -9,6 +9,8 @@ import type { BookCommand } from './command-book';
 import type { DeskMark } from './desktop/desk-aim';
 import type { OsPerm } from './desktop/desk-permit';
 import type { UndoItem } from './files/file-undo';
+import type { HandoffView } from './handoff/handoff';
+import type { HandoffAnswer, HandoffQuestion } from './handoff/handoff-consent';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
 import type { HubStatus } from './hub-status';
 import type { OwnClaudeView } from './own-claude';
@@ -25,9 +27,10 @@ import type { ProcInfo } from './shell/shell-procs';
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
+//             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) ·
 //             skip{folders, seen}(모으지 않을 폴더) · claude{on, error}(내 Claude 로그인, O5a) ·
 //             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김) · buddyPrefs{show, thoughts} · aside{on, id}(누르기 전에 비키기, V2)
-//   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
+//   앱 → core: confirm{id, ok, today?} · handoff{tools}(A2) · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
@@ -61,7 +64,10 @@ export class AppBridge implements Confirm {
   static readonly CONFIRM_MS = 60_000;
   /** 새로 붙은 화면에 다시 보낼 마지막 상태 (status · grants · run · today) */
   private readonly latest = new Map<string, Message>();
-  private readonly open = new Map<string, { msg: Message; done: (ok: ConfirmAnswer) => void }>();
+  private readonly open = new Map<
+    string,
+    { msg: Message; done: (ok: ConfirmAnswer, today: boolean) => void }
+  >();
   private readonly sinks = new Set<Sink>();
   /** 껍데기(Tauri)가 붙어 있나. 개발 화면(preview)에는 비킬 창이 없다 */
   private shell = false;
@@ -168,6 +174,11 @@ export class AppBridge implements Confirm {
     this.post({ type: 'share', ...view });
   }
 
+  /** 쓰던 도구에서 Moda에게 맡기기 (A2) */
+  handoff(view: HandoffView): void {
+    this.post({ type: 'handoff', ...view });
+  }
+
   /** 할 수 있는 일 (명령 책의 이름 · 요약 · 손, T8c) */
   commands(items: readonly BookCommand[]): void {
     this.post({
@@ -223,29 +234,33 @@ export class AppBridge implements Confirm {
   }
 
   async ask(q: ConfirmQuestion): Promise<ConfirmAnswer> {
-    const id = randomUUID();
-    const ms = this.options.confirmMs ?? AppBridge.CONFIRM_MS;
     const shot = await this.shot();
     const fields = [
       ...(q.target ? [{ label: '대상', value: q.target }] : []),
       { label: '일', value: q.goal.slice(0, 120) },
       ...(q.by ? [{ label: '시킨 사람', value: q.by }] : []),
     ];
-    const msg: Message = {
-      type: 'confirm',
-      id,
-      title: q.what,
-      fields,
-      shot,
-      deadline: new Date(Date.now() + ms).toISOString(),
-    };
+    return (await this.raise({ title: q.what, fields, shot }, this.waitMs)).ok;
+  }
+
+  /** 사람의 도구가 Moda에게 맡기려고 할 때 (A2). 화면은 찍지 않는다: 지금 화면과 상관없는 일이다 */
+  async askHandoff(q: HandoffQuestion, ms: number): Promise<HandoffAnswer> {
+    const { ok, today } = await this.raise({ ...q, shot: null }, ms);
+    if (ok === true) return today ? 'today' : 'once';
+    return ok === false ? 'no' : ok;
+  }
+
+  private raise(body: object, ms: number): Promise<{ ok: ConfirmAnswer; today: boolean }> {
+    const id = randomUUID();
+    const deadline = new Date(Date.now() + ms).toISOString();
+    const msg: Message = { type: 'confirm', id, ...body, seconds: ms / 1000, deadline };
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.settle(id, 'timeout'), ms);
       this.open.set(id, {
         msg,
-        done: (ok) => {
+        done: (ok, today) => {
           clearTimeout(timer);
-          resolve(ok);
+          resolve({ ok, today });
         },
       });
       this.send(msg);
@@ -271,7 +286,7 @@ export class AppBridge implements Confirm {
     const site = str('site');
     const procId = str('procId');
     const on = bool('on');
-    if (msg.type === 'confirm' && id) this.settle(id, msg.ok === true);
+    if (msg.type === 'confirm' && id) this.settle(id, msg.ok === true, msg.today === true);
     if (msg.type === 'pause' && paused !== null) commands.pause(paused);
     if (msg.type === 'grantOff' && grantId) commands.grantOff(grantId);
     if (msg.type === 'stop' && scriptId) commands.stop(scriptId);
@@ -302,6 +317,7 @@ export class AppBridge implements Confirm {
     const token = str('token');
     if (msg.type === 'claudeLogin' && (token || msg.token === null)) commands.claudeLogin(token);
     if (msg.type === 'share' && tools) commands.share(tools);
+    if (msg.type === 'handoff' && tools) commands.handoff(tools);
     const planId = str('planId');
     const sessionId = str('sessionId');
     const n = typeof msg.n === 'number' && Number.isInteger(msg.n) && msg.n > 0 ? msg.n : null;
@@ -327,11 +343,11 @@ export class AppBridge implements Confirm {
       });
   }
 
-  private settle(id: string, ok: ConfirmAnswer): void {
+  private settle(id: string, ok: ConfirmAnswer, today = false): void {
     const pending = this.open.get(id);
     if (!pending) return;
     this.open.delete(id);
-    pending.done(ok);
+    pending.done(ok, today);
     this.send({ type: 'confirmDone', id, ok: ok === true });
   }
 
