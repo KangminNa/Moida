@@ -1,6 +1,7 @@
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Git, GitError } from './git';
+import { RepoRemote, type RepoShip } from './repo-remote';
 
 /** repo.state의 칸 (서버 RepoState) */
 export interface RepoLook {
@@ -14,6 +15,18 @@ export interface RepoLook {
   readonly ahead: number;
   /** 지금 커밋 (O4c: 테스트한 뒤 바뀌었는지) */
   readonly head?: string | null;
+  /** 물은 저장소와 같은가 (O5c) */
+  readonly same?: boolean;
+  /** 원격에 얼마나 올라가 있는가 (O5c) */
+  readonly ship?: RepoShip;
+}
+
+/** repo.look이 묻는 것 */
+export interface RepoAsk {
+  readonly base: string | null;
+  readonly repo?: string;
+  readonly brief?: boolean;
+  readonly ship?: { readonly branch: string | null };
 }
 
 /** git status의 한 줄. ignored면 저장소가 무시하는 것 (끝이 /면 폴더) */
@@ -32,7 +45,7 @@ export class Repo {
     empty: '커밋이 하나도 없는 저장소예요',
     submodules: '서브모듈이 있는 저장소는 원본에서만 일해요',
   };
-  private static readonly NONE: RepoLook = {
+  static readonly NONE: RepoLook = {
     git: false,
     reason: null,
     branch: null,
@@ -61,6 +74,20 @@ export class Repo {
     ]);
     const changed = status.filter((s) => !s.ignored).length;
     return { git: true, reason, branch, branches, changed, ahead: Number(ahead ?? 0), head };
+  }
+
+  /** 그 저장소인지와 원격에 올라간 만큼까지 (O5c). brief면 그 저장소인지만 빨리 본다 */
+  async lookFor(ask: RepoAsk): Promise<RepoLook> {
+    const remotes = new RepoRemote(this.git, this.dir);
+    const look = ask.brief
+      ? { ...Repo.NONE, reason: await this.reason() }
+      : await this.look(ask.base);
+    if (look.reason !== null && look.reason !== 'submodules') return look;
+    return {
+      ...look,
+      ...(ask.repo ? { same: await remotes.same(ask.repo) } : {}),
+      ...(ask.ship ? { ship: await remotes.ship(ask.ship.branch) } : {}),
+    };
   }
 
   /** 사본을 만들 수 없는 까닭. 만들 수 있으면 null */

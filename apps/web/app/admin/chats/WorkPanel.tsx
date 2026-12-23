@@ -258,6 +258,7 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
                 >
                   <ChatThreadPanel
                     id={id}
+                    onPick={pick}
                     onGone={() => setTabs((t) => closeTab(t, id))}
                     slash={WORK_SLASH}
                     onPart={(part) =>

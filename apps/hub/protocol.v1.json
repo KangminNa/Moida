@@ -76,6 +76,10 @@
         "shares": {
           "$comment": "팀 사람의 허락을 동작마다 볼 줄 아는 앱 (O5b). 이것을 보낸 앱에만 grants의 shares와 남이 시킨 스크립트가 간다",
           "type": "boolean"
+        },
+        "takes": {
+          "$comment": "원격 브랜치에서 사본을 만들고 저장소를 견줄 줄 아는 앱 (O5c). 이것을 보낸 앱에만 repo.look의 repo · brief · ship과 workspace.make의 fetch · repo가 간다",
+          "type": "boolean"
         }
       }
     },
@@ -398,6 +402,33 @@
         "head": {
           "type": ["string", "null"],
           "maxLength": 64
+        },
+        "same": {
+          "$comment": "물은 저장소(repo.look의 repo)와 같은가 (O5c). 묻지 않았으면 없다",
+          "type": "boolean"
+        },
+        "ship": {
+          "$comment": "원격에 얼마나 올라가 있는가 (O5c). 팀 사람에게는 수만 보인다: 파일 이름 · 커밋 내용은 싣지 않는다",
+          "type": "object",
+          "required": ["remote", "branch", "pushed", "ahead"],
+          "additionalProperties": false,
+          "properties": {
+            "remote": {
+              "type": ["string", "null"],
+              "maxLength": 501
+            },
+            "branch": {
+              "type": ["string", "null"],
+              "maxLength": 250
+            },
+            "pushed": {
+              "type": "boolean"
+            },
+            "ahead": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },
@@ -977,6 +1008,28 @@
         "base": {
           "type": ["string", "null"],
           "maxLength": 64
+        },
+        "repo": {
+          "$comment": "이 저장소(호스트/이름)인지 same으로 답한다 (O5c). hello의 takes를 보낸 앱에만",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 501
+        },
+        "brief": {
+          "$comment": "same만 빨리 답한다: 브랜치 · 바뀐 파일은 세지 않는다",
+          "type": "boolean"
+        },
+        "ship": {
+          "$comment": "원격에 올라간 만큼을 ship으로 답한다. branch가 null이면 지금 브랜치",
+          "type": "object",
+          "required": ["branch"],
+          "additionalProperties": false,
+          "properties": {
+            "branch": {
+              "type": ["string", "null"],
+              "maxLength": 250
+            }
+          }
         }
       }
     },
@@ -1006,6 +1059,15 @@
         "parent": {
           "type": "string",
           "format": "uuid"
+        },
+        "fetch": {
+          "$comment": "원격의 from 브랜치를 받아 거기서 시작한다 (O5c 이어받기)",
+          "type": "boolean"
+        },
+        "repo": {
+          "$comment": "원본 폴더의 원격과 견줄 저장소(호스트/이름). 모르면 null",
+          "type": ["string", "null"],
+          "maxLength": 501
         }
       }
     },
@@ -1600,6 +1662,76 @@
     }
   },
   "examples": [
+    {
+      "dir": "down",
+      "message": {
+        "type": "repo.look",
+        "id": "0193e000-0000-7000-8000-0000000000c1",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "path": "/Users/me/code/app",
+          "base": null,
+          "repo": "github.com/team/app",
+          "brief": true
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "repo.look",
+        "id": "0193e000-0000-7000-8000-0000000000c2",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "path": "/Users/me/code/app",
+          "base": null,
+          "ship": {
+            "branch": "feat/pay"
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "repo.state",
+        "id": "0193e000-0000-7000-8000-0000000000c3",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-0000000000c2",
+          "git": true,
+          "reason": null,
+          "branch": "feat/pay",
+          "branches": ["feat/pay"],
+          "changed": 3,
+          "ahead": 0,
+          "head": null,
+          "same": true,
+          "ship": {
+            "remote": "github.com/team/app",
+            "branch": "feat/pay",
+            "pushed": true,
+            "ahead": 2
+          }
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "workspace.make",
+        "id": "0193e000-0000-7000-8000-0000000000c4",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "workspaceId": "0193e000-0000-7000-8000-0000000000f3",
+          "source": "/Users/me/code/app",
+          "branch": "moida/1223-ef56",
+          "from": "feat/pay",
+          "fetch": true,
+          "repo": "github.com/team/app"
+        }
+      }
+    },
     {
       "dir": "up",
       "message": {
@@ -2621,6 +2753,31 @@
     }
   ],
   "invalid": [
+    {
+      "dir": "up",
+      "why": "ship에 파일 이름이 있음",
+      "message": {
+        "type": "repo.state",
+        "id": "0193e000-0000-7000-8000-0000000000c5",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-0000000000c2",
+          "git": true,
+          "reason": null,
+          "branch": "a",
+          "branches": [],
+          "changed": 0,
+          "ahead": 0,
+          "ship": {
+            "remote": null,
+            "branch": "a",
+            "pushed": false,
+            "ahead": 0,
+            "files": ["비밀.env"]
+          }
+        }
+      }
+    },
     {
       "dir": "up",
       "why": "모르는 멈춤 까닭",

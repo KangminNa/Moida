@@ -18,6 +18,7 @@ export class HelloInput extends BaseRequest {
     'parts',
     'checks',
     'shares',
+    'takes',
   ];
 
   private constructor(
@@ -35,6 +36,8 @@ export class HelloInput extends BaseRequest {
     readonly checks: boolean = false,
     /** 팀 사람의 허락을 동작마다 볼 줄 아는가 (O5b). 옛 앱은 false */
     readonly shares: boolean = false,
+    /** 원격 브랜치에서 사본을 만들 줄 아는가 (O5c). 옛 앱은 false */
+    readonly takes: boolean = false,
   ) {
     super();
   }
@@ -58,6 +61,7 @@ export class HelloInput extends BaseRequest {
         (raw as { parts?: unknown }).parts === undefined ? false : f.boolean('parts'),
         (raw as { checks?: unknown }).checks === undefined ? false : f.boolean('checks'),
         (raw as { shares?: unknown }).shares === undefined ? false : f.boolean('shares'),
+        (raw as { takes?: unknown }).takes === undefined ? false : f.boolean('takes'),
       );
     });
   }

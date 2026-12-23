@@ -27,7 +27,7 @@ export class PartCopies {
     const shares = PartCopy.of(payload) !== null;
     if (base === null || shares || hubId !== base.hubId || !this.folders.splits(base.hubId))
       return this.rows.insertOnce(child);
-    const copy = ChatPlace.copy({ from: null, branch: null }, now);
+    const copy = ChatPlace.copy(ChatPlace.HERE, now);
     child.declare((p) => ({ ...PartCopy.start(p, base, copy) }));
     if (!(await this.rows.insertOnce(child))) return false;
     const { chatId, source, workspaceId: parent } = base;
@@ -39,6 +39,8 @@ export class PartCopies {
       source,
       from: null,
       branch: copy.branch,
+      fetch: false,
+      repo: null,
       taskId: child.id,
       parentId: parent,
     });

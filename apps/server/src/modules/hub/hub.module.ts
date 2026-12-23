@@ -6,6 +6,7 @@ import {
   EventCatalog,
   HubDevices,
   HubFolders,
+  HubRepos,
   SocketGate,
 } from '../platform';
 import { CheckController } from './check/check.api';
@@ -137,6 +138,7 @@ export class HubModule implements OnModuleInit {
     private readonly l2: HubL2Service,
     private readonly devices: HubDevices,
     private readonly folders: HubFolders,
+    private readonly repos: HubRepos,
     private readonly query: HubQuery,
     private readonly workers: CoreWorkers,
     private readonly commandEnd: CommandEndHandler,
@@ -172,6 +174,13 @@ export class HubModule implements OnModuleInit {
       splits: (hubId) => this.links.splits(hubId),
       assertChecks: (actor, parentId) => this.checkQuery.assertReady(actor, parentId),
       copyPath: (spaceId, id) => this.copies.pathOf(spaceId, id),
+    });
+    // 세션 이어받기 (O5c): 남의 폴더는 원격에 올라간 만큼의 수만
+    this.repos.register({
+      assertTakes: (hubId) => this.copies.assertTakes(hubId),
+      ofDevice: (spaceId, deviceId) => this.query.ofDevice(spaceId, deviceId),
+      shipOf: (hubId, path, branch) => this.copies.shipOf(hubId, path, branch),
+      sameRepo: (actor, hubId, paths, repo) => this.copies.sameRepo(actor, hubId, paths, repo),
     });
     // 작업 공간 (O2): 새 대화가 청한 사본
     this.workers.on(WorkspaceHandler.TOPIC, this.copyAsked);

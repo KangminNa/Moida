@@ -16,6 +16,9 @@ export interface WorkspaceAsk {
   readonly source: string;
   readonly from: string | null;
   readonly branch: string;
+  /** 원격의 from 브랜치를 받아 거기서 시작한다 (O5c). repo는 견줄 저장소의 주소, 모르면 null */
+  readonly fetch: boolean;
+  readonly repo: string | null;
   /** 나눈 일의 사본이면 그 일과 세션의 사본 (O4a). 세션의 사본이면 둘 다 null */
   readonly taskId: string | null;
   readonly parentId: string | null;
@@ -58,6 +61,8 @@ export class Workspace extends TableEntity<WorkspaceRow, WorkspaceNew> {
         source: ask.source,
         from_ref: ask.from,
         branch: ask.branch,
+        from_remote: ask.fetch,
+        repo: ask.repo,
         task_id: ask.taskId,
         parent_id: ask.parentId,
         merge_files: [],
@@ -197,7 +202,7 @@ export class Workspace extends TableEntity<WorkspaceRow, WorkspaceNew> {
 
   /** 앱에 보내는 workspace.make · workspace.remove · workspace.gather · workspace.close의 data */
   message(confirm = false): { type: string; data: Record<string, unknown> } {
-    const { id, source, branch, from_ref: from, path } = this.row;
+    const { id, source, branch, from_ref: from, path, repo } = this.row;
     if (this.row.state === 'removing')
       return {
         type: 'workspace.remove',
@@ -213,9 +218,10 @@ export class Workspace extends TableEntity<WorkspaceRow, WorkspaceNew> {
         data: { workspaceId: id, parentId, check: this.row.merge === 'checking' },
       };
     const parent = parentId === null ? {} : { parent: parentId };
+    const remote = this.row.from_remote ? { fetch: true, repo: repo ?? null } : {};
     return {
       type: 'workspace.make',
-      data: { workspaceId: id, source, branch, from: from ?? null, ...parent },
+      data: { workspaceId: id, source, branch, from: from ?? null, ...parent, ...remote },
     };
   }
 

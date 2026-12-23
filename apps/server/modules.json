@@ -37,7 +37,7 @@
           "project-repos",
           "settings"
         ],
-        "asks": ["capabilities", "settings", "site"]
+        "asks": ["capabilities", "people", "settings", "site"]
       }
     },
     "drive": {

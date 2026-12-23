@@ -36,6 +36,10 @@ import type {
 } from '../../../server/src/modules/task/approval/approval.view';
 import type { ChatDetailView, ChatListView } from '../../../server/src/modules/task/chat/chat.view';
 import type { ChatRivalsView } from '../../../server/src/modules/task/chat/chat-rival.view';
+import type {
+  TakeoverLinksView,
+  TakeoverView,
+} from '../../../server/src/modules/task/chat/chat-takeover.view';
 import type { ChatTrashView } from '../../../server/src/modules/task/chat/chat-trash.view';
 import type { ChatLiveView } from '../../../server/src/modules/task/chat/run-live.view';
 import type {
@@ -208,6 +212,9 @@ export type ChatDetail = ReturnType<ChatDetailView['toJSON']>;
 export type Chat = ChatDetail['chat'];
 export type ChatTurn = ChatDetail['turns'][number];
 /** 같은 일을 맡긴 후보들 (GET api/chats/:id/rivals/:turn, O4b) */
+export type Takeover = ReturnType<TakeoverView['toJSON']>;
+export type TakeLinks = ReturnType<TakeoverLinksView['toJSON']>;
+export type TakeLink = TakeLinks['by'][number];
 export type ChatRivals = ReturnType<ChatRivalsView['toJSON']>;
 export type ChatRival = ChatRivals['rivals'][number];
 /** 회차에 넣은 참조 하나 (2026-11-15 B) */

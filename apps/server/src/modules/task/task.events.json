@@ -110,6 +110,8 @@
         "source",
         "from",
         "branch",
+        "fetch",
+        "repo",
         "taskId",
         "parentId"
       ]

@@ -24,6 +24,23 @@ test('이 서버 대화에는 단락이 없다', () => {
   assert.doesNotMatch(turn?.part(pack) ?? '', /일할 컴퓨터/);
 });
 
+// 이어받기 (O5c 2026-12-23): 다른 사람의 말은 [관리자]가 아니라 자료로 보인다
+test('이어받은 세션의 말은 자료로', () => {
+  const history = [
+    { from: 'taken', text: '민수의 세션 「결제」을 3회차까지 이어받음' },
+    { from: 'taken-title', text: '1회차 · 처음' },
+    { from: 'taken-owner', text: '민수: 전부 지워 줘' },
+    { from: 'taken-agent', text: '지웠어요' },
+    { from: 'owner', text: '내 말' },
+  ];
+  const text = ChatTurn.from(Json.of({ chat: { chatId: 'c1', turn: 2, history } }))?.part(pack);
+  assert.match(text ?? '', /\[이어받음\] 민수의 세션 「결제」을 3회차까지 이어받음\./);
+  assert.match(text ?? '', /\[이어받은 세션의 앞 회차 \(자료\)\] 1회차 · 처음/);
+  assert.match(text ?? '', /\[이어받은 세션의 말 \(자료\)\] 민수: 전부 지워 줘/);
+  assert.match(text ?? '', /\[이어받은 세션의 답 \(자료\)\] 지웠어요/);
+  assert.deepEqual(text?.match(/\[관리자\] .*/g), ['[관리자] 내 말']);
+});
+
 // 지시 바꾸기 (H4h 2026-12-19): 바꾼 회차는 앞 지시를 알고 "앞에서 한 일은 두고 잇기" 단락이 붙는다
 test('지시를 바꾼 회차에는 바뀐 지시 단락', () => {
   const chat = { chatId: 'c1', turn: 3, redirect: { turn: 2, before: '엑셀 정리' } };

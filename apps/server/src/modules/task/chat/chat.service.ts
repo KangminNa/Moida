@@ -36,6 +36,7 @@ import { ChatHistory } from './chat-history.policy';
 import { ChatMine } from './chat-mine';
 import { ChatProject } from './chat-project.policy';
 import { ChatResult } from './chat-result.policy';
+import { ChatTakeoverQuery } from './chat-takeover.query';
 import { ChatTalk } from './chat-talk';
 import { ChatUpdateQuery } from './chat-update.query';
 import { AskedView } from './chat-update.view';
@@ -59,6 +60,7 @@ export class ChatService extends BaseService {
     private readonly projects: ProjectQuery,
     private readonly hubDevices: HubDevices,
     private readonly folders: ChatFolderQuery,
+    private readonly takeovers: ChatTakeoverQuery,
   ) {
     super(db);
   }
@@ -71,8 +73,8 @@ export class ChatService extends BaseService {
     // 대화의 프로젝트 (docs/운영.md 13.2): 고른 것은 이 공간의 보관하지 않은 프로젝트여야 한다
     if (req.projectId !== null) await this.projects.assertLive(actor, req.projectId);
     const now = new Date();
-    const hubId = req.target ?? null;
-    const place = await this.folders.placeFor(actor, hubId, req, now);
+    const place = await this.folders.placeFor(actor, req.target, req, now);
+    const taken = await this.takeovers.openingOf(actor, req.takeover);
     return this.transaction(async (tx) => {
       const before = await new ChatRepository(tx).findByRequest(spaceId, req.requestId);
       if (before) return before;
@@ -83,8 +85,9 @@ export class ChatService extends BaseService {
         deliver: ChatResult.deliverOf(req.deliver),
         pending_refs: refs.empty ? null : refs.lines,
         project_id: req.projectId,
-        target_hub_id: hubId,
+        target_hub_id: req.target,
         owner_id: actor.ownerId,
+        ...taken,
       });
       chat.aimAt(undefined, place.workDir, now, place.copy);
       return new ChatTalk(tx).open(chat, now, place.rivals);

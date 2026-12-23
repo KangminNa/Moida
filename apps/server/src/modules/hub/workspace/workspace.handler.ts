@@ -20,7 +20,8 @@ export class WorkspaceHandler extends BaseHandler {
     if (id === null || chatId === null || hubId === null || source === null || branch === null)
       return;
     const ask = { id, chatId, hubId, source, branch, from: event.text('from') };
+    const remote = { fetch: event.data.fetch === true, repo: event.text('repo') };
     const part = { taskId: event.text('taskId'), parentId: event.text('parentId') };
-    await this.workspaces.make(event.spaceId, { ...ask, ...part });
+    await this.workspaces.make(event.spaceId, { ...ask, ...remote, ...part });
   }
 }

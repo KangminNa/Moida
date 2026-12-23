@@ -16,6 +16,17 @@ export type RepoState = {
   readonly ahead: number;
   /** 지금 커밋 (O4c). 옛 앱은 null */
   readonly head: string | null;
+  /** 물은 저장소와 같은가 (repo를 주고 물었을 때만, O5c) */
+  readonly same: boolean | null;
+  /** 원격에 얼마나 올라가 있는가 (ship을 주고 물었을 때만, O5c) */
+  readonly ship: RepoShipState | null;
+};
+/** 그 브랜치가 원격에 있는가와 올리지 않은 커밋 수 (커밋하지 않은 파일 수는 RepoState.changed) */
+export type RepoShipState = {
+  readonly remote: string | null;
+  readonly branch: string | null;
+  readonly pushed: boolean;
+  readonly ahead: number;
 };
 
 /** 폴더 하나의 저장소 상태 (새 세션에서 사본 · 원본을 고르기 전에) */
@@ -26,8 +37,8 @@ export class RepoView {
   ) {}
 
   toJSON() {
-    const { git, reason, branch, branches, changed } = this.repo;
-    return { path: this.path, git, reason, branch, branches: [...branches], changed };
+    const { git, reason, branch, branches, changed, same } = this.repo;
+    return { path: this.path, git, reason, branch, branches: [...branches], changed, same };
   }
 }
 

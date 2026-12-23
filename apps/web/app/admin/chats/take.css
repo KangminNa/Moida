@@ -1,0 +1,80 @@
+/* 세션 이어받기 (O5c 2026-12-23) */
+.take-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.take-bar p {
+  margin: 0;
+}
+
+/* 열 때 이 칸까지 내린다: 뒤이어 그려지는 고르기 줄이 가리지 않게 여유를 둔다 */
+.take-form {
+  scroll-margin-bottom: 9rem;
+}
+
+.take-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 2px 8px;
+}
+
+.take-pick header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.take-pick label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+.take-pick label span {
+  flex: none;
+  color: var(--muted);
+}
+
+.take-pick label select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.take-pick p {
+  margin: 0;
+}
+
+.take-pick .take-left {
+  color: var(--ask);
+}
+
+.take-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 6px 0;
+}
+
+.take-to {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

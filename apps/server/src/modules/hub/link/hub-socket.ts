@@ -99,6 +99,7 @@ export class HubSocket implements SocketChannel {
     links.noteParts(hubId, hello.parts);
     links.noteChecks(hubId, hello.checks);
     links.noteShares(hubId, hello.shares);
+    links.noteTakes(hubId, hello.takes);
     links.send(hubId, 'welcome', { hubId });
     await hubs.pushState(this.link.actor, hubId);
     // 명령 책 (T8c): 허브가 든 판과 다를 때만

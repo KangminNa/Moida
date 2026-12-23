@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, SecretBox } from '../../platform';
 import type { Agent } from '../agent/agent';
+import { ChatTakenQuery } from '../chat/chat-taken.query';
 import { ChatUpdateQuery } from '../chat/chat-update.query';
 import { ExternalToolQuery } from '../external-tool/external-tool.query';
 import { HookQuery } from '../hook/hook.query';
@@ -29,6 +30,7 @@ export class JobContextQuery extends BaseQuery {
     private readonly profile: ProfileNoteQuery,
     private readonly projects: ProjectQuery,
     private readonly hooks: HookQuery,
+    private readonly taken: ChatTakenQuery,
   ) {
     super(db);
   }
@@ -55,6 +57,8 @@ export class JobContextQuery extends BaseQuery {
     const view = task.jobView(agent, this.box, roster, children, skill?.jobView() ?? null);
     view.withOutputs(made).withProgress(await this.progress.progressOf(actor, open));
     view.withChat(await this.chats.forJob(actor, task.id));
+    // 이어받은 앞 이야기 (O5c): 옮겨 적지 않고 빌려줄 때 원본에서 그 회차까지만 붙인다
+    view.withPayload(await this.taken.payloadOf(actor, view.source));
     // 나에 대한 기록 (Moida 2 S4b): 모든 에이전트의 일 맨 앞에 (끝내지 않은 줄)
     // 훅 (docs/운영.md D28 · 13.5 P5): Moida 전체와 그 프로젝트의 훅 (저장소 파일의 훅은 러너가 직접 읽는다)
     // 팀원의 일(O5a)에는 나에 대한 기록 · 프로젝트 · 커넥터를 싣지 않는다 (관리자의 것). 훅은 지킨다

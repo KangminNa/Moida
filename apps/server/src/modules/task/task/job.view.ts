@@ -280,6 +280,18 @@ export class JobView {
     return this;
   }
 
+  /** 이어받은 앞 이야기를 붙인 payload (O5c). 없으면 표의 것 그대로 */
+  private payload: Readonly<Record<string, unknown>> | null = null;
+
+  get source(): Readonly<TaskRow> {
+    return this.row;
+  }
+
+  withPayload(payload: Readonly<Record<string, unknown>> | null): this {
+    this.payload = payload;
+    return this;
+  }
+
   /** 이번 실행의 세션 키 · CLI 세션 (2026-11-17). 기록하지 않는 일은 null */
   private run: { toJSON(): unknown } | null = null;
 
@@ -296,7 +308,7 @@ export class JobView {
         id: r.id,
         kind: r.kind,
         title: r.title,
-        payload: r.payload,
+        payload: this.payload ?? r.payload,
         lease_until: r.lease_until?.toISOString() ?? null,
       },
       instruction: r.instruction,

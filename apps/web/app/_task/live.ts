@@ -6,6 +6,7 @@ import { useAdminValue } from '../_account/team';
 import type { Device } from '../_account/types';
 import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
+import type { TakeFrom } from '../admin/chats/take-place';
 import type {
   AgentLead,
   AgentList,
@@ -27,6 +28,8 @@ import type {
   Runner,
   RunnerList,
   ScheduleList,
+  TakeLinks,
+  Takeover,
   TaskPage,
   Usage,
 } from './types';
@@ -71,6 +74,22 @@ export function useChats(q = '') {
     CHAT_LIST_TOPICS,
   );
 }
+
+/** 이어받을 원본 (O5c): 회차들과 코드의 상태. 원본의 컴퓨터에 묻는 값이라 열 때 한 번만 */
+export function useTakeover(from: TakeFrom) {
+  const q = takeQuery(from);
+  return useLiveValue(`takeover:${q}`, () => api<Takeover>('GET', `/api/takeover?${q}`), null);
+}
+
+/** 이어받은 관계 (O5c): 이 세션이 온 곳과 이 세션을 이어 가는 대화들 */
+export function useTakeLinks(from: TakeFrom) {
+  const q = takeQuery(from);
+  return useLiveValue(`take-links:${q}`, () => api<TakeLinks>('GET', `/api/takeover/links?${q}`), [
+    'task.chat.changed',
+  ]);
+}
+
+const takeQuery = (from: TakeFrom) => new URLSearchParams(from).toString();
 
 /** 같은 일을 맡긴 후보들 (O4b): 후보의 일이 바뀌거나 합치면 다시 읽는다 */
 export function useChatRivals(chatId: string, turn: number) {

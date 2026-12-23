@@ -106,6 +106,7 @@ describe('작업 폴더 (chats.workDir, api/hubs/:id/folders)', () => {
       name: 'site',
       granted: 'write',
       recentAt: folders[0].recentAt,
+      same: null,
     });
     const paths = (folders as Json[]).map((f) => f.path);
     assert.ok(paths.includes('/Users/me/code'));

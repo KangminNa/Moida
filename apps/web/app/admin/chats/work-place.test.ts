@@ -9,6 +9,7 @@ const repo = {
   branch: 'main',
   branches: ['main', 'dev'],
   changed: 3,
+  same: null,
 };
 const ok = { data: repo, error: null, status: 200 };
 const waiting = { data: null, error: null, status: null };

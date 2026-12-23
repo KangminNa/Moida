@@ -7,6 +7,7 @@ import { ago } from '../../_lib/time-ago';
 import { LINE_ROLE, PARENT_KIND, SIGNAL_KIND, sessionSource } from '../../_session/labels';
 import { useSessionLines, useSessionOutline } from '../../_session/live';
 import type { SessionItem, SessionOutline } from '../../_session/types';
+import { TakeLines, TakeOver } from '../chats/TakeOver';
 import { SessionLinks } from './SessionLinks';
 import { SessionTurns } from './SessionTurns';
 
@@ -18,6 +19,8 @@ export function SessionPanel({ id, at = null }: { id: string; at?: number | null
   const [from, setFrom] = useState<number | 'resume'>(at ?? 'resume');
   const lines = useSessionLines(id, from);
   const head = outline.data?.session;
+  const { ownerOf } = useTeam();
+  const owner = head ? ownerOf(head.ownerId) : null;
 
   if (outline.data === null)
     return outline.error ? (
@@ -37,6 +40,10 @@ export function SessionPanel({ id, at = null }: { id: string; at?: number | null
         <h1>{head.title ?? head.card.firstAsk ?? '제목 없음'}</h1>
       </header>
       <SessionCard session={head} subs={outline.data.children} />
+      <TakeLines from={{ sessionId: id }} />
+      {owner && head.origin !== 'moda' && head.parentKind !== 'subagent' && (
+        <TakeOver from={{ sessionId: id }} owner={owner} />
+      )}
       <SessionTurns sessionId={id} turns={outline.data.turns} onRead={setFrom} />
       <SessionLinks related={outline.data.related} />
       {outline.data.marks.length > 0 && (

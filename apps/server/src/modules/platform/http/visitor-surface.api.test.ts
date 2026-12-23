@@ -149,6 +149,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/schedules': 403,
   'GET /api/skills/:file': 403,
   'GET /api/stream': 403,
+  'GET /api/takeover': 400,
+  'GET /api/takeover/links': 400,
   'GET /api/tasks': 403,
   'GET /api/tasks/:id': 403,
   'GET /api/usage': 403,

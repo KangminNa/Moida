@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { ChatTargets, ProjectRepos, SettingKinds } from '../platform';
 import { ChatReadQuery } from './chat/chat-read.query';
+import { ChatTakenQuery } from './chat/chat-taken.query';
 import { ProjectController } from './project/project.api';
 import { ProjectQuery } from './project/project.query';
 import { ProjectService } from './project/project.service';
@@ -28,6 +29,7 @@ export class TaskProjects implements OnModuleInit {
     private readonly repos: ProjectRepos,
     private readonly targets: ChatTargets,
     private readonly chatRead: ChatReadQuery,
+    private readonly taken: ChatTakenQuery,
   ) {}
 
   onModuleInit(): void {
@@ -53,6 +55,7 @@ export class TaskProjects implements OnModuleInit {
       hostOf: (spaceId, taskId) => this.chatRead.hostOf(spaceId, taskId),
       busy: (spaceId, chatId) => this.chatRead.busy(spaceId, chatId),
       workingIn: (spaceId, hubId) => this.chatRead.workingIn(spaceId, hubId),
+      takenBy: (spaceId, chatId) => this.taken.sources(spaceId, chatId),
     });
   }
 }

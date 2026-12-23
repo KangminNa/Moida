@@ -1,13 +1,14 @@
 import { BaseRequest, type RequestFields } from '../../platform';
 import { HubMessageInput } from '../link/hub-message.input';
 import type { GatherReport, WorkspaceReport } from './workspace';
-import type { RepoState } from './workspace.view';
+import type { RepoShipState, RepoState } from './workspace.view';
 
-/** GET /api/hubs/:id/repo?path= */
+/** GET /api/hubs/:id/repo?path=&repo= (repo: 견줄 저장소의 주소, O5c) */
 export class RepoLookInput extends BaseRequest {
   private constructor(
     readonly hubId: string,
     readonly path: string,
+    readonly repo: string | null,
   ) {
     super();
   }
@@ -15,7 +16,7 @@ export class RepoLookInput extends BaseRequest {
   static from(id: string, query: unknown): RepoLookInput {
     return BaseRequest.read(
       { ...(query as object), id },
-      (f) => new RepoLookInput(f.uuid('id'), f.text('path', 500)),
+      (f) => new RepoLookInput(f.uuid('id'), f.text('path', 500), f.optionalText('repo', 500)),
     );
   }
 }
@@ -124,7 +125,7 @@ export class WorkspaceStateInput extends BaseRequest {
   }
 }
 
-/** 앱의 repo.state { re, git, reason, branch, branches, changed, ahead, head? } */
+/** 앱의 repo.state { re, git, reason, branch, branches, changed, ahead, head?, same?, ship? } */
 export class RepoStateInput extends BaseRequest {
   private constructor(
     readonly re: string,
@@ -144,7 +145,10 @@ export class RepoStateInput extends BaseRequest {
         'changed',
         'ahead',
         'head',
+        'same',
+        'ship',
       ]);
+      const body = (raw ?? {}) as Record<string, unknown>;
       return new RepoStateInput(f.uuid('re'), {
         git: f.boolean('git'),
         reason: f.optionalText('reason', 20),
@@ -153,7 +157,22 @@ export class RepoStateInput extends BaseRequest {
         changed: f.integer('changed', 0, 10_000_000),
         ahead: f.integer('ahead', 0, 10_000_000),
         head: f.optionalText('head', 64),
+        same: body.same === undefined ? null : f.boolean('same'),
+        ship: RepoStateInput.shipOf(f, body.ship),
       });
     });
+  }
+
+  /** ship { remote, branch, pushed, ahead }: 수만. 다른 칸이 오면 거절한다 */
+  private static shipOf(f: RequestFields, raw: unknown): RepoShipState | null {
+    if (raw === undefined || raw === null) return null;
+    const ship = f.nested('ship');
+    HubMessageInput.only(ship, raw, ['remote', 'branch', 'pushed', 'ahead']);
+    return {
+      remote: ship.optionalText('remote', 500),
+      branch: ship.optionalText('branch', 250),
+      pushed: ship.boolean('pushed'),
+      ahead: ship.integer('ahead', 0, 10_000_000),
+    };
   }
 }
