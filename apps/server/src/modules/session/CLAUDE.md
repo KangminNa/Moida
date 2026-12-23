@@ -49,6 +49,7 @@ platform, task(`TaskQuery.ranBy`, S1c · `chatOfRun`, C2. task는 session을 쓰
 
 ## 지켜야 할 것
 - 기기(`memory`)가 닿는 세션 읽기를 새로 만들면 `SessionShareQuery.hiddenFrom`으로 거르고 `share/session-share.api.test.ts`의 읽기 목록에 더한다 (F3: 한 곳이라도 빠지면 막은 세션이 샌다)
+- 누구의 세션인지(A1)는 platform `TeamPeople`로 묻는다: `nameOf`는 혼자 쓰면 null, 부른 사람이면 "(나)". account의 표를 읽지 않고, 메일은 어디에도 싣지 않는다
 - 원본(`raw_chunks`)은 고치지 않는다 (트리거가 막는다, 서버 키 교체의 `blob_hash`만 예외). 파서가 바뀌면 `PARSE_REV`를 올려 정리본만 다시 만든다
 - 원본 · 정리본은 AI에게 그대로 열지 않는다: 당겨 쓰기 도구(S1c)는 정리본 줄만, 비밀값을 지운 글만
 - 트랜잭션 안에서 파일 저장소를 열지 않는다 (받기는 저장을 먼저, 다시 파싱은 읽기를 먼저)

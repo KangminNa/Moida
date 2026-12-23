@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery } from '../../platform';
+import { type Actor, BaseQuery, Database, TeamPeople } from '../../platform';
 import { SessionBudgetQuery } from '../budget/session-budget.query';
 import { SessionMarkQuery } from '../mark/session-mark.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnRow } from '../session.tables';
 import { SessionShareQuery } from '../share/session-share.query';
+import { SessionEdgeQuery } from './session-edge.query';
 import { SessionPackQuery } from './session-pack.query';
 import type { ChosenTurn, SessionPlanInput } from './session-plan.input';
 import { type PlanPickRow, type PlanSignals, SessionPlanView } from './session-plan.view';
@@ -20,6 +21,13 @@ type ChosenRow = Pick<
 // 고른 것이 없으면 빈 계획이다 ("볼 세션 없음"도 답이라 기록한다)
 @Injectable()
 export class SessionChooseQuery extends BaseQuery {
+  constructor(
+    db: Database,
+    private readonly people: TeamPeople,
+  ) {
+    super(db);
+  }
+
   async plan(
     actor: Actor,
     req: SessionPlanInput,
@@ -51,6 +59,12 @@ export class SessionChooseQuery extends BaseQuery {
       this.sql,
       [...pins, ...rest.map((p) => p.row)].map((t) => [t.session_id, t.n] as const),
     );
+    const later = await SessionEdgeQuery.replaced(
+      this.sql,
+      spaceId,
+      rest.map((p) => p.turn_id),
+      hidden,
+    );
     const base = (t: ChosenRow) => ({
       session_id: t.session_id,
       n: t.n,
@@ -63,7 +77,7 @@ export class SessionChooseQuery extends BaseQuery {
       state: states.get(`${t.session_id}:${t.n}`) ?? null,
       score: 0,
       link: null,
-      stale_by: null,
+      stale_by: later.get(t.id) ?? null,
       section: 'ref' as const,
       level: null,
     });
@@ -80,7 +94,12 @@ export class SessionChooseQuery extends BaseQuery {
       })),
     ].slice(0, req.limit);
     const budget = req.budget ?? (await SessionBudgetQuery.nowOf(this.sql, spaceId, req.kind));
-    const packed = await SessionPackQuery.fill(this.sql, picks, budget);
+    const packed = await SessionPackQuery.fill(
+      this.sql,
+      picks,
+      budget,
+      await this.people.of(actor),
+    );
     const key = (k: { sessionId: string; n: number | null }) =>
       k.n === null ? k.sessionId : `${k.sessionId}#${k.n}`;
     const signals: PlanSignals = {

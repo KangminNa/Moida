@@ -6,7 +6,7 @@ import {
   type ScoreTarget,
 } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery } from '../../platform';
+import { type Actor, BaseQuery, Database, TeamPeople } from '../../platform';
 import { SessionBudgetQuery } from '../budget/session-budget.query';
 import { SessionMarkQuery, type Steer } from '../mark/session-mark.query';
 import { SessionReadQuery } from '../read/session-read.query';
@@ -49,6 +49,13 @@ export class SessionPlanQuery extends BaseQuery {
   /** 점수를 매길 회차 수, 낱말 수 */
   private static readonly CANDIDATES = 400;
   private static readonly WORDS = 8;
+
+  constructor(
+    db: Database,
+    private readonly people: TeamPeople,
+  ) {
+    super(db);
+  }
 
   /** chatId: 작업 토큰의 대화 (그 대화의 빼기 · 늘 넣기를 건다, C4a). 없으면 입력의 pins만 */
   async plan(
@@ -146,6 +153,7 @@ export class SessionPlanQuery extends BaseQuery {
       this.sql,
       [...pinned, ...capped.picks].map((p) => ({ ...p, section: 'ref' as const, level: null })),
       pack.budget,
+      await this.people.of(actor),
       pack.shares,
     );
     return new SessionPlanView(signals, picks, capped.more, text, pack);

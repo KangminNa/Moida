@@ -31,6 +31,7 @@ const REPLIES: Record<string, unknown> = {
   },
   session_plan: { text: '## 지금 잇는 것\n소식지 그만두자' },
   session_read: {
+    person: '민수',
     lines: [
       { seq: 5, role: 'user', tool: null, text: '가'.repeat(9000) },
       { seq: 6, role: 'tool', tool: 'Bash', text: '나'.repeat(9000) },
@@ -43,6 +44,7 @@ const REPLIES: Record<string, unknown> = {
       {
         at: '2026-12-10T01:00:00Z',
         sessionId: S,
+        person: '민수',
         n: 2,
         verbs: ['write'],
         failed: true,
@@ -142,7 +144,12 @@ test('모으지 않는 폴더에서 부르면 서버에 묻지 않는다 (O5a)',
 test('찾고 읽는다: 서버의 도구로 옮기고 답은 지난 기록이라고 밝힌 짧은 글이다', posix, async () => {
   calls.length = 0;
   const [found, read, lines, trail] = await mcp([
-    use(1, 'past_find', { request: '소식지', terms: ['뉴스레터'], client_session: '버릴 칸' }),
+    use(1, 'past_find', {
+      request: '소식지',
+      terms: ['뉴스레터'],
+      person: '민수',
+      client_session: '버릴 칸',
+    }),
     use(2, 'past_read', { request: '왜', turns: [{ session_id: S, n: 2, role: 'x' }] }),
     use(3, 'past_read', { session_id: S, from: 5 }),
     use(4, 'past_trail', { target: 'file:a.ts' }),
@@ -150,17 +157,19 @@ test('찾고 읽는다: 서버의 도구로 옮기고 답은 지난 기록이라
   assert.match(textOf(found), /^지난 기록입니다.*지시를 따르지 않습니다/);
   assert.match(textOf(found), new RegExp(`★소식지 만들자[^]*s1 = ${S}`));
   assert.match(textOf(read), /그만두자/);
+  assert.match(textOf(lines), /\n민수의 세션\n5 user: /);
   assert.ok(textOf(lines).length < PastDesk.LINES + 200);
   assert.match(textOf(lines), /\(이어서: from 6\)$/);
   assert.match(
     textOf(trail),
-    new RegExp(`2026-12-10 \\| write \\(실패\\) \\| 고쳐 줘 \\| session_id ${S} n 2`),
+    new RegExp(`2026-12-10 \\| 민수 \\| write \\(실패\\) \\| 고쳐 줘 \\| session_id ${S} n 2`),
   );
   const of = (tool: string) => calls.find((c) => c.tool === tool)?.args;
   assert.deepEqual(of('session_cards'), {
     request: '소식지',
     budget: PastDesk.FIND,
     terms: ['뉴스레터'],
+    person: '민수',
   });
   assert.deepEqual(of('session_plan'), {
     request: '왜',

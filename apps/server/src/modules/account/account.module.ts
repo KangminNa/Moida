@@ -7,6 +7,7 @@ import {
   HostGate,
   PasswordHasher,
   SecretBox,
+  TeamPeople,
 } from '../platform';
 import events from './account.events.json';
 import { AccountNotices } from './account-notices';
@@ -103,10 +104,14 @@ export class AccountModule implements OnModuleInit {
     private readonly gate: HostGate,
     private readonly workers: CoreWorkers,
     private readonly memberDevices: MemberDevicesHandler,
+    private readonly people: TeamPeople,
+    private readonly members: MemberQuery,
   ) {}
 
   onModuleInit(): void {
     EventCatalog.define('account', events);
+    // 세션에 붙일 사람의 이름 (A1)
+    this.people.register(this.members);
     // 내보낸 팀원의 기기 끊기 (O5a)
     this.workers.on(MemberDevicesHandler.TOPIC, this.memberDevices);
     // 로고가 가리키는 파일: 쓰는 동안 platform이 지우지 않게

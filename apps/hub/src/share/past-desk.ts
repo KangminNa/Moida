@@ -64,13 +64,14 @@ export class PastDesk {
     throw new PastError(`모르는 도구예요: ${name}`);
   }
 
-  private async find({ request, terms, sessions }: Row): Promise<string> {
+  private async find({ request, terms, sessions, person }: Row): Promise<string> {
     await this.pushed();
     const got = await this.ask('session_cards', {
       request,
       budget: PastDesk.FIND,
       ...(terms === undefined ? {} : { terms }),
       ...(sessions === undefined ? {} : { sessions }),
+      ...(person === undefined ? {} : { person }),
     });
     const list = String(got.text ?? '');
     if (!list) return '맞는 지난 세션이 없어요.';
@@ -107,7 +108,7 @@ export class PastDesk {
       from_seq: from ?? 1,
       ...(to === undefined ? {} : { to_seq: to }),
     });
-    return PastDesk.lines(got);
+    return got.person ? `${got.person}의 세션\n${PastDesk.lines(got)}` : PastDesk.lines(got);
   }
 
   private async trail({ target }: Row): Promise<string> {
@@ -115,6 +116,7 @@ export class PastDesk {
     const events = rows(got.events).map((e) =>
       [
         String(e.at ?? '').slice(0, 10) || '날짜 모름',
+        ...(e.person ? [String(e.person)] : []),
         `${rows(e.verbs).join(' · ')}${e.failed ? ' (실패)' : ''}`,
         String(e.ask ?? '')
           .replace(/\s+/g, ' ')

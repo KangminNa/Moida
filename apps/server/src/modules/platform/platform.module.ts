@@ -26,6 +26,7 @@ import { Credentials } from './directory/credentials';
 import { HubDevices } from './directory/hub-devices';
 import { HubFolders } from './directory/hub-folders';
 import { ProjectRepos } from './directory/project-repos';
+import { TeamPeople } from './directory/team-people';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
 import { FailedEventQuery } from './failed-event/failed-event.query';
@@ -89,6 +90,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ChatTargets,
     HubDevices,
     HubFolders,
+    TeamPeople,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -169,6 +171,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ChatTargets,
     HubDevices,
     HubFolders,
+    TeamPeople,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

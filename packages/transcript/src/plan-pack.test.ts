@@ -149,3 +149,34 @@ test('예산 단계 (C4b): 첫 값이 기본이고 모두 넘길 수 있는 범�
     assert.ok(PlanPack.STEPS[kind].every((n) => n >= PlanPack.MIN && n <= PlanPack.MAX));
   }
 });
+
+test('고른 회차가 나중에 바뀌었으면 (A1): 원문은 그대로 보이고 바뀐 자리를 붙인다. 이름도', () => {
+  const excerpt = { ask: '환불 고쳐 줘 '.repeat(5), answer: '고쳤어요', files: [] };
+  const old = pick(1, {
+    via: 'choose',
+    role: 'now',
+    who: '민수',
+    excerpt,
+    staleBy: { sessionId: 's9', n: 4 },
+  });
+  const got = PlanPack.fill([old], 4000);
+  assert.deepEqual([got.placed[0]?.section, got.placed[0]?.level], ['now', 'full']);
+  assert.match(got.text, /^- 세션 1 · 민수 · 회차 1 .*나중에 바뀜 → session_id=s9 회차 4$/m);
+  assert.match(got.text, /마지막 답: 고쳤어요/);
+  const same = PlanPack.fill([{ ...old, staleBy: { sessionId: 's1', n: 4 } }], 4000).text;
+  assert.match(same, /나중에 바뀜 → 같은 세션 회차 4$/m);
+});
+
+test('바뀐 자리를 적느라 고른 회차가 빠지지 않는다 (A1)', () => {
+  const picks = Array.from({ length: 10 }, (_, i) =>
+    pick(i + 1, { via: 'choose', role: 'ref', staleBy: { sessionId: 'x'.repeat(36), n: 1 } }),
+  );
+  const plain = PlanPack.fill(
+    picks.map((p) => ({ ...p, staleBy: null })),
+    900,
+  );
+  const got = PlanPack.fill(picks, 900);
+  assert.equal(got.placed.length, plain.placed.length);
+  assert.ok(got.text.length <= 900);
+  assert.doesNotMatch(got.text, /나중에 바뀜/);
+});

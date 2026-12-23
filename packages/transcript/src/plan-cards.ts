@@ -1,7 +1,7 @@
 import { TurnState } from './turns';
 
 // context 계획 C5a의 카드 (docs/세션.md 10장): 빠른 모델이 "카드를 보고 고르고, 고른 것만 한 단계 내려가는" 목록 글.
-//   세션 줄: 번호 | 기간 | 회차 수 | 이어진 세션 | 그 세션에서 사람이 한 말들 (한 말이 색인이다)
+//   세션 줄: 번호 | 사람(팀일 때만) | 기간 | 회차 수 | 이어진 세션 | 그 세션에서 사람이 한 말들 (한 말이 색인이다)
 //   회차 줄: 번호 | 때 | 판정 | 사람 말 → 마지막 답 | 만진 것
 // 글자 예산 안에서 말을 고르게 뽑고, 새 말의 낱말이 나온 말(★)은 늘 넣는다. 짧은 승인("진행")은 뺀다. AI는 없다
 
@@ -18,6 +18,8 @@ export interface CardTurn {
 
 export interface CardSession {
   sessionId: string;
+  /** 누구의 세션인지 (팀일 때만, A1) */
+  who?: string | null;
   startAt: number | null;
   endAt: number | null;
   /** 모든 회차 수 */
@@ -87,6 +89,7 @@ export class PlanCards {
         .map((l) => `${refOf.get(l.sessionId)}(${l.why})`);
       return [
         refOf.get(s.sessionId),
+        ...(s.who ? [s.who] : []),
         PlanCards.span(s.startAt, s.endAt, now),
         `회차 ${s.count}`,
         ...(links.length ? [`이어짐 ${links.join(' ')}`] : []),
@@ -135,7 +138,7 @@ export class PlanCards {
           ...(t.touched?.length ? [t.touched.join(', ')] : []),
         ].join(' | ');
       });
-      return [`## s${i + 1} (회차 ${s.count})`, ...rows].join('\n');
+      return [`## s${i + 1} (${s.who ? `${s.who} · ` : ''}회차 ${s.count})`, ...rows].join('\n');
     });
     return { text: blocks.join('\n'), refs };
   }

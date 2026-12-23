@@ -64,6 +64,7 @@ const REGISTRIES = {
     stale: null,
   },
   CollabHub: { registerDocs: ['provides', 'collab-docs'], attach: null },
+  TeamPeople: { register: ['provides', 'people'], of: ['asks', 'people'] },
   SocketGate: { channel: ['provides', 'sockets'], route: null, attach: null },
 };
 

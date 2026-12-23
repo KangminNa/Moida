@@ -1,6 +1,6 @@
 import { type PackExcerpt, type PackPick, type PackSection, PlanPack } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
-import { BaseQuery } from '../../platform';
+import { BaseQuery, type TeamNames } from '../../platform';
 import type { PlanPickRow } from './session-plan.view';
 
 /** 원문 발췌에 쓰는 줄 (사람 말 · 답 · 바꾼 파일) */
@@ -19,9 +19,10 @@ export class SessionPackQuery extends BaseQuery {
     sql: BaseQuery['sql'],
     picks: readonly PlanPickRow[],
     budget: number,
+    names: TeamNames,
     shares: Readonly<Record<PackSection, number>> = PlanPack.SHARE,
   ): Promise<{ picks: PlanPickRow[]; text: string }> {
-    const items = await SessionPackQuery.items(sql, picks, SessionPackQuery.EXCERPTS);
+    const items = await SessionPackQuery.items(sql, picks, SessionPackQuery.EXCERPTS, names);
     return SessionPackQuery.placed(picks, items, PlanPack.pack(items, budget, shares));
   }
 
@@ -30,8 +31,9 @@ export class SessionPackQuery extends BaseQuery {
     sql: BaseQuery['sql'],
     picks: readonly PlanPickRow[],
     budget: number,
+    names: TeamNames,
   ): Promise<{ picks: PlanPickRow[]; text: string }> {
-    const items = await SessionPackQuery.items(sql, picks, picks.length);
+    const items = await SessionPackQuery.items(sql, picks, picks.length, names);
     return SessionPackQuery.placed(picks, items, PlanPack.fill(items, budget));
   }
 
@@ -39,13 +41,22 @@ export class SessionPackQuery extends BaseQuery {
     sql: BaseQuery['sql'],
     picks: readonly PlanPickRow[],
     excerptMax: number,
+    names: TeamNames,
   ): Promise<PackPick[]> {
     const excerpts = await SessionPackQuery.excerpts(
       sql,
-      picks.filter((p) => !p.stale_by).slice(0, excerptMax),
+      picks.filter((p) => !p.stale_by || p.via === 'choose').slice(0, excerptMax),
+    );
+    const owners = new Map(
+      (
+        await sql<{ id: string; owner_id: string | null }[]>`
+          SELECT id, owner_id FROM session.sessions
+           WHERE id = ANY(${picks.map((p) => p.session_id)}::uuid[])`
+      ).map((s) => [s.id, s.owner_id]),
     );
     return picks.map((p) => ({
       sessionId: p.session_id,
+      who: names.nameOf(owners.get(p.session_id) ?? null),
       title: p.title,
       n: p.n,
       from: p.seq_from,
