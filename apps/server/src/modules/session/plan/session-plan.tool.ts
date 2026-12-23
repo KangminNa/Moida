@@ -106,6 +106,7 @@ export class SessionCardsTool extends BaseTool {
         minimum: SessionCardsInput.BUDGET_MIN,
         maximum: SessionCardsInput.BUDGET_MAX,
       },
+      person: { type: 'string', minLength: 1, maxLength: SessionCardsInput.PERSON_MAX },
     },
     required: ['request'],
   };

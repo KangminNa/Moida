@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, Conflict, NotFound, Rule } from '../../platform';
+import { type Actor, BaseQuery, Conflict, NotFound, Rule, type TeamPerson } from '../../platform';
 import { invites } from '../account.schema';
 import type { InviteRow } from '../account.tables';
 import { Invite } from './invite';
@@ -39,6 +39,16 @@ export class MemberQuery extends BaseQuery {
     if (!row) throw new NotFound('없는 초대 링크예요');
     Invite.assertOpen(row, new Date());
     return new JoinView(row.team, row.inviter, row.expires_at);
+  }
+
+  /** 세션에 붙일 이름 (platform TeamPeople, A1): 공간의 사람 모두, 들어온 차례로. 메일은 싣지 않는다 */
+  async people(actor: Actor): Promise<TeamPerson[]> {
+    return this.sql<TeamPerson[]>`
+      SELECT CASE WHEN m.role = 'owner' THEN NULL ELSE u.id END AS "ownerId",
+             coalesce(u.display_name, split_part(u.login, '@', 1)) AS name
+      FROM account.space_members m JOIN account.users u ON u.id = m.user_id
+      WHERE m.space_id = ${actor.requireSpace()}
+      ORDER BY m.role <> 'owner', m.created_at, m.user_id`;
   }
 
   /** 아직 팀에 있는 팀원인가 (Guard가 팀원의 일 토큰마다 묻는다: 내보내면 돌던 일도 바로 닫힌다) */

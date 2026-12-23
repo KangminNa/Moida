@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, AgentActor, BaseQuery, NotFound } from '../../platform';
+import { Actor, AgentActor, BaseQuery, Database, NotFound, TeamPeople } from '../../platform';
 import { SessionLinkQuery } from '../plan/session-link.query';
 import type { LineRow, SessionRow } from '../session.tables';
 import { SessionShareQuery } from '../share/session-share.query';
@@ -22,6 +22,13 @@ import { SessionTurnQuery } from './session-turn.query';
 // 정리본 줄(lines)만 읽는다. 원본은 열지 않는다. 비밀값은 넣을 때 이미 지웠다
 @Injectable()
 export class SessionReadQuery extends BaseQuery {
+  constructor(
+    db: Database,
+    private readonly people: TeamPeople,
+  ) {
+    super(db);
+  }
+
   /** 찾은 세션마다 보일 찾은 줄 수 · 조각 길이 */
   private static readonly HITS = 3;
   private static readonly HIT_TEXT = 200;
@@ -159,7 +166,7 @@ export class SessionReadQuery extends BaseQuery {
   async read(actor: Actor, req: SessionReadInput): Promise<SessionLinesView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
     const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
-    await this.headOf(spaceId, req.sessionId, hidden);
+    const head = await this.headOf(spaceId, req.sessionId, hidden);
     const from = req.fromSeq ?? (await this.resumeSeq(req.sessionId));
     const to = req.endOf(from);
     const roles = req.roles === null ? null : [...req.roles];
@@ -180,7 +187,8 @@ export class SessionReadQuery extends BaseQuery {
     const cutAt = kept.length < rows.length ? rows[kept.length]?.seq : undefined;
     const end = last?.seq ?? 0;
     const next = cutAt ?? (to < end ? to + 1 : null);
-    return new SessionLinesView(req.sessionId, kept, next);
+    const person = (await this.people.of(actor)).nameOf(head.owner_id);
+    return new SessionLinesView(req.sessionId, kept, next, person);
   }
 
   private async resumeSeq(sessionId: string): Promise<number> {

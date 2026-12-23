@@ -7,7 +7,15 @@ import {
   PlanScore,
 } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
-import { type Actor, AgentActor, BaseQuery } from '../../platform';
+import {
+  type Actor,
+  AgentActor,
+  BaseQuery,
+  Database,
+  type TeamNames,
+  TeamPeople,
+  type TeamPerson,
+} from '../../platform';
 import { SessionMarkQuery, type Steer } from '../mark/session-mark.query';
 import { SessionPrefQuery } from '../pref/session-pref.query';
 import { SessionReadQuery } from '../read/session-read.query';
@@ -18,7 +26,12 @@ import type { SessionCardsInput } from './session-cards.input';
 import { type CardsSkip, SessionCardsView } from './session-cards.view';
 import { SessionEdgeQuery } from './session-edge.query';
 
-type SessionRow = { id: string; parent_id: string | null; chat_id: string | null };
+type SessionRow = {
+  id: string;
+  parent_id: string | null;
+  chat_id: string | null;
+  owner_id: string | null;
+};
 type TurnCardRow = { session_id: string; n: number; at: Date | null; ask: string | null } & {
   decision: string | null;
 };
@@ -32,6 +45,13 @@ export class SessionCardsQuery extends BaseQuery {
   private static readonly TOUCHED = 3;
   /** 예산을 정해 부르면 세션 하나에 이만큼은 준다 */
   private static readonly SESSION_ROOM = 200;
+
+  constructor(
+    db: Database,
+    private readonly people: TeamPeople,
+  ) {
+    super(db);
+  }
 
   async cards(
     actor: Actor,
@@ -50,9 +70,10 @@ export class SessionCardsQuery extends BaseQuery {
     const terms = [...new Set([...req.terms, ...question.terms])];
     const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, []);
     const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
+    const names = await this.people.of(actor);
     if (req.sessions.length > 0) {
       const kept = PlanCards.keep(
-        await this.load(spaceId, await this.rowsOf(spaceId, req.sessions, hidden), steer),
+        await this.load(spaceId, await this.rowsOf(spaceId, req.sessions, hidden), steer, names),
         terms,
         Math.min(req.budget ?? PlanCards.TURNS_ROOM, PlanCards.TURNS_ROOM),
       );
@@ -61,12 +82,12 @@ export class SessionCardsQuery extends BaseQuery {
     }
     const { rows, left } = await this.listed(
       spaceId,
-      { chatId, hidden },
+      { chatId, hidden, person: req.person === null ? null : names.find(req.person) },
       req,
       terms,
       question.window,
     );
-    const list = (await this.load(spaceId, rows, steer)).filter((s) => s.turns.length > 0);
+    const list = (await this.load(spaceId, rows, steer, names)).filter((s) => s.turns.length > 0);
     if (list.length === 0) return none('empty');
     const { text, refs } = PlanCards.sessions(list, terms, now, req.budget ?? undefined, left);
     return new SessionCardsView(PlanCards.clock(now), text, refs, left, null);
@@ -75,7 +96,11 @@ export class SessionCardsQuery extends BaseQuery {
   /** 목록에 실을 세션: 말한 날에 일한 것, 낱말이 사람 말이나 제목에 나온 것부터 자리의 절반까지, 나머지는 최근 것 */
   private async listed(
     spaceId: string,
-    { chatId, hidden }: { chatId: string | null; hidden: readonly string[] },
+    {
+      chatId,
+      hidden,
+      person,
+    }: { chatId: string | null; hidden: readonly string[]; person: TeamPerson | null },
     { client, budget }: SessionCardsInput,
     terms: readonly string[],
     window: PlanQuestion['window'],
@@ -89,7 +114,7 @@ export class SessionCardsQuery extends BaseQuery {
       .filter((t) => t.length >= 2)
       .map((t) => `%${t.replace(/[\\%_]/g, '\\$&')}%`);
     const rows = await this.sql<(SessionRow & { hit: boolean; within: boolean })[]>`
-      SELECT s.id, s.parent_id, s.chat_id,
+      SELECT s.id, s.parent_id, s.chat_id, s.owner_id,
              (coalesce(s.given_title, s.title) ILIKE ANY(${likes}::text[])
               OR EXISTS (SELECT 1 FROM session.turns t
                           WHERE t.session_id = s.id AND t.ask ILIKE ANY(${likes}::text[]))) IS TRUE AS hit,
@@ -99,6 +124,7 @@ export class SessionCardsQuery extends BaseQuery {
         FROM session.sessions s
        WHERE s.space_id = ${spaceId} AND s.parent_kind IS DISTINCT FROM 'subagent'
          AND s.id <> ALL(${hidden}::uuid[])
+         ${person === null ? this.sql`` : this.sql`AND s.owner_id IS NOT DISTINCT FROM ${person.ownerId}`}
          ${chatId === null ? this.sql`` : this.sql`AND s.chat_id IS DISTINCT FROM ${chatId}`}
          ${client === null ? this.sql`` : this.sql`AND (s.tool, coalesce(s.source_id, '')) <> (${client.tool}, ${client.sourceId})`}
          AND EXISTS (SELECT 1 FROM session.turns t WHERE t.session_id = s.id AND t.ask IS NOT NULL)
@@ -116,7 +142,7 @@ export class SessionCardsQuery extends BaseQuery {
     hidden: readonly string[],
   ): Promise<SessionRow[]> {
     const rows = await this.sql<SessionRow[]>`
-      SELECT id, parent_id, chat_id FROM session.sessions
+      SELECT id, parent_id, chat_id, owner_id FROM session.sessions
        WHERE space_id = ${spaceId} AND id = ANY(${ids}::uuid[]) AND id <> ALL(${hidden}::uuid[])`;
     return ids.flatMap((id) => rows.find((r) => r.id === id) ?? []);
   }
@@ -125,6 +151,7 @@ export class SessionCardsQuery extends BaseQuery {
     spaceId: string,
     rows: readonly SessionRow[],
     steer: Steer,
+    names: TeamNames,
   ): Promise<CardSession[]> {
     if (rows.length === 0) return [];
     const found = await this.sql<TurnCardRow[]>`
@@ -139,6 +166,7 @@ export class SessionCardsQuery extends BaseQuery {
       const times = turns.flatMap((t) => (t.at ? [t.at.getTime()] : []));
       return {
         sessionId: r.id,
+        who: names.nameOf(r.owner_id),
         startAt: times[0] ?? null,
         endAt: times.at(-1) ?? null,
         count: turns.length,

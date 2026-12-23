@@ -33,6 +33,15 @@ describe('PlanCards (C5a)', () => {
     ]);
   });
 
+  test('팀이면 세션 줄과 회차 목록 머리에 누구의 세션인지 적는다 (A1)', () => {
+    const s = session('a', ['캘린더 만들자'], { who: '민수(나)' });
+    assert.match(
+      PlanCards.sessions([s], [], NOW).text,
+      /^s1 \| 민수\(나\) \| 12-01~12-03 \| 회차 1/,
+    );
+    assert.match(PlanCards.turns([s], 4000).text, /^## s1 \(민수\(나\) · 회차 1\)\n/);
+  });
+
   test('예산이 작아도 새 말의 낱말이 나온 말(★)은 늘 넣고 그 둘레를 보인다', () => {
     const asks = Array.from({ length: 60 }, (_, i) => `다른 일 ${i}`);
     asks[31] = `${'앞말 '.repeat(20)}뉴스레터 지워. 그냥 프로젝트로`;

@@ -97,6 +97,7 @@ export {
   type ProjectLinked,
   ProjectRepos,
 } from './directory/project-repos';
+export { TeamNames, TeamPeople, type TeamPerson } from './directory/team-people';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
 export { FailedEventService } from './failed-event/failed-event.service';

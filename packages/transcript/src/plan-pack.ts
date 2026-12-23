@@ -24,6 +24,8 @@ export interface PackExcerpt {
 /** 묶을 회차 하나 (점수가 높은 차례로 넘긴다) */
 export interface PackPick {
   sessionId: string;
+  /** 누구의 세션인지 (팀일 때만, A1) */
+  who?: string | null;
   title: string | null;
   n: number;
   from: number;
@@ -166,7 +168,11 @@ export class PlanPack {
    * 빠른 모델이 고른 회차의 묶음 (C4b): 모두 한 줄씩 넣고, 남은 예산으로 사람이 넣은 것 → 지금 → 정한 것 → 참고 차례로
    * 요약 → 원문 발췌 → 긴 답까지 한 단계씩 올린다. 사람이 넣은 것은 예산이 작아도 적어도 요약이다
    */
-  static fill(picks: readonly PackPick[], budget: number): { text: string; placed: Placed[] } {
+  static fill(all: readonly PackPick[], budget: number): { text: string; placed: Placed[] } {
+    // 바뀐 자리를 적느라 고른 회차가 빠지면 안 된다: 한 줄씩도 다 들어가지 않으면 적지 않는다 (A1)
+    const least = all.reduce((sum, p) => sum + PlanPack.block(p, 'card').length + 1, 0);
+    const titles = PlanPack.ORDER.reduce((sum, s) => sum + PlanPack.HEAD[s].length + 1, 0);
+    const picks = least + titles <= budget ? all : all.map((p) => ({ ...p, staleBy: null }));
     const rank = (p: PackPick) =>
       p.via === 'pin' ? -1 : PlanPack.ORDER.indexOf(PlanPack.sectionOf(p));
     const order = picks
@@ -188,7 +194,7 @@ export class PlanPack {
       for (const { p, index } of order) {
         const now = got.get(index);
         if (!now || now.level !== PlanPack.RISE[i - 1]) continue;
-        if (p.staleBy || (level !== 'summary' && !p.excerpt)) continue;
+        if ((p.staleBy && p.via !== 'choose') || (level !== 'summary' && !p.excerpt)) continue;
         const block = PlanPack.block(p, level);
         if (used + block.length - now.block.length > budget) continue;
         used += block.length - now.block.length;
@@ -222,12 +228,8 @@ export class PlanPack {
 
   private static block(p: PackPick, level: PackLevel): string {
     const day = p.at === null ? '날짜 모름' : new Date(p.at).toISOString().slice(0, 10);
-    const card = `- ${PlanPack.cut(p.title, PlanPack.CUT) || '제목 없음'} · 회차 ${p.n} (${day}, ${p.state ?? 'open'}) session_id=${p.sessionId} from=${p.from} to=${p.to}`;
-    if (level === 'card') {
-      return p.staleBy
-        ? `${card} · 나중에 바뀜 → session_id=${p.staleBy.sessionId} 회차 ${p.staleBy.n}`
-        : card;
-    }
+    const card = `- ${PlanPack.cut(p.title, PlanPack.CUT) || '제목 없음'}${p.who ? ` · ${p.who}` : ''} · 회차 ${p.n} (${day}, ${p.state ?? 'open'}) session_id=${p.sessionId} from=${p.from} to=${p.to}${PlanPack.later(p, level)}`;
+    if (level === 'card') return card;
     const why = `  까닭: ${p.why.join(', ')}`;
     if ((level === 'raw' || level === 'full') && p.excerpt) {
       const e = p.excerpt;
@@ -251,6 +253,14 @@ export class PlanPack {
     ]
       .filter(Boolean)
       .join('\n');
+  }
+
+  /** 나중에 바뀐 회차의 자리. 고른 회차(via choose, A1)는 원문을 보일 때도 붙인다 */
+  private static later(p: PackPick, level: PackLevel): string {
+    if (!p.staleBy || (level !== 'card' && p.via !== 'choose')) return '';
+    const at =
+      p.staleBy.sessionId === p.sessionId ? '같은 세션' : `session_id=${p.staleBy.sessionId}`;
+    return ` · 나중에 바뀜 → ${at} 회차 ${p.staleBy.n}`;
   }
 
   private static cut(s: string | null, max: number): string {

@@ -113,6 +113,29 @@ export class SessionEdgeQuery extends BaseQuery {
     return { edges, stale };
   }
 
+  /**
+   * 회차마다 같은 드문 대상을 나중에 다시 쓴 가장 늦은 회차 (A1: 사람 · 모델이 고른 회차에 붙인다).
+   * 숨긴 세션은 자리도 알리지 않고 그다음 것도 찾지 않는다
+   */
+  static async replaced(
+    sql: BaseQuery['sql'],
+    spaceId: string,
+    turnIds: readonly string[],
+    hidden: readonly string[],
+  ): Promise<Map<string, { session_id: string; n: number }>> {
+    const found = await SessionEdgeQuery.later(sql, spaceId, turnIds);
+    if (found.length === 0) return new Map();
+    const rows = await sql<{ id: string; session_id: string; n: number }[]>`
+      SELECT id, session_id, n FROM session.turns
+       WHERE id = ANY(${found.map((l) => l.to_turn)}::uuid[]) AND session_id <> ALL(${hidden}::uuid[])`;
+    return new Map(
+      found.flatMap((l) => {
+        const to = rows.find((r) => r.id === l.to_turn);
+        return to ? [[l.from_turn, { session_id: to.session_id, n: to.n }] as const] : [];
+      }),
+    );
+  }
+
   private static edge(a: string, b: string, kind: EdgeKind, strength: number, keys: string[]) {
     return { a, b, turn: null, kind, strength, keys } satisfies SessionEdge;
   }

@@ -65,6 +65,8 @@ type RelatedHeadRow = {
 export type TrailEventRow = Pick<TurnRow, 'session_id' | 'n' | 'ask'> & {
   at: Date | null;
   title: string | null;
+  /** 누구의 세션인지. 혼자 쓰면 null (A1) */
+  person: string | null;
   verbs: TurnTargetVerb[];
   failed: number;
   state: string;
@@ -180,6 +182,7 @@ export class SessionTrailView {
         at: e.at,
         sessionId: e.session_id,
         title: e.title,
+        person: e.person,
         n: e.n,
         verbs: e.verbs,
         failed: e.failed > 0,
@@ -200,6 +203,7 @@ export class SessionLinesView {
       'seq' | 'at' | 'role' | 'kind' | 'tool_name' | 'text' | 'cut'
     >[],
     private readonly nextSeq: number | null,
+    private readonly person: string | null,
   ) {}
 
   /** 읽은 줄의 범위 (C2의 본 기록). 줄이 없으면 null */
@@ -212,6 +216,7 @@ export class SessionLinesView {
   toJSON() {
     return {
       sessionId: this.sessionId,
+      person: this.person,
       lines: this.lines.map((l) => ({
         seq: l.seq,
         at: l.at,

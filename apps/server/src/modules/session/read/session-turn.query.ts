@@ -1,6 +1,6 @@
 import { TurnState, type TurnStateKind } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery } from '../../platform';
+import { type Actor, BaseQuery, Database, TeamPeople } from '../../platform';
 import type { TurnRow, TurnTargetKind } from '../session.tables';
 import { SessionShareQuery } from '../share/session-share.query';
 import type { SessionTarget, SessionTrailInput } from './session-read.input';
@@ -20,13 +20,22 @@ export class SessionTurnQuery extends BaseQuery {
   static readonly TURNS = 200;
   private static readonly KEEP = 30;
 
+  constructor(
+    db: Database,
+    private readonly people: TeamPeople,
+  ) {
+    super(db);
+  }
+
   /** 대상 하나의 이력: 그 대상에 손댄 회차를 최근 것부터, 회차마다 판정과 함께 */
   async trail(actor: Actor, req: SessionTrailInput): Promise<SessionTrailView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
     const sql = this.sql;
     const hidden = await SessionShareQuery.hiddenFrom(sql, actor, spaceId);
-    const rows = await sql<Omit<TrailEventRow, 'state' | 'why'>[]>`
-      SELECT t.session_id, t.n, coalesce(t.start_at, t.end_at) AS at, t.ask,
+    const rows = await sql<
+      (Omit<TrailEventRow, 'state' | 'why' | 'person'> & { owner_id: string | null })[]
+    >`
+      SELECT t.session_id, s.owner_id, t.n, coalesce(t.start_at, t.end_at) AS at, t.ask,
              coalesce(s.given_title, s.title) AS title,
              array_agg(DISTINCT tt.verb ORDER BY tt.verb) AS verbs, sum(tt.failed)::int AS failed
         FROM session.turn_targets tt
@@ -45,12 +54,14 @@ export class SessionTurnQuery extends BaseQuery {
     );
     const at = (id: string, n: number) =>
       facts.find((f) => f.session_id === id && f.n === n) ?? null;
+    const names = await this.people.of(actor);
     return new SessionTrailView(
       `${req.target.kind}:${req.target.key}`,
       rows.map((r) => {
         const self = at(r.session_id, r.n);
         const view = self ? SessionTurnQuery.stateOf(self, at(r.session_id, r.n + 1)) : null;
-        return { ...r, state: view?.state ?? 'open', why: view?.why ?? '마지막 회차' };
+        const person = names.nameOf(r.owner_id);
+        return { ...r, person, state: view?.state ?? 'open', why: view?.why ?? '마지막 회차' };
       }),
     );
   }
