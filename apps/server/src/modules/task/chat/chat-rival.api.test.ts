@@ -282,7 +282,8 @@ describe('후보 여럿에게 맡기기 (rivals)', () => {
       return turn.status === 'done' && turn;
     }, '회차 끝');
     assert.match(JSON.stringify(done), /합치지 못한 브랜치.*src\/a\.ts/);
-    assert.equal((await look(chatId)).rivals[0].merge, 'passed');
+    // 회차는 고른 후보의 답만 기다린다. 이 테스트의 tick은 겹쳐 돌아 치움이 뒤에 적힐 수 있다
+    await until(async () => (await look(chatId)).rivals[0].merge === 'passed', '치움');
     // 회차가 끝나면 O4a와 같이 그 사이 직접 합쳤는지 확인한다
     const check = (await hub.next('workspace.gather')).data;
     assert.deepEqual([check.workspaceId, check.check], [ask.workspaceId, true]);
