@@ -4,6 +4,7 @@ import { CHAT_STOP_MODE, type ChatStopMode } from '../task.tables';
 import { Chat } from './chat';
 import { ChatNotes, type CodeNote } from './chat-notes.policy';
 import type { CopyWish } from './chat-place.policy';
+import { ChatRival } from './chat-rival.policy';
 
 // 대화 입력의 모양. 뜻(상대가 대표인지, 덧붙인 말의 한도)은 Chat이 검사한다.
 
@@ -89,6 +90,18 @@ function copyOf(f: RequestFields, body: Record<string, unknown>): CopyWish | nul
   return { from: text('from'), branch: text('branch') };
 }
 
+/** 같은 일을 맡길 후보 (O4b): [{ engine, model? }] 둘이나 셋. 이름과 겹침은 ChatRival이 본다 */
+function rivalsOf(f: RequestFields): readonly RivalWish[] {
+  const rivals = f.optionalNestedList('rivals', ChatRival.MAX);
+  if (rivals.length > 0 && rivals.length < ChatRival.MIN)
+    f.reject('rivals', `후보는 ${ChatRival.MIN}~${ChatRival.MAX}개예요`);
+  return rivals.map((r) => ({
+    engine: r.text('engine', 40),
+    model: r.optionalText('model', 80) ?? '',
+  }));
+}
+export type RivalWish = { readonly engine: string; readonly model: string };
+
 /** 줄 메모 (O3): [{ path, line, to?, quote?, body }] */
 function notesOf(f: RequestFields): readonly CodeNote[] {
   return f.optionalNestedList('notes', ChatNotes.MAX).map((n) => ({
@@ -132,6 +145,7 @@ export class CreateChatInput extends BaseRequest {
     readonly workDir: string | null,
     /** 그 폴더의 사본(git worktree)에서 일한다 (O2). 주지 않거나 null이면 원본에서 */
     readonly copy: CopyWish | null,
+    readonly rivals: readonly RivalWish[],
   ) {
     super();
   }
@@ -152,6 +166,7 @@ export class CreateChatInput extends BaseRequest {
           targetOf(f, f.optionalText('target', 36)),
           workDirOf(f, body) ?? null,
           copyOf(f, body),
+          rivalsOf(f),
         ),
     );
   }
@@ -220,6 +235,8 @@ export class SendChatInput extends BaseRequest {
     /** 이번 회차의 참조 (일하는 중에는 받지 않는다) */
     readonly refs: readonly RefPick[],
     readonly redirect: boolean,
+    /** 새 회차를 후보 여럿에게 (O4b) */
+    readonly rivals: readonly RivalWish[],
   ) {
     super();
   }
@@ -236,6 +253,7 @@ export class SendChatInput extends BaseRequest {
           saidOf(f),
           redirect ? [] : refsOf(f, body),
           redirect,
+          redirect ? [] : rivalsOf(f),
         ),
     );
   }

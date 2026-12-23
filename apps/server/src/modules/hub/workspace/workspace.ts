@@ -23,7 +23,7 @@ export interface WorkspaceAsk {
 
 /** 앱이 답한 합치기의 결과 (O4a) */
 export interface GatherReport {
-  readonly state: 'merged' | 'conflict' | 'none' | 'left' | 'failed';
+  readonly state: 'merged' | 'conflict' | 'none' | 'left' | 'failed' | 'passed';
   readonly files: readonly string[];
 }
 
@@ -40,7 +40,8 @@ export interface WorkspaceReport {
 // 작업 공간 하나 (hub.workspaces, O2 2026-12-22, docs/허브.md 5n): 세션 하나가 쓰는 저장소 사본(git worktree)과 브랜치.
 // 실제로 만들고 지우는 것은 그 컴퓨터의 앱이고(정한 git 명령, AI 없음), 이 줄은 어디까지 됐는지를 든다.
 //   making → ready · failed, ready · failed → removing → removed · ready(앱이 거절), failed · removed → making(다시 만들기)
-// 나눈 일의 사본(O4a, 5s)은 일이 끝나면 앱이 세션의 사본에 합친다: merge가 waiting · checking이면 앱의 답을 기다리는 중
+// 나눈 일의 사본(O4a, 5s)은 일이 끝나면 앱이 세션의 사본에 합친다: merge가 waiting · checking이면 앱의 답을 기다리는 중.
+// 고르지 않은 후보의 사본(O4b, 5t)은 합치지 않고 치운다: closing → passed(브랜치만 남음) · left(비밀 파일 등이 남음)
 export class Workspace extends TableEntity<WorkspaceRow, WorkspaceNew> {
   static readonly CHANGED = 'hub.workspace.changed';
   /** 컴퓨터마다 남겨 둘 수 있는 사본의 수 */
@@ -96,6 +97,9 @@ export class Workspace extends TableEntity<WorkspaceRow, WorkspaceNew> {
     if (report.path !== null) this.put('path', report.path);
     if (report.base !== null) this.put('base', report.base);
     this.put('error', report.error?.slice(0, Workspace.ERROR_MAX) ?? null);
+    // 만드는 사이에 고르지 않기로 한 사본: 만들지 못했으면 치울 것이 없다
+    if (making && report.state === 'failed' && this.row.merge === 'closing')
+      this.put('merge', 'passed');
     this.changed(now);
     return true;
   }
@@ -115,13 +119,29 @@ export class Workspace extends TableEntity<WorkspaceRow, WorkspaceNew> {
     this.changed(now);
   }
 
+  /**
+   * 고르지 않은 후보의 사본을 치우기 시작 (O4b): 앱이 남은 변경을 브랜치에 커밋하고 폴더만 지운다.
+   * 만드는 중이면 다 만든 뒤에 치우고, 이미 없는 사본이면 묻지 않고 끝낸다
+   */
+  close(now: Date): void {
+    if (this.row.parent_id === null || this.gathering) return;
+    const { state } = this.row;
+    if (state === 'ready' || state === 'making') {
+      this.put('merge', 'closing');
+      this.put('updated_at', now);
+      return;
+    }
+    this.put('merge', 'passed');
+    this.changed(now);
+  }
+
   /** 앱의 답을 기다리는가 */
   get waiting(): boolean {
     return this.row.state === 'making' || this.row.state === 'removing' || this.gathering;
   }
 
   private get gathering(): boolean {
-    return this.row.merge === 'waiting' || this.row.merge === 'checking';
+    return ['waiting', 'checking', 'closing'].includes(this.row.merge ?? '');
   }
 
   private gathered(report: WorkspaceReport, merge: GatherReport, now: Date): boolean {
@@ -175,7 +195,7 @@ export class Workspace extends TableEntity<WorkspaceRow, WorkspaceNew> {
     return this.row.source;
   }
 
-  /** 앱에 보내는 workspace.make · workspace.remove · workspace.gather의 data */
+  /** 앱에 보내는 workspace.make · workspace.remove · workspace.gather · workspace.close의 data */
   message(confirm = false): { type: string; data: Record<string, unknown> } {
     const { id, source, branch, from_ref: from, path } = this.row;
     if (this.row.state === 'removing')
@@ -184,7 +204,10 @@ export class Workspace extends TableEntity<WorkspaceRow, WorkspaceNew> {
         data: { workspaceId: id, path: path ?? null, confirm },
       };
     const parentId = this.row.parent_id ?? null;
-    if (this.gathering)
+    const made = this.row.state !== 'making';
+    if (made && this.row.merge === 'closing')
+      return { type: 'workspace.close', data: { workspaceId: id } };
+    if (made && this.gathering)
       return {
         type: 'workspace.gather',
         data: { workspaceId: id, parentId, check: this.row.merge === 'checking' },

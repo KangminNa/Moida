@@ -134,6 +134,8 @@ export function Reply({ turn: t, fold }: { turn: ChatTurn; fold: boolean }) {
     return t.reply?.trim() ? <Answer text={t.reply} fold={fold} /> : <p className="note">완료</p>;
   if (t.status === 'failed') return <p className="error">{t.error ?? '실패'}</p>;
   if (t.status === 'cancelled') return <p className="note">멈춤</p>;
+  // 후보에게 맡긴 회차는 카드(ChatRivals)가 보인다
+  if (t.waitReason === 'pick') return null;
   const doing =
     t.status === 'queued'
       ? '곧 시작해요'

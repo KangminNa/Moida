@@ -3,10 +3,13 @@
 import { useState } from 'react';
 import { useHubRepo } from '../../_hub/live';
 import type { Hub } from '../../_hub/types';
+import { useLead } from '../../_task/live';
 import { ModaFace } from '../../_ui/ModaFace';
 import type { ChatMessageBody } from './ChatForm';
 import { ChatNewPanel } from './ChatNewPanel';
 import { FolderPick } from './FolderPick';
+import { RivalPick, RivalToggle } from './RivalPick';
+import { type RivalWish, rivalProblem } from './rival-wish';
 import { NO_PLACE, placeBody, placeNote, placeWaiting } from './work-place';
 import { pickComputer, readSlash, WORK_SLASH } from './work-slash';
 
@@ -35,6 +38,11 @@ export function WorkFresh({
   const look = useHubRepo(hubId, place.workDir);
   const repo = place.workDir ? look.data : null;
   const note = placeNote(place, look);
+  const body = placeBody(place, look);
+  // 같은 일을 후보 여럿에게 (O4b): 사본에서 시작할 때만
+  const [wished, setRivals] = useState<RivalWish[] | null>(null);
+  const rivals = body.copy ? wished : null;
+  const lead = useLead().data?.lead?.tool ?? null;
 
   /** 빗금 명령: /pc는 컴퓨터만 고르고, /new 글은 그 글로 시작 */
   async function prepare(body: ChatMessageBody): Promise<ChatMessageBody | null> {
@@ -57,9 +65,11 @@ export function WorkFresh({
       </div>
       <ChatNewPanel
         bare
+        above={rivals && <RivalPick rows={rivals} onChange={setRivals} />}
         target={target}
-        place={placeBody(place, look)}
+        place={rivals ? { ...body, rivals } : body}
         waiting={placeWaiting(place, look)}
+        problem={rivals && rivalProblem(rivals)}
         slash={WORK_SLASH.filter((c) => c.cmd === 'new' || c.cmd === 'pc')}
         placeholder="무엇을 할까요? (Enter로 시작)"
         prepare={prepare}
@@ -118,6 +128,7 @@ export function WorkFresh({
                   ))}
               </select>
             )}
+            {body.copy && <RivalToggle rows={wished} tool={lead} onChange={setRivals} />}
           </>
         }
       />

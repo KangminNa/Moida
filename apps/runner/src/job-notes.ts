@@ -9,6 +9,7 @@ import { JobLedger } from './job-ledger';
 import { JobPlan } from './job-plan';
 import { JobProfile } from './job-profile';
 import { JobProject } from './job-project';
+import { JobRival } from './job-rival';
 import { JobRoute } from './job-route';
 import { JobSkills } from './job-skills';
 import { JobVerify } from './job-verify';
@@ -40,6 +41,8 @@ export class JobNotes {
       JobHere.from(raw),
       // 작업 폴더가 사본이면 (O2): 원본 · 브랜치
       JobCopy.from(payload),
+      // 같은 일을 맡은 후보 (O4b): 앞 대화와 끝내는 법
+      JobRival.from(payload),
       JobBrief.from(payload),
       JobPlan.from(payload),
       JobAfter.from(payload),

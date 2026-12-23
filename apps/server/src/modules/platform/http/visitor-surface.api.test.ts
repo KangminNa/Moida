@@ -55,6 +55,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/chats': 403,
   'GET /api/chats/:id': 403,
   'GET /api/chats/:id/live': 403,
+  'GET /api/chats/:id/rivals/:turn': 403,
   // 휴지통 (2026-11-19 휴지통 A): 관리자만
   'GET /api/chats/trash': 403,
   'GET /api/archive.zip': 403,
@@ -152,6 +153,7 @@ const FILL: Readonly<Record<string, string>> = {
   id: '01a1a000-0000-7000-8000-000000000000',
   projectId: '01a1a000-0000-7000-8000-000000000003',
   seq: '1',
+  turn: '1',
   name: 'no-such-plugin',
   method: 'no-such-login',
   file: 'moida-team.zip',

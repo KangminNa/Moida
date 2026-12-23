@@ -59,7 +59,7 @@ export class PartCopyService extends BaseService {
       }
       if (!mark.ready && path !== null) await copies.mark(rows, (p) => PartCopy.placed(p, path));
       const { merge, files, error } = change;
-      if (merge !== null && merge !== 'waiting' && merge !== 'checking')
+      if (merge !== null && !PartCopy.asking(merge))
         await copies.mark(rows, (p) => PartCopy.marked(p, merge, files, error));
       return rows.filter((r) => TaskStates.isFinished(r.status)).slice(0, 1);
     });

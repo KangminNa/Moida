@@ -1,17 +1,27 @@
-import { Idempotency, RuleViolation, type Sql } from '../../platform';
+import { Conflict, Idempotency, RuleViolation, type Sql } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AgentRepository } from '../agent/agent.repository';
 import { AgentEdit } from '../agent/agent-edit';
+import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { TaskRefs } from '../task/task-refs.policy';
 import { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
 import { ChatHistory } from './chat-history.policy';
+import { ChatRival } from './chat-rival.policy';
+import type { ChatRivals } from './chat-rivals';
 import { ChatUpdates } from './chat-update.policy';
 import { ChatWithdraw } from './chat-withdraw';
 
 /** 대화에 보내는 말 하나: 같은 requestId는 한 번만. redirect면 도는 회차를 멈추고 이 말로 지시를 바꾼다 (H4h) */
-type Said = { requestId: string; message: string; refs: TaskRefs; redirect?: boolean };
+type Said = {
+  requestId: string;
+  message: string;
+  refs: TaskRefs;
+  redirect?: boolean;
+  /** 후보 여럿에게 맡긴다 (O4b) */
+  rivals?: ChatRivals | null;
+};
 
 /**
  * 대화에 말하기 한 번을 부르는 쪽의 트랜잭션에서 (AgentEdit과 같은 방식).
@@ -22,6 +32,8 @@ export class ChatTalk {
   private static readonly APPEND = 'chat_append';
   /** 참조는 새 회차에만 (덧붙인 말은 회차가 아니다) */
   private static readonly REFS_WAIT = '일하는 중에는 참조를 넣지 못해요. 답이 온 뒤에 보내요';
+  private static readonly RIVALS_WAIT = '일하는 중에는 여럿에게 맡기지 못해요. 답이 온 뒤에 보내요';
+  private static readonly PICK_FIRST = '후보를 고른 뒤에 보내 주세요';
   /** 지시 바꾸기가 잇달아 몇 번까지 (맴도는 바꾸기를 막는다, H4h) */
   static readonly REDIRECT_RUN = 5;
   private static readonly REDIRECT_LOOP = '지시를 잇달아 5번 바꿨어요. 멈추고 새로 보내요';
@@ -29,15 +41,17 @@ export class ChatTalk {
   constructor(private readonly tx: Sql) {}
 
   /** 대표가 맡아 첫 회차를 연다 (새 대화 · O-2 전에 배정을 기다리던 대화) */
-  async start(chat: Chat, lead: Agent, now: Date): Promise<void> {
+  async start(chat: Chat, lead: Agent, now: Date, rivals: ChatRivals | null = null): Promise<void> {
     const turn = chat.assign(lead, now);
+    rivals?.hold(turn, now);
     await new ChatRepository(this.tx).save(chat);
     await new TaskRepository(this.tx).insertOnce(turn);
+    await rivals?.open(this.tx, chat, now);
   }
 
   /** 새 대화를 열고 대표가 맡는다 */
-  async open(chat: Chat, now: Date): Promise<Chat> {
-    await this.start(chat, await new AgentEdit(this.tx, chat.spaceId).lead(now), now);
+  async open(chat: Chat, now: Date, rivals: ChatRivals | null = null): Promise<Chat> {
+    await this.start(chat, await new AgentEdit(this.tx, chat.spaceId).lead(now), now, rivals);
     return chat;
   }
 
@@ -62,7 +76,7 @@ export class ChatTalk {
     by: string,
     chat: Chat,
     agent: Agent,
-    { requestId, message, refs, redirect }: Said,
+    { requestId, message, refs, redirect, rivals = null }: Said,
     now: Date,
     deviceId: string | null,
     version?: number,
@@ -75,12 +89,15 @@ export class ChatTalk {
     if (version !== undefined) chat.assertVersion(version);
     const current = previous.at(-1);
     const tasks = new TaskRepository(this.tx);
+    if (current?.status === Task.WAITING && current.wait_reason === ChatRival.WAIT)
+      throw new Conflict(ChatTalk.PICK_FIRST).because('pick_first');
     if (redirect && current && ChatHistory.waiting(current))
       return {
         chat: await this.redirect(chat, agent, requestId, message, deviceId, now),
         appended: false,
       };
     if (current && ChatHistory.waiting(current)) {
+      if (rivals) throw new RuleViolation(ChatTalk.RIVALS_WAIT);
       if (!refs.empty) throw new RuleViolation(ChatTalk.REFS_WAIT);
       const appended = await chats.countUpdates(current.id, [ChatUpdates.APPENDED]);
       const reply = chat.appendTo(
@@ -99,8 +116,10 @@ export class ChatTalk {
       return { chat, appended: true };
     }
     const task = chat.send(agent, requestId, message, previous, now, { deviceId, refs });
+    rivals?.hold(task, now);
     await chats.save(chat);
     await tasks.insertOnce(task);
+    await rivals?.open(this.tx, chat, now);
     return { chat, appended: false };
   }
 

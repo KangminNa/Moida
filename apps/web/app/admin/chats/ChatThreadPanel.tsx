@@ -23,6 +23,8 @@ import { ChatTop } from './ChatTop';
 import { ChatTurns } from './ChatTurns';
 import { useFollowBottom } from './chat-scroll';
 import { useChatUpload } from './chat-upload';
+import { RivalPick, RivalToggle } from './RivalPick';
+import { type RivalWish, rivalProblem } from './rival-wish';
 import { WorkCopyWait } from './WorkCopy';
 
 /** 도는 상태 (멈추기가 보인다) */
@@ -41,8 +43,11 @@ export function ChatThreadPanel({
   prepare,
   chips,
   slash,
+  onPart,
 }: {
   id: string;
+  /** 후보의 사본에서 바뀐 것 보기 (작업 화면, O4b) */
+  onPart?: (copy: string) => void;
   /** 휴지통으로 보낸 뒤: 옆 칸이면 칸만 닫는다 (없으면 대화 첫 화면으로) */
   onGone?: () => void;
   /**
@@ -75,6 +80,8 @@ export function ChatThreadPanel({
   const hurrying = useAction();
   const waking = useAction();
   const lead = useLead();
+  /** 다음 말을 후보 여럿에게 (O4b). null이면 하나에게 */
+  const [rivals, setRivals] = useState<RivalWish[] | null>(null);
   /** 응답을 못 받아 다시 보내도 메시지가 한 번만 가게 (보낸 뒤에만 바꾼다) */
   const requestId = useRef('');
   if (!requestId.current) requestId.current = crypto.randomUUID();
@@ -113,11 +120,21 @@ export function ChatThreadPanel({
 
   // 상대가 없으면(O-2 전에 맡기 전이던 대화) 보내는 말에 대표가 맡는다
   const { partner } = d;
-  const blocked = partner?.paused ? 'Moda를 멈췄어요. 설정 › AI에서 다시 시작해요' : null;
+  const blocked = partner?.paused
+    ? 'Moda를 멈췄어요. 설정 › AI에서 다시 시작해요'
+    : d.turns.at(-1)?.waitReason === 'pick'
+      ? '후보를 고르면 이어서 보낼 수 있어요'
+      : null;
   const hint =
     d.state === 'working'
       ? '일하는 중. Enter는 덧붙이기(회차마다 5개), ⌥Enter는 하던 일을 멈추고 이 말로 바꾸기'
       : null;
+
+  // 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 받지 않는다 (서버 ChatHistory.waiting과 같은 규칙)
+  const refsEnabled = !!partner && !TURN_OPEN.includes(d.turns.at(-1)?.status ?? '');
+  // 후보는 사본에서 일하는 세션의 새 회차에만
+  const rivalsOn = refsEnabled && d.chat.copy?.ready === true;
+  const asRivals = rivalsOn ? rivals : null;
 
   /** redirect (H4h): 하던 회차를 멈추고 이 말로 새 회차를 연다. 참조는 싣지 않는다 */
   async function send(typed: ChatMessageBody, redirect = false): Promise<boolean> {
@@ -127,7 +144,7 @@ export function ChatThreadPanel({
       : prepare
         ? await prepare(typed, refsEnabled)
         : typed;
-    if (!body) return false;
+    if (!body || (asRivals && rivalProblem(asRivals))) return false;
     const path = redirect ? 'redirect' : 'messages';
     const reply = await sending.run(
       'send',
@@ -136,6 +153,7 @@ export function ChatThreadPanel({
           requestId: requestId.current,
           version: d?.chat.version,
           ...body,
+          ...(asRivals && !redirect ? { rivals: asRivals } : {}),
         }),
       { reload: detail.reload, conflict: '그사이 바뀐 대화예요. 최신 내용을 다시 읽었어요' },
     );
@@ -143,6 +161,7 @@ export function ChatThreadPanel({
     requestId.current = crypto.randomUUID();
     setSent((n) => n + 1);
     setSettled(null);
+    setRivals(null);
     return true;
   }
   /** 판단 바꾸기 (L1): 덧붙인 말로 보내고, 회차가 에이전트를 기다리는 중이면 먼저 깨워 대표가 그 단계부터 다시 맡기게 한다 */
@@ -192,8 +211,6 @@ export function ChatThreadPanel({
 
   const tool = lead.data?.lead?.id === d.chat.agentId ? lead.data.lead.tool : null;
   const last = d.turns.at(-1);
-  // 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 받지 않는다 (서버 ChatHistory.waiting과 같은 규칙)
-  const refsEnabled = !!partner && !TURN_OPEN.includes(d.turns.at(-1)?.status ?? '');
 
   const cancel = (taskId: string, version: number) =>
     cancelling.run(taskId, () => api('POST', `/api/tasks/${taskId}/cancel`, { version }), {
@@ -233,6 +250,7 @@ export function ChatThreadPanel({
           live={live}
           plan={seen.data}
           onPlanChanged={seen.reload}
+          onPart={onPart}
         />
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}
@@ -252,9 +270,10 @@ export function ChatThreadPanel({
         <WorkCopyWait chat={d.chat} />
         {chips}
         <ChatForm
+          above={asRivals && <RivalPick rows={asRivals} onChange={setRivals} />}
           key={sent}
           busy={sending.busy !== null}
-          problem={sending.problem ?? uploading.problem}
+          problem={sending.problem ?? uploading.problem ?? (asRivals && rivalProblem(asRivals))}
           blocked={blocked}
           hint={hint}
           refsEnabled={refsEnabled}
@@ -269,6 +288,7 @@ export function ChatThreadPanel({
               {tool && (
                 <ChatPicks tool={tool} chat={d.chat} busy={tuning.busy !== null} onSubmit={tune} />
               )}
+              {rivalsOn && <RivalToggle rows={rivals} tool={tool} onChange={setRivals} />}
             </>
           }
         />

@@ -124,7 +124,7 @@ export class SubtaskWait {
 
   /** 맡긴 쪽에 물을 수 있는 일 (ask_lead): 이 에이전트가 살아 있는 임대로 일하는 중이고, 맡겨진 일(위 작업이 있음) */
   static assertAskable(
-    row: Pick<TaskRow, 'agent_id' | 'status' | 'parent_id'>,
+    row: Pick<TaskRow, 'agent_id' | 'status' | 'parent_id'> & { readonly payload?: unknown },
     agentId: string,
     leaseAlive: boolean,
   ): void {
@@ -133,6 +133,8 @@ export class SubtaskWait {
       throw new Conflict(`실행 중인 작업이 아니에요 (${row.status})`);
     if (row.parent_id === null)
       throw new RuleViolation('맡겨진 일에서만 물어요. 맨 위 일은 직접 정해요');
+    if ((row.payload as { rival?: unknown } | null)?.rival)
+      throw new RuleViolation('후보끼리는 묻지 않아요. 직접 정하고 답에 적어요');
   }
 
   /** 관리자가 재촉한 작업은 더 맡기거나 기다리지 않는다 */

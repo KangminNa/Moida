@@ -216,6 +216,8 @@ export class ChatTurnView {
       openSubtasks: this.t.open_subtasks,
       /** 이 회차에 넣은 참조 (2026-11-15 B) */
       refs: refsOf((this.t.payload as { refs?: unknown } | null)?.refs),
+      /** 후보 여럿에게 맡긴 회차인가 (O4b): 견주기는 GET api/chats/:id/rivals/:turn */
+      rivals: 'rivals' in ((this.t.payload ?? {}) as object),
       /** 서버가 다시 맡긴 회차 (메시지는 관리자의 글이 아니라 지시문 틀 result-check · result-fix) */
       fix: chat?.fix === true,
       /** 다시 맡긴 까닭: qa · review · accept(검토 루프의 기계 검사 · 검토 점수 · Moda 판단) · setting(승인 뒤 이어서) */
@@ -273,10 +275,9 @@ const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
 const settingOf = (payload: unknown) => textOf((payload as { setting?: unknown } | null)?.setting);
 
 /** 작업 결과의 하네스 검사 (러너가 submit_result의 result.checks로 보냈고 서버가 모양을 봤다). 없으면 null */
-function checksOf(result: unknown) {
-  const pick = ({ name, ok, how, retried }: Check) => ({ name, ok, how, retried });
-  return listOf<Check>((result as { checks?: unknown } | null)?.checks)?.map(pick) ?? null;
-}
+const checksOf = (result: unknown) =>
+  listOf<Check>((result as { checks?: unknown } | null)?.checks)?.map(checkOf) ?? null;
+const checkOf = ({ name, ok, how, retried }: Check) => ({ name, ok, how, retried });
 type Check = { name: string; ok: boolean; how: string; retried: boolean };
 
 /** 카드에 실린 승인의 무엇을 · 승인하면 · 반려하면 · 왜 (ApprovalBrief, 2026-12-14). 승인 id → 줄 */

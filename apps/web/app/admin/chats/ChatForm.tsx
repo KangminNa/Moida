@@ -63,6 +63,7 @@ export function ChatForm({
   placeholder,
   onTyped,
   lead,
+  above,
   tools,
   slash = [],
 }: {
@@ -90,6 +91,8 @@ export function ChatForm({
   lead?: ReactNode;
   /** 입력 칸의 안내 글 (없으면 참조를 넣을 수 있는지에 따라) */
   placeholder?: string;
+  /** 입력 상자 위에 붙는 칸 (맡길 후보, O4b) */
+  above?: ReactNode;
   /** 도구 줄의 보내기 앞에 두는 고르기 (컴퓨터 · 모델 · 생각, 2026-12-18) */
   tools?: ReactNode;
   /** / 를 치면 뜨는 명령 목록. 비면 뜨지 않는다 */
@@ -200,6 +203,7 @@ export function ChatForm({
 
   return (
     <form className="chat-compose" onSubmit={send}>
+      {above}
       {problem && (
         <p className="error" role="alert">
           {problem}

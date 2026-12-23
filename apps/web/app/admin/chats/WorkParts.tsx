@@ -6,6 +6,9 @@ import type { ChatSummary } from '../../_task/types';
 import { WorkDot } from './WorkRow';
 import { kidState, mergeLabel, unmerged } from './work-rail';
 
+/** 앱이 폴더를 치워 볼 것이 없는 사본 */
+const GONE = ['merged', 'none', 'closing', 'passed'];
+
 // 오른쪽 칸의 나눈 일 (O4a 2026-12-23, docs/허브.md 5s): 누르면 그 사본에서 바뀐 것을 보고, 합치지 못한 것은 다시 합친다.
 // 다 합친 사본은 앱이 치워서 볼 것이 없다 (바뀐 것은 세션의 변경에 있다)
 export function WorkParts({ chat, onShow }: { chat: ChatSummary; onShow: (copy: string) => void }) {
@@ -15,7 +18,7 @@ export function WorkParts({ chat, onShow }: { chat: ChatSummary; onShow: (copy: 
     <>
       {chat.kids.map((k) => {
         const label = mergeLabel(k.merge);
-        const copy = k.merge === 'merged' || k.merge === 'none' ? null : k.copy;
+        const copy = GONE.includes(k.merge ?? '') ? null : k.copy;
         return (
           <div key={k.id} className="work-part">
             <WorkDot state={kidState(k.status, k.merge)} />

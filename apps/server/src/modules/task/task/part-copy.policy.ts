@@ -29,7 +29,7 @@ export interface PartMark {
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 규칙 한 곳. PartCopies · 처리기 · 뷰가 쓴다
 export class PartCopy {
   private static readonly OPEN = ['queued', 'running', 'waiting'];
-  private static readonly ASKING = ['waiting', 'checking'];
+  private static readonly ASKING = ['waiting', 'checking', 'closing'];
   /** 세션의 일이 끝난 뒤 한 번 더 볼 것: Moda가 직접 합쳤을 수 있다 */
   private static readonly AGAIN = ['conflict', 'left', 'failed'];
 
@@ -69,7 +69,20 @@ export class PartCopy {
     files: readonly string[] = [],
     error: string | null = null,
   ): Record<string, unknown> {
-    return { ...payload, part: { ...PartCopy.of(payload), merge, files, error } };
+    // 고르지 않은 후보의 폴더가 남아도(비밀 파일) 합칠 것은 아니다
+    const kept = PartCopy.rival(payload)?.passed && PartCopy.AGAIN.includes(merge);
+    const part = { ...PartCopy.of(payload), merge: kept ? 'passed' : merge, files, error };
+    return { ...payload, part };
+  }
+
+  /** 고르지 않은 후보로 (O4b): 앱이 그 사본을 치운다 */
+  static passed(payload: Payload): Record<string, unknown> {
+    const rival = { ...PartCopy.rival(payload), passed: true };
+    return PartCopy.marked({ ...payload, rival }, 'closing');
+  }
+
+  private static rival(payload: unknown): { passed?: boolean } | null {
+    return (payload as { rival?: { passed?: boolean } } | null)?.rival ?? null;
   }
 
   /**
@@ -78,9 +91,17 @@ export class PartCopy {
    */
   static next(rows: readonly PartRow[], again: boolean): 'merge' | 'check' | null {
     const mark = PartCopy.of(rows[0]?.payload);
+    // 후보(O4b)는 고르기 전에 합치지 않고, 고르지 않은 것은 끝까지 합치지 않는다
+    const rival = PartCopy.rival(rows[0]?.payload);
+    if (rival && (rival.passed || mark?.merge === null)) return null;
     if (!mark?.ready || rows.some((r) => PartCopy.OPEN.includes(r.status))) return null;
     if (mark.merge !== null) return again && PartCopy.AGAIN.includes(mark.merge) ? 'check' : null;
     return rows.some((r) => r.status === 'done' && !PartCopy.checks(r)) ? 'merge' : 'check';
+  }
+
+  /** 앱의 답을 기다리는 자리인가 */
+  static asking(merge: string): boolean {
+    return PartCopy.ASKING.includes(merge);
   }
 
   /** 다시 합칠 수 있는가 (사람이 누름) */

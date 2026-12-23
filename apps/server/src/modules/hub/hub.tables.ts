@@ -261,7 +261,7 @@ export type TransferNew = Partial<TransferRow> & Pick<TransferRow, 'id' | 'space
 export const WORKSPACE_STATE = ['making', 'ready', 'failed', 'removing', 'removed'] as const;
 export type WorkspaceState = (typeof WORKSPACE_STATE)[number];
 /** hub.workspaces.merge (값 목록 CHECK) */
-export const WORKSPACE_MERGE = ['waiting', 'checking', 'merged', 'conflict', 'none', 'left', 'failed'] as const;
+export const WORKSPACE_MERGE = ['waiting', 'checking', 'merged', 'conflict', 'none', 'left', 'failed', 'closing', 'passed'] as const;
 export type WorkspaceMerge = (typeof WORKSPACE_MERGE)[number];
 /** hub.workspaces */
 export interface WorkspaceRow {

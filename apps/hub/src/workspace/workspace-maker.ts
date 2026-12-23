@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, rename, rmdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { FilePaths } from '../files/file-paths';
 import type { Git } from './git';
 import { Repo } from './repo';
 import type { WorkspaceBook, WorkspaceEntry } from './workspace-book';
@@ -77,6 +78,21 @@ export class WorkspaceMaker {
     this.book.put({ ...entry, state: 'removed', copied: [] });
     await rmdir(dirname(entry.path)).catch(() => {});
     return null;
+  }
+
+  /** 저장소가 무시하는 파일에 사본에서 새로 생긴 비밀 파일(.env 등)이 있는가. 깔린 패키지 안은 보지 않는다 */
+  async keepsSecret(entry: WorkspaceEntry): Promise<boolean> {
+    const copied = new Set(entry.copied.map((f) => f.path));
+    const secret = async (path: string): Promise<boolean> => {
+      if (!path.endsWith('/')) return FilePaths.secret(path) && !copied.has(path);
+      if (path.endsWith('node_modules/')) return false;
+      for (const item of await readdir(join(entry.path, path), { withFileTypes: true }))
+        if (await secret(`${path}${item.name}${item.isDirectory() ? '/' : ''}`)) return true;
+      return false;
+    };
+    const status = await new Repo(this.git, entry.path).status();
+    for (const { path } of status.filter((s) => s.ignored)) if (await secret(path)) return true;
+    return false;
   }
 
   private async plan(repo: Repo, ask: MakeAsk): Promise<WorkspaceEntry> {

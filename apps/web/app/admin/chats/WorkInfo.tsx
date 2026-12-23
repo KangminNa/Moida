@@ -40,7 +40,11 @@ export function WorkInfo({
         {(state === 'ask' || state === 'review') && (
           <div className="work-askbox">
             <p>
-              {state === 'ask' ? (chat.ask ?? '이어서 할 말을 기다려요') : '결과를 확인해 주세요'}
+              {state === 'ask'
+                ? (chat.ask ??
+                  (chat.state === 'asking' ? chat.last?.text : null) ??
+                  '이어서 할 말을 기다려요')
+                : '결과를 확인해 주세요'}
             </p>
             <button type="button" className="cta small fit" onClick={onAnswer}>
               {state === 'ask' ? '답하기' : '확인하기'}

@@ -187,6 +187,11 @@ export class Engine {
     return this.apiKey;
   }
 
+  /** 화면에 보일 이름 */
+  get label(): string {
+    return this.spec.label;
+  }
+
   get efforts(): readonly string[] {
     return this.spec.efforts;
   }

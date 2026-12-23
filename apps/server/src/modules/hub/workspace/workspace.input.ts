@@ -53,7 +53,7 @@ export class WorkspaceStateInput extends BaseRequest {
     'in_use',
   ];
 
-  static readonly MERGES = ['merged', 'conflict', 'none', 'left', 'failed'] as const;
+  static readonly MERGES = ['merged', 'conflict', 'none', 'left', 'failed', 'passed'] as const;
 
   private constructor(
     readonly workspaceId: string,

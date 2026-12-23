@@ -9,6 +9,7 @@ import { ChatLiveDraft } from './ChatLiveDraft';
 import { ChatOutputs } from './ChatOutputs';
 import { ChatPlan } from './ChatPlan';
 import { RefChips } from './ChatRefs';
+import { ChatRivals } from './ChatRivals';
 import { fixLine, Process, Reply, Rounds, Status } from './ChatTurnParts';
 import { LinkCards } from './LinkCards';
 import { ModaHead } from './ModaHead';
@@ -56,7 +57,10 @@ export function ChatTurns({
   live = [],
   plan = null,
   onPlanChanged = () => undefined,
+  onPart,
 }: {
+  /** 후보의 사본에서 바뀐 것 보기 (작업 화면, O4b) */
+  onPart?: (copy: string) => void;
   /** 이 대화의 계획 · 본 구간 · 고치기 (C2 · C4a). 회차마다 그 사이의 것만 칩으로 */
   plan?: SessionUses | null;
   /** 계획 칩을 고친 뒤 다시 읽기 */
@@ -101,6 +105,7 @@ export function ChatTurns({
         const t = g.head;
         const last = g.last;
         const loop = looping(g);
+        const picking = last.waitReason === 'pick';
         const next = groups[i + 1]?.head.createdAt ?? null;
         const within = news.filter(
           (n) =>
@@ -161,57 +166,65 @@ export function ChatTurns({
             {/* 에이전트의 판단 (L1): 모양이 있는 판단은 접지 않고 보이고 바꿀 수 있다 */}
             <ChatDecisions items={within} busy={changing} onChange={onChangeDecision} />
             <Rounds group={g} loop={loop} />
-            <Process
-              turn={last}
-              items={within.filter(
-                (n) =>
-                  PROCESS.includes(n.kind) && !(n.kind === 'decision' && decisionOf(n.decision)),
-              )}
-              usage={usage.find((u) => u.turn === last.turn) ?? null}
-              chatId={chatId}
-            />
-            <div className="bubble theirs" aria-live={last.finishedAt ? undefined : 'polite'}>
-              <ModaHead
+            {/* 후보에게 맡긴 동안에는 아래 카드(ChatRivals)만 보인다 */}
+            {!picking && (
+              <Process
                 turn={last}
-                mood={loop ? 'work' : undefined}
-                name={partner}
-                tail={last.finishedAt && !loop ? ` · ${when(last.finishedAt)}` : ''}
+                items={within.filter(
+                  (n) =>
+                    PROCESS.includes(n.kind) && !(n.kind === 'decision' && decisionOf(n.decision)),
+                )}
+                usage={usage.find((u) => u.turn === last.turn) ?? null}
+                chatId={chatId}
               />
-              <Status turn={last} news={within} doing={doing} />
-              {/* 루프가 도는 동안은 중간 결과를 보이지 않는다: 다 고친 마지막 결과만 (2026-12-08) */}
-              {loop ? (
-                <>
-                  <p className="note">검토하고 고치는 중 · 끝나면 마지막 결과만 보여요</p>
-                  <ChatLiveDraft tasks={now} taskId={last.taskId} faint />
-                </>
-              ) : (
-                <>
-                  {now.length > 0 ? (
-                    <ChatLiveDraft tasks={now} taskId={last.taskId} />
-                  ) : (
-                    <Reply
-                      turn={last}
-                      fold={(want !== null && want !== 'answer') || last.outputs.length > 0}
-                    />
-                  )}
-                  <ChatOutputs outputs={last.outputs} />
-                  {/* 링크 미리보기는 그림 · 파일 아래에 (답의 글 → 결과물 → 참고한 곳) */}
-                  {last.status === 'done' && last.reply?.trim() && <LinkCards text={last.reply} />}
-                </>
-              )}
-              {(last.status === 'queued' || last.status === 'running') && (
-                <div className="row">
-                  <button
-                    type="button"
-                    className="ghost small"
-                    disabled={busy !== null}
-                    onClick={() => onCancel(last.taskId, last.taskVersion)}
-                  >
-                    {busy === last.taskId ? '취소하는 중' : '이 답 취소'}
-                  </button>
-                </div>
-              )}
-            </div>
+            )}
+            {!picking && (
+              <div className="bubble theirs" aria-live={last.finishedAt ? undefined : 'polite'}>
+                <ModaHead
+                  turn={last}
+                  mood={loop ? 'work' : undefined}
+                  name={partner}
+                  tail={last.finishedAt && !loop ? ` · ${when(last.finishedAt)}` : ''}
+                />
+                <Status turn={last} news={within} doing={doing} />
+                {/* 루프가 도는 동안은 중간 결과를 보이지 않는다: 다 고친 마지막 결과만 (2026-12-08) */}
+                {loop ? (
+                  <>
+                    <p className="note">검토하고 고치는 중 · 끝나면 마지막 결과만 보여요</p>
+                    <ChatLiveDraft tasks={now} taskId={last.taskId} faint />
+                  </>
+                ) : (
+                  <>
+                    {now.length > 0 ? (
+                      <ChatLiveDraft tasks={now} taskId={last.taskId} />
+                    ) : (
+                      <Reply
+                        turn={last}
+                        fold={(want !== null && want !== 'answer') || last.outputs.length > 0}
+                      />
+                    )}
+                    <ChatOutputs outputs={last.outputs} />
+                    {/* 링크 미리보기는 그림 · 파일 아래에 (답의 글 → 결과물 → 참고한 곳) */}
+                    {last.status === 'done' && last.reply?.trim() && (
+                      <LinkCards text={last.reply} />
+                    )}
+                  </>
+                )}
+                {(last.status === 'queued' || last.status === 'running') && (
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="ghost small"
+                      disabled={busy !== null}
+                      onClick={() => onCancel(last.taskId, last.taskVersion)}
+                    >
+                      {busy === last.taskId ? '취소하는 중' : '이 답 취소'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            {last.rivals && <ChatRivals chatId={chatId} turn={last.turn} onPart={onPart} />}
             {/* 결과 카드에 싣지 않는 승인(사이트 로그인 등)도 대표의 말로 한 묶음에 보인다 (F2, 2026-11-21: 대화에는 AI 하나. 2026-12-10 사람 일은 모아서) */}
             {last.approvalIds.length > 0 && (
               <div className="bubble theirs">

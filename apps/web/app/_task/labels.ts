@@ -17,6 +17,8 @@ export const WAIT_LABELS: Record<string, string> = {
   subtasks: '에이전트 기다리는 중',
   /** 에이전트가 ask_lead로 묻고 대표의 답을 기다림 (2026-11-24 대표 ↔ 에이전트 대화) */
   lead: 'Moda의 답 기다림',
+  /** 같은 일을 맡긴 후보 가운데 하나를 고르기 (O4b) */
+  pick: '후보 고르기 기다림',
 };
 
 /** 작업 상태의 이름. 기다리는 중이면 무엇을 기다리는지까지 */
@@ -236,6 +238,15 @@ export function tokens(n: number): string {
   if (n < 10_000) return n.toLocaleString('ko-KR');
   const man = n / 10_000;
   return `${(Number.isInteger(man) ? man : Math.round(man * 10) / 10).toLocaleString('ko-KR')}만`;
+}
+
+/** 걸린 시간 (초 → "42초" · "3분 5초" · "1시간 2분") */
+export function took(seconds: number): string {
+  if (seconds < 60) return `${seconds}초`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes < 60) return rest > 0 ? `${minutes}분 ${rest}초` : `${minutes}분`;
+  return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`;
 }
 
 /** 비율 (%). 조금이라도 있는데 반올림해 0이면 "1% 미만", 전체가 0이면 0% */

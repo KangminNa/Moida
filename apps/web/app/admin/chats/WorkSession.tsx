@@ -90,6 +90,12 @@ function CopyCode({ id, ...props }: CodeProps & { id: string }) {
   if (copy.error) return <p className="error">{copy.error}</p>;
   if (!copy.data) return <p className="label-mono loading">불러오는 중…</p>;
   const { state, path, base } = copy.data;
+  if (state === 'removed' && copy.data.merge === 'passed')
+    return (
+      <p className="rows-empty">
+        고르지 않아 치운 사본이에요. 한 일은 브랜치 {copy.data.branch}에 남아 있어요
+      </p>
+    );
   if (state === 'removed' && props.part)
     return <p className="rows-empty">다 합쳐서 치운 사본이에요. 바뀐 것은 세션에서 볼 수 있어요</p>;
   if (state !== 'ready' || !path) return <p className="rows-empty">사본이 준비되면 볼 수 있어요</p>;

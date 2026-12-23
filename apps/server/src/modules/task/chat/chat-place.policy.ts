@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { BaseEntity, RuleViolation } from '../../platform';
+import { BaseEntity, Conflict, RuleViolation } from '../../platform';
 import type { ChatRow } from '../task.tables';
 
 type PlaceRow = Pick<ChatRow, 'work_dir' | 'work_path' | 'work_branch' | 'workspace_id'>;
@@ -94,6 +94,9 @@ export class ChatPlace {
   static move(whole: Payload, place: ReturnType<typeof ChatPlace.of>): Payload | null {
     // 자기 사본이 있는 나눈 일(O4a)은 그대로. 대화가 사본을 떠났으면 그 사본도 놓는다
     const { part, ...payload } = whole;
+    // 후보를 고르기 전에는 옮기지 않는다: 고른 것을 합칠 사본이 없어진다 (O4b)
+    if (whole.rivals !== undefined && !place.copy)
+      throw new Conflict('후보를 고른 뒤에 바꿀 수 있어요').because('pick_first');
     if (part !== undefined && place.copy) return null;
     const chat = payload.chat as Payload | undefined;
     const now = chat?.workDir === undefined ? payload : chat;

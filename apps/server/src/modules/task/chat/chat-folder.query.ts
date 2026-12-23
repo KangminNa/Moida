@@ -1,7 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, Database, HubFolders, RuleViolation } from '../../platform';
+import {
+  type Actor,
+  BaseQuery,
+  Conflict,
+  Database,
+  HubFolders,
+  RuleViolation,
+} from '../../platform';
+import { RunnerRepository } from '../runner/runner.repository';
+import { TaskEngine } from '../task/task-engine.policy';
+import type { CreateChatInput, SendChatInput } from './chat.input';
 import { ChatFolderListView, ChatFolderView } from './chat-folder.view';
-import { type ChatCopy, ChatPlace, type CopyWish } from './chat-place.policy';
+import { type ChatCopy, ChatPlace } from './chat-place.policy';
+import { ChatRival } from './chat-rival.policy';
+import { ChatRivals } from './chat-rivals';
 
 // 작업 폴더 (L1 2026-12-20, docs/허브.md 5k장): 대화가 고른 컴퓨터의 폴더 하나.
 // 권한은 hub의 표라 platform HubFolders로 묻는다 (사람이 그 컴퓨터에 준 파일 쓰기 권한이 덮어야 고를 수 있다)
@@ -39,16 +51,57 @@ export class ChatFolderQuery extends BaseQuery {
   async placeFor(
     actor: Actor,
     hubId: string | null,
-    raw: string | null,
-    wish: CopyWish | null,
+    {
+      workDir: raw,
+      copy: wish,
+      rivals: wanted,
+    }: Pick<CreateChatInput, 'workDir' | 'copy' | 'rivals'>,
     now: Date,
-  ): Promise<{ workDir: string | null; copy: ChatCopy | null }> {
+  ): Promise<{ workDir: string | null; copy: ChatCopy | null; rivals: ChatRivals | null }> {
     const workDir = await this.checked(actor, hubId, raw);
-    if (wish === null) return { workDir, copy: null };
+    const rivals = await this.rivals(actor, wish === null ? null : hubId, wanted, 1);
+    if (wish === null) return { workDir, copy: null, rivals };
     if (workDir === null || hubId === null)
       throw new RuleViolation('사본은 작업 폴더를 고른 대화에서만 써요').because('copy_needs_dir');
     await this.folders.assertCopyRoom(actor, hubId);
-    return { workDir, copy: ChatPlace.copy(wish, now) };
+    return { workDir, copy: ChatPlace.copy(wish, now), rivals };
+  }
+
+  /** 이어 보내는 말을 후보 여럿에게 (O4b). 사본에서 도는 대화에서만 */
+  async rivalsFor(actor: Actor, { id, rivals }: SendChatInput): Promise<ChatRivals | null> {
+    actor.assertOwner();
+    if (rivals.length === 0) return null;
+    const [chat] = await this.sql<{ hub: string | null }[]>`
+      SELECT target_hub_id AS hub FROM task.chats
+      WHERE space_id = ${actor.requireSpace()} AND id = ${id} AND workspace_id IS NOT NULL`;
+    return this.rivals(actor, chat?.hub ?? null, rivals, 0);
+  }
+
+  /** 후보를 맡길 수 있는가: 사본 · 켜진 컴퓨터 · 그 컴퓨터의 엔진 · 사본을 둘 자리 (more는 함께 만들 세션의 사본) */
+  private async rivals(
+    actor: Actor,
+    hubId: string | null,
+    wanted: SendChatInput['rivals'],
+    more: number,
+  ): Promise<ChatRivals | null> {
+    if (wanted.length === 0) return null;
+    const options = ChatRival.options(wanted);
+    if (hubId === null)
+      throw new RuleViolation('여럿에게 맡기기는 사본에서 일하는 세션에서만 써요').because(
+        'rivals_need_copy',
+      );
+    if (!this.folders.splits(hubId))
+      throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
+    const since = TaskEngine.liveSince(new Date());
+    const runners = new RunnerRepository(this.sql);
+    const live = await runners.liveEngines(actor.requireSpace(), since, hubId);
+    const missing = options.find((o) => !live.includes(o.tool));
+    if (missing)
+      throw new RuleViolation(
+        `그 컴퓨터에서 쓸 수 없는 엔진이에요: ${ChatRival.nameOf({ ...missing, model: '' })}`,
+      ).because('engine_missing');
+    await this.folders.assertCopyRoom(actor, hubId, options.length + more);
+    return new ChatRivals(this.folders, options);
   }
 
   /** GET /api/hubs/:id/folders: 그 컴퓨터에서 고를 수 있는 폴더 (받은 파일 권한 + 최근에 쓴 작업 폴더) */

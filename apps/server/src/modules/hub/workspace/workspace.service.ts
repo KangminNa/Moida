@@ -50,11 +50,20 @@ export class WorkspaceService extends EntityService<Workspace> {
   }
 
   /** 나눈 일이 끝났다 (이벤트 task.workspace.gather, O4a): 그 컴퓨터의 앱에 합치기를 시킨다. 꺼져 있으면 다시 붙을 때 */
-  async gather(spaceId: string, id: string, check: boolean): Promise<void> {
+  gather(spaceId: string, id: string, check: boolean): Promise<void> {
+    return this.ask(spaceId, id, (w) => w.gather(check, new Date()));
+  }
+
+  /** 고르지 않은 후보의 사본을 치운다 (이벤트 task.workspace.close, O4b) */
+  close(spaceId: string, id: string): Promise<void> {
+    return this.ask(spaceId, id, (w) => w.close(new Date()));
+  }
+
+  private async ask(spaceId: string, id: string, act: (w: Workspace) => void): Promise<void> {
     const workspace = await this.transaction(async (tx) => {
       const store = this.store(tx);
       const found = await store.lock(spaceId, id);
-      found.gather(check, new Date());
+      act(found);
       await store.save(found);
       return found;
     });
@@ -92,13 +101,17 @@ export class WorkspaceService extends EntityService<Workspace> {
   /** 앱의 workspace.state (연결이 hello를 마친 허브). 자기 컴퓨터의 사본만 */
   async settled(actor: Actor, hubId: string, input: WorkspaceStateInput): Promise<void> {
     Hub.deviceOf(actor);
-    await this.transaction(async (tx) => {
+    const settled = await this.transaction(async (tx) => {
       const store = this.store(tx);
       const workspace = await store.lock(actor.requireSpace(), input.workspaceId);
       if (workspace.hubId !== hubId) throw new Conflict('다른 컴퓨터의 사본이에요');
       if (workspace.settle(input.report, new Date())) await store.save(workspace);
+      return workspace;
     });
     if (input.re !== null) this.links.answer(hubId, input.re, input);
+    // 만드는 사이에 치우기로 했으면 이어서 치운다 (O4b)
+    if (settled.waiting && input.report.merge === null && input.report.state === 'ready')
+      this.tell(settled);
   }
 
   /** 앱이 다시 붙었을 때: 답을 받지 못한 만들기 · 지우기 · 합치기를 다시 보낸다 (앱은 id마다 한 번만 한다) */

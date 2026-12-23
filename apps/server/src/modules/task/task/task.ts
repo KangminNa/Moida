@@ -312,7 +312,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   waitFor(now: Date, reason: TaskWaitReason = Task.WAIT_APPROVAL): void {
     if (this.row.status === Task.RUNNING && this.row.lease_until !== null && !this.leaseAlive(now))
       throw new RuleViolation('임대가 끝난 작업이에요');
-    this.move([Task.RUNNING], Task.WAITING, reason);
+    this.move([reason === 'pick' ? Task.QUEUED : Task.RUNNING], Task.WAITING, reason);
   }
 
   /** 관리자가 대화를 멈춘다 (ChatPauseService): 임대를 쥐고 도는 일만 waiting paused. 러너는 다음 보고에서 끈다 */
@@ -320,9 +320,9 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     if (this.row.status === Task.RUNNING && this.leaseAlive(now)) this.waitFor(now, 'paused');
   }
 
-  /** 결재 승인: waiting → running. 임대 없이 실행 결과 이벤트를 기다린다 */
-  resume(): void {
-    this.assertWaitingFor(Task.WAIT_APPROVAL);
+  /** 결재 승인: waiting → running. 임대 없이 실행 결과 이벤트를 기다린다. 후보를 고른 회차(pick, O4b)는 이어서 바로 끝낸다 */
+  resume(reason: TaskWaitReason = Task.WAIT_APPROVAL): void {
+    this.assertWaitingFor(reason);
     this.move([Task.WAITING], Task.RUNNING);
     this.holdLease(null, null);
   }

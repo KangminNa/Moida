@@ -62,7 +62,7 @@ export interface HubLinkOptions {
   /** 웹의 세션 탭에서 누른 것 (L1: sessions.set · sessions.import) */
   readonly sessions?: SessionOrders;
   /** 저장소의 사본 (O2, docs/허브.md 5n) */
-  readonly workspaces?: Pick<Workspaces, 'copies' | 'handle'>;
+  readonly workspaces?: Pick<Workspaces, 'copies' | 'take'>;
 }
 
 export interface HubStatus {
@@ -268,6 +268,7 @@ export class HubLink {
   private handle(msg: Envelope): void {
     const d = msg.data as Record<string, unknown>;
     if (this.options.books?.take(msg)) return;
+    if (this.options.workspaces?.take(msg, (type, data) => this.send(type, data))) return;
     switch (msg.type) {
       case 'welcome':
         this.hubId = d.hubId as string;
@@ -314,13 +315,6 @@ export class HubLink {
           d.from as 'now' | 'all' | null,
           d.tools as Tool[] | null,
         );
-        return;
-      case 'code.ask':
-      case 'repo.look':
-      case 'workspace.make':
-      case 'workspace.remove':
-      case 'workspace.gather':
-        void this.options.workspaces?.handle(msg, (type, data) => this.send(type, data));
         return;
       case 'sessions.import':
         this.options.sessions?.importNow();

@@ -368,7 +368,8 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
    */
   settled({ kind, text, said }: SettledLine, taskId: string, agentId: string | null, now: Date) {
     this.note(kind, text, taskId, agentId, now);
-    if (kind === ChatUpdates.FINAL) this.announce(Chat.ANSWERED, { text: text.slice(0, 300) });
+    if (kind === ChatUpdates.FINAL || kind === ChatUpdates.QUESTION)
+      this.announce(Chat.ANSWERED, { text: text.slice(0, 300) });
     if (said !== undefined) this.announce('task.chat.said', { kind, taskId, ...said });
   }
 
