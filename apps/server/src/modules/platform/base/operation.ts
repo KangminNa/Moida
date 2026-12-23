@@ -1,4 +1,5 @@
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
+import type { ChatFollow } from '../directory/chat-follows';
 import type { ProjectHere, ProjectLinked } from '../directory/project-repos';
 import type { LeasedWork } from '../plugin/leases';
 import type { PluginSource } from '../plugin/plugin-sources';
@@ -119,6 +120,8 @@ export class Work extends TableWriter {
     private readonly sources: SourcePort | null = null,
     /** 프로젝트의 저장소 (플러그인 API 0.35, uses의 project:repo). 허락받지 않았으면 null */
     private readonly projects: ProjectRepoPort | null = null,
+    /** 세션에서 이어 고치기 (플러그인 API 0.40, uses의 chat:follow). 허락받지 않았거나 읽기면 null */
+    private readonly following: (() => ChatFollow) | null = null,
   ) {
     super();
   }
@@ -156,6 +159,16 @@ export class Work extends TableWriter {
     if (!this.projects?.link)
       throw new Error('프로젝트 잇기는 project:repo를 허락받은 쓰기 동작에서만 불러요');
     return this.projects.link(spaceId, projectId, repoId, replace);
+  }
+
+  /**
+   * PR을 연 세션에 회차를 넣고 그 컴퓨터의 앱에 올리기를 부탁한다 (플러그인 API 0.40, uses의 chat:follow).
+   * 이 일과 같은 트랜잭션에서. 같은 requestId로 다시 부르면 지금 상태를 준다
+   */
+  get follow(): ChatFollow {
+    if (!this.following)
+      throw new Error('이어 고치기는 chat:follow를 허락받은 쓰기 동작에서만 불러요');
+    return this.following();
   }
 
   /**

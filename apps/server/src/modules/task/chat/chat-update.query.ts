@@ -287,6 +287,7 @@ export class ChatUpdateQuery extends BaseQuery {
       WHERE m.space_id = c.space_id AND m.request_id LIKE ${ChatRequest.TURN_PREFIX} || c.id || ':%'
         AND m.request_id ~ ':[0-9]+$'
         AND coalesce(m.payload->'chat'->>'fix', 'false') <> 'true'
+        AND m.payload->'chat'->>'ci' IS NULL
         AND strpos(lower(m.instruction), ${needle}) > 0))`;
   }
 }

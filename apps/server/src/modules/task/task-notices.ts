@@ -26,6 +26,8 @@ export class TaskNotices implements OnModuleInit {
   static readonly REPO_LINKED = 'task.project.repo_linked';
   /** 자동 모드의 Moda가 붙이기를 승인함 (2026-12-14, ModaApprove.AUTO_NOTE, 즉시). 끄기는 승인 › Moda가 승인한 것에서 */
   static readonly AUTO_APPROVED = 'task.approval.moda_auto';
+  /** PR의 CI 실패를 이어 고친 결과 (O6a 2026-12-23, ChatCiFix가 같은 트랜잭션에서 Notices.post로, 즉시) */
+  static readonly CI_FOLLOW = 'task.chat.ci_follow';
   private static readonly APPROVAL_ENDED = [
     'task.approval.granted',
     'task.approval.rejected',
@@ -133,6 +135,9 @@ export class TaskNotices implements OnModuleInit {
     );
     this.catalog.define(new NoticeKind(TaskNotices.LEAD_TUNED, 'Moda의 설정 바꿈', NoticeKind.LOG));
     this.catalog.define(new NoticeKind(TaskNotices.SKILL_CHANGED, '스킬 바뀜', NoticeKind.LOG));
+    this.catalog.define(
+      new NoticeKind(TaskNotices.CI_FOLLOW, 'CI 이어 고치기', NoticeKind.IMMEDIATE),
+    );
     this.catalog.define(
       new NoticeKind(TaskNotices.REPO_LINKED, '프로젝트 저장소 이음', NoticeKind.LOG),
     );

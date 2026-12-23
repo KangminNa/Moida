@@ -2,6 +2,8 @@ import { BasePlugin, type PluginContext } from '../../../apps/server/src/plugin-
 import { AnalyzeRepo, AskTask, DropAsked, GetAsk, ListAgentRepos, StartAsked } from './asks';
 import { ClaimChecks, ReportChecks } from './ci';
 import { CiJob } from './ci.job';
+import { ClaimFollows, FollowPull, PassFollow, StepFollow, TakeFailure } from './follow';
+import { FollowJob } from './follow.job';
 import { ForgeSource } from './forge.gateway';
 import { GithubRepos, LinkRepo, RepoLink } from './github-repos';
 import { Credential, PullOpened } from './leased-pulls';
@@ -80,6 +82,13 @@ export default class CodeGithubPlugin extends BasePlugin {
     // 사람이 웹의 변경 탭에서 여는 PR (O3b 2026-12-22)
     moida.addOperation(new OpenPullRequest(forges, moida.own()));
     moida.addOperation(new KeepOpened());
+    // PR의 CI가 떨어지면 그 PR을 연 세션에서 이어 고치기 (O6a 2026-12-23)
+    moida.addOperation(new FollowPull());
+    moida.addOperation(new ClaimFollows());
+    moida.addOperation(new StepFollow());
+    moida.addOperation(new TakeFailure());
+    moida.addOperation(new PassFollow());
+    moida.every('30s', new FollowJob(forges));
     moida.addOperation(new PullDiff(forges));
     for (const closed of ['rejected', 'revision_requested', 'cancelled']) {
       moida.onEvent(`task.approval.${closed}`, new DropAsked());

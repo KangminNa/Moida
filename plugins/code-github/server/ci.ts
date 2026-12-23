@@ -30,7 +30,10 @@ export class ClaimChecks extends Read<Record<string, never>> {
       SELECT p.id, p.head_sha, r.url, p.space_id
       FROM code_github.pulls p JOIN code_github.repos r ON r.id = p.repo_id
       WHERE p.status = 'open'
-        AND (p.ci IS NULL OR p.ci = 'pending' OR p.ci_checked_at < now() - interval '10 minutes')
+        AND (p.ci IS NULL OR p.ci = 'pending'
+          -- 이어 고치는 PR(O6a)은 올린 커밋의 CI가 뜰 때까지 10분은 매번 본다
+          OR (p.ci = 'none' AND p.followed_at IS NOT NULL AND p.updated_at > now() - interval '10 minutes')
+          OR p.ci_checked_at < now() - interval '10 minutes')
       ORDER BY p.ci_checked_at NULLS FIRST LIMIT 10`;
     return new CiQueueView(rows);
   }

@@ -6,6 +6,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { repoOf } from './code-task';
+import { lastRepairs } from './follow';
 import { pulls } from './schema';
 import type { PullRow } from './tables';
 import { PullListView, PullView } from './views';
@@ -29,7 +30,10 @@ export class ListPulls extends Read<{ status: string | null }> {
       WHERE p.space_id = ${actor.requireSpace()}
         ${input.status === null ? work.sql`` : work.sql`AND p.status = ${input.status}`}
       ORDER BY p.id DESC LIMIT ${ListPulls.LIMIT}`;
-    return new PullListView(rows.map((r) => new PullView(r, r.repo_name)));
+    const repairs = await lastRepairs(work, rows);
+    return new PullListView(
+      rows.map((r) => new PullView(r, r.repo_name, repairs.get(r.id) ?? null)),
+    );
   }
 }
 
@@ -46,6 +50,8 @@ export class GetPull extends Read<{ id: string }> {
     const space = actor.requireSpace();
     const row = await work.row(pulls, { id: input.id, space_id: space });
     if (!row) throw new NotFound('없는 PR이에요');
-    return new PullView(row, (await repoOf(work, space, row.repo_id)).name);
+    const repairs = await lastRepairs(work, [row]);
+    const { name } = await repoOf(work, space, row.repo_id);
+    return new PullView(row, name, repairs.get(row.id) ?? null);
   }
 }

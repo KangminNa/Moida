@@ -2,6 +2,25 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** code_github.pull_repairs.status (값 목록 CHECK) */
+export const PULL_REPAIR_STATUS = ['asked', 'fixing', 'pushing', 'held', 'pushed', 'stopped'] as const;
+export type PullRepairStatus = (typeof PULL_REPAIR_STATUS)[number];
+/** code_github.pull_repairs */
+export interface PullRepairRow {
+  id: string;
+  space_id: string;
+  pull_id: string;
+  attempt: number;
+  head_sha: string;
+  checks: unknown;
+  fingerprint: string;
+  status: PullRepairStatus;
+  pushed_sha: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+export type PullRepairNew = Partial<PullRepairRow> & Pick<PullRepairRow, 'id' | 'space_id' | 'pull_id' | 'attempt' | 'head_sha' | 'checks'>;
+
 /** code_github.pulls.status (값 목록 CHECK) */
 export const PULL_STATUS = ['open', 'merging', 'merged', 'closed'] as const;
 export type PullStatus = (typeof PULL_STATUS)[number];
@@ -31,6 +50,10 @@ export interface PullRow {
   ci_checked_at: Date | null;
   spec: string;
   title: string;
+  chat_id: string | null;
+  followed_at: Date | null;
+  follow_stop: string | null;
+  follow_passed: string | null;
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 

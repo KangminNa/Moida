@@ -1,4 +1,5 @@
-import type { PullRow, RepoRow, TaskAskRow } from './tables';
+import { PullFollowView } from './follow-views';
+import type { PullRepairRow, PullRow, RepoRow, TaskAskRow } from './tables';
 
 // 이 패키지가 내보내는 모양. 보는 사람마다 나눈다: 콘솔(주인)은 camelCase, 러너(MCP)는 snake_case.
 
@@ -35,6 +36,8 @@ export class PullView {
   constructor(
     private readonly row: Readonly<PullRow>,
     private readonly repoName: string,
+    /** 이어 고치기를 켠 뒤의 마지막 고치기 (O6a) */
+    private readonly repair: Readonly<PullRepairRow> | null = null,
   ) {}
 
   toJSON() {
@@ -58,6 +61,7 @@ export class PullView {
       previewUrl: r.preview_url,
       ciCheckedAt: r.ci_checked_at?.toISOString() ?? null,
       mergeError: r.merge_error,
+      follow: new PullFollowView(r, this.repair).toJSON(),
       updatedAt: r.updated_at.toISOString(),
     };
   }

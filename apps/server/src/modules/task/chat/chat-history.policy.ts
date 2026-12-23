@@ -23,6 +23,8 @@ export type ChatTurnExtra = {
   plan?: unknown;
   /** 관리자가 도는 회차를 멈추고 지시를 바꾼 회차 (H4h 2026-12-19): 바꾼 회차와 그 지시의 앞부분 */
   redirect?: { turn: number; before: string };
+  /** PR의 CI가 떨어져 서버가 연 회차 (O6a 2026-12-23). 관리자의 말도, 검토 루프가 고치는 회차도 아니다 */
+  ci?: boolean;
 };
 
 // 회차 작업에 싣는 이전 대화 (payload.chat.history). 러너가 "이전 대화 (자료)"로 그린다.

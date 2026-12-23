@@ -4,21 +4,35 @@ import {
   Operation,
   type OwnCall,
   Read,
+  type RequestFields,
+  Rule,
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { ForgeRefused, type ForgeSource } from './forge.gateway';
 import { ForgePullGateway } from './forge-pull.gateway';
 import { checkBranch, keepPull, registered, type TakenPull } from './outside-pulls';
+import { pulls } from './schema';
+import type { PullRow } from './tables';
 import { PullView } from './views';
 
 // 사람이 웹의 변경 탭에서 여는 PR (O3b 2026-12-22, docs/허브.md 5o). 브랜치는 그 컴퓨터의 앱이 이미 올렸다.
 // GitHub를 부르는 동안 트랜잭션을 열지 않게 읽기 동작에서 부르고, 적기는 자기 동작 keepOpened로 한다.
 // 바깥 PR과 같은 줄(task_id 없음)이라 머지는 지금의 길 그대로다: code.pr.merge 승인 → MergeJob
 
-type OpenInput = { repo: string; branch: string; title: string; body: string };
+/** chatId · follow: 연 세션과, CI가 떨어지면 그 세션에서 이어 고칠지 (O6a) */
+type Opener = { chatId: string | null; follow: boolean };
+type OpenInput = { repo: string; branch: string; title: string; body: string } & Opener;
 
-/** POST /api/p/code-github/pulls { repo: "owner/이름", branch, title, body? } (주인): 저장소의 기준 브랜치로 PR 하나 */
+function openerOf(f: RequestFields, raw: unknown): Opener {
+  const given = (raw ?? {}) as { chatId?: unknown; follow?: unknown };
+  return {
+    chatId: (given.chatId ?? null) === null ? null : f.uuid('chatId'),
+    follow: given.follow === undefined ? false : f.boolean('follow'),
+  };
+}
+
+/** POST /api/p/code-github/pulls { repo: "owner/이름", branch, title, body?, chatId?, follow? } (주인): 저장소의 기준 브랜치로 PR 하나 */
 export class OpenPullRequest extends Read<OpenInput> {
   readonly name = 'openPull';
   readonly allow = Operation.OWNER;
@@ -36,6 +50,7 @@ export class OpenPullRequest extends Read<OpenInput> {
       branch: f.text('branch', 255),
       title: f.text('title', 250).trim(),
       body: f.optionalText('body', 60_000) ?? '',
+      ...openerOf(f, raw),
     }));
   }
 
@@ -55,7 +70,7 @@ export class OpenPullRequest extends Read<OpenInput> {
       throw new RuleViolation(
         'GitHub 토큰이 없어요. 설정 › 연결 › MCP의 GitHub에 넣어 주세요',
       ).because('code_credential');
-    const { branch, title, body } = input;
+    const { branch, title, body, chatId, follow } = input;
     const pull = await forge
       .ensure(repo.url, branch, repo.base, title, body)
       .catch((error: unknown) => {
@@ -68,16 +83,20 @@ export class OpenPullRequest extends Read<OpenInput> {
       repo: input.repo,
       branch,
       ...pull,
+      chatId,
+      follow,
     })) as PullView;
   }
 }
 
+type KeepInput = TakenPull & Opener & { spaceId: string };
+
 /** 자기 동작 (openPull의 적기) */
-export class KeepOpened extends Command<TakenPull & { spaceId: string }> {
+export class KeepOpened extends Command<KeepInput> {
   readonly name = 'keepOpened';
   readonly allow = Operation.SYSTEM;
 
-  input(raw: unknown): TakenPull & { spaceId: string } {
+  input(raw: unknown): KeepInput {
     return this.fields(raw, (f) => ({
       spaceId: f.uuid('spaceId'),
       repo: f.text('repo', 140),
@@ -85,11 +104,26 @@ export class KeepOpened extends Command<TakenPull & { spaceId: string }> {
       headSha: f.text('headSha', 40),
       branch: f.text('branch', 255),
       title: f.optionalText('title', 300) ?? '',
+      ...openerOf(f, raw),
     }));
   }
 
-  async run(work: Work, _actor: Actor, input: TakenPull & { spaceId: string }): Promise<PullView> {
+  async run(work: Work, _actor: Actor, input: KeepInput): Promise<PullView> {
     const repo = await registered(work, input.spaceId, input.repo);
-    return new PullView(await keepPull(work, input.spaceId, repo, input), repo.name);
+    const pull = await keepPull(work, input.spaceId, repo, input);
+    return new PullView(await this.opened(work, pull, input), repo.name);
+  }
+
+  /** 연 세션을 적고, 켰으면 이어 고치기를 시작한다. 이미 세션이 있는 PR이면 그대로 */
+  private async opened(work: Work, pull: PullRow, input: KeepInput): Promise<PullRow> {
+    const { chatId, follow, spaceId } = input;
+    if (chatId === null || pull.chat_id || pull.task_id) return pull;
+    if (!(await work.follow.ready(spaceId, chatId))) return pull;
+    await work.updateRows(
+      pulls,
+      { chat_id: chatId, ...(follow ? { followed_at: Rule.now } : {}) },
+      { id: pull.id },
+    );
+    return (await work.row(pulls, { id: pull.id })) as PullRow;
   }
 }

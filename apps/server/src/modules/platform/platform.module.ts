@@ -21,6 +21,7 @@ import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
 import { SocketGate } from './base/socket-gate';
 import { CapabilityRegistry } from './capability/capability-registry';
+import { ChatFollows } from './directory/chat-follows';
 import { ChatTargets } from './directory/chat-targets';
 import { Credentials } from './directory/credentials';
 import { HubDevices } from './directory/hub-devices';
@@ -89,6 +90,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginSources,
     Credentials,
     ProjectRepos,
+    ChatFollows,
     ChatTargets,
     HubDevices,
     HubFolders,
@@ -172,6 +174,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginSources,
     Credentials,
     ProjectRepos,
+    ChatFollows,
     ChatTargets,
     HubDevices,
     HubFolders,

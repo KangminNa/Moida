@@ -5,7 +5,7 @@
 허브 · 사람이 준 권한 · Moda가 맡긴 스크립트와 그 사건을 들고, 허브와 웹소켓 `/api/hub` 하나로 이야기한다. AI는 없다 (원칙 6).
 
 ## 소유 데이터
-스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8), workspaces(O2), check_commands · checks(O4c)
+스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8), workspaces(O2), check_commands · checks(O4c), pushes(O6a)
 
 ## 데이터 묶음
 - 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자 · Moda는 공간의 허브, 허브 앱은 자기 허브만) · `hub_list` · `api/hubs`
@@ -39,6 +39,7 @@
   - 원격에서 받아 시작하기(O5c 2026-12-23, docs/팀.md 8장): `workspace.make`의 `fetch` · `repo`는 hello에 `takes`를 보낸 앱에만(409 `old_app`). platform `HubRepos`로 task가 올라간 만큼(`shipOf`)과 같은 저장소인지(`sameRepo`)를 묻는다. `repo.state`의 `ship`은 수만 받는다: 다른 칸은 입력이 버린다
 - 후보의 테스트 (O4c 2026-12-23, docs/허브.md 5u): `check-command/`(폴더마다 준비 · 테스트 한 줄: `CommandLine` 정책이 낱말로 나누고 막음 · 관리자만, 도구 없음 · `api/hubs/:id/check-command`) · `check/`(`Check`: waiting → preparing → testing → passed · failed · broken · stopped · `CheckService`(start: `task.workspace.check`를 `CheckHandler`가, 사본이 비면 멈추기만 · settled: 실패가 있으면 시작한 상태에서도 · resend) · `CheckQuery`(one · `assertReady`는 platform `HubFolders`로 task가 · `assertQuiet`는 `CodeLink`가 사람의 저장 · 커밋 앞에) · `api/workspaces/:id/check`). 같은 세션의 것은 advisory 잠금 `hub.check:<세션 사본>`으로 차례로. 웹 신호 `hub.check`(id = 허브)
 - 코드 (`code/`, O3a 2026-12-22, docs/허브.md 5o): `CodeLink`가 `code.ask`를 보내고 `code.state`를 20초 기다린다. `CodeQuery`(변경 · 앞뒤 · 폴더 · 파일) · `CodeService`(저장 · 되돌리기 · 커밋 · 올리기). 표도 기록도 없다: 코드 본문을 DB나 로그에 남기지 않는다. 파일 쓰기 권한이 덮는 폴더만, 되돌리기 · 커밋 · 올리기는 `ChatTargets.workingIn`이 비었을 때만(`CodeLink.assertIdle`). PR은 이 모듈이 아니라 code-github 플러그인이 연다
+- 고친 커밋 올리기 (`push/`, O6a 2026-12-23, docs/허브.md 5w): `Push`(open → pushed · held · refused) · `PushDesk`(platform `ChatFollows`에 등록, 패키지의 트랜잭션 안에서 한 줄을 남기고 `HubRelay`로 알림) · `PushService`(`resend`: 연결을 쥔 서버가 열린 것을 `CodeLink.followPush`로 보낸다. 꺼짐 · 멈춤 · 답 없음 · 일하는 중이면 그대로 두고 다시 붙을 때 이어 간다). hello에 `follows`가 없는 앱이면 `old_app`
 
 ## 내보내는 이벤트 / 받는 이벤트
 `hub.script.ended`(T8, `hub.events.json`): 스크립트가 끝남 → 같은 모듈의 `CommandEndHandler`. `hub.workspace.changed`(O2): 사본의 상태가 바뀜 → task의 `ChatCopyHandler` · `PartCopyHandler`(나눈 일). 받는 것은 `task.workspace.asked`(대화가 사본을 청함). 웹에는 변경 신호 `hub`(id = 허브 id, `Hub.SIGNAL`)를 허브 · 권한 · 스크립트 저장소의 `saveParts`가 보낸다 (H1d). 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로

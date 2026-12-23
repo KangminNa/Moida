@@ -1,0 +1,143 @@
+import { Injectable } from '@nestjs/common';
+import type { Sql } from '../base/database';
+
+/** 떨어진 검사 하나. output은 바깥에서 온 글이라 자료로만 쓴다 */
+export interface FollowCheck {
+  readonly name: string;
+  readonly output: string;
+}
+
+/** 세션에 넣을 회차 하나 */
+export interface FollowAsk {
+  readonly branch: string;
+  readonly checks: readonly FollowCheck[];
+  readonly attempt: number;
+  readonly max: number;
+}
+
+/**
+ * 넣은 회차의 지금: busy 세션이 다른 일을 해서 아직 넣지 않음 · working · done · failed(실패 · 사람이 멈춤) ·
+ * gone(휴지통 · 관리자의 세션이 아님 · 컴퓨터의 폴더에서 일하지 않음)
+ */
+export type FollowTurnState = 'busy' | 'working' | 'done' | 'failed' | 'gone';
+
+/** 앱에 부탁한 올리기의 지금. held는 사람이 보고 올려야 하는 것, reason은 올리지 않은 까닭 */
+export interface FollowPush {
+  readonly state: 'open' | 'pushed' | 'held' | 'refused';
+  readonly head: string | null;
+  readonly reason: string | null;
+}
+
+/** 올릴 것: from(CI가 떨어진 커밋) 위에 쌓인 branch를 그 저장소(호스트/이름)로 */
+export interface FollowPushAsk {
+  readonly branch: string;
+  readonly from: string;
+  readonly repo: string;
+}
+
+export interface FollowNotice {
+  readonly title: string;
+  readonly body: string;
+  /** 같은 일의 알림을 묶는 열쇠 */
+  readonly key: string;
+}
+
+/** 세션이 일하는 컴퓨터와 폴더 */
+export interface FollowPlace {
+  readonly hubId: string;
+  readonly dir: string;
+}
+
+/** 대화를 가진 모듈(task)이 주는 창구 */
+export interface FollowTurnDesk {
+  /** 관리자의 세션이고 컴퓨터의 폴더에서 일하면 그 자리, 아니면 null */
+  placeOf(sql: Sql, spaceId: string, chatId: string): Promise<FollowPlace | null>;
+  /** 같은 requestId는 회차 하나. 부를 때마다 지금 상태를 준다 */
+  turn(
+    sql: Sql,
+    spaceId: string,
+    chatId: string,
+    requestId: string,
+    ask: FollowAsk,
+  ): Promise<FollowTurnState>;
+  tell(sql: Sql, spaceId: string, chatId: string, notice: FollowNotice): Promise<void>;
+}
+
+/** 컴퓨터를 가진 모듈(hub)이 주는 창구 */
+export interface FollowPushDesk {
+  /** 같은 requestId는 한 번만 올린다. 부를 때마다 지금 상태를 준다 */
+  push(
+    sql: Sql,
+    spaceId: string,
+    at: FollowPlace,
+    requestId: string,
+    ask: FollowPushAsk,
+  ): Promise<FollowPush>;
+  /** 아직 올리지 않았으면 올리지 않는다 */
+  drop(sql: Sql, spaceId: string, requestId: string): Promise<void>;
+}
+
+/** 동작 하나의 연결에 묶인 창구 (Work.follow) */
+export class ChatFollow {
+  constructor(
+    private readonly sql: Sql,
+    private readonly turns: FollowTurnDesk,
+    private readonly pushes: FollowPushDesk,
+  ) {}
+
+  async ready(spaceId: string, chatId: string): Promise<boolean> {
+    return (await this.turns.placeOf(this.sql, spaceId, chatId)) !== null;
+  }
+
+  turn(
+    spaceId: string,
+    chatId: string,
+    requestId: string,
+    ask: FollowAsk,
+  ): Promise<FollowTurnState> {
+    return this.turns.turn(this.sql, spaceId, chatId, requestId, ask);
+  }
+
+  async push(
+    spaceId: string,
+    chatId: string,
+    requestId: string,
+    ask: FollowPushAsk,
+  ): Promise<FollowPush> {
+    const at = await this.turns.placeOf(this.sql, spaceId, chatId);
+    if (!at) return { state: 'refused', head: null, reason: 'gone' };
+    return this.pushes.push(this.sql, spaceId, at, requestId, ask);
+  }
+
+  drop(spaceId: string, requestId: string): Promise<void> {
+    return this.pushes.drop(this.sql, spaceId, requestId);
+  }
+
+  tell(spaceId: string, chatId: string, notice: FollowNotice): Promise<void> {
+    return this.turns.tell(this.sql, spaceId, chatId, notice);
+  }
+}
+
+// PR의 CI 실패를 그 PR을 연 세션에서 이어 고치기 (플러그인 API 0.40, O6a 2026-12-23, docs/허브.md 5w).
+// PR은 code-github 패키지, 세션은 task, 컴퓨터는 hub의 것이라 두 모듈이 창구를 한 번씩 등록하고
+// 패키지는 work.follow로 부른다 (uses의 chat:follow). 부르는 쪽의 트랜잭션에서 돌고 앱에 닿는 일은 하지 않는다
+@Injectable()
+export class ChatFollows {
+  private turns: FollowTurnDesk | null = null;
+  private pushes: FollowPushDesk | null = null;
+
+  registerTurns(desk: FollowTurnDesk): void {
+    if (this.turns) throw new Error('이어 고치기의 세션 창구는 한 곳만 등록해요');
+    this.turns = desk;
+  }
+
+  registerPushes(desk: FollowPushDesk): void {
+    if (this.pushes) throw new Error('이어 고치기의 올리기 창구는 한 곳만 등록해요');
+    this.pushes = desk;
+  }
+
+  within(sql: Sql): ChatFollow {
+    if (!this.turns || !this.pushes) throw new Error('이어 고치기 창구를 등록한 모듈이 없어요');
+    return new ChatFollow(sql, this.turns, this.pushes);
+  }
+}

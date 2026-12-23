@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { FileUndo } from '../files/file-undo';
 import { Protocol } from '../protocol';
@@ -187,6 +187,44 @@ describe('올리기 (code.ask push)', () => {
     pc.git('remote', 'remove', 'origin');
     assert.equal(await pc.no('push'), 'no_remote');
     assert.equal((await pc.ok('ship')).repo, null);
+  });
+
+  test('CI 실패 고치기(O6a): 떨어진 커밋 위에 쌓은 것만 그 PR의 브랜치 · 저장소로 올린다', async () => {
+    const pc = new Pc();
+    const find = 'moida/1222-ab12';
+    const commit = (path: string, text: string) => {
+      mkdirSync(dirname(join(pc.dir, path)), { recursive: true });
+      pc.write(path, text);
+      pc.git('add', '-A');
+      pc.git('commit', '-qm', path);
+      return pc.git('rev-parse', 'HEAD');
+    };
+    commit('test/a.test.ts', '검사\n');
+    // 주소는 GitHub로 보이고 올리기는 옆의 bare로 간다
+    const ssh = join(pc.base, 'ssh.sh').replace(/\\/g, '/');
+    writeFileSync(ssh, `for last; do :; done\ncd '${pc.base}' && eval "$last"\n`);
+    pc.git('config', 'core.sshCommand', `sh '${ssh}'`);
+    pc.git('remote', 'set-url', 'origin', 'git@github.com:me/app.git');
+    await pc.ok('push');
+    const since = pc.git('rev-parse', 'HEAD');
+    const ask = { find, since, text: 'github.com/Me/app' };
+    assert.equal(await pc.no('push_fix', ask), 'nothing_new');
+    const fixed = commit('a.txt', '고침\n');
+    assert.equal(await pc.no('push_fix', { ...ask, find: 'other' }), 'other_branch');
+    assert.equal(await pc.no('push_fix', { ...ask, text: 'github.com/me/other' }), 'other_repo');
+    assert.equal(await pc.no('push_fix', { ...ask, since: 'a'.repeat(40) }), 'moved');
+    assert.equal((await pc.ok('push_fix', ask)).head, fixed);
+    assert.equal(pc.run(pc.remote, 'rev-parse', `refs/heads/${find}`), fixed);
+
+    // 새 테스트를 더하는 것은 올리고, 있던 테스트나 CI 설정을 바꾸면 사람이 본다
+    const more = commit('test/b.test.ts', '새 검사\n');
+    assert.equal((await pc.ok('push_fix', { ...ask, since: fixed })).head, more);
+    commit('test/a.test.ts', '느슨하게\n');
+    assert.equal(await pc.no('push_fix', { ...ask, since: more }), 'needs_person');
+    pc.git('reset', '-q', '--hard', more);
+    commit('.github/workflows/ci.yml', 'on: push\n');
+    assert.equal(await pc.no('push_fix', { ...ask, since: more }), 'needs_person');
+    assert.equal(pc.run(pc.remote, 'rev-parse', `refs/heads/${find}`), more);
   });
 
   test('주소에서 호스트와 이름만 읽고, 주소에 든 자격은 답에도 오류에도 없다', async () => {

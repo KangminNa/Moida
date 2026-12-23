@@ -13,6 +13,7 @@ import type { HubL2Service } from '../l2/hub-l2.service';
 import { AppTrailInput } from '../note/app-note.input';
 import type { AppNoteQuery } from '../note/app-note.query';
 import type { AppNoteService } from '../note/app-note.service';
+import type { PushService } from '../push/push.service';
 import { ScriptEventInput, ScriptLocalInput } from '../script/script.input';
 import type { ScriptService } from '../script/script.service';
 import { HubSessionsStateInput } from '../sessions/hub-sessions.input';
@@ -40,6 +41,7 @@ export interface HubSocketServices {
   readonly notes: AppNoteService;
   readonly noteQuery: AppNoteQuery;
   readonly checks: CheckService;
+  readonly pushes: PushService;
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
@@ -100,6 +102,7 @@ export class HubSocket implements SocketChannel {
     links.noteChecks(hubId, hello.checks);
     links.noteShares(hubId, hello.shares);
     links.noteTakes(hubId, hello.takes);
+    links.noteFollows(hubId, hello.follows);
     links.send(hubId, 'welcome', { hubId });
     await hubs.pushState(this.link.actor, hubId);
     // 명령 책 (T8c): 허브가 든 판과 다를 때만
@@ -131,6 +134,7 @@ export class HubSocket implements SocketChannel {
   private async resend(hubId: string): Promise<void> {
     await this.services.workspaces.resend(this.link.actor, hubId);
     await this.services.checks.resend(this.link.actor, hubId);
+    await this.services.pushes.resend(this.link.actor, hubId);
   }
 
   private async dispatch(hubId: string, msg: HubMessageInput): Promise<void> {

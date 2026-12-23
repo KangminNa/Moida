@@ -6,6 +6,7 @@ import { Database, type Sql } from '../base/database';
 import { NotFound, RuleViolation } from '../base/errors';
 import { Work } from '../base/operation';
 import { Outbox } from '../base/outbox';
+import { ChatFollows } from '../directory/chat-follows';
 import { ProjectRepos } from '../directory/project-repos';
 import { Leases } from './leases';
 import { PluginApprovals } from './plugin-approvals';
@@ -25,6 +26,7 @@ export class PackageService extends BaseService {
     private readonly approvals: PluginApprovals = new PluginApprovals(),
     private readonly sources: PluginSources = new PluginSources(),
     private readonly projectRepos: ProjectRepos = new ProjectRepos(),
+    private readonly follows: ChatFollows = new ChatFollows(),
   ) {
     super(db);
     registry.useOwnRunner((found, input) => this.run(new SystemActor(), found, input));
@@ -99,6 +101,9 @@ export class PackageService extends BaseService {
               : null,
           }
         : null;
+    // 세션에서 이어 고치기 (0.40): 회차 넣기 · 올리기 부탁은 쓰기 동작의 트랜잭션에서만
+    const followOn = (sql: Sql) =>
+      manifest.allows('chat:follow') ? () => this.follows.within(sql) : null;
     if (!operation.writes)
       return operation.run(
         new Work(
@@ -127,6 +132,7 @@ export class PackageService extends BaseService {
         withdraw,
         sourcesOn(tx),
         projectsOn(tx),
+        followOn(tx),
       );
       const answer = await operation.run(work, actor, input);
       await new Outbox(tx).publish(work.events);
