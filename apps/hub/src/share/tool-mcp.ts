@@ -9,7 +9,7 @@ import { HookError } from './tool-hook';
 export type CliRun = (name: string, args: readonly string[]) => Promise<'done' | 'missing'>;
 
 /**
- * Claude Code · Codex에 지난 세션 찾기 MCP(moida-past)를 넣고 뺀다 (F2, docs/세션.md 11장).
+ * Claude Code · Codex에 우리 MCP(지난 세션 찾기 moida-past F2 · Moda에게 맡기기 moida-moda A2)를 넣고 뺀다 (docs/세션.md 11장).
  * 넣고 빼기는 도구의 명령(mcp add · remove)으로 한다: Claude Code는 ~/.claude.json에 제 상태를 늘 다시 써서 우리가 고치면 서로 덮는다.
  * 있는지는 설정 파일을 읽기만 해서 본다 (명령은 서버를 띄워 보느라 느리다)
  */
@@ -24,6 +24,8 @@ export class ToolMcp {
     private readonly platform: NodeJS.Platform = process.platform,
     private readonly env: NodeJS.ProcessEnv = process.env,
     private readonly home: string = homedir(),
+    /** 도구에 적는 MCP의 이름. Moda에게 맡기기(A2)는 moida-moda */
+    private readonly server: string = ToolMcp.NAME,
   ) {}
 
   has(): boolean {
@@ -31,11 +33,11 @@ export class ToolMcp {
       if (this.tool === 'codex') {
         const root = this.env.CODEX_HOME?.trim() || join(this.home, '.codex');
         const toml = readFileSync(join(root, 'config.toml'), 'utf8');
-        return /^\s*\[mcp_servers\.(["']?)moida-past\1\]/m.test(toml);
+        return new RegExp(`^\\s*\\[mcp_servers\\.(["']?)${this.server}\\1\\]`, 'm').test(toml);
       }
       const root = this.env.CLAUDE_CONFIG_DIR?.trim() || this.home;
       const json = JSON.parse(readFileSync(join(root, '.claude.json'), 'utf8'));
-      return json?.mcpServers?.[ToolMcp.NAME] !== undefined;
+      return json?.mcpServers?.[this.server] !== undefined;
     } catch {
       return false;
     }
@@ -48,11 +50,21 @@ export class ToolMcp {
       this.platform === 'win32'
         ? ['cmd.exe', '/d', '/c', this.bin, this.tool]
         : [this.bin, this.tool];
-    await this.run(this.name, ['mcp', 'add', ...this.scope, ToolMcp.NAME, '--', ...launch]);
+    await this.run(this.name, ['mcp', 'add', ...this.scope, this.server, '--', ...launch]);
   }
 
   async remove(): Promise<void> {
-    if (this.has()) await this.run(this.name, ['mcp', 'remove', ...this.scope, ToolMcp.NAME]);
+    if (this.has()) await this.run(this.name, ['mcp', 'remove', ...this.scope, this.server]);
+  }
+
+  /** 두 스위치(F2 · A2)가 같은 설정 파일을 함께 고치지 않게 한 번에 하나씩 */
+  static inTurn(run: CliRun): CliRun {
+    let line: Promise<unknown> = Promise.resolve();
+    return (name, args) => {
+      const next = line.then(() => run(name, args));
+      line = next.catch(() => {});
+      return next;
+    };
   }
 
   private get name(): string {
@@ -76,7 +88,7 @@ export class ToolMcp {
     return (name, args) =>
       new Promise((resolve, reject) => {
         const failed = (why: string) =>
-          reject(new HookError(`${name}에 지난 세션 찾기를 넣거나 빼지 못했어요: ${why}`));
+          reject(new HookError(`${name}에 Moida 도구를 넣거나 빼지 못했어요: ${why}`));
         const options = { cwd: home, timeout: 20_000, windowsHide: true };
         if (platform === 'win32') {
           if (args.some((a) => /["%]/.test(a))) return failed('쓸 수 없는 글자가 든 폴더예요');

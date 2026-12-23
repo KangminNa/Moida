@@ -8,7 +8,7 @@ import { SessionShare, type ShareView } from './session-share';
 import { ShareBook } from './share-book';
 import { ShareWindow } from './share-window';
 import { ToolHook } from './tool-hook';
-import { ToolMcp } from './tool-mcp';
+import { type CliRun, ToolMcp } from './tool-mcp';
 
 /** 지난 세션 붙이기의 조립. 붙이기(F1): 훅 → 창구 → 첫 질문 보기 → 러너 · 찾기(F2): MCP 스크립트 → 창구 → 서버의 읽기 도구 */
 export function openShare(
@@ -17,6 +17,7 @@ export function openShare(
   skips: ContextParts['skips'],
   runner: ContextParts['runner'],
   changed: (view: ShareView) => void,
+  run?: CliRun,
 ): SessionShare {
   const script = (name: string) => join(__dirname, '../../hooks', `${name}.mjs`);
   const filesOf = (name: string) =>
@@ -24,7 +25,7 @@ export function openShare(
   const hook = filesOf(ToolHook.NAME);
   const past = filesOf(ToolMcp.NAME);
   const login = new HubLogin(join(hubHome, 'share.json'), undefined, undefined, MEMORY_PROFILE);
-  const mcps = SessionShare.TOOLS.map((tool) => new ToolMcp(tool, past.bin));
+  const mcps = SessionShare.TOOLS.map((tool) => new ToolMcp(tool, past.bin, run));
   const server = new HubMcp(
     () => login.read()?.site ?? null,
     () => share.token(),

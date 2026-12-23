@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { HintText } from './hint-text';
 
 /**
  * "지난번" 같은 말에 붙이는 안내 한 줄 (F2, docs/세션.md 11장). 고르지 않고 도구가 있다고만 알려 기다림이 없다.
@@ -19,20 +18,11 @@ export class PastHint {
     ].join('|'),
     'i',
   );
-  private static text: string | null = null;
-
   static fits(prompt: string): boolean {
     return PastHint.PAST.test(prompt);
   }
 
-  /** 틀 context-hint: 빌드한 앱은 dist/skills, 저장소에서는 skills의 원본 */
   static line(): string {
-    if (PastHint.text !== null) return PastHint.text;
-    const rest = 'skills/moida-runner/references/prompts-context.md';
-    const built = join(__dirname, '../..', rest);
-    const file = existsSync(built) ? built : join(__dirname, '../../../..', rest);
-    const all = readFileSync(file, 'utf8');
-    PastHint.text = all.split('<!-- context-hint -->')[1]?.split('<!--')[0]?.trim() ?? '';
-    return PastHint.text;
+    return HintText.of('context-hint');
   }
 }

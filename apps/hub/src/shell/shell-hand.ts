@@ -182,7 +182,7 @@ export class ShellHand implements HandDriver {
         shell: false,
         windowsHide: true,
         stdio: [stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
       });
       const stop = () => child.kill('SIGTERM');
       const timer = setTimeout(() => {

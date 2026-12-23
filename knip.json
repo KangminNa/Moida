@@ -22,6 +22,7 @@
         "app/talk.js",
         "app/commands.js",
         "app/share.js",
+        "app/handoff.js",
         "app/own.js",
         "app/bar.js",
         "app/buddy.js",

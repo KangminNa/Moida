@@ -27,7 +27,7 @@ import { RunBoard } from './run-board';
 import { PreferLocalL2, ServerL2 } from './server-l2';
 import { HubMcp } from './sessions/hub-mcp';
 import { openSessions } from './sessions/open-sessions';
-import { openShare } from './share/open-share';
+import { openTools } from './share/open-tools';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
 import { Workspaces } from './workspace/workspaces';
@@ -111,15 +111,16 @@ function run(preview: boolean): void {
   });
   const { sessions, auto } = tab;
   // 지난 세션 붙이기 (F1): 고르기는 앱 안의 러너가 하므로 러너가 없는 빌드에는 없다
-  const share = moda.files
-    ? openShare(
-        hubHome,
-        () => auto.flush(),
-        (cwd) => tab.skip.covers(cwd),
-        (ask) => moda.context(ask),
-        (view) => bridge.share(view),
-      )
-    : null;
+  // 쓰던 도구에서 Moda에게 맡기기 (A2)도 앱 안의 Moda가 일하므로 같다
+  const tools = openTools(hubHome, moda, {
+    push: () => auto.flush(),
+    skips: (cwd) => tab.skip.covers(cwd),
+    bridge: () => bridge,
+    mcp,
+    site: () => server,
+    status: () => link?.status ?? null,
+    working: () => od.buddy.working || shell.procs.list().length > 0,
+  });
   // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
   const talk = new HubTalk(
     mcp,
@@ -245,7 +246,7 @@ function run(preview: boolean): void {
     });
     serverL2.attach(link);
     bridge.login('done', site);
-    share?.attach(site, device);
+    tools.attach(site, device);
     link.sessionsState(tab.screen());
     link.connect();
     moda.start(site, token, link.local);
@@ -256,7 +257,7 @@ function run(preview: boolean): void {
     stop: (scriptId) => link?.stopRun(scriptId),
     watch: (open) => board.watch(open),
     quit: () => {
-      share?.halt();
+      tools.halt();
       moda.stop();
       permit?.stop();
       putAway();
@@ -279,7 +280,7 @@ function run(preview: boolean): void {
         });
     },
     logout: () => {
-      share?.forget();
+      tools.forget();
       moda.stop();
       link?.close();
       link = null;
@@ -303,8 +304,7 @@ function run(preview: boolean): void {
     osPermOpen: (pane) => permit?.open(pane),
     ...tab.commands,
     claudeLogin: (value) => bridge.claude(moda.useClaude(value)),
-    share: (tools) => void share?.set(tools),
-    shareMark: (at) => void share?.mark(at),
+    ...tools.commands,
     ask: (text, redirect) => void talk.send(text, redirect),
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
     halt: (reason) => {

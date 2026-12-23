@@ -1,18 +1,5 @@
 import type { PushReply, Tool } from '@moida/transcript';
-
-/** 사람의 AI 도구가 부른 것 하나 (hooks/moida-past.mjs → 창구 POST /past) */
-export interface PastCall {
-  readonly tool: Tool;
-  readonly name: string;
-  readonly args: Readonly<Record<string, unknown>>;
-  /** 도구가 도는 폴더 */
-  readonly cwd: string | null;
-}
-
-export interface PastAnswer {
-  readonly text: string;
-  readonly isError: boolean;
-}
+import type { ToolAnswer, ToolCall } from './share-window';
 
 export interface PastParts {
   readonly on: (tool: Tool) => boolean;
@@ -45,7 +32,7 @@ export class PastDesk {
     private readonly pushMs = PastDesk.PUSH_MS,
   ) {}
 
-  async call({ tool, name, args, cwd }: PastCall): Promise<PastAnswer> {
+  async call({ tool, name, args, cwd }: ToolCall): Promise<ToolAnswer> {
     if (!this.parts.on(tool)) return PastDesk.no('이 도구의 지난 세션 붙이기가 꺼져 있어요');
     if (this.parts.skips(cwd))
       return PastDesk.no('모으지 않는 폴더예요. 지난 세션 없이 이어서 하세요');
@@ -163,7 +150,7 @@ export class PastDesk {
     clearTimeout(timer);
   }
 
-  private static no(text: string): PastAnswer {
+  private static no(text: string): ToolAnswer {
     return { text, isError: true };
   }
 }

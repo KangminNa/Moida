@@ -79,6 +79,11 @@ export class Buddy {
     this.draw();
   }
 
+  /** 이 컴퓨터에서 Moda가 하는 일이 있나 (A2: 그동안 온 맡기기는 늘 묻는다) */
+  get working(): boolean {
+    return this.run !== null || [...this.items.values()].some((i) => i.mood === 'work');
+  }
+
   /** 러너의 live 줄. 모양이 틀리면 버린다 */
   heard(body: string): void {
     let got: Record<string, unknown>;

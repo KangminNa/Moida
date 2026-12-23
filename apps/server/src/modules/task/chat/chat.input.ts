@@ -340,11 +340,17 @@ export class AskAgentInput extends BaseRequest {
     readonly waitSeconds: number,
     /** 도는 회차를 멈추고 이 말로 지시를 바꾼다 (H4h). 새 대화면 뜻 없음 */
     readonly redirect: boolean,
+    /** 새 대화의 작업 폴더와 그 사본에서 할지 (A2). Moida 앱의 기기만 */
+    readonly workDir: string | null,
+    readonly copy: boolean,
+    /** 맡긴 사람의 도구 (A2) */
+    readonly from: AskedFrom | null,
   ) {
     super();
   }
 
   static readonly WAIT_MAX = 25;
+  static readonly FROM = ['claude_code', 'codex'] as const;
 
   static from(raw: unknown): AskAgentInput {
     const body = (raw ?? {}) as Record<string, unknown>;
@@ -360,7 +366,22 @@ export class AskAgentInput extends BaseRequest {
           f.optionalText('deliver', 20),
           f.optionalInteger('wait_seconds', 0, AskAgentInput.WAIT_MAX) ?? 0,
           f.optionalBoolean('redirect'),
+          ...AskAgentInput.placeOf(f, body),
         ),
     );
   }
+
+  /** 폴더 · 사본 · 도구는 대화를 열 때만 정한다 */
+  private static placeOf(
+    f: RequestFields,
+    body: Record<string, unknown>,
+  ): [string | null, boolean, AskedFrom | null] {
+    for (const name of ['work_dir', 'copy', 'from'])
+      if (body.chat_id && body[name]) f.reject(name, '새 대화를 열 때만 정해요');
+    const from = f.optionalText('from', 20);
+    const known = AskAgentInput.FROM.find((tool) => tool === from) ?? null;
+    if (from !== null && known === null) f.reject('from', 'claude_code · codex 중 하나예요');
+    return [f.optionalText('work_dir', 600), f.optionalBoolean('copy'), known];
+  }
 }
+type AskedFrom = (typeof AskAgentInput.FROM)[number];

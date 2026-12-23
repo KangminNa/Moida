@@ -161,6 +161,50 @@ describe('허브 앱에서 Moda에게 맡기기 (T7)', () => {
     }
   });
 
+  test('Claude Code에서 맡긴 일 (A2): 허락한 폴더의 사본에서 하고, 도구가 남고, 다시 보내면 처음 것', async () => {
+    const grant = { hand: 'files', target: '/Users/me/code', mode: 'write' };
+    ok(await api.request('POST', `/api/hubs/${hubId}/grants`, owner, grant), 201);
+    const ask = (more: Json) =>
+      tool(hubToken, 'ask_agent', { request_id: randomUUID(), message: '테스트 고쳐 줘', ...more });
+    const request_id = randomUUID();
+    const first = { request_id, work_dir: '/Users/me/code/app', copy: true, from: 'claude_code' };
+    const sent = await ask(first);
+    assert.ok(sent.ok, sent.body.text);
+    assert.equal(sent.body.workDir, '/Users/me/code/app');
+    assert.equal(sent.body.targetHubId, hubId);
+    assert.equal(sent.body.askedFrom, 'claude_code');
+    assert.match(sent.body.copy.branch, /^moida\/\d{4}-[0-9a-f]{4}$/);
+    assert.equal((await ask(first)).body.id, sent.body.id);
+
+    const here = await ask({ work_dir: '/Users/me/code/app', from: 'codex' });
+    assert.deepEqual([here.body.copy, here.body.askedFrom], [null, 'codex']);
+
+    const refused = async (args: Json, why: string) => {
+      const got = await ask(args);
+      assert.equal(got.ok, false, JSON.stringify(args));
+      assert.match(got.body.text, new RegExp(why));
+    };
+    await refused({ work_dir: '/Users/me/other' }, 'work_dir_not_granted');
+    await refused({ copy: true }, 'copy_needs_dir');
+    await refused({ from: 'cursor' }, 'claude_code');
+    await refused({ chat_id: sent.body.id, work_dir: '/Users/me/code' }, '새 대화를 열 때만');
+  });
+
+  test('Moida 앱이 아닌 기기는 폴더를 주지 못한다 (A2)', async () => {
+    const plain = await api.connectDevice(owner, 'ask 도구');
+    const { devices } = ok(await api.get('/api/devices', owner));
+    const d = (devices as Json[]).find((x) => x.name === 'ask 도구') as Json;
+    const scopes = [...d.scopes, 'delegate'];
+    ok(await api.request('PATCH', `/api/devices/${d.id}`, owner, { scopes, version: d.version }));
+    const got = await tool(plain, 'ask_agent', {
+      request_id: randomUUID(),
+      message: '고쳐 줘',
+      work_dir: '/Users/me/code',
+    });
+    assert.equal(got.ok, false);
+    assert.match(got.body.text, /work_dir_needs_hub/);
+  });
+
   test('허브 프로필은 hub · sessions · delegate, 방문자는 기기 목록을 못 본다', async () => {
     const { devices } = ok(await api.get('/api/devices', owner));
     const mine = (devices as Json[]).find((d) => d.name === 'ask 노트북');

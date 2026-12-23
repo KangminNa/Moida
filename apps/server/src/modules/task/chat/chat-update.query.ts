@@ -85,7 +85,7 @@ export class ChatUpdateQuery extends BaseQuery {
 
   /**
    * ask_agent의 기다리기 (2026-11-27): 이 대화에 after 다음의 답(덧붙인 말의 답 · 최종 답 · 실패 · 질문)이 오거나 waitSeconds가 지날 때까지.
-   * 그동안 쌓인 이 대화의 소식을 모두 돌려준다. 보낸 기기만 부르므로(ChatService.askWaiting) 범위는 그 기기의 그 대화
+   * 그동안 쌓인 이 대화의 소식을 모두 돌려준다. 보낸 기기만 부르므로(ChatAskService.askWaiting) 범위는 그 기기의 그 대화
    */
   async answer(
     actor: Actor,

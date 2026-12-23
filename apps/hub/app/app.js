@@ -47,6 +47,9 @@ const state = {
   share: null,
   /** 켜기를 눌러 안내를 보는 중 */
   shareAsk: false,
+  /** 쓰던 도구에서 Moda에게 맡기기 (A2) */
+  handoff: null,
+  handoffAsk: false,
   /** 최근에 붙인 것에서 펼친 질문 · 빼기를 누른 회차 (F3) */
   shareOpen: null,
   shareDrop: null,
@@ -159,6 +162,7 @@ function take(line) {
   if (msg.type === 'osPerm') state.osPerm = msg;
   if (msg.type === 'sessions') state.sessions = msg;
   if (msg.type === 'share') state.share = msg;
+  if (msg.type === 'handoff') state.handoff = msg;
   if (msg.type === 'skip') state.skip = msg;
   if (msg.type === 'claude') state.claude = msg;
   if (msg.type === 'buddyPrefs')
@@ -302,7 +306,7 @@ function header(confirm) {
 }
 
 function confirmView(c) {
-  const total = 60;
+  const total = c.seconds ?? 60;
   const r = 15;
   const len = 2 * Math.PI * r;
   const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -321,9 +325,9 @@ function confirmView(c) {
     arc.setAttribute('stroke-dashoffset', (len * (1 - Math.min(n, total) / total)).toFixed(1));
   };
   state.tick();
-  const answer = (ok) => () => {
+  const answer = (ok, today) => () => {
     state.confirms.delete(c.id);
-    send({ type: 'confirm', id: c.id, ok });
+    send({ type: 'confirm', id: c.id, ok, today: today === true });
     render();
   };
   const fields = Array.isArray(c.fields) ? c.fields.slice(0, 4) : [];
@@ -348,6 +352,12 @@ function confirmView(c) {
         image(c.shot, '지금 화면'),
       ),
     ),
+    c.today &&
+      h(
+        'button',
+        { class: 'btn soft small ask-today', type: 'button', onclick: answer(true, true) },
+        '진행하고 이 폴더에서는 오늘 묻지 않기',
+      ),
     h(
       'div',
       { class: 'ft' },
@@ -936,6 +946,7 @@ function sessionsView() {
       autoView(),
       shareView(),
       sharedView(),
+      handoffView(),
       skipView(),
       h('div', { class: 'lab' }, '이 컴퓨터의 세션'),
       h(

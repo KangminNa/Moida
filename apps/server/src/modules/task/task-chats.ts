@@ -1,5 +1,6 @@
 import { ChatQuery } from './chat/chat.query';
 import { ChatService } from './chat/chat.service';
+import { ChatAskService } from './chat/chat-ask.service';
 import { ChatDraftsService } from './chat/chat-drafts.service';
 import { ChatPauseService } from './chat/chat-pause.service';
 import { ChatResultService } from './chat/chat-result.service';
@@ -25,6 +26,7 @@ export class TaskChats {
     ChatQuery,
     ChatTrashQuery,
     ChatService,
+    ChatAskService,
     ChatUpdateService,
     ChatDraftsService,
     ProjectOfferService,

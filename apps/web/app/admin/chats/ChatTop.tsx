@@ -23,6 +23,12 @@ function asksMe(d: ChatDetail): boolean {
   return Boolean(last.brief || last.drafts || (last.projectOffer && !d.chat.projectId));
 }
 
+/** 기기가 연 대화의 표시: 쓰던 도구에서 맡겼으면 그 이름 (A2) */
+function askedFrom(tool: string | null): string {
+  if (tool === null) return '기기에서';
+  return `${tool === 'codex' ? 'Codex' : 'Claude Code'}에서 맡김`;
+}
+
 /** 도는 상태 (멈추기가 보인다) */
 const RUNNING = ['working'];
 
@@ -109,7 +115,7 @@ export function ChatTop({
             </small>
           )}
           <ChatCost chatId={id} />
-          {d.chat.deviceId && <span className="pill">기기에서</span>}
+          {d.chat.deviceId && <span className="pill">{askedFrom(d.chat.askedFrom)}</span>}
           {d.automations.map((a) => (
             <Link key={a.id} className="pill" href="/admin/schedules" title={a.title}>
               자동화 · {scheduleLabel(a)}
