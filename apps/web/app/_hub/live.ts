@@ -23,6 +23,7 @@ import type {
   HubScriptDetail,
   HubScriptList,
   HubSessions,
+  ShareAskList,
 } from './types';
 
 // 여러 화면이 함께 쓰는 읽기 (hub, H1d 2026-12-17).
@@ -33,6 +34,15 @@ const HUB_TOPICS = ['hub'];
 /** 허브 목록과 지금 하는 일 */
 export function useHubs() {
   return useLiveValue('hubs', () => api<HubList>('GET', '/api/hubs'), HUB_TOPICS);
+}
+
+/** 이 대화에서 Moda가 알린 허락 요청 (O5b) */
+export function useChatShareAsks(chatId: string) {
+  return useLiveValue(
+    `chat-share-asks:${chatId}`,
+    () => api<ShareAskList>('GET', `/api/share-requests?chat=${chatId}`),
+    HUB_TOPICS,
+  );
 }
 
 /** 허브 하나의 최근 스크립트 (그 허브의 신호만) */

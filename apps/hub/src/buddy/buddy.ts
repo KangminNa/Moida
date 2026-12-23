@@ -199,11 +199,12 @@ export class Buddy {
   private hand(run: RunView): BuddyView {
     const all = [...this.items.values()];
     const working = all.filter((i) => i.mood === 'work');
-    const own = working.length === 1 ? working[0] : undefined;
+    // 허락받은 남의 일이면 내 세션의 손이 아니다 (O5b)
+    const own = working.length === 1 && !run.by ? working[0] : undefined;
     const now = run.steps.find((s) => s.state === 'now')?.label;
     return {
       mood: 'hand',
-      title: own?.title ?? run.goal.slice(0, 60),
+      title: run.by ? `${run.by} 님이 쓰는 중` : (own?.title ?? run.goal.slice(0, 60)),
       doing: (now ?? run.goal).slice(0, 80),
       thought: this.thoughts ? (own?.thought ?? '') : '',
       more: all.length - (own ? 1 : 0),

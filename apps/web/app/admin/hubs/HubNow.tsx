@@ -30,6 +30,7 @@ function HubNowSteps({ hubId, now }: { hubId: string; now: NonNullable<Hub['now'
       <div className="row">
         <b>{now.goal}</b>
         {now.dryRun && <span className="pill">미리 보기</span>}
+        {now.guest && <span className="pill on">{now.guest.name} 님이 쓰는 중</span>}
         {now.origin === 'local' && <span className="pill">앱에서 바로</span>}
         {now.status === 'escalated' && <span className="pill on">Moda에게 묻는 중</span>}
         {waiting && <span className="pill on">{waiting}</span>}

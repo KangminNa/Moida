@@ -46,6 +46,11 @@ import { ScriptService } from './script/script.service';
 import { HubSessionsController } from './sessions/hub-sessions.api';
 import { HubSessionsQuery } from './sessions/hub-sessions.query';
 import { HubSessionsService } from './sessions/hub-sessions.service';
+import { HubShareController } from './share/hub-share.api';
+import { HubShareService } from './share/hub-share.service';
+import { MemberSharesHandler } from './share/member-shares.handler';
+import { ShareRequestController } from './share/share-request.api';
+import { ShareRequestQuery } from './share/share-request.query';
 import { HubTransferController } from './transfer/hub-transfer.api';
 import { HubTransferQuery } from './transfer/hub-transfer.query';
 import { HubTransferService } from './transfer/hub-transfer.service';
@@ -63,6 +68,8 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
   controllers: [
     HubController,
     HubGrantController,
+    HubShareController,
+    ShareRequestController,
     ScriptController,
     HubTransferController,
     CommandController,
@@ -84,6 +91,9 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     HubQuery,
     HubService,
     HubGrantService,
+    HubShareService,
+    ShareRequestQuery,
+    MemberSharesHandler,
     ScriptQuery,
     ScriptService,
     HubTransferQuery,
@@ -118,6 +128,7 @@ export class HubModule implements OnModuleInit {
     private readonly sockets: SocketGate,
     private readonly hubs: HubService,
     private readonly grants: HubGrantService,
+    private readonly shares: HubShareService,
     private readonly scripts: ScriptService,
     private readonly links: HubLinks,
     private readonly relay: HubRelay,
@@ -141,6 +152,7 @@ export class HubModule implements OnModuleInit {
     private readonly checks: CheckService,
     private readonly checkQuery: CheckQuery,
     private readonly checkAsked: CheckHandler,
+    private readonly memberShares: MemberSharesHandler,
   ) {}
 
   onModuleInit(): void {
@@ -166,11 +178,14 @@ export class HubModule implements OnModuleInit {
     // 나눠 맡기기 (O4a): 끝난 나눈 일을 세션의 사본에 합친다
     this.workers.on(WorkspaceGatherHandler.TOPIC, this.copyGather);
     this.workers.on(WorkspaceCloseHandler.TOPIC, this.copyClose);
+    // 내보낸 팀원이 받은 허락 (O5b)
+    this.workers.on(MemberSharesHandler.TOPIC, this.memberShares);
     // 후보마다 같은 테스트 (O4c)
     this.workers.on(CheckHandler.TOPIC, this.checkAsked);
     const services = {
       hubs: this.hubs,
       grants: this.grants,
+      shares: this.shares,
       scripts: this.scripts,
       links: this.links,
       relay: this.relay,

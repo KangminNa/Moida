@@ -2,7 +2,7 @@ import type { ActingLock } from './acting-lock';
 import { ConfirmWait } from './confirm-wait';
 import { type Confirm, DANGEROUS, HandError, type Hands, modeOf } from './hands';
 import type { ExactStep, L2 } from './l2';
-import { Permits } from './permits';
+import { type Hand, Permits } from './permits';
 import { RepeatGuard } from './repeat-guard';
 import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
 import { Rehearsal, StepFail } from './script-rehearsal';
@@ -30,6 +30,8 @@ export interface RunDeps {
   readonly confirmMs?: number;
   /** 이 컴퓨터의 미리 보기 모드 (H4h): 켜져 있으면 쓰기 동작은 대상만 표시하고 하지 않는다 */
   readonly preview?: () => boolean;
+  /** 허락받은 남이 시킨 일이면 그 사람의 이름 (O5b). permits는 이미 그 사람의 허락까지 본다 */
+  readonly guest?: string;
 }
 
 /** 스크립트를 끝내는 것 (멈춤 · 시간 · 권한) */
@@ -45,6 +47,9 @@ class RunEnd extends Error {
 /** 다시 해 보거나 L2에게 넘길 손의 실패 (나머지는 묻거나 끝낸다) */
 const RETRY = new Set(['not_found', 'ambiguous', 'stale_target', 'timeout', 'error']);
 
+/** 권한이 없어 바로 끝내는 실패 */
+const STOP = new Set(['out_of_scope', 'no_grant', 'not_shared', 'owner_only', 'no_hand']);
+
 export class ScriptRun {
   private readonly abort = new AbortController();
   private steps: StepSpec[];
@@ -53,6 +58,8 @@ export class ScriptRun {
   private readonly rehearsal: Rehearsal;
   private l2Turns = 0;
   private readonly repeats = new RepeatGuard();
+  /** 이 스크립트가 움직인 손들 (남이 시킨 일의 조건은 이 손의 것만 본다) */
+  private readonly acted = new Set<Hand>();
   /** 지금 도는 단계 (confirm.wait의 step) */
   private current = 0;
   /** 확인 창과 그 기다림 알림 (시간이 지난 확인은 손이 declined로 던져도 unconfirmed로 바꾼다) */
@@ -153,8 +160,7 @@ export class ScriptRun {
       if (error.code === 'declined') throw new RunEnd('stopped', '사람이 거절했어요');
       if (error.code === 'unconfirmed')
         throw new RunEnd('failed', '그 컴퓨터에서 확인하지 않았어요 (자리에 없었어요)');
-      if (error.code === 'out_of_scope' || error.code === 'no_grant' || error.code === 'no_hand')
-        throw new RunEnd('failed', `권한이 없어요: ${error.message}`);
+      if (STOP.has(error.code)) throw new RunEnd('failed', `권한이 없어요: ${error.message}`);
       // l2_turns 0 (hub_look · hub_act): Moda가 화면을 보며 직접 끌고 가는 짧은 스크립트라 묻지 않고 바로 끝낸다.
       // 물은 채로 두면 허브가 그 스크립트에 묶여 Moda의 다음 hub_look이 줄에 선다
       if (this.script.limits.l2_turns === 0)
@@ -234,6 +240,9 @@ export class ScriptRun {
     this.live();
     const verb = this.deps.hands.verb(step.hand, step.verb);
     if (!verb) throw new StepFail('unknown_verb', `${step.hand}.${step.verb}는 없는 동작이에요`);
+    const guest = this.deps.guest;
+    if (guest !== undefined && verb.ownerOnly)
+      throw new StepFail('owner_only', `${step.hand}.${step.verb}는 이 컴퓨터의 주인만 해요`);
     const args = step.args ?? {};
     const target = verb.target(args);
     const mode = modeOf(verb, args);
@@ -250,7 +259,14 @@ export class ScriptRun {
     }
     this.confirms.reset();
     const ask = async (what: string): Promise<boolean> => {
-      const q = { hand: step.hand, verb: step.verb, what, target, goal: this.script.goal };
+      const q = {
+        hand: step.hand,
+        verb: step.verb,
+        what,
+        target,
+        goal: this.script.goal,
+        by: guest,
+      };
       const ok = await this.confirms.ask(this.current, q);
       this.live();
       return ok;
@@ -275,6 +291,7 @@ export class ScriptRun {
           this.deps.emit('l2.turn', { step: this.current, steps, say: brief(say, 80) }),
       });
       this.live();
+      this.acted.add(step.hand);
       if (out !== undefined) this.outputs.push(out);
     } catch (error) {
       this.live();
@@ -305,12 +322,20 @@ export class ScriptRun {
   /** 조건을 잠깐(2초) 기다리며 본다: 화면은 누른 뒤에 늦게 바뀐다 (100ms마다, 모델 없이) */
   private async matches(cond: NonNullable<StepSpec['expect']>): Promise<boolean> {
     const until = Date.now() + (this.deps.expectMs ?? 2000);
+    const hands = this.script.scope.hands.filter((hand) => this.mayMatch(hand, cond.path));
     for (;;) {
-      if (await this.deps.hands.matches(this.script.scope.hands, cond, this.abort.signal))
-        return true;
+      if (await this.deps.hands.matches(hands, cond, this.abort.signal)) return true;
       if (Date.now() >= until || this.abort.signal.aborted) return false;
       await new Promise((r) => setTimeout(r, 100));
     }
+  }
+
+  /** 남이 시킨 일의 조건은 이 스크립트가 움직인 손과 허락된 경로만 본다: 조건으로 다른 창 · 파일을 떠볼 수 없게 (O5b) */
+  private mayMatch(hand: Hand, path: string | undefined): boolean {
+    if (this.deps.guest === undefined) return true;
+    if (hand !== 'files' || path === undefined) return this.acted.has(hand);
+    const target = this.deps.hands.verb('files', 'stat')?.target({ path }) ?? null;
+    return this.deps.permits().deny(this.script.scope, 'files', target, 'read') === null;
   }
 
   /** 멈췄거나 시간이 지났으면 그 끝을 던진다 */

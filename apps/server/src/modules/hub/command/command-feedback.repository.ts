@@ -29,6 +29,12 @@ export class CommandFeedbackRepository extends TableRepository<
     return rows.length > 0;
   }
 
+  /** 허락받은 남이 시킨 스크립트인가 (O5b) */
+  async byGuest(scriptId: string): Promise<boolean> {
+    const rows = await this.sql`SELECT 1 FROM hub.scripts WHERE id = ${scriptId} AND guest`;
+    return rows.length > 0;
+  }
+
   /**
    * 같은 일(task)에서 since 뒤에 명령으로 돌다 실패한 스크립트의 명령 이름 · 판 (가장 최근 것).
    * 이벤트 차례와 상관없게 피드백이 아니라 스크립트를 본다

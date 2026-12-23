@@ -11,6 +11,8 @@ export type Outcome = 'done' | 'failed' | 'stopped' | 'declined';
 export interface RunView {
   readonly scriptId: string;
   readonly goal: string;
+  /** 허락받아 시킨 사람 (O5b). 주인의 일이면 null */
+  readonly by: string | null;
   readonly startedAt: string;
   readonly steps: readonly { readonly label: string; readonly state: StepState }[];
   readonly shot: string | null;
@@ -19,18 +21,20 @@ export interface RunView {
 export interface TodayItem {
   readonly at: string;
   readonly goal: string;
+  readonly by: string | null;
   readonly outcome: Outcome;
 }
 
 /** HubLink가 스크립트 하나의 삶을 알리는 곳 */
 export interface RunObserver {
-  started(id: string, script: ScriptSpec, dryRun: boolean): void;
+  started(id: string, script: ScriptSpec, dryRun: boolean, by: string | null): void;
   event(id: string, kind: RunEventKind, data: Readonly<Record<string, unknown>>): void;
   replied(id: string, steps: readonly StepSpec[]): void;
 }
 
 interface Track {
   readonly goal: string;
+  readonly by: string | null;
   readonly startedAt: string;
   steps: { label: string; state: StepState }[];
   escalatedAt: number | null;
@@ -65,6 +69,7 @@ export class RunBoard implements RunObserver {
     return {
       scriptId,
       goal: t.goal,
+      by: t.by,
       startedAt: t.startedAt,
       steps: t.steps.map((s) => ({ ...s })),
       shot: t.shot,
@@ -81,10 +86,11 @@ export class RunBoard implements RunObserver {
     if (open) this.snap(true);
   }
 
-  started(id: string, script: ScriptSpec, dryRun: boolean): void {
+  started(id: string, script: ScriptSpec, dryRun: boolean, by: string | null = null): void {
     if (dryRun || this.tracks.has(id)) return;
     this.tracks.set(id, {
       goal: script.goal,
+      by,
       startedAt: new Date().toISOString(),
       steps: script.steps.map((s) => ({ label: StepLabel.of(s), state: 'next' })),
       escalatedAt: null,
@@ -137,7 +143,7 @@ export class RunBoard implements RunObserver {
       : status === 'done' || status === 'stopped'
         ? status
         : 'failed';
-    this.ended.unshift({ at: new Date().toISOString(), goal: t.goal, outcome });
+    this.ended.unshift({ at: new Date().toISOString(), goal: t.goal, by: t.by, outcome });
     this.ended.length = Math.min(this.ended.length, RunBoard.TODAY_MAX);
     this.options.changed('today');
     this.options.changed('run');

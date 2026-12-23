@@ -1,13 +1,21 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind, type NoticeNew, Notices, type Sql } from '../platform';
-import type { HubRow } from './hub.tables';
+import type { HubRow, ShareRequestRow } from './hub.tables';
 import type { Script } from './script/script';
+
+/** 요청을 받은 컴퓨터와 요청한 사람의 이름 */
+export interface ShareAsked {
+  readonly ownerId: string | null;
+  readonly name: string;
+  readonly person: string;
+}
 
 // hub가 알리는 것 (H3c 2026-12-17, docs/허브.md 8g). 그 컴퓨터 화면에서 사람의 확인을 기다릴 때 바로 알린다.
 // 알림에는 푸는 단추가 없다: 확인은 그 컴퓨터 앞의 사람만 한다. 확인이 끝나거나 스크립트가 끝나면 읽음으로
 @Injectable()
 export class HubNotices implements OnModuleInit {
   static readonly CONFIRM = 'hub.confirm';
+  static readonly SHARE = 'hub.share';
 
   constructor(private readonly catalog: NoticeCatalog) {}
 
@@ -15,6 +23,7 @@ export class HubNotices implements OnModuleInit {
     this.catalog.define(
       new NoticeKind(HubNotices.CONFIRM, '컴퓨터에서 확인 기다림', NoticeKind.IMMEDIATE),
     );
+    this.catalog.define(new NoticeKind(HubNotices.SHARE, '컴퓨터 허락 요청', NoticeKind.IMMEDIATE));
   }
 
   /** 허브가 확인 창을 띄웠다 (사건 confirm.wait) */
@@ -50,6 +59,29 @@ export class HubNotices implements OnModuleInit {
   /** 확인이 끝났거나 스크립트가 끝났다: 그 알림을 읽음으로 */
   static settle(tx: Sql, script: Script): Promise<void> {
     return new Notices(tx).settle(script.spaceId, HubNotices.groupOf(script.id), new Date());
+  }
+
+  /**
+   * 관리자의 컴퓨터를 쓰게 해 달라는 요청 (O5b). 알림은 관리자의 것이라 팀원의 컴퓨터로 간 요청은 그 사람의 웹 화면과
+   * Moida 앱에만 보인다
+   */
+  static async asked(tx: Sql, hub: ShareAsked, request: ShareRequestRow): Promise<void> {
+    if (hub.ownerId !== null) return;
+    await new Notices(tx).post({
+      space_id: request.space_id,
+      kind: HubNotices.SHARE,
+      severity: NoticeKind.IMMEDIATE,
+      title: `${hub.person} 님이 ${hub.name}을(를) 쓰려고 해요`,
+      body: request.reason,
+      link: `/admin/hubs?hub=${request.hub_id}`,
+      group_key: `hub-share:${request.id}`,
+      data: { hubId: request.hub_id, requestId: request.id },
+    });
+  }
+
+  /** 답했거나 거둔 요청의 알림을 읽음으로 */
+  static answered(tx: Sql, request: ShareRequestRow): Promise<void> {
+    return new Notices(tx).settle(request.space_id, `hub-share:${request.id}`, new Date());
   }
 
   private static groupOf(scriptId: string): string {

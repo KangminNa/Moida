@@ -3,7 +3,7 @@ import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { AppBridge } from './app-bridge';
 import type { AppCommands } from './app-commands';
-import type { HubStatus } from './hub-link';
+import type { HubStatus } from './hub-status';
 
 const STATUS: HubStatus = {
   name: '회사 노트북',
@@ -12,6 +12,8 @@ const STATUS: HubStatus = {
   paused: false,
   running: 0,
   refused: null,
+  shares: [],
+  asks: [],
   hands: ['browser'],
   grants: [
     {

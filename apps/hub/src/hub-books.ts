@@ -16,7 +16,7 @@ export class HubBooks {
     changed(this.commands.commands);
   }
 
-  /** hello에 싣는 판들, 나눈 일의 사본을 다룰 줄 아는가 (parts, O4a) · 같은 테스트를 돌릴 줄 아는가 (checks, O4c) */
+  /** hello에 싣는 판들, 나눈 일의 사본을 다룰 줄 아는가 (parts, O4a) · 같은 테스트를 돌릴 줄 아는가 (checks, O4c) · 팀 사람의 허락을 아는가 (shares, O5b) */
   get versions(): Record<string, string | boolean> {
     const commands = this.commands.version;
     return {
@@ -24,6 +24,7 @@ export class HubBooks {
       notesVersion: this.notes.version,
       parts: true,
       checks: true,
+      shares: true,
     };
   }
 

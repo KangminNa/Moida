@@ -52,6 +52,7 @@ export function HubRow({
           </small>
         </span>
       </Link>
+      {!owner && hub.asks.length > 0 && <span className="pill on">요청 {hub.asks.length}</span>}
       {working && !owner && (
         <button
           type="button"

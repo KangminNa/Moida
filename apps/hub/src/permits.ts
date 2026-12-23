@@ -27,7 +27,7 @@ export interface CopyFolder {
 }
 
 /** 막힌 까닭 (사건 step.fail의 code) */
-export type Denial = 'paused' | 'out_of_scope' | 'no_grant';
+export type Denial = 'paused' | 'out_of_scope' | 'no_grant' | 'not_shared';
 
 export class Permits {
   constructor(

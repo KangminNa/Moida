@@ -43,7 +43,7 @@ export function hubLine(hub: Hub): string {
 }
 
 /** 권한 한 줄: "브라우저 · github.com" */
-export function grantLabel(g: HubGrant): string {
+export function grantLabel(g: Pick<HubGrant, 'hand' | 'target'>): string {
   return `${HAND_LABEL[g.hand]} · ${g.target || '전체'}`;
 }
 

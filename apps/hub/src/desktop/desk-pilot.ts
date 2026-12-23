@@ -46,6 +46,7 @@ export class DeskPilot {
       do: {
         mode: 'write',
         once: true,
+        ownerOnly: true,
         target: app,
         confirm: () => false,
         run: (args, ctx) => ended(this.run(DeskPilot.task(args), ctx)),

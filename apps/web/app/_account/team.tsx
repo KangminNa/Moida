@@ -9,7 +9,8 @@ import type { MemberList, Owner } from './types';
 // 세션 · 컴퓨터의 주인은 ownerId이고 null이면 관리자의 것이다. 콘솔 틀(AdminShell)이 한 번 읽어 모든 화면에 준다.
 // 화면에서 감추는 것은 헷갈리지 않게 하려는 것이고, 막는 일은 서버가 한다
 
-export type Person = { ownerId: string | null; name: string };
+/** left: 내보낸 사람 */
+export type Person = { ownerId: string | null; name: string; left: boolean };
 
 type Team = {
   admin: boolean;
@@ -53,7 +54,11 @@ export function TeamProvider({
     const admin = role === 'admin';
     const mine = (ownerId: string | null) => ownerId === (admin ? null : id);
     const people = (members ?? [])
-      .map((m) => ({ ownerId: m.role === 'admin' ? null : m.id, name: m.name }))
+      .map((m) => ({
+        ownerId: m.role === 'admin' ? null : m.id,
+        name: m.name,
+        left: m.endedAt !== null,
+      }))
       .sort((a, b) => Number(mine(b.ownerId)) - Number(mine(a.ownerId)));
     return {
       admin,

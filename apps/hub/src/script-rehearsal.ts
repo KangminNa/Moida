@@ -18,7 +18,8 @@ export class StepFail extends Error {
       | 'error'
       | 'stuck'
       | 'repeat'
-      | 'unconfirmed',
+      | 'unconfirmed'
+      | 'owner_only',
     message: string,
   ) {
     super(message);

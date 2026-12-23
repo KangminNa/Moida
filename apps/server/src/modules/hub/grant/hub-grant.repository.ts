@@ -20,6 +20,13 @@ export class HubGrantRepository extends TableRepository<GrantRow, HubGrant> {
     return rows.map((r) => HubGrant.restore(r)).filter((g) => g.sameAs(grant));
   }
 
+  /** 그 허브의 거두지 않은 권한 (O5b: 허락이 이 안인지) */
+  async liveOf(hubId: string): Promise<HubGrant[]> {
+    const rows = await this.sql<GrantRow[]>`
+      SELECT * FROM hub.grants WHERE hub_id = ${hubId} AND revoked_at IS NULL`;
+    return rows.map((r) => HubGrant.restore(r));
+  }
+
   /** 주기 · 거두기 · 끄기 · 다시 켜기: 웹에 알린다 */
   protected override async saveParts(grant: HubGrant): Promise<void> {
     await ChangeSignal.send(this.sql, [new ChangeSignal(grant.spaceId, Hub.SIGNAL, grant.hubId)]);

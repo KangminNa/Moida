@@ -45,7 +45,8 @@ export class MemberQuery extends BaseQuery {
   async people(actor: Actor): Promise<TeamPerson[]> {
     return this.sql<TeamPerson[]>`
       SELECT CASE WHEN m.role = 'owner' THEN NULL ELSE u.id END AS "ownerId",
-             coalesce(u.display_name, split_part(u.login, '@', 1)) AS name
+             coalesce(u.display_name, split_part(u.login, '@', 1)) AS name,
+             m.ended_at IS NOT NULL AS left
       FROM account.space_members m JOIN account.users u ON u.id = m.user_id
       WHERE m.space_id = ${actor.requireSpace()}
       ORDER BY m.role <> 'owner', m.created_at, m.user_id`;

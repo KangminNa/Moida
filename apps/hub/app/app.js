@@ -32,6 +32,8 @@ const OUTCOME = {
 const state = {
   status: null,
   grants: [],
+  shares: [],
+  asks: [],
   run: null,
   today: [],
   /** 오래 도는 명령 · 되돌릴 사본 (H3b) */
@@ -144,7 +146,9 @@ function take(line) {
     return;
   }
   if (msg.type === 'status') state.status = msg;
-  if (msg.type === 'grants') state.grants = Array.isArray(msg.grants) ? msg.grants : [];
+  if (msg.type === 'grants')
+    for (const key of ['grants', 'shares', 'asks'])
+      state[key] = Array.isArray(msg[key]) ? msg[key] : [];
   if (msg.type === 'run') state.run = msg.run;
   if (msg.type === 'today') state.today = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'confirm') state.confirms.set(msg.id, msg);
@@ -264,7 +268,10 @@ function header(confirm) {
   else if (confirm) [dot, line] = ['on', '확인 기다리는 중'];
   else if (s.paused) [dot, line] = ['', '멈춤'];
   else if (state.run)
-    [dot, line] = ['on', `일하는 중 · ${Math.max(1, minutes(state.run.startedAt))}분째`];
+    [dot, line] = [
+      'on',
+      `${state.run.by ? `${state.run.by} 님이 쓰는 중` : '일하는 중'} · ${Math.max(1, minutes(state.run.startedAt))}분째`,
+    ];
   return h(
     'header',
     { class: 'hd' },
@@ -432,6 +439,7 @@ function nowView() {
     h(
       'div',
       { class: 'body' },
+      askCards(),
       top,
       h('div', { class: 'lab' }, '오늘'),
       today.length
@@ -441,7 +449,7 @@ function nowView() {
               'div',
               { class: 'row' },
               h('span', { class: 't' }, clock(t.at)),
-              h('span', { class: 'g' }, t.goal),
+              h('span', { class: 'g' }, t.by ? `${t.by} 님 · ${t.goal}` : t.goal),
               h('span', { class: cls, title: t.outcome }, icon(ic, 16, 2)),
             );
           })
@@ -651,12 +659,14 @@ function grantsView() {
     h(
       'div',
       { class: 'body' },
+      askCards(),
       osPermView(),
       h(
         'div',
         { class: 'card grants' },
         list.length ? list : h('div', { class: 'empty' }, '받은 권한 없음'),
       ),
+      shareRows(),
       h('div', { class: 'hint' }, icon('lock', 14), '비밀번호 칸은 늘 사람이 넣어요'),
     ),
     h(

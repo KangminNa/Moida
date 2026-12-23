@@ -10,13 +10,12 @@ import type { DeskMark } from './desktop/desk-aim';
 import type { OsPerm } from './desktop/desk-permit';
 import type { UndoItem } from './files/file-undo';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
-import type { HubStatus } from './hub-link';
+import type { HubStatus } from './hub-status';
 import type { OwnClaudeView } from './own-claude';
 import type { RunView, TodayItem } from './run-board';
 import type { SessionsScreen } from './sessions/session-auto';
 import type { SkipView } from './sessions/session-skip';
 import type { ShareView } from './share/session-share';
-import type { ShareMark } from './share/share-book';
 import type { ProcInfo } from './shell/shell-procs';
 
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
@@ -107,7 +106,7 @@ export class AppBridge implements Confirm {
       web,
       hands: s.hands.map((hand) => ({ hand, on: on(hand) })),
     });
-    this.post({ type: 'grants', grants: s.grants.map((g) => ({ ...g })) });
+    this.post({ type: 'grants', grants: s.grants, shares: s.shares, asks: s.asks });
   }
 
   /** 웹 콘솔을 열 주소 (5f): 1회용 입장권이 든 주소라 기억하지 않고 한 번만 보낸다 */
@@ -230,6 +229,7 @@ export class AppBridge implements Confirm {
     const fields = [
       ...(q.target ? [{ label: '대상', value: q.target }] : []),
       { label: '일', value: q.goal.slice(0, 120) },
+      ...(q.by ? [{ label: '시킨 사람', value: q.by }] : []),
     ];
     const msg: Message = {
       type: 'confirm',

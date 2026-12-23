@@ -25,6 +25,8 @@ export class HubLinks {
   private readonly parts = new Set<string>();
   /** 사본에서 테스트를 돌릴 줄 아는 앱 (hello의 checks, O4c) */
   private readonly checkers = new Set<string>();
+  /** 허락(O5b)을 동작마다 볼 줄 아는 앱 (hello의 shares). 모르는 앱에는 남이 시킨 일을 보내지 않는다 */
+  private readonly sharers = new Set<string>();
   /** 이보다 짧게 쉬었으면 사람이 쓰는 중 */
   static readonly IN_USE_S = 60;
   /** 답을 기다리는 물음 (허브:메시지 id) */
@@ -51,6 +53,7 @@ export class HubLinks {
     this.idle.delete(hubId);
     this.parts.delete(hubId);
     this.checkers.delete(hubId);
+    this.sharers.delete(hubId);
     this.sessions.delete(hubId);
   }
 
@@ -70,6 +73,15 @@ export class HubLinks {
 
   checks(hubId: string): boolean {
     return this.links.has(hubId) && this.checkers.has(hubId);
+  }
+
+  noteShares(hubId: string, able: boolean): void {
+    if (able) this.sharers.add(hubId);
+    else this.sharers.delete(hubId);
+  }
+
+  shares(hubId: string): boolean {
+    return this.links.has(hubId) && this.sharers.has(hubId);
   }
 
   /** 앱이 알린 세션 탭 상태 */
@@ -133,13 +145,21 @@ export class HubLinks {
     this.asked.get(`${hubId}:${re}`)?.(value);
   }
 
-  /** 허브의 지금 상태(멈춤 · 권한)를 연결된 허브에 보낸다 (welcome 뒤로 바뀔 때마다) */
+  /** 허브의 지금 상태(멈춤 · 권한 · 허락)를 연결된 허브에 보낸다 (welcome 뒤로 바뀔 때마다) */
   sendState(
     hubId: string,
-    view: { toJSON(): { paused: boolean; grants: readonly object[] } },
+    view: {
+      toJSON(): {
+        paused: boolean;
+        grants: readonly object[];
+        shares: readonly object[];
+        asks: readonly object[];
+      };
+    },
   ): void {
-    const { paused, grants } = view.toJSON();
-    this.send(hubId, 'grants', { paused, grants });
+    const { paused, grants, shares, asks } = view.toJSON();
+    // 옛 앱은 모르는 칸이 있는 메시지를 버린다: 권한까지 못 받지 않게 허락은 아는 앱에만
+    this.send(hubId, 'grants', { paused, grants, ...(this.shares(hubId) ? { shares, asks } : {}) });
   }
 
   /** 스크립트가 멈추거나(물음 · 끝) ms가 지날 때까지 기다린다 */

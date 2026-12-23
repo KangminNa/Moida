@@ -274,8 +274,63 @@ export interface ScriptRow {
   command_name: string | null;
   command_revision: number | null;
   origin: ScriptOrigin;
+  guest: boolean;
+  asked_by: string | null;
 }
 export type ScriptNew = Partial<ScriptRow> & Pick<ScriptRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'goal' | 'script'>;
+
+/** hub.share_requests.hand (값 목록 CHECK) */
+export const SHARE_REQUEST_HAND = ['files', 'shell', 'desktop'] as const;
+export type ShareRequestHand = (typeof SHARE_REQUEST_HAND)[number];
+/** hub.share_requests.mode (값 목록 CHECK) */
+export const SHARE_REQUEST_MODE = ['read', 'write'] as const;
+export type ShareRequestMode = (typeof SHARE_REQUEST_MODE)[number];
+/** hub.share_requests.term (값 목록 CHECK) */
+export const SHARE_REQUEST_TERM = ['hour', 'today', 'open'] as const;
+export type ShareRequestTerm = (typeof SHARE_REQUEST_TERM)[number];
+/** hub.share_requests.status (값 목록 CHECK) */
+export const SHARE_REQUEST_STATUS = ['draft', 'asked', 'allowed', 'denied', 'closed'] as const;
+export type ShareRequestStatus = (typeof SHARE_REQUEST_STATUS)[number];
+/** hub.share_requests */
+export interface ShareRequestRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  person_id: string | null;
+  chat_id: string | null;
+  hand: ShareRequestHand;
+  target: string;
+  mode: ShareRequestMode;
+  term: ShareRequestTerm;
+  reason: string;
+  status: ShareRequestStatus;
+  created_at: Date;
+  answered_at: Date | null;
+  version: number;
+}
+export type ShareRequestNew = Partial<ShareRequestRow> & Pick<ShareRequestRow, 'id' | 'space_id' | 'hub_id' | 'hand' | 'target' | 'mode' | 'term' | 'reason' | 'status'>;
+
+/** hub.shares.hand (값 목록 CHECK) */
+export const SHARE_HAND = ['files', 'shell', 'desktop'] as const;
+export type ShareHand = (typeof SHARE_HAND)[number];
+/** hub.shares.mode (값 목록 CHECK) */
+export const SHARE_MODE = ['read', 'write'] as const;
+export type ShareMode = (typeof SHARE_MODE)[number];
+/** hub.shares */
+export interface ShareRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  person_id: string | null;
+  hand: ShareHand;
+  target: string;
+  mode: ShareMode;
+  expires_at: Date | null;
+  revoked_at: Date | null;
+  created_at: Date;
+  version: number;
+}
+export type ShareNew = Partial<ShareRow> & Pick<ShareRow, 'id' | 'space_id' | 'hub_id' | 'hand' | 'target' | 'mode'>;
 
 /** hub.transfers.direction (값 목록 CHECK) */
 export const TRANSFER_DIRECTION = ['up', 'down'] as const;

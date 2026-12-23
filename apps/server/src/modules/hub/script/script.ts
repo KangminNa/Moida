@@ -31,6 +31,8 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
     now: Date,
     /** 명령 책의 명령을 펼친 것이면 그 이름 · 판 (T8) */
     command: { readonly name: string; readonly revision: number } | null = null,
+    /** 허락받은 남이 시켰으면 그 사람 (O5b, personId가 null이면 관리자) */
+    guest: { readonly personId: string | null } | null = null,
   ): Script {
     return new Script(
       {
@@ -44,6 +46,8 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
         dry_run: dryRun,
         command_name: command?.name ?? null,
         command_revision: command?.revision ?? null,
+        guest: guest !== null,
+        asked_by: guest?.personId ?? null,
         created_at: now,
       },
       true,
@@ -106,11 +110,17 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
       script: this.row.script,
       dryRun: this.row.dry_run,
       ...(this.isLocal ? { local: true } : {}),
+      ...(this.isGuest ? { guest: { personId: this.row.asked_by ?? null } } : {}),
     };
   }
 
   get isLocal(): boolean {
     return this.row.origin === 'local';
+  }
+
+  /** 컴퓨터의 주인이 아닌 사람이 시켰는가 (O5b) */
+  get isGuest(): boolean {
+    return this.row.guest === true;
   }
 
   get hubId(): string {

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TeamNames } from './team-people';
 
-const admin = { ownerId: null, name: '강민' };
-const a = { ownerId: 'a', name: '민수' };
-const b = { ownerId: 'b', name: '민수' };
-const c = { ownerId: 'c', name: '김지은' };
+const admin = { ownerId: null, name: '강민', left: false };
+const a = { ownerId: 'a', name: '민수', left: false };
+const b = { ownerId: 'b', name: '민수', left: false };
+const c = { ownerId: 'c', name: '김지은', left: false };
 
 test('혼자면 이름을 붙이지 않는다. 여럿이면 부른 사람에 (나)', () => {
   assert.equal(new TeamNames([admin], null).nameOf(null), null);
@@ -32,4 +32,12 @@ test('이름으로 찾기: 같은 이름은 번호로 가르고, 여럿이거나
   assert.deepEqual(names.find(' 강민 '), admin);
   assert.throws(() => names.find('민수'), /민수 1, 민수 2$/);
   assert.throws(() => names.find('철수'), /없는 사람이에요.*강민, 민수 1, 민수 2, 김지은/);
+});
+
+test('지금 팀에 있는 사람: 내보낸 사람과 모르는 사람은 아니다. 이름은 남는다', () => {
+  const names = new TeamNames([admin, { ...a, left: true }], null);
+  assert.deepEqual(
+    [names.present(null), names.present('a'), names.present('없음'), names.nameOf('a')],
+    [true, false, false, '민수'],
+  );
 });

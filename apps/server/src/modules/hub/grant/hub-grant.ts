@@ -95,6 +95,30 @@ export class HubGrant extends TableEntity<GrantRow, GrantNew> {
     );
   }
 
+  /** 이 권한이 손 · 대상 · 모드를 덮는가 (끈 권한은 아니다). 빈 대상은 손 전체라 전체 권한만 덮는다 */
+  allows(hand: string, target: string, mode: string): boolean {
+    return (
+      this.row.local_off_at === null &&
+      this.row.hand === hand &&
+      (mode === 'read' || this.row.mode === 'write') &&
+      HubGrant.covers(hand, this.row.target, target)
+    );
+  }
+
+  /** 준 대상이 원하는 대상을 덮는가: 폴더는 같은 폴더나 그 안, 앱은 같은 이름, 빈칸은 손 전체 */
+  static covers(hand: string, given: string, wanted: string): boolean {
+    if (given === '') return true;
+    if (wanted.trim() === '') return false;
+    let target: string;
+    try {
+      target = HubGrant.targetOf(hand, wanted);
+    } catch {
+      return false;
+    }
+    if (hand === 'desktop') return target.toLowerCase() === given.toLowerCase();
+    return target === given || target.startsWith(given === '/' ? '/' : `${given}/`);
+  }
+
   belongsTo(hubId: string): boolean {
     return this.row.hub_id === hubId;
   }

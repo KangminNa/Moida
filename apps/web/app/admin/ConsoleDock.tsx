@@ -1,4 +1,7 @@
+'use client';
+
 import { useTeam } from '../_account/team';
+import { useHubs } from '../_hub/live';
 import { Icon } from '../_ui/Icon';
 import { ModaFace } from '../_ui/ModaFace';
 import { Tick } from '../_ui/Tick';
@@ -6,6 +9,7 @@ import {
   APPROVALS_HREF,
   DOCK,
   HOME_HREF,
+  HUBS_HREF,
   MEMBER_SETTINGS_HREF,
   memberMay,
   SETTINGS_SECTION,
@@ -32,7 +36,10 @@ export function ConsoleDock({
   siteName: string;
   logoUrl: string | null;
 }) {
-  const { admin } = useTeam();
+  const { admin, mine } = useTeam();
+  // 내 컴퓨터를 쓰게 해 달라는 요청 (O5b)
+  const hubs = useHubs().data?.hubs ?? [];
+  const asks = hubs.reduce((n, h) => n + (mine(h.ownerId) ? h.asks.length : 0), 0);
   return (
     <nav className="dock" aria-label="화면">
       {logoUrl && (
@@ -55,6 +62,13 @@ export function ConsoleDock({
             <span className="dock-count">
               <span className="sr">대기 </span>
               <Tick value={pendingCount} />
+              <span className="sr">건</span>
+            </span>
+          )}
+          {s.href === HUBS_HREF && asks > 0 && (
+            <span className="dock-count">
+              <span className="sr">허락 요청 </span>
+              {asks}
               <span className="sr">건</span>
             </span>
           )}

@@ -72,6 +72,10 @@
         },
         "checks": {
           "type": "boolean"
+        },
+        "shares": {
+          "$comment": "팀 사람의 허락을 동작마다 볼 줄 아는 앱 (O5b). 이것을 보낸 앱에만 grants의 shares와 남이 시킨 스크립트가 간다",
+          "type": "boolean"
         }
       }
     },
@@ -122,6 +126,18 @@
       "properties": {
         "reason": {
           "enum": ["hotkey", "tray"]
+        }
+      }
+    },
+    "share.off": {
+      "$comment": "그 컴퓨터의 사람이 팀 사람의 허락 하나를 거뒀다 (O5b)",
+      "type": "object",
+      "required": ["shareId"],
+      "additionalProperties": false,
+      "properties": {
+        "shareId": {
+          "type": "string",
+          "format": "uuid"
         }
       }
     },
@@ -764,6 +780,19 @@
           "items": {
             "$ref": "#/$defs/grant"
           }
+        },
+        "shares": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/share"
+          }
+        },
+        "asks": {
+          "$comment": "답을 기다리는 허락 요청 (O5b). 답은 웹에서만 한다",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ask"
+          }
         }
       }
     },
@@ -785,6 +814,18 @@
         "local": {
           "$comment": "앱의 로컬 MCP로 돈 스크립트 (M3). 앱이 쥐고 있지 않으면(다시 켜졌으면) 새로 돌리지 않고 끝을 알린다",
           "type": "boolean"
+        },
+        "guest": {
+          "$comment": "컴퓨터의 주인이 아닌 사람이 허락받아 시킨 일 (O5b). personId가 null이면 관리자. 앱은 그 사람의 허락 안에서만 하고 이 컴퓨터의 AI 로그인을 쓰지 않는다",
+          "type": "object",
+          "required": ["personId"],
+          "additionalProperties": false,
+          "properties": {
+            "personId": {
+              "type": ["string", "null"],
+              "format": "uuid"
+            }
+          }
         }
       }
     },
@@ -1217,6 +1258,68 @@
         }
       }
     },
+    "ask": {
+      "type": "object",
+      "required": ["id", "name", "hand", "target", "mode", "term", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": ["string", "null"]
+        },
+        "hand": {
+          "$ref": "#/$defs/hand"
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "mode": {
+          "enum": ["read", "write"]
+        },
+        "term": {
+          "enum": ["hour", "today", "open"]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    },
+    "share": {
+      "type": "object",
+      "required": ["id", "personId", "name", "hand", "target", "mode", "until"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "personId": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "name": {
+          "type": ["string", "null"]
+        },
+        "hand": {
+          "$ref": "#/$defs/hand"
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "mode": {
+          "enum": ["read", "write"]
+        },
+        "until": {
+          "type": ["string", "null"]
+        }
+      }
+    },
     "condition": {
       "type": "object",
       "additionalProperties": false,
@@ -1572,6 +1675,16 @@
     {
       "dir": "up",
       "message": {
+        "type": "share.off",
+        "id": "0193e000-0000-7000-8000-0000000000d7",
+        "data": {
+          "shareId": "0193e000-0000-7000-8000-0000000000e5"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
         "type": "grant.off",
         "id": "0193e000-0000-7000-8000-000000000005",
         "data": {
@@ -1642,6 +1755,77 @@
               "createdAt": "2026-12-17T09:00:00.000Z"
             }
           ]
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "grants",
+        "id": "0193e000-0000-7000-8000-0000000000d5",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "paused": false,
+          "grants": [],
+          "shares": [
+            {
+              "id": "0193e000-0000-7000-8000-0000000000e5",
+              "personId": null,
+              "name": "강민",
+              "hand": "files",
+              "target": "/Users/me/share",
+              "mode": "read",
+              "until": "2026-12-23T10:00:00.000Z"
+            }
+          ],
+          "asks": [
+            {
+              "id": "0193e000-0000-7000-8000-0000000000e8",
+              "name": "민수",
+              "hand": "desktop",
+              "target": "chrome",
+              "mode": "read",
+              "term": "today",
+              "reason": "정산 화면 확인"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "script",
+        "id": "0193e000-0000-7000-8000-0000000000d6",
+        "ts": "2026-12-23T09:00:00.000Z",
+        "data": {
+          "id": "0193e000-0000-7000-8000-0000000000e6",
+          "dryRun": false,
+          "guest": {
+            "personId": "0193e000-0000-7000-8000-0000000000e7"
+          },
+          "script": {
+            "goal": "폴더 보기",
+            "scope": {
+              "hands": ["files"],
+              "folders": ["/Users/me/share"]
+            },
+            "steps": [
+              {
+                "kind": "exact",
+                "hand": "files",
+                "verb": "list",
+                "args": {
+                  "path": "/Users/me/share"
+                }
+              }
+            ],
+            "limits": {
+              "seconds": 30,
+              "retries": 0,
+              "l2_turns": 0
+            }
+          }
         }
       }
     },

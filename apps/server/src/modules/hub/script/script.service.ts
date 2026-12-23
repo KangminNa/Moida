@@ -85,13 +85,18 @@ export class ScriptService extends EntityService<Script> {
     command: { readonly name: string; readonly revision: number } | null,
   ): Promise<ScriptView> {
     const spaceId = actor.requireSpace();
-    const hubId = ScriptGate.pick(hubIdReq, await this.targets.of(actor));
-    const gate = await this.hubs.gateOf(actor, hubId);
+    const chat = await this.targets.of(actor);
+    const hubId = ScriptGate.pick(hubIdReq, chat);
+    const gate = await this.hubs.runGate(actor, hubId);
+    ScriptGate.assertAimed(gate, chat);
+    const guest = gate.shares === null ? null : { personId: actor.ownerId };
     const script = await this.transaction(async (tx) => {
       const scripts = this.store(tx);
       const before = await scripts.findRequest(hubId, requestId);
       if (before) return before;
       const open = dryRun ? 0 : await scripts.busyOf(hubId);
+      const mine = guest && !dryRun ? await scripts.guestOf(hubId, guest.personId) : 0;
+      ScriptGate.checkGuest(gate, plan, this.links.shares(hubId), mine);
       ScriptGate.check(
         gate,
         this.links.online(hubId),
@@ -111,6 +116,7 @@ export class ScriptService extends EntityService<Script> {
         dryRun,
         new Date(),
         command,
+        guest,
       );
       await scripts.save(opened);
       return opened;
@@ -123,9 +129,10 @@ export class ScriptService extends EntityService<Script> {
   async reply(actor: Actor, req: ScriptReplyInput): Promise<ScriptView> {
     actor.assertCan(Actor.AGENT);
     await this.scripts.assertMine(actor, req.scriptId);
-    const script = await this.edit(actor, req.scriptId, (s) =>
-      s.reply(req.steps.written.length, new Date()),
-    );
+    const script = await this.edit(actor, req.scriptId, (s) => {
+      if (s.isGuest) ScriptGate.assertGuestSteps(req.steps.verbs, req.steps.needsL2);
+      s.reply(req.steps.written.length, new Date());
+    });
     this.links.send(script.hubId, 'reply', { id: script.id, steps: req.steps.written });
     return this.scripts.one(actor, script.id, req.waitSeconds * 1000);
   }

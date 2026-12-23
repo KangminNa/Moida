@@ -11,6 +11,7 @@ import { HubL2AskInput } from '../l2/hub-l2.input';
 import { AppTrailInput } from '../note/app-note.input';
 import { ScriptEventInput, ScriptLocalInput } from '../script/script.input';
 import { HubSessionsStateInput } from '../sessions/hub-sessions.input';
+import { ShareIdInput } from '../share/hub-share.input';
 import { RepoStateInput, WorkspaceStateInput } from '../workspace/workspace.input';
 import { HubMessageInput } from './hub-message.input';
 
@@ -36,6 +37,7 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'pause') HubPauseInput.from(HUB, msg.data);
   if (msg.type === 'halt') HubHaltInput.from(HUB, msg.data);
   if (msg.type === 'grant.off') GrantIdInput.fromHub(msg.data);
+  if (msg.type === 'share.off') ShareIdInput.fromHub(msg.data);
   if (msg.type === 'state') HubStateInput.from(msg.data);
   if (msg.type === 'l2.ask') HubL2AskInput.from(msg.data);
   if (msg.type === 'script.local') ScriptLocalInput.from(msg.data);
