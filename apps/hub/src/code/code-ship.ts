@@ -1,3 +1,4 @@
+import { CheckTree } from '../workspace/check-tree';
 import { type Git, GitError } from '../workspace/git';
 import { type RemoteAddress, RepoRemote } from '../workspace/repo-remote';
 import { CodeError } from './code-error';
@@ -26,6 +27,8 @@ export interface CodeShipState {
 export class CodeShip {
   private static readonly SUBJECT = 200;
   private static readonly MAIN = ['main', 'master'];
+  private static readonly CI_CONFIG =
+    /^\.(github|circleci|buildkite)\/|(^|\/)(\.gitlab-ci|\.travis|azure-pipelines|bitbucket-pipelines)\.ya?ml$|(^|\/)Jenkinsfile$/i;
   private static readonly BEHIND = /\[rejected\]|non-fast-forward|fetch first/i;
   private static readonly WHO =
     /tell me who you are|empty ident|unable to auto-detect email|auto-detection is disabled/i;
@@ -112,6 +115,32 @@ export class CodeShip {
     if ((await this.ask('config', `branch.${branch}.merge`)) === null)
       await this.ask('branch', '--quiet', `--set-upstream-to=${remote}/${branch}`, branch);
     return { ...(await this.state()), base };
+  }
+
+  /**
+   * CI 실패를 고친 커밋만 (O6a 2026-12-23, docs/허브.md 5w): 사람이 PR에서 켜 둔 동안 서버가 부른다.
+   * from(CI가 떨어진 커밋) 위에 쌓은 것이고 그 PR의 브랜치 · 저장소일 때만. 테스트를 고치거나 지웠거나 CI 설정이 바뀌었으면 사람이 보고 올린다
+   */
+  async pushFix(branch: string, from: string, repo: string): Promise<CodeShipState> {
+    if ((await this.branch()) !== branch) throw new CodeError('other_branch');
+    if (!(await this.remotes.same(repo))) throw new CodeError('other_repo');
+    const head = await this.ask('rev-parse', '--verify', '--quiet', 'HEAD^{commit}');
+    if (head === from) throw new CodeError('nothing_new');
+    if (
+      !/^[0-9a-f]{40,64}$/.test(from) ||
+      (await this.ask('merge-base', '--is-ancestor', from, 'HEAD')) === null
+    )
+      throw new CodeError('moved');
+    const tests = (await this.changed(from, 'MDT')).some((path) => CheckTree.isTest(path));
+    const config = (await this.changed(from, 'AMDT')).some((p) => CodeShip.CI_CONFIG.test(p));
+    if (tests || config) throw new CodeError('needs_person');
+    return this.push();
+  }
+
+  private async changed(from: string, kinds: string): Promise<string[]> {
+    const args = ['diff', '--name-only', '-z', '--no-renames', `--diff-filter=${kinds}`];
+    const out = await this.git.run(this.files.dir, [...args, from, 'HEAD', '--']);
+    return out.split('\0').filter(Boolean);
   }
 
   /** 원격의 거절을 화면이 아는 까닭으로 */

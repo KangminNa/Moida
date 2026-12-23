@@ -80,6 +80,10 @@
         "takes": {
           "$comment": "원격 브랜치에서 사본을 만들고 저장소를 견줄 줄 아는 앱 (O5c). 이것을 보낸 앱에만 repo.look의 repo · brief · ship과 workspace.make의 fetch · repo가 간다",
           "type": "boolean"
+        },
+        "follows": {
+          "$comment": "CI 실패를 고친 커밋을 올릴 줄 아는 앱 (O6a). 이것을 보낸 앱에만 code.ask의 push_fix가 간다",
+          "type": "boolean"
         }
       }
     },
@@ -1178,7 +1182,18 @@
       "properties": {
         "op": {
           "type": "string",
-          "enum": ["changes", "pair", "tree", "read", "save", "discard", "ship", "commit", "push"]
+          "enum": [
+            "changes",
+            "pair",
+            "tree",
+            "read",
+            "save",
+            "discard",
+            "ship",
+            "commit",
+            "push",
+            "push_fix"
+          ]
         },
         "dir": {
           "type": "string",

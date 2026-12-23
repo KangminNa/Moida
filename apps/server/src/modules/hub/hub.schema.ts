@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CheckState, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptOrigin, ScriptStatus, ShareHand, ShareMode, ShareRequestHand, ShareRequestMode, ShareRequestStatus, ShareRequestTerm, TransferDirection, WorkspaceMerge, WorkspaceState } from './hub.tables';
+import type { AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CheckState, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, PushState, ScriptEventKind, ScriptOrigin, ScriptStatus, ShareHand, ShareMode, ShareRequestHand, ShareRequestMode, ShareRequestStatus, ShareRequestTerm, TransferDirection, WorkspaceMerge, WorkspaceState } from './hub.tables';
 
 const hubSchema = pgSchema('hub');
 
@@ -176,6 +176,24 @@ export const hubs = hubSchema.table('hubs', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   procs: jsonb('procs').notNull(),
   owner_id: uuid('owner_id'),
+});
+
+/** hub.pushes */
+export const pushes = hubSchema.table('pushes', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  hub_id: uuid('hub_id').notNull(),
+  request_id: text('request_id').notNull(),
+  dir: text('dir').notNull(),
+  repo: text('repo').notNull(),
+  branch: text('branch').notNull(),
+  from_sha: text('from_sha').notNull(),
+  state: text('state').$type<PushState>().notNull(),
+  head: text('head'),
+  reason: text('reason'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
 });
 
 /** hub.script_events */

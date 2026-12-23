@@ -18,6 +18,11 @@ export type CodeRefusal =
   | 'push_login'
   | 'push_behind'
   | 'push_refused'
+  | 'other_branch'
+  | 'other_repo'
+  | 'moved'
+  | 'nothing_new'
+  | 'needs_person'
   | 'failed';
 
 export class CodeError extends Error {

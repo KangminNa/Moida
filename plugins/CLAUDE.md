@@ -28,6 +28,7 @@ plugins/<이름>/
 - `uses`의 `source` (플러그인 API 0.25, 2026-12-02 Moida 2 찾기): 에이전트(작업 토큰)가 부른 동작이 `work.noteSource({ kind: 'query', query } | { kind: 'page', url, title })`로 그 일의 출처 장부(task.sources)에 남긴다. 답의 출처 검사가 "이 일에서 읽은 주소인가"를 이 장부로 본다 (`web-search`의 검색어, `browser-tabs`의 `browser_read_result`가 읽은 페이지). 주소의 등급은 `SourceTier`(plugin-api)
 - 검색 구독 메일 (플러그인 API 0.27, 2026-12-04 Moida 3 S5): 메일 길(`provideMail`)의 `BaseMailer`에 `sendLetter(letter)`가 더해졌다: 코어 search가 구독 메일 한 통(받는 주소 · 제목 · 마크다운 · 해지 주소 · 원클릭 해지 주소)을 주고 `'sent' | 'blocked'`(사용량 한도)를 받는다. 해지 링크 · `List-Unsubscribe` 머리글은 플러그인이 붙인다 (`email`, docs/이메일.md)
 - 프로젝트 저장소 (플러그인 API 0.35, 2026-12-07): `uses`의 `project:repo`면 `work.projectHere()`(작업 토큰의 일이 가리키는 프로젝트 · 이은 저장소, 아니면 null)와 쓰기 동작의 `work.linkProjectRepo(공간, 프로젝트, 저장소 id, replace)`(`linked` · `same` · `taken`: 다른 저장소가 있으면 replace일 때만 바꾼다)를 쓴다. 코어 표 `task.projects`에 쓰는 유일한 길이다 (`code-github`의 `repo_link` · `repo_create`, docs/코드작업.md 9h)
+- 세션에서 이어 고치기 (플러그인 API 0.40, 2026-12-23 O6a): `uses`의 `chat:follow`면 쓰기 동작이 `work.follow`로 세션에 회차를 넣고(`turn`) 그 컴퓨터의 앱에 커밋 올리기를 부탁하고(`push` · `drop`) 알린다(`tell`). 회차와 올리기는 같은 부탁을 다시 불러도 하나이고 지금 상태를 돌려준다. 세션과 앱에 닿는 유일한 길이다 (`code-github`의 `follow`, docs/허브.md 5w)
 - `server`, `uses`: 서버 코드와 쓰는 확장 지점 (`event:<무늬>`, `job:<이름>`, `action:<이름>`, `login:<이름>`, `delegate:<대상 종류>`). 객체설계 12장
 
 ## 켜기·설정

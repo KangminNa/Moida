@@ -4,9 +4,24 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { boolean, integer, jsonb, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { PullCi, PullStatus, RepoAskKind, RepoAskStatus, TaskAskStatus } from './tables';
+import type { PullCi, PullRepairStatus, PullStatus, RepoAskKind, RepoAskStatus, TaskAskStatus } from './tables';
 
 const codeGithubSchema = pgSchema('code_github');
+
+/** code_github.pull_repairs */
+export const pullRepairs = codeGithubSchema.table('pull_repairs', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  pull_id: uuid('pull_id').notNull(),
+  attempt: integer('attempt').notNull(),
+  head_sha: text('head_sha').notNull(),
+  checks: jsonb('checks').notNull(),
+  fingerprint: text('fingerprint').notNull(),
+  status: text('status').$type<PullRepairStatus>().notNull(),
+  pushed_sha: text('pushed_sha'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
 
 /** code_github.pulls */
 export const pulls = codeGithubSchema.table('pulls', {
@@ -31,6 +46,10 @@ export const pulls = codeGithubSchema.table('pulls', {
   ci_checked_at: timestamp('ci_checked_at', { withTimezone: true }),
   spec: text('spec').notNull(),
   title: text('title').notNull(),
+  chat_id: uuid('chat_id'),
+  followed_at: timestamp('followed_at', { withTimezone: true }),
+  follow_stop: text('follow_stop'),
+  follow_passed: text('follow_passed'),
 });
 
 /** code_github.repo_asks */

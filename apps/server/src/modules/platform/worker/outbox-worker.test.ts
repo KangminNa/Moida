@@ -668,6 +668,7 @@ describe('신호와 마감으로 깨우기 (쉬는 동안에는 DB를 보지 않
       await until(() => due.runs === 3, 5000);
       await publish('probe.wake.again');
       await until(() => inbox.names.length === 2);
+      await sleep(100); // 받는 쪽이 끝나도 그 바퀴는 조금 더 돈다
 
       await worker.onApplicationShutdown();
       const ticks = worker.ticks;

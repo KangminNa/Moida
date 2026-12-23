@@ -94,7 +94,8 @@ jobs:
   migrations:
     name: DB · 테스트 (마이그레이션 왕복, 모듈 경계, 서버 테스트)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 평소 16~18분. 느린 실행 서버에서는 20분을 넘는다
+    timeout-minutes: 30
     env:
       MIGRATE: docker compose run --rm migrate
     steps:

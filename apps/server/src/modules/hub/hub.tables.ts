@@ -232,6 +232,28 @@ export interface HubRow {
 }
 export type HubNew = Partial<HubRow> & Pick<HubRow, 'id' | 'space_id' | 'device_id' | 'name' | 'os' | 'arch' | 'app_version'>;
 
+/** hub.pushes.state (값 목록 CHECK) */
+export const PUSH_STATE = ['open', 'pushed', 'held', 'refused'] as const;
+export type PushState = (typeof PUSH_STATE)[number];
+/** hub.pushes */
+export interface PushRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  request_id: string;
+  dir: string;
+  repo: string;
+  branch: string;
+  from_sha: string;
+  state: PushState;
+  head: string | null;
+  reason: string | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type PushNew = Partial<PushRow> & Pick<PushRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'dir' | 'repo' | 'branch' | 'from_sha'>;
+
 /** hub.script_events.kind (값 목록 CHECK) */
 export const SCRIPT_EVENT_KIND = ['step.start', 'step.done', 'step.fail', 'l2.turn', 'escalate', 'reply', 'stop', 'script.end', 'queued', 'confirm.wait', 'confirm.done'] as const;
 export type ScriptEventKind = (typeof SCRIPT_EVENT_KIND)[number];

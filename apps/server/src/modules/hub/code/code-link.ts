@@ -12,10 +12,21 @@ import { HubQuery } from '../computer/hub.query';
 import { HubLinks } from '../link/hub-links';
 import { Workspace } from '../workspace/workspace';
 import type { CodeStateInput, CodeValue } from './code.input';
+import type { CodeShip } from './code.view';
 
 /** 앱의 code.ask에서 물은 것마다 채우는 칸 */
 type CodeAsk = {
-  op: 'changes' | 'pair' | 'tree' | 'read' | 'save' | 'discard' | 'ship' | 'commit' | 'push';
+  op:
+    | 'changes'
+    | 'pair'
+    | 'tree'
+    | 'read'
+    | 'save'
+    | 'discard'
+    | 'ship'
+    | 'commit'
+    | 'push'
+    | 'push_fix';
   path?: string | null;
   paths?: readonly string[];
   since?: string | null;
@@ -64,6 +75,29 @@ export class CodeLink {
     late = CodeLink.LATE,
   ): Promise<T> {
     actor.assertPerson();
+    return this.send(actor, hubId, rawDir, ask, late, CodeLink.WAIT_MS);
+  }
+
+  /** CI 실패를 고친 커밋을 올린다 (O6a). 사람이 PR에서 켜 둔 것이라 앱의 연결로 부르고 권한은 같게 본다 */
+  followPush(
+    app: Actor,
+    hubId: string,
+    dir: string,
+    { branch, from, repo }: { branch: string; from: string; repo: string },
+    ms: number,
+  ): Promise<{ ship: CodeShip }> {
+    const ask = { op: 'push_fix', find: branch, since: from, text: repo } as const;
+    return this.send(app, hubId, dir, ask, CodeLink.LATE, ms);
+  }
+
+  private async send<T extends CodeValue>(
+    actor: Actor,
+    hubId: string,
+    rawDir: string,
+    ask: CodeAsk,
+    late: string,
+    ms: number,
+  ): Promise<T> {
     const dir = HubFolders.normalize(rawDir);
     const { hub, grants } = await this.hubs.gateOf(actor, hubId);
     const folders = grants
@@ -79,7 +113,7 @@ export class CodeLink {
       hubId,
       'code.ask',
       { ...empty, ...ask, dir },
-      CodeLink.WAIT_MS,
+      ms,
     );
     if (answer === null) throw new Conflict(late).because('no_answer');
     if (answer.refused !== null) throw CodeLink.refusal(answer.refused, answer.message);

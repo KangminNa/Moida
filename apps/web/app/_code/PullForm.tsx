@@ -10,11 +10,12 @@ export function PullForm({
 }: {
   title: string;
   busy: string | null;
-  onOpen: (title: string, body: string) => void;
+  onOpen: (title: string, body: string, follow: boolean) => void;
 }) {
   const [writing, setWriting] = useState(false);
   const [title, setTitle] = useState(first);
   const [body, setBody] = useState('');
+  const [follow, setFollow] = useState(false);
   if (!writing)
     return (
       <button type="button" className="cta small" onClick={() => setWriting(true)}>
@@ -25,7 +26,7 @@ export function PullForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onOpen(title.trim(), body.trim());
+        onOpen(title.trim(), body.trim(), follow);
       }}
     >
       <input
@@ -44,6 +45,10 @@ export function PullForm({
         aria-label="PR 설명"
         onChange={(e) => setBody(e.target.value)}
       />
+      <label title="Moda가 고친 커밋을 앱이 이 PR의 브랜치에 올려요">
+        <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
+        CI가 실패하면 Moda가 이어서 고치기
+      </label>
       <div className="code-ship-row">
         <button type="submit" className="cta small" disabled={!title.trim() || busy !== null}>
           {busy === 'pull' ? '만드는 중' : 'PR 만들기'}

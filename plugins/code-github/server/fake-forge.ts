@@ -16,8 +16,20 @@ export class FakeForge {
   /** 커밋 → GitHub Actions의 check run들 */
   readonly runs = new Map<
     string,
-    { name: string; status: string; conclusion: string | null; details_url?: string }[]
+    {
+      name: string;
+      status: string;
+      conclusion: string | null;
+      details_url?: string;
+      [more: string]: unknown;
+    }[]
   >();
+  /** Actions 작업 → 로그 글 (O6a). 없으면 403 (토큰에 Actions 읽기가 없음) */
+  readonly logs = new Map<string, string>();
+  /** check run → 주석들 */
+  readonly annotations = new Map<string, Json[]>();
+  /** 사람이 머지하지 않고 닫은 PR */
+  readonly closed = new Set<number>();
   /** 머지한 것: [방법, 번호, sha] */
   readonly merged: [string, number, string][] = [];
   /** 토큰으로 보이는 저장소 (GET /user/repos, GitHub의 칸 그대로) */
@@ -97,6 +109,8 @@ export class FakeForge {
     }
     const runs = /\/commits\/([0-9a-f]{40})\/check-runs$/.exec(path);
     if (runs) return send(200, { check_runs: this.runs.get(runs[1] ?? '') ?? [] });
+    const failure = this.failure(path);
+    if (failure) return send(failure[0], failure[1]);
     const review = this.review(req.method ?? 'GET', path, String(req.headers.accept ?? ''));
     if (review) return send(review[0], review[1]);
     const opened = this.openPulls(req.method ?? 'GET', path, address.searchParams, body);
@@ -109,7 +123,7 @@ export class FakeForge {
         number: Number(pull[1]),
         title: `PR ${pull[1]}`,
         body: '',
-        state: found.merged ? 'closed' : 'open',
+        state: found.merged || this.closed.has(Number(pull[1])) ? 'closed' : 'open',
         merged: found.merged,
         head: { sha: found.sha, ref: 'moida/x' },
         base: { ref: 'main' },
@@ -120,6 +134,23 @@ export class FakeForge {
     found.merged = true;
     this.merged.push([String(body.merge_method), Number(pull[1]), sha]);
     return send(200, {});
+  }
+
+  /** 떨어진 검사의 출력과 기준 브랜치의 검사 (O6a). 아니면 null */
+  private failure(path: string): [number, unknown] | null {
+    const job = /\/actions\/jobs\/(\d+)\/logs$/.exec(path);
+    if (job) {
+      const log = this.logs.get(job[1] ?? '');
+      return log === undefined ? [403, { message: 'Resource not accessible' }] : [200, log];
+    }
+    const notes = /\/check-runs\/(\d+)\/annotations$/.exec(path);
+    if (notes) return [200, this.annotations.get(notes[1] ?? '') ?? []];
+    const branch = /\/commits\/([^/]+)\/(status|check-runs)$/.exec(path);
+    if (!branch) return null;
+    const key = decodeURIComponent(branch[1] ?? '');
+    return branch[2] === 'status'
+      ? [200, { statuses: [] }]
+      : [200, { check_runs: this.runs.get(key) ?? [] }];
   }
 
   /** 저장소 하나 · 만들기 · 나 (2026-12-07 GitHub 연결을 대화로). 아니면 null */

@@ -65,6 +65,8 @@ describe('PromptTemplates', () => {
     const t = PromptTemplates.of(skill);
     // 서버가 fill로 채우는 틀이 모두 있다 (틀을 지울 때 이웃 틀까지 지우지 않게, 2026-11-21)
     for (const name of [
+      'ci-fix',
+      'ci-fix-check',
       'lessons',
       'read-url-note',
       'read-url-shell',

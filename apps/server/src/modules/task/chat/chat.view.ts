@@ -224,6 +224,8 @@ export class ChatTurnView {
       fix: chat?.fix === true,
       /** 다시 맡긴 까닭: qa · review · accept(검토 루프의 기계 검사 · 검토 점수 · Moda 판단) · setting(승인 뒤 이어서) */
       fixBy: textOf(chat?.fixBy),
+      /** PR의 CI가 떨어져 서버가 연 회차인가 (O6a). 메시지는 지시문 틀 ci-fix */
+      ci: chat?.ci === true,
       /** 서버가 연 회차의 화면용 한 줄 (O-3). 관리자의 말이거나 O-3 전 회차면 null */
       note: textOf(chat?.note),
       /** 이번 회차의 받을 것 (대표가 set_deliver로 정함 · 레시피, O-3)과 까닭. 정하지 않았으면 null (대화의 받을 것을 본다) */
@@ -250,8 +252,7 @@ export class ChatTurnView {
 }
 
 /** 결재에 실린 바뀔 칸 (설정 바꾸기, 2026-11-15 C). approval.view.ts와 같은 모양 (view끼리 가져오지 못한다) */
-const changesOf = (payload: unknown) =>
-  listOf<Line>((payload as { changes?: unknown } | null)?.changes);
+const changesOf = (payload: unknown) => listIn<Line>(payload, 'changes');
 type Line = { field: string; label?: string; before: unknown; after: unknown; grant: boolean };
 
 /**
@@ -271,12 +272,12 @@ type ProjectOffer = { lanes: { kind: string; note: string }[] };
 
 /** 목록이면 그대로, 아니면 null (안의 모양은 넣은 쪽이 봤다) */
 const listOf = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : null);
+const listIn = <T>(v: unknown, k: string) => listOf<T>((v as Record<string, unknown>)?.[k]);
 /** 글자면 그대로, 아니면 null */
 const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
 
 /** 작업 결과의 하네스 검사 (러너가 submit_result의 result.checks로 보냈고 서버가 모양을 봤다). 없으면 null */
-const checksOf = (result: unknown) =>
-  listOf<Check>((result as { checks?: unknown } | null)?.checks)?.map(checkOf) ?? null;
+const checksOf = (result: unknown) => listIn<Check>(result, 'checks')?.map(checkOf) ?? null;
 const checkOf = ({ name, ok, how, retried }: Check) => ({ name, ok, how, retried });
 type Check = { name: string; ok: boolean; how: string; retried: boolean };
 

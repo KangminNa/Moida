@@ -64,10 +64,14 @@ export class CheckTree {
     return null;
   }
 
+  static isTest(path: string): boolean {
+    return CheckTree.TEST.test(path);
+  }
+
   /** 시작한 커밋 뒤로 고치거나 지운 테스트 파일 수. 새로 더한 것은 세지 않는다 */
   async tests(entry: WorkspaceEntry, commit: string): Promise<number> {
     const args = ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=MDT', entry.base];
     const out = await this.git.run(entry.path, [...args, commit, '--']);
-    return out.split('\0').filter((path) => CheckTree.TEST.test(path)).length;
+    return out.split('\0').filter((path) => CheckTree.isTest(path)).length;
   }
 }

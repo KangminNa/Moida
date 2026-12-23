@@ -44,6 +44,11 @@ const REGISTRIES = {
     designItems: ['asks', 'job-rooms'],
     openedBy: ['asks', 'job-rooms'],
   },
+  ChatFollows: {
+    registerTurns: ['provides', 'chat-follows'],
+    registerPushes: ['provides', 'chat-follows'],
+    within: ['asks', 'chat-follows'],
+  },
   ProjectRepos: {
     register: ['provides', 'project-repos'],
     here: ['asks', 'project-repos'],

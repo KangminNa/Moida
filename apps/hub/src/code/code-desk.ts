@@ -19,7 +19,8 @@ interface CodeAsk {
     | 'discard'
     | 'ship'
     | 'commit'
-    | 'push';
+    | 'push'
+    | 'push_fix';
   readonly dir: string;
   readonly path: string | null;
   readonly paths: readonly string[];
@@ -50,7 +51,8 @@ export class CodeDesk {
   async handle(msg: Envelope, reply: (data: Answer) => void): Promise<void> {
     const ask = msg.data as unknown as CodeAsk;
     const writes = ['save', 'discard', 'commit'].includes(ask.op);
-    const work = () => (ask.op === 'push' ? this.push(ask) : this.answer(ask));
+    const work = () =>
+      ask.op === 'push' || ask.op === 'push_fix' ? this.push(ask) : this.answer(ask);
     const going = writes ? this.line.then(work) : work();
     if (writes) this.line = going;
     let answer = await going;
@@ -60,10 +62,11 @@ export class CodeDesk {
   }
 
   private push(ask: CodeAsk): Promise<Answer> {
-    const going = this.pushing.get(ask.dir);
+    const key = `${ask.op}:${ask.dir}`;
+    const going = this.pushing.get(key);
     if (going) return going;
-    const push = this.answer(ask).finally(() => this.pushing.delete(ask.dir));
-    this.pushing.set(ask.dir, push);
+    const push = this.answer(ask).finally(() => this.pushing.delete(key));
+    this.pushing.set(key, push);
     return push;
   }
 
@@ -105,6 +108,8 @@ export class CodeDesk {
         return { ship: await ship.commit(ask.paths, ask.text ?? '') };
       case 'push':
         return { ship: await ship.push() };
+      case 'push_fix':
+        return { ship: await ship.pushFix(ask.find ?? '', ask.since ?? '', ask.text ?? '') };
     }
   }
 

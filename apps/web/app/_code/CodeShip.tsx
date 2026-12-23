@@ -1,14 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { CodeChanges, CodeShip as Ship } from '../_hub/types';
 import { api } from '../_lib/client-api';
 import { type Action, useAction } from '../_lib/use-action';
 import { type LiveValue, useLiveValue } from '../_lib/use-live';
 import type { CodePull, CodePullList } from '../_task/types';
+import { CodeFollow } from './CodeFollow';
 import { CommitForm } from './CommitForm';
 import { PullForm } from './PullForm';
 import { useCodeDesk } from './use-desk';
+import { useFresh } from './use-fresh';
 
 const PULLS = '/api/p/code-github/pulls';
 const MAIN = ['main', 'master'];
@@ -41,6 +43,8 @@ export function CodeShip({
   );
   const { desk } = useCodeDesk(hubId, dir);
   const act = useAction();
+  // CI를 따라가는 PR은 사람이 누르지 않아도 상태가 바뀐다
+  useFresh(pulls.reload, pulls.data?.pulls.some((p) => p.follow.on && !p.follow.stop) ?? false);
 
   const now = ship.data;
   if (ship.error && !now) return <p className="code-ship error">{ship.error}</p>;
@@ -59,8 +63,8 @@ export function CodeShip({
   const waiting = changes.data.working ? 'Moda가 일하는 중이에요. 끝난 뒤에 할 수 있어요' : null;
   const canPush = branch !== null && repo !== null && !onMain && now.ahead > 0;
 
-  const open = (title: string, body: string) =>
-    api<CodePull>('POST', PULLS, { repo: github, branch, title, body });
+  const open = (title: string, body: string, follow = false) =>
+    api<CodePull>('POST', PULLS, { repo: github, branch, title, body, chatId: chat.id, follow });
 
   function push() {
     void act
@@ -109,7 +113,9 @@ export function CodeShip({
         </button>
       )}
       {pull ? (
-        <OpenPull pull={pull} chat={chat} act={act} onSent={onSent} />
+        <OpenPull pull={pull} chat={chat} act={act} onSent={onSent}>
+          <CodeFollow pull={pull} chatId={chat.id} act={act} reload={pulls.reload} />
+        </OpenPull>
       ) : (
         now.pushed &&
         now.ahead === 0 &&
@@ -120,8 +126,8 @@ export function CodeShip({
             key={`pull:${now.head}`}
             title={now.subject ?? ''}
             busy={act.busy}
-            onOpen={(title, body) =>
-              void act.run('pull', () => open(title, body), {
+            onOpen={(title, body, follow) =>
+              void act.run('pull', () => open(title, body, follow), {
                 done: (made) => `PR #${made.number}을 만들었어요`,
                 reload: pulls.reload,
               })
@@ -140,11 +146,13 @@ function OpenPull({
   chat,
   act,
   onSent,
+  children,
 }: {
   pull: CodePull;
   chat: { id: string; version: number };
   act: Action;
   onSent: () => void;
+  children: ReactNode;
 }) {
   const [requestId] = useState(() => crypto.randomUUID());
   const message = `PR ${pull.url} 을 확인하고 문제가 없으면 머지 승인을 올려 줘.`;
@@ -153,6 +161,7 @@ function OpenPull({
       <a href={pull.url} target="_blank" rel="noopener noreferrer">
         PR #{pull.number} {pull.title}
       </a>
+      {children}
       <button
         type="button"
         className="ghost small"

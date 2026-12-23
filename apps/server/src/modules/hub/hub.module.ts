@@ -2,6 +2,7 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { DriveModule } from '../drive';
 import {
   BlobStore,
+  ChatFollows,
   CoreWorkers,
   EventCatalog,
   HubDevices,
@@ -41,6 +42,8 @@ import { HubSocket } from './link/hub-socket';
 import { AppNoteController } from './note/app-note.api';
 import { AppNoteQuery } from './note/app-note.query';
 import { AppNoteService } from './note/app-note.service';
+import { PushService } from './push/push.service';
+import { PushDesk } from './push/push-desk';
 import { ScriptController } from './script/script.api';
 import { ScriptQuery } from './script/script.query';
 import { ScriptService } from './script/script.service';
@@ -112,6 +115,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     CheckQuery,
     CheckService,
     CheckHandler,
+    PushService,
     CodeLink,
     CodeQuery,
     CodeService,
@@ -155,6 +159,8 @@ export class HubModule implements OnModuleInit {
     private readonly checkQuery: CheckQuery,
     private readonly checkAsked: CheckHandler,
     private readonly memberShares: MemberSharesHandler,
+    private readonly pushes: PushService,
+    private readonly follows: ChatFollows,
   ) {}
 
   onModuleInit(): void {
@@ -176,6 +182,8 @@ export class HubModule implements OnModuleInit {
       copyPath: (spaceId, id) => this.copies.pathOf(spaceId, id),
     });
     // 세션 이어받기 (O5c): 남의 폴더는 원격에 올라간 만큼의 수만
+    // CI 실패를 고친 커밋 올리기 (O6a)
+    this.follows.registerPushes(new PushDesk(this.relay));
     this.repos.register({
       assertTakes: (hubId) => this.copies.assertTakes(hubId),
       ofDevice: (spaceId, deviceId) => this.query.ofDevice(spaceId, deviceId),
@@ -205,6 +213,7 @@ export class HubModule implements OnModuleInit {
       notes: this.notes,
       noteQuery: this.noteQuery,
       checks: this.checks,
+      pushes: this.pushes,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);

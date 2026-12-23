@@ -89,6 +89,18 @@ export {
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
 export {
+  ChatFollow,
+  ChatFollows,
+  type FollowAsk,
+  type FollowNotice,
+  type FollowPlace,
+  type FollowPush,
+  type FollowPushAsk,
+  type FollowPushDesk,
+  type FollowTurnDesk,
+  type FollowTurnState,
+} from './directory/chat-follows';
+export {
   type ChatTarget,
   ChatTargets,
   type TakenSources,

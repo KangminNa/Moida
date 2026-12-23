@@ -6,6 +6,7 @@ import { Database, type Listener } from '../base/database';
 import { DomainEvent } from '../base/event';
 import { Outbox } from '../base/outbox';
 import { Trace } from '../base/trace';
+import { ChatFollows } from '../directory/chat-follows';
 import { ProjectRepos } from '../directory/project-repos';
 import { FailedEvent } from '../failed-event/failed-event';
 import { Notices } from '../notice/notices';
@@ -69,6 +70,8 @@ export class OutboxWorker implements OnApplicationShutdown {
     approvals: PluginApprovals = new PluginApprovals(),
     /** 패키지 동작의 프로젝트 저장소 (0.35): 등록한 모듈의 것과 같은 하나 */
     projectRepos: ProjectRepos = new ProjectRepos(),
+    /** 패키지 동작의 이어 고치기 (0.40) */
+    follows: ChatFollows = new ChatFollows(),
   ) {
     this.packages = new PackageService(
       db,
@@ -77,6 +80,7 @@ export class OutboxWorker implements OnApplicationShutdown {
       approvals,
       new PluginSources(),
       projectRepos,
+      follows,
     );
   }
 
