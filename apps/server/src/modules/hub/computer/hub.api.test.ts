@@ -115,11 +115,12 @@ describe('허브 (api/hubs, /api/hub)', () => {
     assert.equal((await api.request('POST', '/api/hubs/pause-all', TestUser.visitor)).status, 403);
     const hub = await TestHub.ready(api, hubToken);
     const { hubs } = ok(await api.request('POST', '/api/hubs/pause-all', owner));
-    assert.ok((hubs as Json[]).every((h) => h.paused));
+    const own = (list: Json[]) => list.filter((h) => h.mine);
+    assert.ok(own(hubs as Json[]).every((h) => h.paused));
     assert.equal((await hub.next('grants')).data.paused, true);
     const again = ok(await api.request('POST', '/api/hubs/pause-all', owner));
     assert.ok(
-      (again.hubs as Json[]).every((h) => h.paused),
+      own(again.hubs as Json[]).every((h) => h.paused),
       '두 번 눌러도 같다',
     );
     hub.send('pause', { paused: false });

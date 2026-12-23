@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Hands, NO_CONFIRM } from './hands';
+import { type HandDriver, Hands, NO_CONFIRM, type VerbContext } from './hands';
 import { HubLink, type Socket } from './hub-link';
 import { LoginError } from './hub-login';
 import { NO_L2 } from './l2';
@@ -47,14 +47,14 @@ class FakeSocket implements Socket {
 const HUB = '0193e000-0000-7000-8000-0000000000cc';
 const SCRIPT = '0193e000-0000-7000-8000-0000000000aa';
 
-function setup(sessions?: SessionOrders) {
+function setup(sessions?: SessionOrders, hands = new Hands()) {
   const sockets: FakeSocket[] = [];
   const link = new HubLink({
     sessions,
     server: 'https://moida.example.com/',
     token: 'tok',
     identity: { name: '노트북', os: 'linux', arch: 'x64', appVersion: '0.1.0' },
-    hands: new Hands(),
+    hands,
     l2: NO_L2,
     confirm: NO_CONFIRM,
     socket: (url, token) => {
@@ -92,6 +92,8 @@ test('wss 주소에 토큰으로 붙고 hello부터 보낸다', () => {
     name: '노트북',
     hands: [],
     grants: [],
+    shares: [],
+    asks: [],
     connected: true,
     hubId: HUB,
     paused: false,
@@ -250,4 +252,123 @@ test('세션 탭: 상태를 프로토콜 모양으로 보내고 다시 붙으면
   again.deliver('sessions.set', { on: true, from: 'now', tools: null });
   again.deliver('sessions.import', {});
   assert.deepEqual(orders, [['set', true, 'now', null], ['import']]);
+});
+
+// 남이 허락받아 시킨 일 (O5b 2026-12-23): 앱이 권한 ∩ 허락을 스스로 보고, 허락이 끝나면 도는 것을 멈춘다
+const SHARE = '0193e000-0000-7000-8000-0000000000dd';
+class SlowFiles implements HandDriver {
+  readonly name = 'files' as const;
+  private readonly look = {
+    mode: 'read' as const,
+    target: (a: Readonly<Record<string, unknown>>) => String(a.path),
+    confirm: () => false,
+  };
+  readonly verbs = {
+    list: { ...this.look, run: async () => ({ entries: [] }) },
+    wait: {
+      ...this.look,
+      run: (_a: unknown, { signal }: VerbContext) =>
+        new Promise<never>((_done, fail) => {
+          signal.addEventListener('abort', () => fail(new Error('멈춤')));
+        }),
+    },
+    keep: { ...this.look, ownerOnly: true as const, run: async () => ({}) },
+  };
+  async matches(): Promise<boolean> {
+    return true;
+  }
+  async glance(): Promise<string> {
+    return '';
+  }
+}
+const grants = (shares: object[], more: object = {}) => ({
+  paused: false,
+  grants: [{ id: SCRIPT, hand: 'files', target: '/work', mode: 'write', localOff: false }],
+  shares,
+  asks: [],
+  ...more,
+});
+const shared = (more: object = {}) => ({
+  id: SHARE,
+  personId: null,
+  name: '강민',
+  hand: 'files',
+  target: '/work',
+  mode: 'read',
+  until: null,
+  ...more,
+});
+const guestScript = (verb: string, path = '/work') => ({
+  id: SCRIPT,
+  dryRun: false,
+  guest: { personId: null },
+  script: {
+    goal: '파일 보기',
+    scope: { hands: ['files'], folders: [path] },
+    steps: [{ kind: 'exact', hand: 'files', verb, args: { path } }],
+    limits: { seconds: 5, retries: 0, l2_turns: 0 },
+  },
+});
+const endOf = (socket: FakeSocket) =>
+  socket.sent.find((m) => m.data.kind === 'script.end')?.data.data as
+    | { status: string; error?: string }
+    | undefined;
+const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+function guestSetup(shares: object[], more: object = {}) {
+  const made = setup(undefined, new Hands([new SlowFiles()]));
+  made.socket.deliver('welcome', { hubId: HUB });
+  made.socket.deliver('grants', grants(shares, more));
+  return made;
+}
+
+test('허락 안이면 하고, 허락이 없거나 폴더 밖이거나 권한이 꺼졌으면 앱도 막는다 (O5b)', async () => {
+  const cases: [object[], object, string, string][] = [
+    [[shared()], {}, '/work', 'done'],
+    [[], {}, '/work', 'failed'],
+    [[shared({ personId: HUB })], {}, '/work', 'failed'],
+    [[shared({ target: '/work/a' })], {}, '/work', 'failed'],
+    [[shared({ until: new Date(Date.now() - 1000).toISOString() })], {}, '/work', 'failed'],
+    [[shared()], { grants: [] }, '/work', 'failed'],
+  ];
+  for (const [shares, more, path, want] of cases) {
+    const { socket } = guestSetup(shares, more);
+    socket.deliver('script', guestScript('list', path));
+    await rest();
+    assert.equal(endOf(socket)?.status, want, JSON.stringify([shares, more, endOf(socket)]));
+  }
+});
+
+test('주인만 하는 동작은 허락이 있어도 안 된다 (O5b)', async () => {
+  const { socket } = guestSetup([shared()]);
+  socket.deliver('script', guestScript('keep'));
+  await rest();
+  assert.equal(endOf(socket)?.status, 'failed');
+});
+
+test('도는 중에 거두거나 기한이 지나면 멈춘다. 주인의 일은 그대로 (O5b)', async () => {
+  const revoked = guestSetup([shared()]);
+  revoked.socket.deliver('script', guestScript('wait'));
+  await rest();
+  assert.equal(revoked.link.status.running, 1);
+  revoked.link.grantOff(SHARE);
+  assert.deepEqual(revoked.socket.sent.at(-1)?.data, { shareId: SHARE });
+  revoked.socket.deliver('grants', grants([]));
+  await rest();
+  assert.equal(endOf(revoked.socket)?.status, 'stopped');
+
+  const until = new Date(Date.now() + 80).toISOString();
+  const timed = guestSetup([shared({ until })]);
+  timed.socket.deliver('script', guestScript('wait'));
+  await rest(200);
+  assert.equal(endOf(timed.socket)?.status, 'stopped');
+  assert.deepEqual(timed.link.status.shares, []);
+
+  const own = guestSetup([shared()]);
+  own.socket.deliver('script', { ...guestScript('wait'), guest: undefined });
+  await rest();
+  own.socket.deliver('grants', grants([]));
+  await rest();
+  assert.equal(own.link.status.running, 1);
+  own.socket.deliver('stop', { id: SCRIPT });
+  await rest();
 });

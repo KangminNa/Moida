@@ -46,6 +46,11 @@ export class ScriptSteps {
     readonly needsL2: boolean,
   ) {}
 
+  /** exact 단계의 동작들 (손.동작) */
+  get verbs(): string[] {
+    return this.written.filter((s) => s.kind === 'exact').map((s) => `${s.hand}.${s.verb}`);
+  }
+
   static read(f: RequestFields, name: string, hands: readonly string[]): ScriptSteps {
     const steps = f.nestedList(name, ScriptPlanInput.STEPS_MAX);
     if (steps.length === 0) f.reject(name, '단계가 하나 이상 있어야 해요');
@@ -91,18 +96,26 @@ export class ScriptPlanInput extends BaseRequest {
   private constructor(
     readonly goal: string,
     readonly scope: ScriptScope,
-    /** intent 단계가 있는가 (L2가 있어야 한다) */
-    readonly needsL2: boolean,
+    private readonly steps: ScriptSteps,
     private readonly body: Readonly<Record<string, unknown>>,
   ) {
     super();
+  }
+
+  /** intent 단계가 있는가 (L2가 있어야 한다) */
+  get needsL2(): boolean {
+    return this.steps.needsL2;
+  }
+
+  get verbs(): readonly string[] {
+    return this.steps.verbs;
   }
 
   /** goal을 주면 그것으로 (명령의 틀은 goal 없이 저장한다, T8) */
   static parse(f: RequestFields, given?: string): ScriptPlanInput {
     const goal = given ?? f.text('goal', 500);
     const scope = ScriptScope.read(f.nested('scope'));
-    const { written, needsL2 } = ScriptSteps.read(f, 'steps', scope.hands);
+    const steps = ScriptSteps.read(f, 'steps', scope.hands);
     const success = ScriptPlanInput.condition(f, 'success');
     const limits = Object.keys(f.optionalRecord('limits')).length > 0 ? f.nested('limits') : null;
     const background = ScriptPlanInput.backgroundOf(f);
@@ -114,7 +127,7 @@ export class ScriptPlanInput extends BaseRequest {
         apps: scope.apps,
         folders: scope.folders,
       },
-      steps: written,
+      steps: steps.written,
       ...(success ? { success } : {}),
       limits: {
         seconds: limits?.optionalInteger('seconds', 1, ScriptPlanInput.SECONDS_MAX) ?? 120,
@@ -125,7 +138,7 @@ export class ScriptPlanInput extends BaseRequest {
     };
     if (JSON.stringify(body).length > ScriptPlanInput.BYTES_MAX)
       f.reject('steps', `스크립트는 ${ScriptPlanInput.BYTES_MAX / 1024}KB까지예요`);
-    return new ScriptPlanInput(goal, scope, needsL2, body);
+    return new ScriptPlanInput(goal, scope, steps, body);
   }
 
   /** 적지 않으면 null (허브가 auto로 다룬다) */

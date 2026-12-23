@@ -62,7 +62,7 @@
       "schemas": ["hub"],
       "registries": {
         "provides": ["sockets"],
-        "asks": []
+        "asks": ["people"]
       }
     },
     "mcp": {

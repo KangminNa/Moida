@@ -22,6 +22,7 @@ import type {
   ScriptListView,
 } from '../../../server/src/modules/hub/script/script.view';
 import type { HubSessionsView } from '../../../server/src/modules/hub/sessions/hub-sessions.view';
+import type { ShareRequestListView } from '../../../server/src/modules/hub/share/share-request.view';
 import type {
   RepoView,
   WorkspaceListView,
@@ -33,6 +34,11 @@ import type { ChatFolderListView } from '../../../server/src/modules/task/chat/c
 export type Hub = ReturnType<HubView['toJSON']>;
 export type HubList = ReturnType<HubListView['toJSON']>;
 export type HubGrant = Hub['grants'][number];
+/** 다른 사람에게 준 허락 · 답을 기다리는 요청 (O5b) */
+export type HubShare = Hub['shares'][number];
+export type HubAsk = Hub['asks'][number];
+export type ShareAskList = ReturnType<ShareRequestListView['toJSON']>;
+export type ShareAskCard = ShareAskList['requests'][number];
 export type HubScriptList = ReturnType<ScriptListView['toJSON']>;
 export type HubScript = HubScriptList['scripts'][number];
 export type HubScriptDetail = ReturnType<ScriptDetailView['toJSON']>;

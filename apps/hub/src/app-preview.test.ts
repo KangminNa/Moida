@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 import { AppBridge } from './app-bridge';
 import type { AppCommands } from './app-commands';
 import { AppPreview } from './app-preview';
-import type { HubStatus } from './hub-link';
+import type { HubStatus } from './hub-status';
 
 // 개발용 앱 화면 서버: 막는 것(Host · 토큰 · Origin)은 http로, 그리는 것 · 누르는 것은 진짜 Chromium으로.
 // 브라우저가 없는 곳에서는 화면 시험만 건너뛴다
@@ -51,6 +51,8 @@ const STATUS: HubStatus = {
   paused: false,
   running: 1,
   refused: null,
+  shares: [],
+  asks: [],
   hands: ['browser'],
   grants: [{ id: GRANT, hand: 'browser', target: 'mail.corp.com', mode: 'write', localOff: false }],
 };
@@ -143,9 +145,12 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
         { label: 'mail.corp.com 열기', state: 'done' },
         { label: "'보내기' 누르기", state: 'now' },
       ],
+      by: null,
       shot: null,
     });
-    bridge.today([{ at: new Date().toISOString(), goal: '영수증 정리', outcome: 'done' }]);
+    bridge.today([
+      { at: new Date().toISOString(), goal: '영수증 정리', by: null, outcome: 'done' },
+    ]);
     await page.goto(url);
     await page.getByText('경비 보고 보내기').waitFor();
     await page.getByText('일하는 중', { exact: false }).first().waitFor();

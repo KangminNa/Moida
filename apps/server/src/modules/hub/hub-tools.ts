@@ -13,6 +13,7 @@ import { HubL2AnswerTool, HubL2TakeTool } from './l2/hub-l2.tool';
 import { HubNoteAnswerTool, HubNoteTakeTool } from './note/app-note.tool';
 import { HubReplyTool, HubRunTool, HubStatusTool, HubStopTool } from './script/script.tool';
 import { HubActTool, HubDoTool, HubLookTool } from './script/script-look.tool';
+import { HubShareAskTool } from './share/share-request.tool';
 import { HubFileKeepTool, HubFileOfferTool, HubFileTool } from './transfer/hub-transfer.tool';
 
 // hub가 여는 MCP 도구 목록 (H1). 새 도구는 여기에만 더한다 (mcp 모듈은 모으기만 한다)
@@ -21,6 +22,7 @@ export class HubTools {
   /** 도구 클래스: HubModule이 providers에 펼친다 */
   static readonly PROVIDERS = [
     HubListTool,
+    HubShareAskTool,
     HubRunTool,
     HubStatusTool,
     HubReplyTool,
@@ -48,6 +50,7 @@ export class HubTools {
 
   constructor(
     list: HubListTool,
+    shareAsk: HubShareAskTool,
     run: HubRunTool,
     status: HubStatusTool,
     reply: HubReplyTool,
@@ -70,6 +73,7 @@ export class HubTools {
   ) {
     this.tools = [
       list,
+      shareAsk,
       run,
       status,
       reply,

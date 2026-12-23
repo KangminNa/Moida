@@ -1,4 +1,9 @@
-import type { GrantRow, HubRow, ScriptRow } from '../hub.tables';
+import type { GrantRow, HubRow, ScriptRow, ShareRequestRow, ShareRow } from '../hub.tables';
+
+/** 사람 id → 이름 (platform TeamNames). 웹이 이 파일의 타입을 가져가므로 platform을 불러오지 않는다 */
+export interface PersonNames {
+  nameOf(personId: string | null): string | null;
+}
 
 // 허브의 읽기 모양 (관리자 화면 · Moda의 hub_list). 웹이 `import type`으로 가져온다.
 // online은 표가 아니라 서버 메모리(HubLinks)의 연결이다
@@ -8,6 +13,12 @@ export class HubView {
   constructor(
     private readonly row: Readonly<HubRow>,
     private readonly grants: readonly Readonly<GrantRow>[],
+    /** 팀 사람에게 준 살아 있는 허락 (O5b) */
+    private readonly shares: readonly Readonly<ShareRow>[],
+    /** 주인의 답을 기다리는 요청 (O5b) */
+    private readonly asks: readonly Readonly<ShareRequestRow>[],
+    private readonly me: string | null,
+    private readonly names: PersonNames,
     private readonly online: boolean,
     /** 지금 하는 일: 끝나지 않은 가장 최근 스크립트 */
     private readonly now: Readonly<ScriptRow> | null,
@@ -21,6 +32,9 @@ export class HubView {
       id: r.id,
       /** 이 컴퓨터를 연결한 팀원 (api/members의 id). null이면 관리자 (O5a) */
       ownerId: r.owner_id,
+      mine: r.owner_id === this.me,
+      /** 그 사람의 이름. 혼자 쓰면 null (O5b: Moda가 누구의 컴퓨터인지 안다) */
+      ownerName: this.names.nameOf(r.owner_id),
       name: r.name,
       os: r.os,
       arch: r.arch,
@@ -51,6 +65,10 @@ export class HubView {
         dryRun: this.now.dry_run,
         /** server · local(앱 안의 Moda가 pc_*로 바로, M3) */
         origin: this.now.origin,
+        /** 주인이 아닌 사람이 허락받아 시킨 일이면 그 사람 (O5b) */
+        guest: this.now.guest
+          ? { personId: this.now.asked_by, name: this.names.nameOf(this.now.asked_by) }
+          : null,
         waiting: this.now.waiting,
         startedAt: this.now.started_at?.toISOString() ?? null,
       },
@@ -63,6 +81,25 @@ export class HubView {
         /** 그 컴퓨터에서 껐다 (웹에서 다시 켤 수 있다) */
         localOff: g.local_off_at !== null,
         createdAt: g.created_at.toISOString(),
+      })),
+      /** 팀 사람에게 준 허락 (O5b). personId가 null이면 관리자, until이 null이면 거둘 때까지 */
+      shares: this.shares.map((s) => ({
+        id: s.id,
+        personId: s.person_id,
+        name: this.names.nameOf(s.person_id),
+        hand: s.hand,
+        target: s.target,
+        mode: s.mode,
+        until: s.expires_at?.toISOString() ?? null,
+      })),
+      asks: this.asks.map((a) => ({
+        id: a.id,
+        name: this.names.nameOf(a.person_id),
+        hand: a.hand,
+        target: a.target,
+        mode: a.mode,
+        term: a.term,
+        reason: a.reason,
       })),
     };
   }

@@ -34,6 +34,15 @@ export class ScriptRepository extends TableRepository<ScriptRow, Script> {
     return row?.n ?? 0;
   }
 
+  /** 한 사람이 그 남의 허브에 쌓은 끝나지 않은 스크립트 수 (O5b) */
+  async guestOf(hubId: string, personId: string | null): Promise<number> {
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM hub.scripts WHERE hub_id = ${hubId} AND guest AND NOT dry_run
+        AND asked_by IS NOT DISTINCT FROM ${personId}::uuid
+        AND status = ANY(${[...Script.OPEN]}::text[])`;
+    return row?.n ?? 0;
+  }
+
   protected override async saveParts(script: Script): Promise<void> {
     for (const e of script.pullDrafts()) {
       await this.sql`

@@ -135,6 +135,43 @@
 .hub-grants .item-main {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hub-row > .pill,
+.hub-grants .pill {
+  flex: none;
+}
+
+/* 다른 사람에게 준 허락과 요청 (O5b, 2026-12-23) */
+.share-ask,
+.share-form {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+}
+
+.share-ask .share-form {
+  margin: 0;
+  padding: 0;
+}
+
+.share-ask p,
+.share-form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.share-form .row {
+  flex-wrap: wrap;
+}
+
+.share-form .share-target {
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 .hub-more {

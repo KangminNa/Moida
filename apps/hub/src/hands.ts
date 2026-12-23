@@ -29,6 +29,11 @@ export interface Verb {
   run(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
   /** 한 번 하면 다시 하지 않는다 (retries를 쓰지 않는다): 도중에 끊긴 긴 일을 처음부터 하면 같은 메시지가 두 번 간다 (V1) */
   readonly once?: true;
+  /**
+   * 허락받은 남이 시킨 일에서는 하지 않는다 (O5b): 이 컴퓨터의 AI 로그인을 쓰거나, 주인의 파일 · 명령을 스크립트 밖에 남긴다.
+   * 서버의 ScriptGate도 같은 동작을 막는다
+   */
+  readonly ownerOnly?: true;
   /** 미리 보기 모드(H4h): 손대지 않고 대상만 화면에 표시한다. 없으면 표시 없이 건너뛴다 */
   show?(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
 }
@@ -124,6 +129,8 @@ export interface ConfirmQuestion {
   readonly what: string;
   readonly target: string | null;
   readonly goal: string;
+  /** 허락받아 시킨 사람 (O5b). 이 컴퓨터의 주인이 시켰으면 없다 */
+  readonly by?: string;
 }
 
 /**

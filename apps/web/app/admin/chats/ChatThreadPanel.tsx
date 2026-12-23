@@ -18,6 +18,7 @@ import { changeMessage, type Decision } from './ChatDecisions';
 import { ChatFolderPick } from './ChatFolderPick';
 import { ChatForm, type ChatMessageBody, type SlashItem } from './ChatForm';
 import { ChatPicks } from './ChatPicks';
+import { ChatShareAsks } from './ChatShareAsks';
 import { ChatTargetPick } from './ChatTargetPick';
 import { ChatTeamPanel } from './ChatTeamPanel';
 import { ChatTop } from './ChatTop';
@@ -276,6 +277,12 @@ export function ChatThreadPanel({
             ) : (
               settled && <CardSettled key={settled.card.id} settled={settled} />
             )}
+            <ChatShareAsks
+              chatId={id}
+              since={last?.createdAt ?? null}
+              busy={sending.busy !== null}
+              onContinue={(message) => send({ message })}
+            />
             <WorkCopyWait chat={d.chat} />
             {chips}
             <ChatForm

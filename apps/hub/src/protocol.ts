@@ -36,6 +36,7 @@ export type UpType =
   | 'pause'
   | 'halt'
   | 'grant.off'
+  | 'share.off'
   | 'state'
   | 'l2.ask'
   | 'script.local'

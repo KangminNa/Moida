@@ -7,11 +7,13 @@ import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import type { Action } from '../../_lib/use-action';
+import { HubBorrow } from './HubBorrow';
 import { HubCopies } from './HubCopies';
 import { HubGrants } from './HubGrants';
 import { HubNow } from './HubNow';
 import { HubProcs } from './HubProcs';
 import { HubScripts } from './HubScripts';
+import { HubShares } from './HubShares';
 
 /** 고른 컴퓨터: 머리(이름 · 연결 · 멈추기) → 지금 → 도는 명령 → 권한 → 접어 둔 최근 일 · 정보 */
 export function HubDetail({
@@ -75,13 +77,17 @@ export function HubDetail({
         <>
           <HubProcs hub={hub} action={action} reload={reload} />
           <HubGrants hub={hub} action={action} reload={reload} />
+          <HubShares hub={hub} action={action} reload={reload} />
           <HubCopies hub={hub} action={action} />
         </>
       ) : (
-        <p className="note">
-          {team.ownerOf(hub.ownerId)}의 컴퓨터예요. 하는 일은 볼 수 있고 권한 · 이름 · 멈춤은 주인만
-          바꿔요
-        </p>
+        <>
+          <HubBorrow hub={hub} action={action} reload={reload} />
+          <p className="note">
+            {team.ownerOf(hub.ownerId)}의 컴퓨터예요. 권한 · 이름 · 멈춤은{' '}
+            {team.ownerOf(hub.ownerId)} 님만 바꿔요
+          </p>
+        </>
       )}
 
       <details className="hub-more">

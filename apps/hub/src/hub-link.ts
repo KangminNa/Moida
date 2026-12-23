@@ -1,12 +1,14 @@
 import type { Tool } from '@moida/transcript';
 import { DeskQuiet } from './desktop/desk-quiet';
+import { type Share, type ShareAsk, ShareDesk } from './guest';
 import type { Confirm, Hands } from './hands';
 import type { HubBooks } from './hub-books';
 import { LoginError } from './hub-login';
 import { HubRuns } from './hub-runs';
+import type { HubStatus } from './hub-status';
 import type { L2 } from './l2';
 import { LocalScripts } from './local/local-scripts';
-import { type Grant, type Hand, Permits } from './permits';
+import { type Grant, Permits } from './permits';
 import type { PreviewMode } from './preview-mode';
 import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol';
 import type { RunObserver } from './run-board';
@@ -65,19 +67,6 @@ export interface HubLinkOptions {
   readonly workspaces?: Pick<Workspaces, 'copies' | 'take'>;
 }
 
-export interface HubStatus {
-  readonly name: string;
-  readonly connected: boolean;
-  readonly hubId: string | null;
-  readonly paused: boolean;
-  readonly running: number;
-  /** 연결을 받지 않은 까닭 (refused) */
-  readonly refused: string | null;
-  /** 이 컴퓨터에 있는 손 */
-  readonly hands: readonly Hand[];
-  readonly grants: readonly Grant[];
-}
-
 /** Node 22+의 WebSocket은 headers를 받는다 (undici) */
 const nodeSocket: SocketFactory = (url, token) =>
   new (WebSocket as unknown as new (u: string, o: object) => Socket)(url, {
@@ -100,6 +89,10 @@ export class HubLink {
   private userIdle: number | null = null;
   /** 도는 스크립트들 (서버 것 · 로컬 것) */
   private readonly runs: HubRuns;
+  private readonly shares = new ShareDesk(
+    () => this.permits,
+    () => this.runs.recheckGuests(),
+  );
   /** 앱의 로컬 MCP(pc_*)가 돌린 스크립트들 (M3) */
   readonly local: LocalScripts;
 
@@ -197,9 +190,10 @@ export class HubLink {
     this.runs.stop(scriptId, '그 컴퓨터에서 멈췄어요');
   }
 
-  /** 그 컴퓨터에서 권한 하나 끄기 */
-  grantOff(grantId: string): void {
-    if (this.permits.has(grantId)) this.send('grant.off', { grantId });
+  /** 그 컴퓨터에서 권한 하나나 팀 사람의 허락 하나(O5b) 끄기 */
+  grantOff(id: string): void {
+    if (this.permits.has(id)) this.send('grant.off', { grantId: id });
+    else if (this.shares.has(id)) this.send('share.off', { shareId: id });
   }
 
   /** L2가 뜨거나 내려갔다 · 오래 도는 명령이 늘거나 줄었다 */
@@ -243,6 +237,8 @@ export class HubLink {
       refused: this.refused,
       hands: this.options.hands.names,
       grants: this.permits.list,
+      shares: this.shares.list,
+      asks: this.shares.asks,
     };
   }
 
@@ -282,6 +278,7 @@ export class HubLink {
       case 'grants':
         this.permits = new Permits(d.paused as boolean, d.grants as Grant[], this.copies);
         this.known = this.permits;
+        this.shares.put((d.shares ?? []) as Share[], (d.asks ?? []) as ShareAsk[]);
         if (this.permits.paused) this.runs.stopAll('멈춰 있어요');
         break;
       case 'script':
@@ -290,6 +287,7 @@ export class HubLink {
           d.script as ScriptSpec,
           d.dryRun as boolean,
           d.local === true,
+          d.guest ? this.shares.guest((d.guest as Pick<Share, 'personId'>).personId) : undefined,
         );
         break;
       case 'reply':
@@ -341,6 +339,7 @@ export class HubLink {
     this.socket = null;
     this.hubId = null;
     this.permits = Permits.none();
+    this.runs.recheckGuests();
     this.notify();
     this.retry();
   }

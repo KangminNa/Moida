@@ -26,6 +26,8 @@ export class ScriptView {
         r.command_name === null ? null : { name: r.command_name, revision: r.command_revision },
       /** server(Moda가 hub_*로 서버를 거쳐) · local(앱 안의 Moda가 앱의 로컬 MCP pc_*로 바로, M3) */
       origin: r.origin,
+      /** 컴퓨터의 주인이 아닌 사람이 허락받아 시켰으면 그 사람 (O5b, personId가 null이면 관리자) */
+      guest: r.guest ? { personId: r.asked_by } : null,
       summary: r.result_summary,
       escalation: r.escalation,
       /** 지금 기다리는 것 (H3c): { for: 'queue', ahead }(앞 스크립트가 끝나기를) · { for: 'confirm', step, what, until }(그 컴퓨터 앞의 사람이 확인하기를). 없으면 null */

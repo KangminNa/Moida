@@ -144,7 +144,11 @@ describe('빠른 모델이 고르기 (C5a)', () => {
       { ref: 's1.1', sessionId: calendar, n: 1 },
       { ref: 's1.2', sessionId: calendar, n: 2 },
     ]);
-    assert.match(got.body.text, /^## s1 \(회차 2\)\ns1\.1 \| 12-10 \| .*만들자 → .*끝냈어요/);
+    // 앞서 돈 테스트가 팀에 사람을 남겼으면 이름이 붙는다 (이름은 session-people · team-people 테스트가 본다)
+    assert.match(
+      got.body.text,
+      /^## s1 \((?:[^·\n]+ · )?회차 2\)\ns1\.1 \| 12-10 \| .*만들자 → .*끝냈어요/,
+    );
     assert.equal((await cards(runToken, 'x', { sessions: ['아님'] })).ok, false);
     assert.equal((await cards(pusher, '달력')).ok, false, 'sessions 기기는 읽지 못한다');
   });

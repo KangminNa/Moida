@@ -14,6 +14,7 @@ import { HubNow } from '../hubs/HubNow';
 import { HubProcs } from '../hubs/HubProcs';
 import { HubScripts } from '../hubs/HubScripts';
 import { HubSessions } from '../hubs/HubSessions';
+import { HubShares } from '../hubs/HubShares';
 import { BROWSER_HREF, HUBS_HREF } from '../menu';
 import { folderName } from './work-rail';
 
@@ -133,7 +134,12 @@ export function WorkComputer({
         <p className="note rows-empty">도는 명령 없음</p>
       ),
     sessions: <HubSessions hubId={hub.id} action={action} />,
-    grants: <HubGrants hub={hub} action={action} reload={reload} />,
+    grants: (
+      <>
+        <HubGrants hub={hub} action={action} reload={reload} />
+        <HubShares hub={hub} action={action} reload={reload} />
+      </>
+    ),
   };
 
   return (
@@ -158,6 +164,7 @@ export function WorkComputer({
             onClick={() => setTab(k)}
           >
             {TABS[k]}
+            {k === 'grants' && hub.asks.length > 0 && <small> {hub.asks.length}</small>}
             {k === 'shell' && hub.procs.length > 0 && <small> {hub.procs.length}</small>}
           </button>
         ))}

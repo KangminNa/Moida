@@ -50,6 +50,7 @@ export class FilesHand implements HandDriver {
         });
       },
     });
+    const own = (v: Verb): Verb => ({ ...v, ownerOnly: true });
     this.verbs = {
       list: verb('read', 'path', async (real, args) => {
         const depth = Math.min(Math.max(Number(args.depth ?? 1) || 1, 1), 3);
@@ -83,8 +84,8 @@ export class FilesHand implements HandDriver {
         return { path: real, matches, truncated: found.truncated };
       }),
       write: verb('write', 'path', (real, args) => this.write(real, args)),
-      send: verb('read', 'path', (real, _args, ctx) => moves.send(real, ctx)),
-      receive: verb('write', 'to', (real, args, ctx) => moves.receive(real, args, ctx)),
+      send: own(verb('read', 'path', (real, _args, ctx) => moves.send(real, ctx))),
+      receive: own(verb('write', 'to', (real, args, ctx) => moves.receive(real, args, ctx))),
       mkdir: verb('write', 'path', async (real) => {
         await mkdir(real, { recursive: true });
         return { path: real };

@@ -6,6 +6,8 @@ import { RuleViolation } from '../base/errors';
 export interface TeamPerson {
   readonly ownerId: string | null;
   readonly name: string;
+  /** 내보낸 사람 (남긴 것의 이름만 보인다) */
+  readonly left?: boolean;
 }
 
 /** 사람을 가진 모듈(account)이 주는 창구 */
@@ -33,6 +35,7 @@ export class TeamNames {
     // 이름은 AI가 읽는 카드 한 줄의 칸이 된다: 칸 나누는 글자와 줄바꿈을 빼고 짧게
     this.people = people.map((p) => ({
       ownerId: p.ownerId,
+      left: p.left === true,
       name: p.name
         .replace(/[\s|]+/g, ' ')
         .trim()
@@ -54,6 +57,11 @@ export class TeamNames {
     if (this.people.length < 2) return null;
     const label = this.labels.get(ownerId);
     return label === undefined ? null : ownerId === this.me ? `${label}(나)` : label;
+  }
+
+  /** 지금 팀에 있는 사람인가 (내보낸 사람 · 모르는 사람이면 false) */
+  present(ownerId: string | null): boolean {
+    return this.people.some((p) => p.ownerId === ownerId && !p.left);
   }
 
   /** 부르는 말로 사람 하나를 찾는다 ("민수", "민수 2", "me"). 없거나 여럿이면 고를 이름을 알려 준다 */

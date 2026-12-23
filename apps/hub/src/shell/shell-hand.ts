@@ -36,6 +36,7 @@ export class ShellHand implements HandDriver {
   ) {
     const known = (mode: 'read' | 'write', run: (id: unknown, args: Args) => unknown): Verb => ({
       mode,
+      ownerOnly: true,
       target: (args) => this.procs.cwdOf(args.proc_id),
       confirm: () => false,
       run: async (args, ctx) => {
@@ -64,6 +65,7 @@ export class ShellHand implements HandDriver {
       },
       start: {
         mode: 'write',
+        ownerOnly: true,
         target: (args) => this.paths.target(args.cwd),
         confirm: (args) => {
           const argv = ShellHand.argv(args, false);

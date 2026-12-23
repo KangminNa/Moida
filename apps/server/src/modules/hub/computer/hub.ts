@@ -45,6 +45,10 @@ export class Hub extends TableEntity<HubRow, HubNew> {
     return this.row.space_id;
   }
 
+  get name(): string {
+    return this.row.name;
+  }
+
   /** 이 컴퓨터를 연결한 팀원. null이면 관리자 (O5a) */
   get ownerId(): string | null {
     return this.row.owner_id ?? null;

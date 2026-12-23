@@ -1,6 +1,7 @@
 import { ActingLock } from './acting-lock';
+import type { Guest } from './guest';
 import type { Confirm, Hands } from './hands';
-import type { L2 } from './l2';
+import { type L2, NO_L2 } from './l2';
 import type { Permits } from './permits';
 import type { PreviewMode } from './preview-mode';
 import type { UpType } from './protocol';
@@ -79,6 +80,8 @@ export interface StartOptions {
   readonly local?: { readonly watch: Emit };
   /** 이 스크립트가 보는 권한 (로컬 스크립트는 끊겨도 마지막으로 받은 권한) */
   readonly permits?: () => Permits;
+  /** 허락받은 남이 시킨 일 (O5b): 그 사람의 허락 안에서만, 이 컴퓨터의 L2 없이 */
+  readonly guest?: Guest;
 }
 
 // 이 컴퓨터에서 도는 스크립트들 (HubLink에서 나눔, M3 2026-12-20). 스크립트는 id마다 한 번만 돈다.
@@ -88,6 +91,8 @@ export class HubRuns {
   private static readonly RESULT_MAX = 384 * 1024;
   private readonly runs = new Map<string, ScriptRun>();
   private readonly ended = new Map<string, Readonly<Record<string, unknown>>>();
+  /** 남이 시킨 도는 스크립트 (O5b): 허락이 끝나면 멈춘다 */
+  private readonly guests = new Map<string, () => boolean>();
   private readonly lock = new ActingLock();
   /** 로컬 스크립트들 (M3). 서버가 다시 보내도 새로 돌리지 않는다 */
   private readonly locals = new Set<string>();
@@ -116,6 +121,12 @@ export class HubRuns {
     this.runs.get(id)?.stop(summary);
   }
 
+  /** 허락이 바뀌었거나 하나가 끝났다: 더는 허락 안이 아닌 스크립트를 멈춘다 (도는 명령도 함께 죽는다) */
+  recheckGuests(): void {
+    for (const [id, still] of [...this.guests])
+      if (!still()) this.runs.get(id)?.stop('허락이 끝났어요');
+  }
+
   /** Moda의 답: 물은 자리부터 이 단계들로 */
   reply(id: string, steps: readonly StepSpec[]): boolean {
     const run = this.runs.get(id);
@@ -129,7 +140,7 @@ export class HubRuns {
    * 서버가 보낸 스크립트. local이면(다시 붙어 서버가 다시 보낸 로컬 스크립트) 앱이 쥐고 있을 때만 그대로 두고,
    * 쥐고 있지 않으면(앱이 다시 켜졌다) 새로 돌리지 않고 끝을 알린다: 기다리던 Moda가 없다
    */
-  fromServer(id: string, script: ScriptSpec, dryRun: boolean, local: boolean): void {
+  fromServer(id: string, script: ScriptSpec, dryRun: boolean, local: boolean, guest?: Guest): void {
     if (local && !this.runs.has(id) && !this.ended.has(id)) {
       this.deps.send('event', {
         scriptId: id,
@@ -139,7 +150,7 @@ export class HubRuns {
       });
       return;
     }
-    this.start(id, script, dryRun);
+    this.start(id, script, dryRun, { guest });
   }
 
   /** 돌린다. 이미 돌거나 끝난 id면 그대로 (끝났으면 그 끝을 다시 알린다) */
@@ -150,16 +161,17 @@ export class HubRuns {
       if (!this.locals.has(id)) this.deps.send('event', end);
       return;
     }
-    const local = opts.local ?? null;
+    const { local = null, guest } = opts;
     if (local) this.locals.add(id);
     const deps = this.deps;
     const run = new ScriptRun(id, script, dryRun, {
       hands: deps.hands,
-      l2: deps.l2,
+      l2: guest ? NO_L2 : deps.l2,
       confirm: deps.confirm,
       confirmMs: deps.confirm.waitMs,
       lock: this.lock,
-      permits: opts.permits ?? deps.permits,
+      permits: guest ? () => guest.permits : (opts.permits ?? deps.permits),
+      guest: guest?.name,
       preview: () => deps.preview?.on ?? false,
       emit: (kind, data, result) => {
         const event = {
@@ -180,13 +192,15 @@ export class HubRuns {
       },
     });
     this.runs.set(id, run);
-    deps.observer?.started(id, script, dryRun);
+    if (guest) this.guests.set(id, () => guest.permits.still(script.scope));
+    deps.observer?.started(id, script, dryRun, guest?.name ?? null);
     deps.notify();
     run
       .run()
       .catch((error: Error) => console.warn(`허브: 스크립트가 멈췄어요 (${error.message})`))
       .finally(() => {
         this.runs.delete(id);
+        this.guests.delete(id);
         deps.notify();
       });
   }

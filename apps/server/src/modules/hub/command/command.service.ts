@@ -91,6 +91,8 @@ export class CommandService extends EntityService<Command> {
       if (await feedback.hasScript(end.scriptId)) return;
       // 정리는 관리자의 구독으로 한다: 팀원의 컴퓨터에서 한 일은 세지도 세우지도 않는다 (O5a)
       if ((await new HubRepository(tx).load(spaceId, end.hubId)).ownerId !== null) return;
+      // 남이 허락받아 시킨 것도 (O5b): 관리자의 컴퓨터에서 돌았어도 팀원의 일이다
+      if (await feedback.byGuest(end.scriptId)) return;
       if (end.command === null && (await feedback.byScreen(end.scriptId))) return;
       const now = new Date();
       const since = new Date(now.getTime() - CommandFeedback.RECOVER_MS);

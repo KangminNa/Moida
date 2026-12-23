@@ -7,21 +7,23 @@ import {
   type HubFolder,
   HubFolders,
   NotFound,
+  TeamPeople,
 } from '../../platform';
-import type { GrantRow, HubRow, ScriptRow } from '../hub.tables';
+import type { GrantRow, HubRow, ScriptRow, ShareRequestRow, ShareRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import { Script } from '../script/script';
 import type { HubGateRows } from '../script/script-gate.policy';
 import { Hub } from './hub';
 import { HubListView, HubView } from './hub.view';
 
-// 허브 읽기 (H1 2026-12-17). 로그인한 사람은 공간의 허브를 보고, Moda(작업 토큰)는 맡긴 사람의 허브만, 허브 앱은 자기 허브만.
+// 허브 읽기 (H1 2026-12-17). 로그인한 사람은 공간의 허브를 보고, Moda(작업 토큰)도 목록은 팀의 것을 보되(O5b: 누구의 컴퓨터에 허락이 필요한지 알린다) 하나씩은 맡긴 사람의 것만, 허브 앱은 자기 허브만.
 // 일을 맡기거나 바꾸려면(gateOf · folders) 그 허브의 주인이어야 한다: 남의 컴퓨터는 관리자도 보기만 (O5a, docs/팀.md)
 @Injectable()
 export class HubQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly links: HubLinks,
+    private readonly people: TeamPeople,
   ) {
     super(db);
   }
@@ -32,18 +34,15 @@ export class HubQuery extends BaseQuery {
     if (!person) actor.assertCan(Actor.AGENT);
     const rows = await this.sql<HubRow[]>`
       SELECT * FROM hub.hubs WHERE space_id = ${actor.requireSpace()}
-        AND (${person} OR owner_id IS NOT DISTINCT FROM ${actor.ownerId}::uuid)
       ORDER BY last_seen_at DESC NULLS LAST, id DESC`;
-    const ids = rows.map((r) => r.id);
-    const [grants, now] = await Promise.all([this.liveGrants(ids), this.nowOf(ids)]);
-    return new HubListView(rows.map((r) => this.viewOf(r, grants, now)));
+    return new HubListView(await this.viewsOf(actor, rows));
   }
 
   /** 허브 하나. 허브 앱 · Moda는 자기 것만 */
   async one(actor: Actor, hubId: string): Promise<HubView> {
     const row = await this.rowOf(actor, hubId);
-    const [grants, now] = await Promise.all([this.liveGrants([row.id]), this.nowOf([row.id])]);
-    return this.viewOf(row, grants, now);
+    const [view] = await this.viewsOf(actor, [row]);
+    return view as HubView;
   }
 
   /** 허브 앱 기기의 자기 허브 id (T7: 앱에서 연 대화의 대상 컴퓨터). 아직 hello 전이면 null */
@@ -66,7 +65,22 @@ export class HubQuery extends BaseQuery {
         .filter((g) => g.target !== '' && HubFolders.covers(g.target, source))
         .map((g) => ({ ...g, target: path })),
     );
-    return { hub, grants: [...grants, ...derived] };
+    return { hub, grants: [...grants, ...derived], shares: null };
+  }
+
+  /** 스크립트를 맡기기 전에 볼 것 (O5b): 내 컴퓨터면 gateOf 그대로, 남의 컴퓨터면 나에게 온 허락과 함께. 허락이 없으면 403 not_shared */
+  async runGate(actor: Actor, hubId: string): Promise<HubGateRows> {
+    const [hub] = await this.sql<HubRow[]>`
+      SELECT * FROM hub.hubs WHERE id = ${hubId} AND space_id = ${actor.requireSpace()}`;
+    if (!hub || hub.owner_id === actor.ownerId) return this.gateOf(actor, hubId);
+    actor.assertCan(Actor.AGENT);
+    const shares = (await this.liveShares([hub.id])).filter((s) => s.person_id === actor.ownerId);
+    if (shares.length === 0)
+      throw new Forbidden(
+        Actor.AGENT,
+        '허락받지 않은 다른 사람의 컴퓨터예요. 사람이 웹의 컴퓨터 화면에서 요청해야 해요',
+      ).because('not_shared');
+    return { hub, grants: await this.liveGrants([hub.id]), shares };
   }
 
   /** 그 허브의 살아 있는 파일 권한 (L1 작업 폴더, platform HubFolders). 그 컴퓨터에서 끈 것은 뺀다 */
@@ -104,6 +118,23 @@ export class HubQuery extends BaseQuery {
       ORDER BY hand, target, id`;
   }
 
+  /** 거두지 않았고 기한이 남은 허락 (O5b) */
+  private liveShares(hubIds: readonly string[]): Promise<ShareRow[]> {
+    if (hubIds.length === 0) return Promise.resolve([]);
+    return this.sql<ShareRow[]>`
+      SELECT * FROM hub.shares WHERE hub_id = ANY(${[...hubIds]}::uuid[]) AND revoked_at IS NULL
+        AND (expires_at IS NULL OR expires_at > now())
+      ORDER BY person_id NULLS FIRST, hand, target, id`;
+  }
+
+  /** 주인의 답을 기다리는 허락 요청 (O5b) */
+  private openAsks(hubIds: readonly string[]): Promise<ShareRequestRow[]> {
+    if (hubIds.length === 0) return Promise.resolve([]);
+    return this.sql<ShareRequestRow[]>`
+      SELECT * FROM hub.share_requests
+      WHERE hub_id = ANY(${[...hubIds]}::uuid[]) AND status = 'asked' ORDER BY id`;
+  }
+
   /** 허브마다 끝나지 않은 가장 최근 스크립트 */
   private nowOf(hubIds: readonly string[]): Promise<ScriptRow[]> {
     if (hubIds.length === 0) return Promise.resolve([]);
@@ -113,13 +144,32 @@ export class HubQuery extends BaseQuery {
       ORDER BY hub_id, id DESC`;
   }
 
-  private viewOf(row: HubRow, grants: readonly GrantRow[], now: readonly ScriptRow[]): HubView {
-    return new HubView(
-      row,
-      grants.filter((g) => g.hub_id === row.id),
-      this.links.online(row.id),
-      now.find((s) => s.hub_id === row.id) ?? null,
-      this.links.inUse(row.id),
+  private async viewsOf(actor: Actor, rows: readonly HubRow[]): Promise<HubView[]> {
+    const ids = rows.map((r) => r.id);
+    const [grants, shares, asks, now, names] = await Promise.all([
+      this.liveGrants(ids),
+      this.liveShares(ids),
+      this.openAsks(ids),
+      this.nowOf(ids),
+      this.people.of(actor),
+    ]);
+    // Moda에게는 남의 컴퓨터가 다른 사람에게 준 허락을 보이지 않는다
+    const seen = (row: HubRow, s: Pick<ShareRow, 'hub_id' | 'person_id'>) =>
+      s.hub_id === row.id &&
+      (actor.kind !== 'agent' || row.owner_id === actor.ownerId || s.person_id === actor.ownerId);
+    return rows.map(
+      (row) =>
+        new HubView(
+          row,
+          grants.filter((g) => g.hub_id === row.id),
+          shares.filter((s) => seen(row, s)),
+          asks.filter((a) => seen(row, a)),
+          actor.ownerId,
+          names,
+          this.links.online(row.id),
+          now.find((s) => s.hub_id === row.id) ?? null,
+          this.links.inUse(row.id),
+        ),
     );
   }
 }
