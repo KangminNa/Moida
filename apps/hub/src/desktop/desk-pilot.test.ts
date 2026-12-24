@@ -386,6 +386,7 @@ test('do: 앱의 사용법을 참고로 주고, 끝나면 자취를 보내며, �
   const sent: Record<string, unknown>[] = [];
   const book = {
     find: () => ({ app: 'kakaotalk', site: '', revision: 2, lines: ['검색은 Ctrl+F'] }),
+    cards: () => [],
     send: (trail: Record<string, unknown>) => sent.push(trail),
   } as unknown as NoteBook;
   const s = setup(answers());

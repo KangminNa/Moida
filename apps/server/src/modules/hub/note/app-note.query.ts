@@ -10,6 +10,7 @@ import {
   AppNoteTakeView,
   AppNoteView,
   HubNotesView,
+  type TakenFeature,
 } from './app-note.view';
 
 // 앱별 사용법 읽기 (V3b 2026-12-22, docs/허브.md 5r장). 관리자는 공간의 것을, 컴퓨터는 그 OS의 앱과 모든 사이트의 것을
@@ -57,17 +58,26 @@ export class AppNoteQuery extends BaseQuery {
   /** 꺼낸 것을 모델에 줄 모양으로 */
   async takeOf(actor: Actor, id: string | null): Promise<AppNoteTakeView> {
     if (!actor.onServer()) throw new Forbidden('server', '서버 러너만 할 수 있어요');
-    if (id === null) return new AppNoteTakeView(null, null);
+    if (id === null) return new AppNoteTakeView(null);
     const spaceId = actor.requireSpace();
     const [item] = await this.sql<AppNoteQueueRow[]>`
       SELECT * FROM hub.app_note_queue WHERE id = ${id} AND space_id = ${spaceId}`;
-    if (!item) return new AppNoteTakeView(null, null);
+    if (!item) return new AppNoteTakeView(null);
     const [now] = await this.sql<{ lines: string[] }[]>`
       SELECT r.lines FROM hub.app_notes n
       JOIN hub.app_note_revisions r ON r.note_id = n.id AND r.revision = n.revision
       WHERE n.space_id = ${spaceId} AND n.os = ${item.os} AND n.app = ${item.app}
         AND n.site = ${item.site}`;
-    return new AppNoteTakeView(item, now ?? null);
+    const features = await this.sql<TakenFeature[]>`
+      SELECT f.name, f.disabled, r.use_when AS when, r.steps, r.done_when AS done
+      FROM hub.app_features f
+      JOIN hub.app_feature_revisions r ON r.feature_id = f.id AND r.revision = f.revision
+      WHERE f.space_id = ${spaceId} AND f.os = ${item.os} AND f.app = ${item.app}
+        AND f.site = ${item.site} ORDER BY f.name`;
+    const [script] = await this.sql<{ goal: string }[]>`
+      SELECT coalesce(script #>> '{steps,0,args,goal}', goal) AS goal
+      FROM hub.scripts WHERE id = ${item.script_id} AND space_id = ${spaceId}`;
+    return new AppNoteTakeView(item, now ?? null, features, script?.goal ?? null);
   }
 
   private static notesFor(hub: HubRow, lines: readonly AppNoteLine[]): HubNotesView {

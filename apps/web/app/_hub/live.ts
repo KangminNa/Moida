@@ -3,6 +3,8 @@
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type {
+  AppFeatureList,
+  AppFeatureRevisions,
   AppNoteList,
   AppNoteRevisions,
   CheckCommand,
@@ -71,6 +73,24 @@ const NOTE_TOPICS = ['hub.note'];
 /** 앱별 사용법 (관리자는 끈 것까지) */
 export function useAppNotes() {
   return useLiveValue('app-notes', () => api<AppNoteList>('GET', '/api/app-notes'), NOTE_TOPICS);
+}
+
+/** 앱 · 사이트의 기능 카드 (V5c, 관리자는 끈 것까지) */
+export function useAppFeatures() {
+  return useLiveValue(
+    'app-features',
+    () => api<AppFeatureList>('GET', '/api/app-features'),
+    NOTE_TOPICS,
+  );
+}
+
+/** 기능 하나의 버전들 */
+export function useAppFeatureRevisions(id: string) {
+  return useLiveValue(
+    `app-feature:${id}`,
+    () => api<AppFeatureRevisions>('GET', `/api/app-features/${id}/revisions`),
+    NOTE_TOPICS,
+  );
 }
 
 /** 사용법 하나의 버전들 */

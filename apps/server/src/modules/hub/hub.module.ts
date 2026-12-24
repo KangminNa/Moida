@@ -39,6 +39,9 @@ import { HubL2Board } from './l2/hub-l2-board';
 import { HubLinks } from './link/hub-links';
 import { HubRelay } from './link/hub-relay';
 import { HubSocket } from './link/hub-socket';
+import { AppFeatureController } from './note/app-feature.api';
+import { AppFeatureQuery } from './note/app-feature.query';
+import { AppFeatureService } from './note/app-feature.service';
 import { AppNoteController } from './note/app-note.api';
 import { AppNoteQuery } from './note/app-note.query';
 import { AppNoteService } from './note/app-note.service';
@@ -83,6 +86,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     CheckController,
     CheckCommandController,
     AppNoteController,
+    AppFeatureController,
   ],
   providers: [
     HubLinks,
@@ -121,6 +125,8 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     CodeService,
     AppNoteQuery,
     AppNoteService,
+    AppFeatureQuery,
+    AppFeatureService,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
@@ -155,6 +161,7 @@ export class HubModule implements OnModuleInit {
     private readonly copyClose: WorkspaceCloseHandler,
     private readonly notes: AppNoteService,
     private readonly noteQuery: AppNoteQuery,
+    private readonly features: AppFeatureQuery,
     private readonly checks: CheckService,
     private readonly checkQuery: CheckQuery,
     private readonly checkAsked: CheckHandler,
@@ -212,6 +219,7 @@ export class HubModule implements OnModuleInit {
       workspaces: this.workspaces,
       notes: this.notes,
       noteQuery: this.noteQuery,
+      features: this.features,
       checks: this.checks,
       pushes: this.pushes,
     };

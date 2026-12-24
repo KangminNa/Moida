@@ -134,6 +134,7 @@ export class PcTools {
     for (const key of ['app', 'url', 'until'] as const)
       if (a[key] !== undefined) args[key] = PcTools.text_(a, key, 500);
     if (a.tab !== undefined) args.tab = PcTools.text_(a, 'tab', 200);
+    if (a.feature !== undefined) args.feature = PcTools.text_(a, 'feature', 40);
     const monitor = PcTools.int(a, 'monitor', 1, 8);
     if (monitor !== null) args.monitor = monitor;
     const apps = typeof args.app === 'string' ? [args.app] : [];

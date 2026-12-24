@@ -1,9 +1,10 @@
 import { join } from 'node:path';
+import { BookFile } from './book-file';
 import { type BookCommand, CommandBook } from './command-book';
-import { type AppNote, NoteBook } from './note-book';
+import { type AppFeature, type AppNote, NoteBook } from './note-book';
 import type { Envelope } from './protocol';
 
-// 서버가 내려보내 이 컴퓨터가 들고 있는 책 둘: 명령 책(T8c)과 앱별 사용법(V3b). 서버 · 기기마다 파일이 따로다
+// 서버가 내려보내 이 컴퓨터가 들고 있는 책 셋: 명령 책(T8c) · 앱별 사용법(V3b) · 기능 카드(V5c). 서버 · 기기마다 파일이 따로다
 export class HubBooks {
   readonly commands: CommandBook;
   readonly notes: NoteBook;
@@ -12,7 +13,10 @@ export class HubBooks {
     this.commands = new CommandBook(join(home, `commands-${mark}.json`), (b) =>
       changed(b.commands),
     );
-    this.notes = new NoteBook(join(home, `notes-${mark}.json`));
+    this.notes = new NoteBook(
+      new BookFile(join(home, `notes-${mark}.json`), 'notes'),
+      new BookFile(join(home, `features-${mark}.json`), 'features'),
+    );
     changed(this.commands.commands);
   }
 
@@ -21,7 +25,8 @@ export class HubBooks {
     const commands = this.commands.version;
     return {
       ...(commands ? { commandsVersion: commands } : {}),
-      notesVersion: this.notes.version,
+      notesVersion: this.notes.notes.version,
+      featuresVersion: this.notes.features.version,
       parts: true,
       checks: true,
       shares: true,
@@ -35,10 +40,12 @@ export class HubBooks {
     this.notes.send = send;
   }
 
-  /** 서버의 commands · notes면 바꾸고 true */
+  /** 서버의 commands · notes · features면 바꾸고 true */
   take(msg: Envelope): boolean {
     const version = msg.data.version as string;
-    if (msg.type === 'notes') this.notes.put(version, msg.data.notes as AppNote[]);
+    if (msg.type === 'notes') this.notes.notes.put(version, msg.data.notes as AppNote[]);
+    else if (msg.type === 'features')
+      this.notes.features.put(version, msg.data.features as AppFeature[]);
     else if (msg.type === 'commands')
       this.commands.put(version, msg.data.commands as BookCommand[]);
     else return false;

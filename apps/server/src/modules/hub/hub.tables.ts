@@ -2,6 +2,46 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** hub.app_feature_revisions.by (값 목록 CHECK) */
+export const APP_FEATURE_REVISION_BY = ['moda', 'human'] as const;
+export type AppFeatureRevisionBy = (typeof APP_FEATURE_REVISION_BY)[number];
+/** hub.app_feature_revisions */
+export interface AppFeatureRevisionRow {
+  feature_id: string;
+  revision: number;
+  use_when: string;
+  steps: readonly string[];
+  done_when: string;
+  by: AppFeatureRevisionBy;
+  note: string;
+  from_script_id: string | null;
+  created_at: Date;
+}
+export type AppFeatureRevisionNew = Partial<AppFeatureRevisionRow> & Pick<AppFeatureRevisionRow, 'feature_id' | 'revision' | 'use_when' | 'steps' | 'done_when' | 'by'>;
+
+/** hub.app_features.os (값 목록 CHECK) */
+export const APP_FEATURE_OS = ['windows', 'macos', 'linux', ''] as const;
+export type AppFeatureOs = (typeof APP_FEATURE_OS)[number];
+/** hub.app_features */
+export interface AppFeatureRow {
+  id: string;
+  space_id: string;
+  os: AppFeatureOs;
+  app: string;
+  site: string;
+  name: string;
+  revision: number;
+  disabled: boolean;
+  pinned: boolean;
+  uses: number;
+  fails: number;
+  recent: string;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type AppFeatureNew = Partial<AppFeatureRow> & Pick<AppFeatureRow, 'id' | 'space_id' | 'os' | 'name'>;
+
 /** hub.app_note_queue.os (값 목록 CHECK) */
 export const APP_NOTE_QUEUE_OS = ['windows', 'macos', 'linux', ''] as const;
 export type AppNoteQueueOs = (typeof APP_NOTE_QUEUE_OS)[number];
@@ -32,6 +72,8 @@ export interface AppNoteQueueRow {
   created_at: Date;
   settled_at: Date | null;
   version: number;
+  feature: string;
+  feature_revision: number | null;
 }
 export type AppNoteQueueNew = Partial<AppNoteQueueRow> & Pick<AppNoteQueueRow, 'id' | 'space_id' | 'hub_id' | 'script_id' | 'os' | 'kind' | 'turns' | 'ms' | 'state'>;
 

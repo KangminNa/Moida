@@ -14,6 +14,10 @@ import type {
 } from '../../../server/src/modules/hub/command/command.view';
 import type { HubListView, HubView } from '../../../server/src/modules/hub/computer/hub.view';
 import type {
+  AppFeatureListView,
+  AppFeatureRevisionsView,
+} from '../../../server/src/modules/hub/note/app-feature.view';
+import type {
   AppNoteListView,
   AppNoteRevisionsView,
 } from '../../../server/src/modules/hub/note/app-note.view';
@@ -47,6 +51,10 @@ export type HubCommandBook = ReturnType<CommandBookView['toJSON']>;
 export type HubCommand = HubCommandBook['commands'][number];
 export type HubCommandRevisions = ReturnType<CommandRevisionsView['toJSON']>;
 export type HubCommandQueue = ReturnType<CommandQueueView['toJSON']>;
+/** 기능 카드 (V5c) */
+export type AppFeatureList = ReturnType<AppFeatureListView['toJSON']>;
+export type AppFeature = AppFeatureList['features'][number];
+export type AppFeatureRevisions = ReturnType<AppFeatureRevisionsView['toJSON']>;
 export type AppNoteList = ReturnType<AppNoteListView['toJSON']>;
 export type AppNote = AppNoteList['notes'][number];
 export type AppNoteRevisions = ReturnType<AppNoteRevisionsView['toJSON']>;

@@ -100,11 +100,23 @@ export class HubNotesView {
   }
 }
 
+/** 그 자리에 지금 있는 기능 카드 (V5c). 사람이 끈 것은 이름만 준다 */
+export interface TakenFeature {
+  readonly name: string;
+  readonly disabled: boolean;
+  readonly when: string;
+  readonly steps: readonly string[];
+  readonly done: string;
+}
+
 /** 큐에서 꺼낸 것 하나 (hub_note_take). ask는 모델에 그대로 넘기는 JSON 글 */
 export class AppNoteTakeView {
   constructor(
     private readonly item: Readonly<AppNoteQueueRow> | null,
-    private readonly now: { readonly lines: readonly string[] } | null,
+    private readonly now: { readonly lines: readonly string[] } | null = null,
+    private readonly features: readonly TakenFeature[] = [],
+    /** 맡긴 일. 기록이 아직 오지 않았으면 null */
+    private readonly goal: string | null = null,
   ) {}
 
   toJSON() {
@@ -113,7 +125,13 @@ export class AppNoteTakeView {
     const ask = {
       place: r.site ? { site: r.site } : { app: r.app, os: r.os },
       kind: r.kind,
+      goal: this.goal,
       note: this.now?.lines ?? [],
+      features: this.features
+        .filter((f) => !f.disabled)
+        .map(({ name, when, steps, done }) => ({ name, when, steps, done })),
+      off: this.features.filter((f) => f.disabled).map((f) => f.name),
+      used: r.feature || null,
       turns: r.turns,
       trail: r.trail,
     };
@@ -126,9 +144,15 @@ export class AppNoteAnswerView {
     readonly state: 'done' | 'skipped',
     private readonly note: string,
     private readonly revision: number | null,
+    private readonly features: readonly string[],
   ) {}
 
   toJSON() {
-    return { state: this.state, note: this.note, revision: this.revision };
+    return {
+      state: this.state,
+      note: this.note,
+      revision: this.revision,
+      features: this.features,
+    };
   }
 }

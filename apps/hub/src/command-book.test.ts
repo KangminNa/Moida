@@ -88,7 +88,21 @@ test('처음에는 판 없이 hello, 받은 책은 파일에 두고 다음 hello
   assert.deepEqual(books.notes.find({ app: 'kakaotalk', site: '' }), note);
   assert.equal(statSync(join(home, 'notes-x.json')).mode & 0o777, 0o600);
 
+  const card = {
+    app: 'x',
+    site: '',
+    name: '쪽지',
+    revision: 1,
+    when: 'w',
+    steps: ['s'],
+    done: 'd',
+  };
+  assert.equal(socket.sent[0]?.data.featuresVersion, 'none');
+  socket.deliver('features', { version: 'f1', features: [card] });
+  assert.deepEqual(books.notes.cards({ app: 'x', site: '' }), [card]);
+
   const next = connect(home).socket;
+  assert.equal(next.sent[0]?.data.featuresVersion, 'f1');
   assert.equal(next.sent[0]?.data.commandsVersion, BOOK.version);
   assert.equal(next.sent[0]?.data.notesVersion, 'n1');
 });

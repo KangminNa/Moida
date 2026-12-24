@@ -9,6 +9,8 @@ export interface TrailTurn {
     readonly kind: string;
     readonly key?: string;
     readonly on?: string;
+    /** 창에서 그 자리 (왼쪽 위 …, V5c) */
+    readonly where?: string;
     readonly failed?: string;
   }[];
 }
@@ -20,6 +22,9 @@ export interface TrailEnd {
   /** 중간에 막힌 적이 있는가 */
   readonly stuck: boolean;
   readonly noteRevision: number | null;
+  /** Moda가 고른 기능 카드의 이름과 판. 고르지 않았으면 빈 글자와 null (V5c) */
+  readonly feature: string;
+  readonly featureRevision: number | null;
   readonly turns: number;
   readonly ms: number;
   readonly trail: readonly TrailTurn[];
@@ -32,8 +37,8 @@ export class AppTrail extends TableEntity<AppNoteQueueRow, AppNoteQueueNew> {
   static readonly STALE_MS = 10 * 60 * 1000;
   /** 이보다 짧게 끝난 일은 배울 것이 없다 */
   static readonly TURNS_MIN = 3;
-  /** 사용법이 없는 자리를 다시 정리해 보는 간격 */
-  static readonly NEW_EVERY_MS = 24 * 60 * 60 * 1000;
+  /** 카드를 고르지 않고 해낸 일을 배우는 수: 자리마다 하루에 */
+  static readonly NEW_PER_DAY = 5;
 
   static note(
     spaceId: string,
@@ -53,6 +58,8 @@ export class AppTrail extends TableEntity<AppNoteQueueRow, AppNoteQueueNew> {
         ...place,
         kind,
         note_revision: end.noteRevision,
+        feature: end.feature,
+        feature_revision: end.featureRevision,
         turns: end.turns,
         ms: end.ms,
         trail: end.trail,
@@ -77,6 +84,16 @@ export class AppTrail extends TableEntity<AppNoteQueueRow, AppNoteQueueNew> {
     return { os, app, site };
   }
 
+  get scriptId(): string {
+    return this.row.script_id;
+  }
+
+  /** 누른 자리에 적혀 있던 글들 */
+  get labels(): string[] {
+    const trail = this.row.trail as TrailEnd['trail'];
+    return trail.flatMap((t) => t.acts.flatMap((a) => (a.on ? [a.on] : [])));
+  }
+
   take(now: Date): void {
     if (this.row.state !== 'queued') throw new RuleViolation('큐에 있는 것만 꺼내요');
     this.put('state', 'working');
@@ -88,8 +105,8 @@ export class AppTrail extends TableEntity<AppNoteQueueRow, AppNoteQueueNew> {
     this.put('taken_at', null);
   }
 
-  /** 새 판을 남겼다 */
-  kept(revision: number, note: string, now: Date): void {
+  /** 새 판을 남겼다. revision은 사용법의 판 (기능 카드만 바뀌었으면 null) */
+  kept(revision: number | null, note: string, now: Date): void {
     this.settle('done', note, now);
     this.put('result_revision', revision);
   }

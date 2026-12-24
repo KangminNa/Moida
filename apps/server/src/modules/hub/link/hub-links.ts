@@ -31,6 +31,8 @@ export class HubLinks {
   private readonly takers = new Set<string>();
   /** CI 실패를 고친 커밋을 올릴 줄 아는 앱 (hello의 follows, O6a) */
   private readonly followers = new Set<string>();
+  /** 기능 카드를 받을 줄 아는 앱 (hello의 featuresVersion, V5c) */
+  private readonly carded = new Set<string>();
   /** 이보다 짧게 쉬었으면 사람이 쓰는 중 */
   static readonly IN_USE_S = 60;
   /** 답을 기다리는 물음 (허브:메시지 id) */
@@ -60,6 +62,7 @@ export class HubLinks {
     this.sharers.delete(hubId);
     this.takers.delete(hubId);
     this.followers.delete(hubId);
+    this.carded.delete(hubId);
     this.sessions.delete(hubId);
   }
 
@@ -106,6 +109,16 @@ export class HubLinks {
 
   follows(hubId: string): boolean {
     return this.links.has(hubId) && this.followers.has(hubId);
+  }
+
+  noteFeatures(hubId: string, able: boolean): void {
+    if (able) this.carded.add(hubId);
+    else this.carded.delete(hubId);
+  }
+
+  /** 기능 카드 (V5c). 옛 앱은 모르는 메시지라 보내지 않는다 */
+  sendFeatures(hubId: string, view: Readonly<Record<string, unknown>>): void {
+    if (this.carded.has(hubId)) this.send(hubId, 'features', view);
   }
 
   /** 앱이 알린 세션 탭 상태 */

@@ -44,8 +44,8 @@ export class DeskWhole {
   ) {
     const { desk, overview, browser, opener } = parts;
     this.tabs = new DeskTabs(desk, browser, hand.wait);
-    this.notes = new DeskNotes(browser, this.tabs);
     this.sight = new DeskSight(desk, overview, hand.wait);
+    this.notes = new DeskNotes(browser, this.tabs, this.sight);
     this.pilot = new DeskPilot(
       desk,
       hand.eyes,

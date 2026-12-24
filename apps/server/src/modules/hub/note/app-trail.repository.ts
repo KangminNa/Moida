@@ -18,13 +18,21 @@ export class AppTrailRepository extends TableRepository<AppNoteQueueRow, AppTrai
     return (await this.findOne({ script_id: scriptId })) !== null;
   }
 
-  /** since 뒤에 이 자리의 new를 이미 큐에 세웠는가 */
-  async triedNew(spaceId: string, place: AppPlace, since: Date): Promise<boolean> {
-    const rows = await this.sql`
-      SELECT 1 FROM hub.app_note_queue
+  /** 그 일이 받은 목표의 전체 글 (hub.scripts). 앱 안의 일은 기록이 늦을 수 있어 없으면 빈 글자 */
+  async goalOf(scriptId: string): Promise<string> {
+    const [row] = await this.sql<{ goal: string }[]>`
+      SELECT coalesce(script #>> '{steps,0,args,goal}', goal) AS goal
+      FROM hub.scripts WHERE id = ${scriptId}`;
+    return row?.goal ?? '';
+  }
+
+  /** since 뒤에 이 자리에서 큐에 세운 new의 수 */
+  async newSince(spaceId: string, place: AppPlace, since: Date): Promise<number> {
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM hub.app_note_queue
       WHERE space_id = ${spaceId} AND os = ${place.os} AND app = ${place.app}
-        AND site = ${place.site} AND kind = 'new' AND created_at >= ${since} LIMIT 1`;
-    return rows.length > 0;
+        AND site = ${place.site} AND kind = 'new' AND created_at >= ${since}`;
+    return row?.n ?? 0;
   }
 
   async stale(spaceId: string, before: Date): Promise<AppTrail[]> {

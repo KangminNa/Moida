@@ -1,19 +1,44 @@
-import type { AppNote } from '../../../_hub/types';
+import type { AppFeature, AppNote } from '../../../_hub/types';
 
 const OS_LABEL = { windows: 'Windows', macos: 'macOS', linux: 'Linux' } as const;
 
+type Place = Pick<AppNote, 'os' | 'app' | 'site'>;
+
+/** 표시와 단추에 쓰는 것: 앱 전체의 사용법과 기능 카드가 같이 갖는다 */
+export type NoteState = Pick<
+  AppNote,
+  'disabled' | 'shaky' | 'live' | 'pinned' | 'newer' | 'revision'
+>;
+
+export type FeatureText = Pick<AppFeature, 'when' | 'steps' | 'done'>;
+
+/** 앱 · 사이트마다 묶는다. 앱 전체의 글이 없어도 기능이 있으면 보인다 */
+export function notePlaces(notes: readonly AppNote[], features: readonly AppFeature[]) {
+  const key = (p: Place) => `${p.site ?? p.app} ${p.os ?? ''}`;
+  const all = new Map([...notes, ...features].map((p) => [key(p), p as Place]));
+  return [...all]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, p]) => ({
+      key: k,
+      name: noteName(p),
+      where: notePlace(p),
+      note: notes.find((n) => key(n) === k) ?? null,
+      features: features.filter((f) => key(f) === k),
+    }));
+}
+
 /** 앱 이름이나 사이트 */
-export function noteName(note: AppNote): string {
+export function noteName(note: Place): string {
   return note.site ?? note.app ?? '';
 }
 
 /** 어디의 사용법인가: 사이트는 어느 컴퓨터에서나 하나 */
-export function notePlace(note: AppNote): string {
+export function notePlace(note: Place): string {
   return note.os === null ? '사이트' : OS_LABEL[note.os as keyof typeof OS_LABEL];
 }
 
 /** 줄의 표시. 고정한 버전은 자꾸 실패해도 계속 쓴다 */
-export function noteMarks(note: AppNote): { text: string; strong: boolean }[] {
+export function noteMarks(note: NoteState): { text: string; strong: boolean }[] {
   const marks: { text: string; strong: boolean }[] = [];
   if (note.disabled) marks.push({ text: '끔', strong: false });
   else if (note.shaky)

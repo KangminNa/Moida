@@ -236,3 +236,34 @@
 .note-effect dt {
   color: var(--faint);
 }
+
+/* 기능 카드 (V5c, 2026-12-24): 앱마다 묶은 목록과 카드의 글 */
+.note-place > h2 {
+  margin: 18px 0 6px;
+  font-size: 0.9375rem;
+}
+
+.feature-body {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 14px;
+  margin: 12px 0 18px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.feature-body dt {
+  color: var(--faint);
+}
+
+.feature-body dd {
+  margin: 0;
+}
+
+.feature-body ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  list-style: decimal;
+}
