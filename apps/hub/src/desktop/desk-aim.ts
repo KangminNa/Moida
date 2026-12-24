@@ -3,14 +3,16 @@ import type { DeskClient } from './desk-client';
 import { type DeskNode, DeskTree } from './desk-tree';
 import { DEADBAND, type DeskWatch } from './desk-watch';
 
-// 누를 곳 표시 (H4g 2026-12-18, docs/허브.md 8m장). 손대기 전에 커서를 그 요소로 미끄러뜨리고(0.45초),
-// 앱이 그 요소의 상자에 테두리 · 이름표를 띄우게 한 뒤 0.6초 멈춘다. 웹(브라우저 창)이든 앱이든 같은 길이다:
+// 누를 곳 표시 (H4g 2026-12-18, docs/허브.md 8m장). 손대기 전에 커서를 그 요소로 미끄러뜨리고(0.2초),
+// 앱이 그 요소의 상자에 테두리 · 이름표를 띄우게 한 뒤 0.25초 멈춘다. 표시는 누른 뒤에도 0.4초 더 남긴다(MarkLinger). 웹(브라우저 창)이든 앱이든 같은 길이다:
 // 상자는 접근성 나무(Windows UIA 물리 px, Mac AX 포인트)에서 온다. 멈춘 사이 사람이 마우스를 움직이면 누르지 않는다
 
 /** 커서가 미끄러지는 시간 (ms) */
-export const GLIDE_MS = 450;
+export const GLIDE_MS = 200;
 /** 표시를 띄우고 누르기 전까지 멈추는 시간 (ms) */
-const HOLD_MS = 600;
+const HOLD_MS = 250;
+/** 손댄 뒤 표시를 더 두는 시간 (ms). 일은 기다리지 않는다 */
+const LINGER_MS = 400;
 
 export interface DeskBox {
   readonly x: number;
@@ -23,6 +25,24 @@ export interface DeskBox {
 
 /** 앱에 보내는 표시 하나. null이면 끈다 */
 export type DeskMark = { readonly box: DeskBox; readonly label: string } | null;
+
+/** 끄기만 늦춘다: 사람은 어디를 눌렀는지 보고, 일은 멈추지 않는다. 다음 표시가 오면 바로 바꾼다 */
+export class MarkLinger {
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(private readonly show: (mark: DeskMark) => void) {}
+
+  mark(mark: DeskMark): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (mark) {
+      this.show(mark);
+      return;
+    }
+    this.timer = setTimeout(() => this.show(null), LINGER_MS);
+    this.timer.unref();
+  }
+}
 
 export class DeskAim {
   constructor(

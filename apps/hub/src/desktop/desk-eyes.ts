@@ -25,6 +25,37 @@ export interface Eyes {
   open(model: string): EyesTalk;
 }
 
+/** 일 하나의 눈. 모델은 뜨는 데 시간이 걸린다: 창을 여는 동안 첫 모델을 먼저 띄워 둔다 */
+export class EarlyEyes implements Eyes {
+  private early: EyesTalk | null;
+
+  constructor(private readonly eyes: Eyes) {
+    const [first] = eyes.models;
+    this.early = first ? eyes.open(first) : null;
+  }
+
+  get ready(): boolean {
+    return this.eyes.ready;
+  }
+
+  get models(): readonly string[] {
+    return this.eyes.models;
+  }
+
+  open(model: string): EyesTalk {
+    const { early } = this;
+    if (!early || model !== this.models[0]) return this.eyes.open(model);
+    this.early = null;
+    return early;
+  }
+
+  /** 쓰지 못하고 끝난 것을 끈다 (창을 열지 못했다) */
+  close(): void {
+    this.early?.close();
+    this.early = null;
+  }
+}
+
 export class ClaudeEyes implements Eyes {
   constructor(
     readonly models: readonly string[],
