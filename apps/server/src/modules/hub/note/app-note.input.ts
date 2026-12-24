@@ -184,3 +184,20 @@ export class AppNoteAnswerInput extends BaseRequest {
     });
   }
 }
+
+/** GET api/app-notes/outcomes?days= (D1c-1): 최근 며칠의 일을 셀까. 없으면 30일 */
+export class AppOutcomeInput extends BaseRequest {
+  private static readonly DAYS = 30;
+
+  private constructor(readonly days: number) {
+    super();
+  }
+
+  static from(query: unknown): AppOutcomeInput {
+    const raw = (query as Record<string, unknown> | null)?.days;
+    return BaseRequest.read(
+      { days: raw === undefined ? AppOutcomeInput.DAYS : Number(raw) },
+      (f) => new AppOutcomeInput(f.integer('days', 1, 90)),
+    );
+  }
+}

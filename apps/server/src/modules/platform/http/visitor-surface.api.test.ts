@@ -127,6 +127,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/app-features/:id/revisions': 403,
   'GET /api/app-notes': 403,
   'GET /api/app-notes/:id/revisions': 403,
+  'GET /api/app-notes/outcomes': 403,
   'GET /api/hub-commands': 403,
   'GET /api/hub-commands/queue': 403,
   'GET /api/hub-commands/:name/revisions': 403,

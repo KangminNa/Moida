@@ -291,6 +291,92 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     assert.equal((await until(script, (s) => s.status === 'done')).status, 'done');
   });
 
+  test('화면 일의 결과: 못 끝낸 까닭이 기록에 남고 앱마다 성공을 센다. 옛 앱은 빼고 알린다 (D1c-1)', async () => {
+    ok(
+      await api.request('POST', `/api/hubs/${hubId}/grants`, owner, {
+        hand: 'desktop',
+        target: 'outcomeapp',
+        mode: 'write',
+      }),
+      201,
+    );
+    await hub.next('grants');
+    const work = async (did?: Json) => {
+      const r = await tool(runToken, 'hub_do', {
+        hub_id: hubId,
+        request_id: randomUUID(),
+        goal: '모임 약속 잡기',
+        app: 'outcomeapp',
+        wait_seconds: 0,
+      });
+      assert.ok(r.ok, r.body.text);
+      await hub.next('script');
+      const data = { status: 'done', summary: '마쳤어요', ...(did ? { did } : {}) };
+      hub.send('event', { scriptId: r.body.id, kind: 'script.end', data });
+      const read = async () => ok(await api.get(`/api/hub-scripts/${r.body.id}`, owner));
+      return until(read, (s) => s.status === 'done');
+    };
+    const list = async (query = '') =>
+      ok(await api.get(`/api/app-notes/outcomes${query}`, owner)) as Json;
+    const spot = (l: Json) => (l.outcomes as Json[]).find((o) => o.app === 'outcomeapp');
+
+    assert.equal((await work()).did, null);
+    const old = await list();
+    assert.deepEqual([spot(old), old.outdated.includes('맡기는 노트북')], [undefined, true]);
+
+    const app = 'OutcomeApp';
+    await work({ done: true, app, turns: 4, ms: 20_000 });
+    await work({ done: true, app, turns: 6, ms: 30_000 });
+    const failed = await work({
+      done: false,
+      why: 'loop',
+      app,
+      turns: 12,
+      ms: 90_000,
+      text: '비밀',
+    });
+    assert.deepEqual(failed.did, {
+      done: false,
+      why: 'loop',
+      app: 'outcomeapp',
+      turns: 12,
+      ms: 90_000,
+    });
+    assert.doesNotMatch(JSON.stringify(failed), /비밀/);
+    await work({ done: false, why: '모르는 까닭', app, turns: 1, ms: 1 });
+
+    const now = await list('?days=7');
+    assert.deepEqual([now.days, now.outdated.includes('맡기는 노트북')], [7, false]);
+    const { fails, why, ...sum } = spot(now) as Json;
+    assert.deepEqual(sum, {
+      os: 'macos',
+      app: 'outcomeapp',
+      site: null,
+      runs: 4,
+      done: 2,
+      turns: 5,
+      ms: 25_000,
+    });
+    assert.deepEqual(
+      new Map(why.map((w: Json) => [w.code, w.count])),
+      new Map([
+        ['loop', 1],
+        ['gave_up', 1],
+      ]),
+    );
+    assert.deepEqual(
+      fails.map((f: Json) => [f.why, f.goal]),
+      [
+        ['gave_up', '모임 약속 잡기'],
+        ['loop', '모임 약속 잡기'],
+      ],
+    );
+    const { scripts } = ok(await api.get(`/api/hubs/${hubId}/scripts`, owner));
+    assert.equal((scripts as Json[]).find((s) => s.id === failed.id)?.did.why, 'loop');
+    assert.equal((await api.get('/api/app-notes/outcomes?days=0', owner)).status, 400);
+    assert.equal((await api.get('/api/app-notes/outcomes?days=x', owner)).status, 400);
+  });
+
   test('끝나지 않은 스크립트가 5개면 busy, 미리 보기는 막지 않는다', async () => {
     const opened: string[] = [];
     for (let i = 0; i < 5; i++) {

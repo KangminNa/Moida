@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, Database, NotFound, RuleViolation } from '../../platform';
-import type { HubRow, ScriptEventRow, ScriptRow } from '../hub.tables';
+import type { HubRow, ScriptEventRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import type { ScriptIdInput, ScriptListInput } from './script.input';
-import { ScriptDetailView, ScriptListView, ScriptView } from './script.view';
+import { ScriptDetailView, type ScriptLine, ScriptListView, ScriptView } from './script.view';
 import { ScriptSteps } from './script-steps.policy';
 
 // 스크립트 읽기 (H1 2026-12-17). 로그인한 사람은 공간의 것을 보고, Moda(작업 토큰)는 맡긴 사람이 시킨 것만: 자기 컴퓨터의 것(O5a)과
@@ -46,14 +46,15 @@ export class ScriptQuery extends BaseQuery {
   /** 허브의 최근 스크립트 */
   async recent(actor: Actor, req: ScriptListInput): Promise<ScriptListView> {
     actor.assertPerson();
-    const rows = await this.sql<ScriptRow[]>`
-      SELECT * FROM hub.scripts WHERE space_id = ${actor.requireSpace()} AND hub_id = ${req.hubId}
-      ORDER BY id DESC LIMIT ${ScriptQuery.LIST_MAX}`;
+    const rows = await this.sql<ScriptLine[]>`
+      SELECT s.*, ${this.did()} FROM hub.scripts s
+      WHERE s.space_id = ${actor.requireSpace()} AND s.hub_id = ${req.hubId}
+      ORDER BY s.id DESC LIMIT ${ScriptQuery.LIST_MAX}`;
     return new ScriptListView(rows.map((r) => this.viewOf(r)));
   }
 
   /** 명령의 새 판이 근거로 삼을 스크립트 (T8): 끝까지 해냈고(done) 미리 보기가 아닌 것만 */
-  async doneOf(actor: Actor, scriptId: string): Promise<ScriptRow> {
+  async doneOf(actor: Actor, scriptId: string): Promise<ScriptLine> {
     const row = await this.rowOf(actor, scriptId);
     if (row.status !== 'done' || row.dry_run)
       throw new RuleViolation('끝까지 해낸 스크립트만 명령의 근거가 돼요').because('not_done');
@@ -70,11 +71,11 @@ export class ScriptQuery extends BaseQuery {
   private async rowOf(
     actor: Actor,
     scriptId: string,
-  ): Promise<ScriptRow & Pick<HubRow, 'owner_id'>> {
+  ): Promise<ScriptLine & Pick<HubRow, 'owner_id'>> {
     const person = actor.kind === 'owner' || actor.kind === 'member';
     if (!person) actor.assertCan(Actor.AGENT);
-    const [row] = await this.sql<(ScriptRow & Pick<HubRow, 'owner_id'>)[]>`
-      SELECT s.*, h.owner_id FROM hub.scripts s JOIN hub.hubs h ON h.id = s.hub_id
+    const [row] = await this.sql<(ScriptLine & Pick<HubRow, 'owner_id'>)[]>`
+      SELECT s.*, h.owner_id, ${this.did()} FROM hub.scripts s JOIN hub.hubs h ON h.id = s.hub_id
       WHERE s.id = ${scriptId} AND s.space_id = ${actor.requireSpace()}
         AND (${person} OR CASE WHEN s.guest THEN s.asked_by ELSE h.owner_id END
           IS NOT DISTINCT FROM ${actor.ownerId}::uuid)`;
@@ -82,7 +83,13 @@ export class ScriptQuery extends BaseQuery {
     return row;
   }
 
-  private viewOf(row: ScriptRow): ScriptView {
+  /** 화면을 보며 한 일의 결과는 끝 사건에 있다 (D1c-1) */
+  private did() {
+    return this.sql`(SELECT e.data -> 'did' FROM hub.script_events e
+      WHERE e.script_id = s.id AND e.kind = 'script.end' LIMIT 1) AS did`;
+  }
+
+  private viewOf(row: ScriptLine): ScriptView {
     return new ScriptView(row, this.links.resultOf(row.id, Date.now()));
   }
 }

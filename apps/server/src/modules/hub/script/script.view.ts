@@ -1,13 +1,39 @@
-import type { ScriptEventRow, ScriptRow } from '../hub.tables';
+import type { AppNoteOs, ScriptEventRow, ScriptRow } from '../hub.tables';
 
 // 스크립트의 읽기 모양 (Moda의 hub_run · hub_status, 관리자 화면). 웹이 `import type`으로 가져온다.
 // result는 표가 아니라 서버 메모리의 끝 결과다 (10분, 화면 · 파일 내용일 수 있어 DB에 쓰지 않는다).
 // 끝 결과의 그림(outputs[].image, H4e)은 글에서 빼 "[그림 n]"으로 두고 MCP 그림으로 붙인다 (images)
 
+/** 화면 일을 못 끝낸 까닭 (D1c-1). 앱의 Why와 같다 */
+export type ScriptWhy =
+  | 'not_found'
+  | 'no_change'
+  | 'loading'
+  | 'loop'
+  | 'gave_up'
+  | 'timeout'
+  | 'blocked'
+  | 'no_answer';
+
+/** 화면을 보며 한 일의 결과 (D1c-1, script.end의 did). 친 글 · 받는 사람 · 모델의 말은 없다 */
+export interface ScriptDid {
+  readonly done: boolean;
+  readonly why?: ScriptWhy;
+  readonly app?: string;
+  readonly site?: string;
+  readonly turns: number;
+  readonly ms: number;
+  readonly model?: string;
+  readonly steps?: { readonly done: number; readonly total: number };
+}
+
+/** 스크립트와 그 끝 사건의 결과 */
+export type ScriptLine = ScriptRow & { readonly did: ScriptDid | null };
+
 /** 스크립트 하나 */
 export class ScriptView {
   constructor(
-    private readonly row: Readonly<ScriptRow>,
+    private readonly row: Readonly<ScriptLine>,
     private readonly result: unknown,
   ) {}
 
@@ -29,6 +55,8 @@ export class ScriptView {
       /** 컴퓨터의 주인이 아닌 사람이 허락받아 시켰으면 그 사람 (O5b, personId가 null이면 관리자) */
       guest: r.guest ? { personId: r.asked_by } : null,
       summary: r.result_summary,
+      /** 화면을 보며 한 일의 결과. done이 false면 status가 done이어도 못 끝낸 것 (옛 앱 · 다른 스크립트는 null) */
+      did: r.did,
       escalation: r.escalation,
       /** 지금 기다리는 것 (H3c): { for: 'queue', ahead }(앞 스크립트가 끝나기를) · { for: 'confirm', step, what, until }(그 컴퓨터 앞의 사람이 확인하기를). 없으면 null */
       waiting: r.waiting,
@@ -107,5 +135,77 @@ export class ScriptListView {
 
   toJSON() {
     return { scripts: this.scripts.map((s) => s.toJSON()) };
+  }
+}
+
+// 앱 · 사이트마다 화면 일을 얼마나 해냈는가 (D1c-1 2026-12-24, docs/허브.md 5m장)
+
+/** 앱 · 사이트 × 까닭(해냈으면 null) 하나의 셈 */
+export interface OutcomeCount {
+  readonly os: AppNoteOs;
+  readonly app: string;
+  readonly site: string;
+  readonly why: ScriptWhy | null;
+  readonly runs: number;
+  readonly turns: number;
+  readonly ms: number;
+}
+
+/** 못 끝낸 일 하나 (앱 · 사이트마다 최근 것부터) */
+export interface OutcomeFail {
+  readonly os: AppNoteOs;
+  readonly app: string;
+  readonly site: string;
+  readonly why: ScriptWhy;
+  readonly id: string;
+  readonly goal: string;
+  readonly task_id: string | null;
+  readonly created_at: Date;
+}
+
+type Spot = Pick<OutcomeCount, 'os' | 'app' | 'site'>;
+
+export class AppOutcomeListView {
+  constructor(
+    private readonly days: number,
+    private readonly counts: readonly OutcomeCount[],
+    private readonly fails: readonly OutcomeFail[],
+    private readonly outdated: readonly string[],
+  ) {}
+
+  toJSON() {
+    const key = (s: Spot) => `${s.site || s.app} ${s.os}`;
+    const spots = new Map(this.counts.map((c) => [key(c), c]));
+    return {
+      days: this.days,
+      /** 결과를 보내지 않는 옛 앱을 쓰는 컴퓨터 이름 */
+      outdated: this.outdated,
+      outcomes: [...spots].map(([k, spot]) => {
+        const mine = this.counts.filter((c) => key(c) === k);
+        const done = mine.find((c) => c.why === null);
+        return {
+          os: spot.os || null,
+          app: spot.app || null,
+          site: spot.site || null,
+          runs: mine.reduce((sum, c) => sum + c.runs, 0),
+          done: done?.runs ?? 0,
+          /** 해낸 일의 평균 (없으면 null) */
+          turns: done ? done.turns : null,
+          ms: done ? done.ms : null,
+          why: mine
+            .flatMap((c) => (c.why === null ? [] : [{ code: c.why, count: c.runs }]))
+            .sort((a, b) => b.count - a.count),
+          fails: this.fails
+            .filter((f) => key(f) === k)
+            .map((f) => ({
+              id: f.id,
+              goal: f.goal,
+              taskId: f.task_id,
+              why: f.why,
+              at: f.created_at.toISOString(),
+            })),
+        };
+      }),
+    };
   }
 }

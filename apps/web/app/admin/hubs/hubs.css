@@ -243,6 +243,35 @@
   font-size: 0.9375rem;
 }
 
+/* 앱마다 해낸 횟수와 못 끝낸 까닭 (D1c-1, 2026-12-24) */
+.note-outcome {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.note-outcome p {
+  margin: 0;
+}
+
+.note-outcome summary {
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.note-outcome ul {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0 0 0 14px;
+  list-style: none;
+}
+
+.note-outcome li small {
+  display: block;
+}
+
 .feature-body {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

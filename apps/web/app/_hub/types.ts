@@ -22,6 +22,7 @@ import type {
   AppNoteRevisionsView,
 } from '../../../server/src/modules/hub/note/app-note.view';
 import type {
+  AppOutcomeListView,
   ScriptDetailView,
   ScriptListView,
 } from '../../../server/src/modules/hub/script/script.view';
@@ -56,6 +57,9 @@ export type HubCommandQueue = ReturnType<CommandQueueView['toJSON']>;
 export type AppFeatureList = ReturnType<AppFeatureListView['toJSON']>;
 export type AppFeature = AppFeatureList['features'][number];
 export type AppFeatureRevisions = ReturnType<AppFeatureRevisionsView['toJSON']>;
+/** 앱 · 사이트마다 화면 일의 성공과 못 끝낸 까닭 (D1c-1) */
+export type AppOutcomeList = ReturnType<AppOutcomeListView['toJSON']>;
+export type AppOutcome = AppOutcomeList['outcomes'][number];
 export type AppNoteList = ReturnType<AppNoteListView['toJSON']>;
 export type AppNote = AppNoteList['notes'][number];
 export type AppNoteRevisions = ReturnType<AppNoteRevisionsView['toJSON']>;

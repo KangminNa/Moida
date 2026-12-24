@@ -1,5 +1,6 @@
 'use client';
 
+import { DID_WHY } from '../../_hub/did-why';
 import { SCRIPT_STATUS_LABEL, waitingLabel } from '../../_hub/labels';
 import { useHubScripts } from '../../_hub/live';
 import type { HubScript } from '../../_hub/types';
@@ -49,8 +50,10 @@ export function HubScripts({
                 앱에서 바로
               </span>
             )}
-            <span className={s.status === 'failed' ? 'pill strong' : 'pill'}>
-              {waitingLabel(s.waiting) ?? SCRIPT_STATUS_LABEL[s.status]}
+            <span className={s.status === 'failed' || unfinished(s) ? 'pill strong' : 'pill'}>
+              {unfinished(s)
+                ? '못 끝냈어요'
+                : (waitingLabel(s.waiting) ?? SCRIPT_STATUS_LABEL[s.status])}
             </span>
             {!readOnly && LIVE.includes(s.status) && (
               <button
@@ -68,13 +71,24 @@ export function HubScripts({
             {s.l2Turns > 0
               ? ` · 빠른 모델 ${s.l2Turns}번 (${Math.round(s.l2Ms / 100) / 10}초)`
               : ''}
-            {s.summary ? ` · ${s.summary}` : ''}
+            {summaryOf(s)}
             {questionOf(s.escalation)}
           </small>
         </li>
       ))}
     </ul>
   );
+}
+
+/** 화면을 보며 한 일이 목표까지 못 갔다 (스크립트의 상태는 끝남이다, D1c-1) */
+function unfinished(s: HubScript): boolean {
+  return s.status === 'done' && s.did?.done === false;
+}
+
+/** 못 끝낸 일은 "마쳤어요" 대신 까닭 */
+function summaryOf(s: HubScript): string {
+  if (unfinished(s)) return s.did?.why ? ` · ${DID_WHY[s.did.why]}` : '';
+  return s.summary ? ` · ${s.summary}` : '';
 }
 
 /** 허브가 물은 것 ({ step, question })의 한 줄 */

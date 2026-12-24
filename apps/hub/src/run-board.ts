@@ -113,7 +113,8 @@ export class RunBoard implements RunObserver {
     }
     if (kind === 'escalate') t.escalatedAt = i;
     if (kind === 'script.end') {
-      this.end(id, t, data.status);
+      const did = data.did as { done?: unknown } | undefined;
+      this.end(id, t, did?.done === false ? 'failed' : data.status);
       return;
     }
     // 화면을 보며 하는 일(desktop.do)은 단계 하나가 길다: 턴마다 지금 하는 일로 이름을 바꾼다 (V1)

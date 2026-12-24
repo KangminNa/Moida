@@ -1,5 +1,6 @@
 import { BaseEntity, DomainEvent, RuleViolation, TableEntity } from '../../platform';
 import type { ScriptEventKind, ScriptNew, ScriptRow, ScriptStatus } from '../hub.tables';
+import { ScriptDidPolicy } from './script-did.policy';
 
 /** 아직 쓰지 않은 사건 한 줄 (저장소가 seq를 붙여 넣는다) */
 export interface ScriptEventDraft {
@@ -169,11 +170,13 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
       this.put('status', 'escalated');
       this.put('escalation', Script.small(data));
     }
+    let kept = data;
     if (kind === 'script.end') {
+      kept = ScriptDidPolicy.keep(data);
       const status = Script.ENDS.find((s) => s === data.status) ?? 'failed';
       this.end(status, typeof data.summary === 'string' ? data.summary : null, now);
     }
-    this.drafts.push({ kind, data: Script.small(data), at: now });
+    this.drafts.push({ kind, data: Script.small(kept), at: now });
     return true;
   }
 

@@ -100,6 +100,7 @@ export class DeskPilot {
       throw new HandError(
         'not_found',
         '이 컴퓨터에 화면을 볼 claude가 없어요 (Claude Code를 깔고 로그인). look · act로 직접 하세요',
+        { done: false, why: 'no_answer', turns: 0 },
       );
     if (ctx.background === 'on')
       throw new HandError('needs_front', '화면을 보며 하는 일은 창이 앞에 있어야 해요');

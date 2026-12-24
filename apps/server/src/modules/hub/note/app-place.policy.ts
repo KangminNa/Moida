@@ -15,6 +15,13 @@ export class AppPlacePolicy {
     /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
   private static readonly APP = /^[\p{L}\p{N} ._+-]{1,100}$/u;
 
+  /** 셈에 쓸 이름만: 사이트면 사이트, 아니면 앱. 이름 모양이 아니면 비운다 */
+  static nameOf(app: unknown, site: unknown): { app?: string; site?: string } {
+    const [name, host] = [app, site].map((v) => (typeof v === 'string' ? v.toLowerCase() : ''));
+    if (host && AppPlacePolicy.HOST.test(host)) return { site: host };
+    return name && AppPlacePolicy.APP.test(name) ? { app: name } : {};
+  }
+
   /** 앱이 보낸 이름을 자리로. app · site 가운데 하나만 있어야 한다. os는 그 컴퓨터의 것 */
   static of(os: string, app: string, site: string): AppPlace {
     if ((app === '') === (site === '')) throw new RuleViolation('app이나 site 하나만 있어야 해요');

@@ -1,4 +1,5 @@
-import type { AppFeature, AppNote } from '../../../_hub/types';
+import { DID_WHY } from '../../../_hub/did-why.ts';
+import type { AppFeature, AppNote, AppOutcome } from '../../../_hub/types';
 
 const OS_LABEL = { windows: 'Windows', macos: 'macOS', linux: 'Linux' } as const;
 
@@ -12,10 +13,14 @@ export type NoteState = Pick<
 
 export type FeatureText = Pick<AppFeature, 'when' | 'steps' | 'done'>;
 
-/** 앱 · 사이트마다 묶는다. 앱 전체의 글이 없어도 기능이 있으면 보인다 */
-export function notePlaces(notes: readonly AppNote[], features: readonly AppFeature[]) {
+/** 앱 · 사이트마다 묶는다. 앱 전체의 글이 없어도 기능이나 해 본 일이 있으면 보인다 */
+export function notePlaces(
+  notes: readonly AppNote[],
+  features: readonly AppFeature[],
+  outcomes: readonly AppOutcome[] = [],
+) {
   const key = (p: Place) => `${p.site ?? p.app} ${p.os ?? ''}`;
-  const all = new Map([...notes, ...features].map((p) => [key(p), p as Place]));
+  const all = new Map([...notes, ...features, ...outcomes].map((p) => [key(p), p as Place]));
   return [...all]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, p]) => ({
@@ -24,6 +29,7 @@ export function notePlaces(notes: readonly AppNote[], features: readonly AppFeat
       where: notePlace(p),
       note: notes.find((n) => key(n) === k) ?? null,
       features: features.filter((f) => key(f) === k),
+      outcome: outcomes.find((o) => key(o) === k) ?? null,
     }));
 }
 
@@ -53,6 +59,20 @@ export function noteEffect(effect: AppNote['withNote']): string {
   if (!effect) return '아직 없음';
   const turns = Math.round(effect.turns * 10) / 10;
   return `화면 ${turns}번 · ${Math.round(effect.ms / 1000)}초 (${effect.runs}건 평균)`;
+}
+
+/** "12번 중 9번 성공 · 평균 6차례 · 31초" */
+export function outcomeText(o: AppOutcome): string {
+  const mean =
+    o.turns === null || o.ms === null
+      ? ''
+      : ` · 평균 ${Math.round(o.turns)}차례 · ${Math.round(o.ms / 1000)}초`;
+  return `${o.runs}번 중 ${o.done}번 성공${mean}`;
+}
+
+/** "눌러도 화면이 그대로 2 · 시간이 다 됨 1" */
+export function outcomeWhy(o: AppOutcome): string {
+  return o.why.map((w) => `${DID_WHY[w.code]} ${w.count}`).join(' · ');
 }
 
 /** 입력 칸의 글 → 줄. 빈 줄은 뺀다 */

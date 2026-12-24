@@ -126,3 +126,10 @@ test('창이 열려 있을 때만 화면을 찍는다', async () => {
   assert.equal(shots, 1);
   assert.equal(board.run?.shot, 'data:image/jpeg;base64,AAAA');
 });
+
+test('화면 일을 못 끝냈으면 스크립트가 끝났어도 오늘에는 실패로 (D1c-1)', () => {
+  const board = new RunBoard({ changed: () => {} });
+  board.started('s1', SCRIPT, false);
+  board.event('s1', 'script.end', { status: 'done', did: { done: false, why: 'loop' } });
+  assert.equal(board.today[0]?.outcome, 'failed');
+});

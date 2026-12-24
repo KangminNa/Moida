@@ -39,9 +39,10 @@ const READ_MAX = 3000;
 
 /** 답이 오지 않음 · 읽지 못한 답 */
 export const NO_ANSWER = '화면을 보는 모델이 답하지 못했어요';
+export const TIME_UP = '시간이 다 됐어요';
 export const UNREADABLE = {
   text: '답의 모양이 틀렸습니다. 정한 JSON 하나로만 답하세요.',
-  failed: true,
+  failed: 'unreadable',
 };
 
 type Raw = Readonly<Record<string, unknown>>;
