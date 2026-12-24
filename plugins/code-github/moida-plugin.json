@@ -1,7 +1,7 @@
 {
   "name": "code-github",
-  "version": "0.14.0",
-  "moida": ">=0.40",
+  "version": "0.15.0",
+  "moida": ">=0.41",
   "description": "코드 작업을 GitHub와 잇는다: 저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고, CI가 통과한 PR을 관리자가 승인하면 서버가 머지한다. 머지 승인 전에 Moda 에이전트가 PR을 먼저 검토해 고칠 것은 코드 일에 돌려보낸다. 승인 카드에 CI 상태와 미리 보기 주소가 실린다. 대화의 에이전트가 코드 작업을 요청하면 승인 뒤에 연다",
   "guide": {
     "does": [
@@ -41,6 +41,9 @@
     "POST /pulls": "openPull",
     "GET /pulls/:id": "pull",
     "PATCH /pulls/:id": "followPull",
+    "GET /pulls/:id/review-items": "reviewItems",
+    "POST /pulls/:id/review-items/take": "pickReviewItems",
+    "POST /pulls/:id/review-items/reply": "replyReviews",
     "GET /diff": "pullDiff",
     "GET /asks/:id": "ask",
     "GET /repo-asks/:id": "repoAsk"
@@ -268,6 +271,29 @@
         "required": ["query"]
       }
     },
+    "code_review_answer": {
+      "operation": "answerReview",
+      "description": "PR에 달린 리뷰 의견을 맡은 회차에서, 끝나기 전에 의견마다 결과와 답글 초안을 남긴다. result는 fixed(고침) · declined(고치지 않음, 답글에 까닭) · question(뜻이 분명하지 않아 되묻기). reply는 리뷰어가 읽을 한두 문장이고, 관리자가 보고 GitHub에 올린다. 이 회차에 맡긴 의견의 id만 받는다. 답의 left는 아직 답하지 않은 의견이다. 다시 부르면 고쳐 쓴다.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "description": "지시문에 적힌 의견의 id" },
+                "result": { "type": "string", "enum": ["fixed", "declined", "question"] },
+                "reply": { "type": "string", "description": "답글 초안. 2000자까지" }
+              },
+              "required": ["id", "result", "reply"]
+            }
+          }
+        },
+        "required": ["items"]
+      }
+    },
     "code_pr_take": {
       "operation": "takePull",
       "description": "머지 승인을 올릴 PR 한 줄을 남긴다 (Moida의 코드 작업이 열지 않은 PR도: 내 컴퓨터의 AI · 사람이 연 것). PR은 먼저 GitHub MCP(읽기 전용)로 읽고 판단한다: head_sha는 그때 본 커밋이다. 답의 pull_id · version으로 request_approval(action code.pr.merge, target_kind pull_request)을 올리면 관리자가 대화의 승인 카드에서 정한다. 승인되면 서버가 CI를 보고, 본 커밋이 아직 head일 때만 squash로 머지한다. 머지를 MCP로 직접 하지 않는다. 등록한 저장소만 (아니면 repo_link로 먼저 잇는다). own이 true면 Moida의 코드 작업이 연 PR이라 그 일이 이미 승인을 올린다.",
@@ -388,6 +414,7 @@
     "event:task.project.map_requested",
     "credential:github",
     "tool:code_pr_take",
+    "tool:code_review_answer",
     "tool:repo_tree",
     "tool:repo_read",
     "tool:repo_search",
@@ -397,6 +424,7 @@
     "project:repo",
     "chat:follow",
     "job:follow",
+    "job:review",
     "job:repo-create"
   ],
   "capabilities": {

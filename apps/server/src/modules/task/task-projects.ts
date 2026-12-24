@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { ChatFollows, ChatTargets, ProjectRepos, SettingKinds } from '../platform';
-import { ChatCiFix } from './chat/chat-ci-fix';
+import { ChatPullFix } from './chat/chat-pull-fix';
 import { ChatReadQuery } from './chat/chat-read.query';
 import { ChatTakenQuery } from './chat/chat-taken.query';
 import { ProjectController } from './project/project.api';
@@ -52,8 +52,8 @@ export class TaskProjects implements OnModuleInit {
       link: (sql, spaceId, projectId, repoId, replace) =>
         link.link(sql, spaceId, projectId, repoId, replace),
     });
-    // PR의 CI 실패를 그 PR을 연 세션에서 이어 고치기 (플러그인 API 0.40, O6a)
-    this.follows.registerTurns(new ChatCiFix(this.skills));
+    // PR의 CI 실패(O6a)와 리뷰 의견(O6b)을 그 PR을 연 세션에서 이어 고치기 (플러그인 API 0.41)
+    this.follows.registerTurns(new ChatPullFix(this.skills));
     // 대화의 대상 컴퓨터 (T3 2026-12-18): hub_run이 작업 토큰의 대화가 고른 컴퓨터를 묻는다. 프로젝트의 here처럼 "지금 자리"
     // 앱의 로컬 MCP 기록(M3)을 받기 전에 hub가 그 일이 도는 곳을 묻는다
     this.targets.register({

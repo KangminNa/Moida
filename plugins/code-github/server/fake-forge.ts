@@ -57,6 +57,12 @@ export class FakeForge {
   readonly branches = new Map<string, string>();
   /** 연 PR들 (POST pulls의 본문과 번호) */
   readonly opened: Json[] = [];
+  /** PR 번호 → 리뷰 의견 (GraphQL의 칸 그대로, O6b). 스레드의 말은 comments 하나에 */
+  readonly opinions = new Map<number, { threads: Json[]; reviews: Json[]; comments: Json[] }>();
+  /** 올라온 답글: [스레드나 PR의 id, 글] */
+  readonly replies: [string, string][] = [];
+  /** 답글을 받고도 답하지 않는다 (연결이 끊긴 것처럼) */
+  dropReply = false;
   private server: Server | null = null;
   url = '';
 
@@ -93,6 +99,12 @@ export class FakeForge {
       const page = Number(address.searchParams.get('page') ?? '1');
       const size = Number(address.searchParams.get('per_page') ?? '30');
       return send(200, this.repos.slice((page - 1) * size, page * size));
+    }
+    if (path === '/graphql') {
+      const data = this.graphql(String(body.query), body.variables as Json);
+      return this.dropReply && String(body.query).startsWith('mutation')
+        ? send(502, { message: 'Bad Gateway' })
+        : send(200, data);
     }
     const own = this.ownRepos(req.method ?? 'GET', path, body);
     if (own) return send(own[0], own[1]);
@@ -134,6 +146,61 @@ export class FakeForge {
     found.merged = true;
     this.merged.push([String(body.merge_method), Number(pull[1]), sha]);
     return send(200, {});
+  }
+
+  /** 리뷰 의견 읽기 · 답글 (O6b). 거절은 GitHub처럼 200에 errors로 */
+  private graphql(query: string, at: Json): Json {
+    const said = (nodes: unknown) => ({ nodes });
+    if (query.startsWith('mutation')) {
+      const id = `reply-${this.replies.length}`;
+      this.replies.push([String(at.id), String(at.body)]);
+      const word = { ...FakeForge.word(id, String(at.body)), viewerDidAuthor: true };
+      for (const [number, { threads, comments }] of this.opinions) {
+        if (at.id === `pr-${number}`) comments.push(word);
+        (threads.find((t) => t.id === at.id)?.comments as Json[] | undefined)?.push(word);
+      }
+      return query.includes('addComment(')
+        ? { data: { addComment: { commentEdge: { node: { id } } } } }
+        : { data: { addPullRequestReviewThreadReply: { comment: { id } } } };
+    }
+    if (query.includes('node(id')) {
+      const all = [...this.opinions.values()].flatMap((o) => o.threads);
+      const thread = all.find((t) => t.id === at.id);
+      return { data: { node: thread ? { comments: said(thread.comments) } : null } };
+    }
+    const found = this.opinions.get(Number(at.number));
+    if (!found)
+      return {
+        data: { repository: null },
+        errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a Repository' }],
+      };
+    const pullRequest = {
+      id: `pr-${at.number}`,
+      state: this.closed.has(Number(at.number)) ? 'CLOSED' : 'OPEN',
+      reviewThreads: said(
+        found.threads.map(({ comments, ...t }) => ({
+          ...t,
+          first: said((comments as Json[]).slice(0, 1)),
+          last: said((comments as Json[]).slice(-20)),
+        })),
+      ),
+      reviews: said(found.reviews),
+      comments: said(found.comments),
+    };
+    return { data: { repository: { pullRequest } } };
+  }
+
+  /** 의견의 말 하나 (GraphQL의 칸) */
+  static word(id: string, body: string, over: Json = {}): Json {
+    return {
+      id,
+      body,
+      createdAt: new Date().toISOString(),
+      url: `https://github.com/x#${id}`,
+      authorAssociation: 'OWNER',
+      author: { login: 'owner1', __typename: 'User' },
+      ...over,
+    };
   }
 
   /** 떨어진 검사의 출력과 기준 브랜치의 검사 (O6a). 아니면 null */

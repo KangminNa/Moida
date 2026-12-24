@@ -2,13 +2,17 @@
 
 import { api } from '../_lib/client-api';
 import type { Action } from '../_lib/use-action';
-import type { CodePull } from '../_task/types';
+import type { CodePull, CodeReviewItem } from '../_task/types';
+import { needsReply } from './CodeReviews';
+import { PULLS } from './use-pull';
 
 const STOPPED: Readonly<Record<string, string>> = {
   not_code: '취소됐거나 시간을 넘긴 검사라 멈췄어요. GitHub에서 다시 돌려 주세요',
   base_failing: '기준 브랜치에서도 떨어지는 검사라 멈췄어요',
   same_failure: '고친 뒤에도 똑같이 떨어져 멈췄어요',
   limit: '세 번 고쳤지만 통과하지 못해 멈췄어요',
+  review_limit: '리뷰 의견을 열 번 반영해 멈췄어요',
+  unreadable: 'GitHub에서 의견을 읽지 못해 멈췄어요. 토큰의 Pull requests 권한을 확인해 주세요',
   closed: 'GitHub에서 닫혔거나 머지된 PR이에요',
   gone: 'PR을 연 세션이 이 폴더에서 일하지 않아 멈췄어요',
   turn_failed: '고치던 일이 끝나지 못해 멈췄어요',
@@ -25,49 +29,91 @@ const CI: Readonly<Record<string, string>> = {
   failure: 'CI 실패',
 };
 
-/** CI가 실패하면 이 세션의 Moda가 이어서 고치기 (O6a 2026-12-23, docs/허브.md 5w). 켜 둔 PR에만 앱이 커밋을 올린다 */
+const REVIEW: Readonly<Record<string, string>> = {
+  asked: '리뷰 의견이 달렸어요. 하던 일이 끝나면 고쳐요',
+  fixing: '리뷰 의견을 반영하는 중이에요',
+  pushing: '고친 커밋을 올리는 중이에요',
+  held: '테스트나 CI 설정이 바뀌었어요. 변경을 보고 올리면 이어서 해요',
+};
+
+/** PR을 이 세션의 Moda가 이어서 고치기: CI 실패(O6a, docs/허브.md 5w) · 리뷰 의견(O6b, 5x). 켜 둔 PR에만 앱이 커밋을 올린다 */
 export function CodeFollow({
   pull,
   chatId,
+  items,
   act,
   reload,
+  onReviews,
 }: {
   pull: CodePull;
   chatId: string;
+  items: readonly CodeReviewItem[];
   act: Action;
   reload: () => unknown;
+  onReviews: () => void;
 }) {
-  const { on, stop } = pull.follow;
-  const said = stateOf(pull);
-  const set = (follow: boolean) =>
-    void act.run(
-      'follow',
-      () => api('PATCH', `/api/p/code-github/pulls/${pull.id}`, { follow, chatId }),
-      { reload },
-    );
+  const set = (name: 'follow' | 'followReviews') => (on: boolean) =>
+    void act.run(name, () => api('PATCH', `${PULLS}/${pull.id}`, { [name]: on, chatId }), {
+      reload,
+    });
+  const open = items.filter((i) => i.status !== 'resolved');
+  const replies = items.filter((i) => needsReply(i) && i.reply !== '').length;
+  return (
+    <>
+      <Switch
+        label="CI가 실패하면 Moda가 이어서 고치기"
+        said={ciState(pull)}
+        at={pull.follow}
+        busy={act.busy !== null}
+        onSet={set('follow')}
+      />
+      <Switch
+        label="리뷰 의견이 달리면 Moda가 이어서 고치기"
+        said={reviewState(pull)}
+        at={pull.review}
+        busy={act.busy !== null}
+        onSet={set('followReviews')}
+      />
+      {open.length > 0 && (
+        <button type="button" className="ghost small" onClick={onReviews}>
+          {replies > 0 ? `답글 초안 ${replies}개 확인하기` : `리뷰 의견 ${open.length}개 보기`}
+        </button>
+      )}
+    </>
+  );
+}
+
+function Switch({
+  label,
+  said,
+  at,
+  busy,
+  onSet,
+}: {
+  label: string;
+  said: string | null;
+  at: { on: boolean; stop: string | null };
+  busy: boolean;
+  onSet: (on: boolean) => void;
+}) {
   return (
     <>
       <label>
         <input
           type="checkbox"
-          checked={on}
-          disabled={act.busy !== null}
-          onChange={(e) => set(e.target.checked)}
+          checked={at.on}
+          disabled={busy}
+          onChange={(e) => onSet(e.target.checked)}
         />
-        CI가 실패하면 Moda가 이어서 고치기
+        {label}
       </label>
       {said && (
         <p className="note" role="status">
           {said}
         </p>
       )}
-      {on && stop && stop !== 'closed' && (
-        <button
-          type="button"
-          className="ghost small"
-          disabled={act.busy !== null}
-          onClick={() => set(true)}
-        >
+      {at.on && at.stop && at.stop !== 'closed' && (
+        <button type="button" className="ghost small" disabled={busy} onClick={() => onSet(true)}>
           다시 맡기기
         </button>
       )}
@@ -75,7 +121,7 @@ export function CodeFollow({
   );
 }
 
-function stateOf({ ci, follow }: CodePull): string | null {
+function ciState({ ci, follow }: CodePull): string | null {
   const { on, stop, status, attempt, failed } = follow;
   if (on && stop) return STOPPED[stop] ?? '고친 커밋을 올리지 못해 멈췄어요';
   if (on && status === 'asked') return 'CI가 실패했어요. 하던 일이 끝나면 고쳐요';
@@ -84,4 +130,10 @@ function stateOf({ ci, follow }: CodePull): string | null {
   if (on && status === 'held')
     return '테스트나 CI 설정이 바뀌었어요. 변경을 보고 올리면 이어서 해요';
   return CI[ci ?? ''] ?? null;
+}
+
+function reviewState({ review: { on, stop, status } }: CodePull): string | null {
+  if (!on) return null;
+  if (stop) return STOPPED[stop] ?? '고친 커밋을 올리지 못해 멈췄어요';
+  return REVIEW[status ?? ''] ?? null;
 }

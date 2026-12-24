@@ -4,7 +4,7 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { boolean, integer, jsonb, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { PullCi, PullRepairStatus, PullStatus, RepoAskKind, RepoAskStatus, TaskAskStatus } from './tables';
+import type { PullCi, PullRepairKind, PullRepairStatus, PullStatus, RepoAskKind, RepoAskStatus, ReviewItemKind, ReviewItemReplyStatus, ReviewItemResult, ReviewItemStatus, TaskAskStatus } from './tables';
 
 const codeGithubSchema = pgSchema('code_github');
 
@@ -21,6 +21,8 @@ export const pullRepairs = codeGithubSchema.table('pull_repairs', {
   pushed_sha: text('pushed_sha'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  kind: text('kind').$type<PullRepairKind>().notNull(),
+  task_id: uuid('task_id'),
 });
 
 /** code_github.pulls */
@@ -50,6 +52,9 @@ export const pulls = codeGithubSchema.table('pulls', {
   followed_at: timestamp('followed_at', { withTimezone: true }),
   follow_stop: text('follow_stop'),
   follow_passed: text('follow_passed'),
+  review_followed_at: timestamp('review_followed_at', { withTimezone: true }),
+  review_stop: text('review_stop'),
+  review_read_at: timestamp('review_read_at', { withTimezone: true }),
 });
 
 /** code_github.repo_asks */
@@ -86,6 +91,32 @@ export const repos = codeGithubSchema.table('repos', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   archived_at: timestamp('archived_at', { withTimezone: true }),
+});
+
+/** code_github.review_items */
+export const reviewItems = codeGithubSchema.table('review_items', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  pull_id: uuid('pull_id').notNull(),
+  thread_id: text('thread_id').notNull(),
+  kind: text('kind').$type<ReviewItemKind>().notNull(),
+  path: text('path').notNull(),
+  line: integer('line'),
+  url: text('url').notNull(),
+  comments: jsonb('comments').notNull(),
+  last_id: text('last_id').notNull(),
+  said_at: timestamp('said_at', { withTimezone: true }).notNull(),
+  status: text('status').$type<ReviewItemStatus>().notNull(),
+  quiet_until: timestamp('quiet_until', { withTimezone: true }),
+  repair_id: uuid('repair_id'),
+  result: text('result').$type<ReviewItemResult>(),
+  reply: text('reply').notNull(),
+  reply_status: text('reply_status').$type<ReviewItemReplyStatus>(),
+  reply_asked_at: timestamp('reply_asked_at', { withTimezone: true }),
+  reply_error: text('reply_error'),
+  posted_id: text('posted_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
 /** code_github.task_asks */

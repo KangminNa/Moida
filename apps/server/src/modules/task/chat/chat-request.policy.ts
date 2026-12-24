@@ -48,14 +48,14 @@ export class ChatRequest {
     history: unknown,
     extra: ChatTurnExtra,
   ) {
-    const { deviceId = null, fix = false, fixBy, note, deliver, redirect, ci } = extra;
+    const { deviceId = null, fix = false, fixBy, note, deliver, redirect, pull } = extra;
     return {
       chatId: row.id,
       turn,
       requestId,
       history,
       ...(deviceId === null ? {} : { via: 'device', device: deviceId }),
-      ...(ci ? { via: 'service', ci: true } : {}),
+      ...(pull ? { via: 'service', pull } : {}),
       ...(fix ? { fix: true, ...(fixBy ? { fixBy } : {}) } : {}),
       ...(note ? { note } : {}),
       ...(deliver ? { deliver } : {}),

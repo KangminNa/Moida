@@ -7,19 +7,38 @@ export interface FollowCheck {
   readonly output: string;
 }
 
-/** 세션에 넣을 회차 하나 */
-export interface FollowAsk {
+/** 리뷰 의견 하나 (O6b). talk는 그 의견에 오간 말로, 바깥에서 온 글이라 자료로만 쓴다 */
+export interface FollowOpinion {
+  readonly id: string;
+  /** 파일:줄. PR 전체에 단 의견이면 빈 글 */
+  readonly at: string;
+  readonly talk: string;
+}
+
+interface FollowTurnAsk {
   readonly branch: string;
-  readonly checks: readonly FollowCheck[];
   readonly attempt: number;
   readonly max: number;
 }
+
+/** 세션에 넣을 회차 하나: 떨어진 검사(ci)나 리뷰 의견(review)을 고친다 */
+export type FollowAsk = FollowTurnAsk &
+  (
+    | { readonly kind: 'ci'; readonly checks: readonly FollowCheck[] }
+    | { readonly kind: 'review'; readonly opinions: readonly FollowOpinion[] }
+  );
 
 /**
  * 넣은 회차의 지금: busy 세션이 다른 일을 해서 아직 넣지 않음 · working · done · failed(실패 · 사람이 멈춤) ·
  * gone(휴지통 · 관리자의 세션이 아님 · 컴퓨터의 폴더에서 일하지 않음)
  */
 export type FollowTurnState = 'busy' | 'working' | 'done' | 'failed' | 'gone';
+
+/** 넣은 회차. taskId는 그 회차의 일 (아직 넣지 않았으면 null) */
+export interface FollowTurn {
+  readonly state: FollowTurnState;
+  readonly taskId: string | null;
+}
 
 /** 앱에 부탁한 올리기의 지금. held는 사람이 보고 올려야 하는 것, reason은 올리지 않은 까닭 */
 export interface FollowPush {
@@ -59,7 +78,7 @@ export interface FollowTurnDesk {
     chatId: string,
     requestId: string,
     ask: FollowAsk,
-  ): Promise<FollowTurnState>;
+  ): Promise<FollowTurn>;
   tell(sql: Sql, spaceId: string, chatId: string, notice: FollowNotice): Promise<void>;
 }
 
@@ -89,12 +108,7 @@ export class ChatFollow {
     return (await this.turns.placeOf(this.sql, spaceId, chatId)) !== null;
   }
 
-  turn(
-    spaceId: string,
-    chatId: string,
-    requestId: string,
-    ask: FollowAsk,
-  ): Promise<FollowTurnState> {
+  turn(spaceId: string, chatId: string, requestId: string, ask: FollowAsk): Promise<FollowTurn> {
     return this.turns.turn(this.sql, spaceId, chatId, requestId, ask);
   }
 
@@ -118,7 +132,7 @@ export class ChatFollow {
   }
 }
 
-// PR의 CI 실패를 그 PR을 연 세션에서 이어 고치기 (플러그인 API 0.40, O6a 2026-12-23, docs/허브.md 5w).
+// PR의 CI 실패(O6a 2026-12-23, docs/허브.md 5w)와 리뷰 의견(O6b 2026-12-24, 5x)을 그 PR을 연 세션에서 이어 고치기 (플러그인 API 0.41).
 // PR은 code-github 패키지, 세션은 task, 컴퓨터는 hub의 것이라 두 모듈이 창구를 한 번씩 등록하고
 // 패키지는 work.follow로 부른다 (uses의 chat:follow). 부르는 쪽의 트랜잭션에서 돌고 앱에 닿는 일은 하지 않는다
 @Injectable()

@@ -73,6 +73,8 @@ describe('PromptTemplates', () => {
       'read-url-wall',
       'recipe',
       'result-accept',
+      'review-fix',
+      'review-fix-item',
       'result-fix',
       'result-review',
       'setting-continue',

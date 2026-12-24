@@ -1,4 +1,7 @@
-import type { PullRepairRow, PullRow } from './tables';
+import type { PullRepairKind, PullRepairRow, PullRow } from './tables';
+
+/** 켠 뒤의 마지막 고치기, 종류마다 */
+export type LastRepairs = Partial<Record<PullRepairKind, PullRepairRow>>;
 
 /** 이어 고칠 PR (반복 작업에게) */
 export class FollowQueueView {
@@ -29,7 +32,50 @@ export class FollowQueueView {
   }
 }
 
-/** PR 하나의 이어 고치기 (콘솔, O6a). repair는 켠 뒤의 마지막 고치기 */
+/** 리뷰 의견을 읽거나 답글을 올릴 PR (반복 작업에게, O6b) */
+export class ReviewQueueView {
+  constructor(
+    private readonly rows: readonly {
+      id: string;
+      space_id: string;
+      number: number;
+      url: string;
+      read: boolean;
+      reply: boolean;
+    }[],
+  ) {}
+
+  toJSON() {
+    return {
+      pulls: this.rows.map((r) => ({
+        id: r.id,
+        spaceId: r.space_id,
+        number: r.number,
+        url: r.url,
+        read: r.read,
+        reply: r.reply,
+      })),
+    };
+  }
+}
+
+/** PR 하나의 리뷰 이어 고치기 (콘솔, O6b). 의견은 GET …/pulls/:id/review-items */
+export class PullReviewView {
+  constructor(
+    private readonly pull: Readonly<PullRow>,
+    private readonly repair: Readonly<PullRepairRow> | null,
+  ) {}
+
+  toJSON() {
+    return {
+      on: this.pull.review_followed_at !== null,
+      stop: this.pull.review_stop,
+      status: this.repair?.status ?? null,
+    };
+  }
+}
+
+/** PR 하나의 CI 이어 고치기 (콘솔, O6a). repair는 켠 뒤의 마지막 고치기 */
 export class PullFollowView {
   constructor(
     private readonly pull: Readonly<PullRow>,
