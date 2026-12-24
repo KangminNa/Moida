@@ -8,6 +8,7 @@ import type { DeskShelf } from './desk-shelf';
 import { DeskSight, type Photo } from './desk-sight';
 import { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import { FlightPace } from './flight-pace';
 import { FlightReport } from './flight-report';
 import { actLabel, type Box, type PilotAct, type PilotAnswer, readPilot } from './pilot-answer';
 import { PilotReading } from './pilot-reading';
@@ -16,8 +17,6 @@ import { type PilotTask, pilotBrief } from './pilot-task';
 // desktop.do의 일 하나 (V1, docs/허브.md 5m장): 화면의 흐름 → 모델 → 동작을 끝날 때까지. 규칙은 desk-pilot.ts의 머리
 
 const TURNS_MAX = 40;
-/** 이만큼 잇달아 나아가지 못하면 막힌 것 */
-const STUCK_TURNS = 2;
 const LOG_MAX = 40;
 /** 생각하는 사이 이만큼(화면의 5%) 바뀌었으면 답이 낡은 것 */
 const STALE_CELLS = 288;
@@ -84,9 +83,8 @@ export class DeskFlight {
       try {
         const around = [...(await this.p.shelf.lines(task.app, ctx)), ...this.notes.begin()];
         let text = pilotBrief(task, around, this.out.log, stuck);
-        let last = '';
         let close: string | null = null;
-        let idle = 0;
+        const pace = new FlightPace(model === this.eyes.models.at(-1));
         let again = false;
         stuck = null;
         while (stuck === null) {
@@ -129,14 +127,16 @@ export class DeskFlight {
           if (moved) this.approved.clear();
           else if (plan?.acts.some((a) => a.kind === 'send')) this.reading.still();
           close = await this.closer();
-          const same = JSON.stringify(plan?.acts) === last;
-          last = JSON.stringify(plan?.acts);
-          idle = did.failed || same || !(moved || close) ? idle + 1 : 0;
+          const seen = pace.step({
+            acts: plan?.acts ?? [],
+            failed: did.failed ? did.text : null,
+            change: FlightPace.change(moved, photo.photo.image === next.photo.image),
+            closer: close !== null,
+          });
           photo = next;
-          text =
-            `${did.text}${moved || close ? '' : ' 화면은 그대로입니다.'} ${this.notes.more()}`.trim();
-          if (idle > 0) this.notes.slip();
-          if (idle >= STUCK_TURNS) stuck = did.failed ? did.text : '눌러도 화면이 나아가지 않아요';
+          text = `${did.text}${seen} ${this.notes.more()}`.trim();
+          if (pace.slipped) this.notes.slip();
+          stuck = pace.stuck;
         }
         if (stuck !== NO_ANSWER) this.notes.slip(true);
       } finally {

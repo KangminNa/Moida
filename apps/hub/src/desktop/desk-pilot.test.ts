@@ -229,6 +229,18 @@ test('do: 두 번 나아가지 못하면 다음 모델, 그래도 막히면 까�
   assert.equal(out.image, 's0');
 });
 
+test('do: 화면이 바뀌는 동안 같은 굴리기를 되풀이해도, 로딩을 기다려도 모델을 바꾸지 않는다', async () => {
+  const scroll = { say: '아래로', do: [{ scroll: [500, 300, 400] }] };
+  const a = setup([scroll, scroll, scroll, scroll, DONE]);
+  const moved = await a.run('do', { goal: 'g' });
+  assert.deepEqual([moved.done, moved.turns, moved.model], [true, 5, 'fast']);
+  const wait = { say: '불러오는 중', do: [{ wait: 1500 }] };
+  const b = setup([wait, wait, wait, DONE]);
+  b.desk.frozen = true;
+  const waited = await b.run('do', { goal: 'g' });
+  assert.deepEqual([waited.done, waited.turns, waited.model], [true, 4, 'fast']);
+});
+
 test('do: 막는 앱 · 권한 밖은 누르지 않고 모델에게 알린다, 위험한 이름은 묻는다', async () => {
   const s = setup([{ say: '', do: [{ click: [1, 1] }] }, DONE]);
   s.desk.under = { window: 'p1', app: '1password', title: '비밀', name: '' };
