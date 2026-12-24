@@ -98,7 +98,7 @@ before(async () => {
   await api.useSiteUrl(owner);
   const token = `sk-ant-oat01-${randomUUID()}`;
   ok(await api.request('PUT', '/api/ai/claude/token', owner, { token }));
-  runner = (await api.runnerDevice(owner, 'stop-runner')).token;
+  runner = (await api.runnerDevice(owner, 'script-task-runner')).token;
   hubToken = await TestHub.device(api, owner, 'stop 노트북');
   hub = await TestHub.ready(api, hubToken, { name: '멈추는 노트북' });
   const { hubs } = ok(await api.get('/api/hubs', owner));
