@@ -66,6 +66,14 @@ test('나올 때까지 기다리고, 없거나 여럿이거나 꺼져 있으면 
     '불러오는 동안은 더 기다린다',
   );
   await assert.rejects(names.find(w, '수정', '없는 품목', signal), /줄이 지금 화면에 없어요/);
+  const one = {
+    call: async () => ({ nodes: LIST.slice(0, 5) }),
+  } as unknown as DeskClient;
+  await assert.rejects(
+    new DeskNames(one, async () => {}).find(w, '수정', '거치대 블랙', signal),
+    /줄이 지금 화면에 없어요/,
+    '하나뿐이어도 다른 줄의 것은 누르지 않는다',
+  );
   const code = (e: unknown) => e instanceof HandError && e.code;
   await assert.rejects(names.find(w, '수정', null, signal), (e) => code(e) === 'ambiguous');
   await assert.rejects(names.find(w, '없는 단추', null, signal), (e) => code(e) === 'not_found');

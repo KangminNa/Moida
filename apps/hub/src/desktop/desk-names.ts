@@ -46,15 +46,13 @@ export class DeskNames {
       tree.take(await this.desk.call('tree', { window: w.window, max: NODES }, signal));
       const found = DeskNames.pick(tree.all, name, row);
       const [only] = found;
-      if (only && found.length === 1 && only.enabled) return only;
+      // 하나뿐이어도 그 줄이 보여야 누른다: 목록 밖에 있으면 남은 하나는 다른 줄의 것이다
+      const seen =
+        !row || tree.all.some((n) => DeskNames.plain(n.name).includes(DeskNames.plain(row)));
+      if (only && found.length === 1 && only.enabled && seen) return only;
       const tries = DeskNames.loading(tree.all) ? WAIT.loading : WAIT.tries;
       if (t >= tries || signal.aborted) {
-        if (
-          found.length > 1 &&
-          row &&
-          !tree.all.some((n) => DeskNames.plain(n.name).includes(DeskNames.plain(row)))
-        )
-          throw new HandError('not_found', `"${row}" 줄이 지금 화면에 없어요`);
+        if (only && !seen) throw new HandError('not_found', `"${row}" 줄이 지금 화면에 없어요`);
         if (found.length > 1)
           throw new HandError('ambiguous', `"${name}"이(가) ${found.length}개 있어요`);
         throw new HandError('not_found', `"${name}"이(가) ${only ? '꺼져 있어요' : '없어요'}`);
