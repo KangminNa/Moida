@@ -1,6 +1,6 @@
 import type { ScheduleRow } from '../task.tables';
 
-// 프로젝트 화면의 자동화 · 개요 (C, docs/작업장.md 17.4). 웹이 `import type`으로 가져온다.
+// 프로젝트 화면의 자동화 (C, docs/작업장.md 17.4). 웹이 `import type`으로 가져온다.
 
 /** 프로젝트에 건 자동화: 이 프로젝트에 건 스케줄 (모듈의 반복 작업은 뉴스레터와 함께 2026-12-06에 없앴다) */
 export class ProjectAutomationsView {
@@ -19,17 +19,5 @@ export class ProjectAutomationsView {
         href: '/admin/schedules',
       })),
     };
-  }
-}
-
-/** 프로젝트 개요의 세 칸: 돌고 있음 · 지켜보는 중(맡긴 일 · 답을 기다림) · 사람 기다림(승인) */
-export class ProjectOverviewView {
-  constructor(
-    private readonly counts: { running: number; watching: number; waiting: number },
-    private readonly automations: { enabled: number; total: number },
-  ) {}
-
-  toJSON() {
-    return { ...this.counts, automations: this.automations };
   }
 }

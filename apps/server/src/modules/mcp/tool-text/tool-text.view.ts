@@ -55,19 +55,6 @@ export class ToolTextRevisionItemView {
   }
 }
 
-/** 판 하나 (글까지) */
-export class ToolTextRevisionView {
-  constructor(private readonly row: Readonly<ToolTextRevisionRow>) {}
-
-  toJSON() {
-    return {
-      ...new ToolTextRevisionItemView(this.row).toJSON(),
-      description: this.row.description,
-      input: this.row.input as Record<string, string>,
-    };
-  }
-}
-
 /**
  * 도구 하나: 지금 쓰는 글, 기본 글, 칸(경로 → 형식), 콘솔 판 목록.
  * version은 다음에 고칠 때 보낸다 (콘솔 판이 아직 없으면 0)

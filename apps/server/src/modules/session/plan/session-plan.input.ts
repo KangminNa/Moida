@@ -107,7 +107,7 @@ export class SessionPlanInput extends BaseRequest {
   }
 }
 
-/** session_related { session_id, limit? } · GET api/sessions/:id/related */
+/** session_related { session_id, limit? } */
 export class SessionRelatedInput extends BaseRequest {
   static readonly LIMIT_MAX = 10;
 
@@ -127,13 +127,6 @@ export class SessionRelatedInput extends BaseRequest {
           f.optionalInteger('limit', 1, SessionRelatedInput.LIMIT_MAX) ??
             SessionRelatedInput.LIMIT_MAX,
         ),
-    );
-  }
-
-  static fromParam(id: unknown): SessionRelatedInput {
-    return BaseRequest.read(
-      { session_id: id },
-      (f) => new SessionRelatedInput(f.uuid('session_id'), SessionRelatedInput.LIMIT_MAX),
     );
   }
 }

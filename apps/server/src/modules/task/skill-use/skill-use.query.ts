@@ -4,14 +4,11 @@ import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import {
   type SkillCandidate,
-  SkillGrowthView,
   type SkillRoleScoreRow,
-  SkillRoleView,
   SkillVersionScoreView,
 } from '../skill/skill.view';
 import { SkillFiles } from '../skill/skill-files';
 import type { JobSkillChoice } from '../task/job.view';
-import { TaskKinds } from '../task/task-kinds';
 import { TaskScore } from '../task/task-score.policy';
 import { SkillChoices } from './skill-choice.policy';
 
@@ -55,35 +52,6 @@ export class SkillUseQuery extends BaseQuery {
     if (actor.spaceId !== null && actor.spaceId !== spaceId) throw new Forbidden('space');
     if (roles.length === 0) return [];
     return SkillChoices.fullRoles(await this.candidates(spaceId), roles);
-  }
-
-  /** 에이전트 화면의 역할 하나: 그 역할을 키우는 스킬과 버전마다의 점수 (성장 기록, 관리자만) */
-  async role(actor: Actor, role: string): Promise<SkillRoleView> {
-    actor.assertOwner();
-    const def = TaskKinds.has(role) ? `${role} 일` : null;
-    const spaceId = actor.requireSpace();
-    const [candidates, rows] = await Promise.all([
-      this.candidates(spaceId),
-      def ? this.scores(spaceId, { role }) : Promise.resolve([]),
-    ]);
-    const totals = SkillChoices.totals(rows);
-    const empty = { tasks: 0, done: 0, failed: 0, first_pass: 0 };
-    const skills = def
-      ? candidates
-          .filter((c) => c.name !== PromptTemplates.SKILL && SkillChoices.grows(c, role))
-          .map(
-            (c) =>
-              new SkillGrowthView(
-                c,
-                SkillChoices.line(totals.get(c.name) ?? empty),
-                SkillUseQuery.versions(rows.filter((r) => r.skill === c.name)),
-              ),
-          )
-      : [];
-    return new SkillRoleView(role, def, skills, {
-      days: TaskScore.DAYS,
-      minFinished: TaskScore.MIN_FINISHED,
-    });
   }
 
   /** 스킬 하나의 역할마다 · 버전마다 점수 (스킬 메뉴) */

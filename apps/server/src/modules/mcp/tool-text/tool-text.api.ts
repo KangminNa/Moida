@@ -3,12 +3,7 @@ import { type Actor, CurrentActor } from '../../platform';
 import { ActivateToolTextInput, SaveToolTextInput } from './tool-text.input';
 import { ToolTextQuery } from './tool-text.query';
 import { ToolTextService } from './tool-text.service';
-import type {
-  ToolTextDetailView,
-  ToolTextListView,
-  ToolTextRevisionView,
-  ToolTextSavedView,
-} from './tool-text.view';
+import type { ToolTextDetailView, ToolTextListView, ToolTextSavedView } from './tool-text.view';
 
 // 콘솔 "도구 설명" 메뉴: MCP 도구의 글을 콘솔 판으로 고친다. 주인만 (Service · Query 첫 줄에서 확인).
 @Controller('api/tool-texts')
@@ -26,15 +21,6 @@ export class ToolTextController {
   @Get(':tool')
   detail(@CurrentActor() actor: Actor, @Param('tool') tool: string): Promise<ToolTextDetailView> {
     return this.query.detail(actor, tool);
-  }
-
-  @Get(':tool/revisions/:revision')
-  revision(
-    @CurrentActor() actor: Actor,
-    @Param('tool') tool: string,
-    @Param('revision') revision: string,
-  ): Promise<ToolTextRevisionView> {
-    return this.query.revision(actor, tool, Number(revision));
   }
 
   /** 새 판 (바로 그 판을 쓴다. use: false면 쌓기만, 견주기 후보) */

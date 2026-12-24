@@ -8,7 +8,6 @@ import { RepoSkillGateway } from './repo-skill.gateway';
 import {
   SkillDetailView,
   SkillListView,
-  SkillRevisionView,
   type SkillScoreRow,
   SkillScoreView,
   SkillSummaryView,
@@ -110,17 +109,6 @@ export class SkillQuery extends BaseQuery {
       FROM per_task
       GROUP BY skill_source, skill_revision, skill_hash
       ORDER BY max(started_at) DESC`;
-  }
-
-  async revision(actor: Actor, name: string, revision: number): Promise<SkillRevisionView> {
-    actor.assertOwner();
-    if (!Number.isInteger(revision) || revision < 1)
-      throw new NotFound(`없는 버전이에요: ${revision}`);
-    const [row] = await this.sql<SkillRevisionRow[]>`
-      SELECT r.* FROM task.skill_revisions r JOIN task.skills s ON s.id = r.skill_id
-      WHERE s.space_id = ${actor.requireSpace()} AND s.name = ${name} AND r.revision = ${revision}`;
-    if (!row) throw new NotFound(`없는 버전이에요: ${revision}`);
-    return new SkillRevisionView(row);
   }
 
   /** 저장소의 러너 스킬. 아니면 404 */

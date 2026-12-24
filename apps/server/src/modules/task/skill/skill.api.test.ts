@@ -37,6 +37,12 @@ const edited = (repo: Json, line: string): Json => {
   return { ...files, 'SKILL.md': `${files['SKILL.md']}\n${line}\n` };
 };
 
+/** 에이전트의 설정 판 (새 판부터). 화면이 없어 표에서 바로 본다 */
+const settingsRevisions = (id: unknown) =>
+  db.sql<{ revision: number; settings: Json }[]>`
+    SELECT revision, settings FROM task.agent_revisions
+    WHERE agent_id = ${String(id)} ORDER BY revision DESC`;
+
 const save = (name: string, files: Json, version: number, more: Json = {}) =>
   api.request('POST', `/api/runner-skills/${name}/revisions`, owner, {
     requestId: randomUUID(),
@@ -121,8 +127,10 @@ describe('콘솔 판', () => {
     );
     assert.equal(toRepo.source, 'repo');
     assert.equal((await detail(name)).hash, repo.hash, '저장소 판으로 돌아왔다');
-    const one = ok(await api.get(`/api/runner-skills/${name}/revisions/${n + 1}`, owner));
-    assert.match(String((one.files as Json)['SKILL.md']), /첫 판/, '앞 판은 그대로 남는다');
+    const [kept] = await db.sql<{ files: Json }[]>`
+      SELECT r.files FROM task.skill_revisions r JOIN task.skills s ON s.id = r.skill_id
+      WHERE s.name = ${name} AND r.revision = ${n + 1}`;
+    assert.match(String(kept?.files['SKILL.md']), /첫 판/, '앞 판은 그대로 남는다');
   });
 
   test('같은 requestId는 판 하나. 본 version이 다르면 409', async () => {
@@ -137,7 +145,7 @@ describe('콘솔 판', () => {
     assert.equal(stale.status, 409, stale.text);
   });
 
-  test('파일 규칙을 어기면 422, 모양이 틀리면 400, 없는 판 · 콘솔 판 없는 스킬의 되돌리기는 404', async () => {
+  test('파일 규칙을 어기면 422, 모양이 틀리면 400, 콘솔 판 없는 스킬의 되돌리기는 404', async () => {
     const repo = (await detail('moida-code')).repo as Json;
     const files = (repo as { files: Record<string, string> }).files;
     const skillMd = files['SKILL.md'] as string;
@@ -161,7 +169,6 @@ describe('콘솔 판', () => {
       version: 1,
     });
     assert.equal(noRevision.status, 400, 'revision을 보내지 않으면 (저장소 판은 null로 보낸다)');
-    assert.equal((await api.get('/api/runner-skills/moida-code/revisions/9', owner)).status, 404);
   });
 
   // 2026-11-29: 파일 수 한도(10개)가 그때 저장소의 가장 큰 스킬(14개)보다 작아 콘솔 판 · 제안 받아들이기가 422로 막혔다
@@ -363,8 +370,7 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
   });
 
   test('에이전트 설정이 바뀌면 설정 판이 오르고, 멈춤 · 다시 시작은 판을 올리지 않는다', async () => {
-    const before = ok(await api.get(`/api/agents/${agent.id}/revisions`, owner))
-      .revisions as Json[];
+    const before = await settingsRevisions(agent.id);
     assert.deepEqual(
       before.map((r) => r.revision),
       [1],
@@ -394,7 +400,7 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
         version: paused.version,
       }),
     );
-    const after = ok(await api.get(`/api/agents/${agent.id}/revisions`, owner)).revisions as Json[];
+    const after = await settingsRevisions(agent.id);
     assert.deepEqual(
       after.map((r) => r.revision),
       [2, 1],
@@ -405,7 +411,6 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
 
     const job = await lease();
     assert.equal((await runsOf((job.task as Json).id))[0]?.agentRevision, 2);
-    assert.equal((await api.get(`/api/agents/${agent.id}/revisions`)).status, 403, '방문자');
   });
   test('스킬 버전 성적표 (2026-11-24): 버전마다 끝냄 · 한 번에 통과 · 고쳐 달라 · 토큰을 세고, 끝난 일이 적으면 판단 보류', async () => {
     const before = await detail('moida-work');

@@ -112,18 +112,6 @@ export class SkillRevisionItemView {
   }
 }
 
-/** 판 하나 (파일까지) */
-export class SkillRevisionView {
-  constructor(private readonly row: Readonly<SkillRevisionRow>) {}
-
-  toJSON() {
-    return {
-      ...new SkillRevisionItemView(this.row).toJSON(),
-      files: this.row.files as Record<string, string>,
-    };
-  }
-}
-
 /** 스킬 하나: 지금 쓰는 판, 저장소 판(없으면 null), 콘솔 판 목록. version은 다음에 고칠 때 보낸다 (콘솔 판이 아직 없으면 0) */
 export class SkillDetailView {
   constructor(
@@ -171,7 +159,7 @@ export class SkillSavedView {
   }
 }
 
-// 역할마다 스킬을 키우기 (2026-11-28): 스킬 × 역할 × 버전의 점수. 스킬 메뉴(역할마다)와 에이전트 화면(GET api/skill-roles/:role)이 같은 줄을 쓴다
+// 역할마다 스킬을 키우기 (2026-11-28): 스킬 × 역할 × 버전의 점수. 스킬 메뉴에 보인다
 
 /** 에이전트가 고를 수 있는 스킬 하나 (저장소 판 위에 콘솔 판을 얹은 지금 판) */
 export interface SkillCandidate {
@@ -213,7 +201,7 @@ const lineOf = (s: SkillScoreLine) => ({
   score: s.score,
 });
 
-/** 버전 하나의 점수 (스킬 메뉴: 역할마다, 에이전트 화면: 스킬마다) */
+/** 버전 하나의 점수 (스킬 메뉴: 역할마다) */
 export class SkillVersionScoreView {
   constructor(
     private readonly row: Readonly<SkillRoleScoreRow>,
@@ -231,47 +219,6 @@ export class SkillVersionScoreView {
       revision: r.revision,
       hash: r.hash,
       ...lineOf(this.line),
-    };
-  }
-}
-
-/** 역할을 키우는 스킬 하나: 합친 점수와 버전마다의 점수 (성장 기록) */
-export class SkillGrowthView {
-  constructor(
-    private readonly skill: Readonly<SkillCandidate>,
-    private readonly total: SkillScoreLine,
-    private readonly versions: readonly SkillVersionScoreView[],
-  ) {}
-
-  toJSON() {
-    const s = this.skill;
-    return {
-      name: s.name,
-      description: s.description,
-      roles: [...s.roles],
-      retired: s.retired,
-      ...lineOf(this.total),
-      versions: this.versions.map((v) => v.toJSON()),
-    };
-  }
-}
-
-/** 에이전트 화면의 역할 하나 (GET api/skill-roles/:role) */
-export class SkillRoleView {
-  constructor(
-    private readonly role: string,
-    private readonly roleName: string | null,
-    private readonly skills: readonly SkillGrowthView[],
-    private readonly rule: { days: number; minFinished: number },
-  ) {}
-
-  toJSON() {
-    return {
-      role: this.role,
-      roleName: this.roleName,
-      skills: this.skills.map((s) => s.toJSON()),
-      scoreDays: this.rule.days,
-      scoreMinFinished: this.rule.minFinished,
     };
   }
 }

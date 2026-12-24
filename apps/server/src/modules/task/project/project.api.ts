@@ -10,7 +10,7 @@ import { ProjectQuery } from './project.query';
 import { ProjectService } from './project.service';
 import type { ProjectListView, ProjectView } from './project.view';
 import { ProjectBoardQuery } from './project-board.query';
-import type { ProjectAutomationsView, ProjectOverviewView } from './project-board.view';
+import type { ProjectAutomationsView } from './project-board.view';
 
 // 프로젝트 API (docs/운영.md 13.2, 관리자만). Input 만들기 → Service·Query 메서드 하나 → View.
 // 만들거나 고친 뒤에는 하나를 돌려주고, 화면은 그 version으로 다음 변경을 보낸다. DELETE는 보관이다 (지우지 않는다)
@@ -44,12 +44,6 @@ export class ProjectController {
     @Param('id') id: string,
   ): Promise<ProjectAutomationsView> {
     return this.board.automations(actor, ProjectIdInput.from({ id }));
-  }
-
-  /** 돌고 있음 · 지켜보는 중 · 사람 기다림 · 자동화 수 (C) */
-  @Get(':id/overview')
-  overview(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<ProjectOverviewView> {
-    return this.board.overview(actor, ProjectIdInput.from({ id }));
   }
 
   @Patch(':id')

@@ -114,7 +114,7 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
 
   /**
    * OAuth로 연결한 기기: 주인이 승인 화면에서 정한 이름과 기본 권한.
-   * 앱이 기기 모양(PROFILES: news · extension · deploy)을 요청해 승인됐으면 그 모양의 권한만 갖는다
+   * 앱이 기기 모양(PROFILES)을 요청해 승인됐으면 그 모양의 권한만 갖는다
    */
   static connect(
     spaceId: string,
