@@ -1,6 +1,7 @@
 import { HandError, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
 import { DeskOverview, type DeskWindowFull, PHOTO_AREA } from './desk-overview';
+import type { Box } from './pilot-answer';
 
 // 화면 지켜보기 · 사진 · 좌표 (V1 2026-12-22, docs/허브.md 5m장). 모델은 영상을 받지 못한다: 앱이 화면을 0.1~0.25초마다 보며
 // 바뀐 장면을 작은 사진으로 남기고(뜨는 중인 메뉴 · 잠깐 뜬 알림 · 지나간 화면), 멈춘 순간의 큰 사진과 시간 순으로 보낸다.
@@ -17,6 +18,8 @@ const MOVING_CELLS = 3;
 const SCENE_CELLS = 58;
 const SCENES_MAX = 4;
 const SCENE_AREA = 260_000;
+/** 크게 볼 자리의 가장 짧은 변 (화면에서 차지하는 몫) */
+const PART_MIN = 0.03;
 /** 모델이 생각하는 동안 보는 사이 (ms) */
 const WATCH_MS = 250;
 
@@ -56,12 +59,38 @@ export class DeskSight {
     return photo;
   }
 
+  /** 지금 사진의 네모 → 화면에서 차지하는 몫 (0~1). 사진 밖이면 잘라 내고, 남는 것이 없으면 다시 고르게 한다 */
+  part([x0, y0, x1, y1]: Box): Box {
+    const p = this.last;
+    if (!p) throw new HandError('not_found', '먼저 화면을 보세요');
+    const at = (v: number, size: number) => Math.min(Math.max(v / size, 0), 1);
+    const part: Box = [at(x0, p.width), at(y0, p.height), at(x1, p.width), at(y1, p.height)];
+    if (part[2] - part[0] < PART_MIN || part[3] - part[1] < PART_MIN)
+      throw new HandError(
+        'not_found',
+        `크게 볼 자리가 너무 작거나 사진(${p.width}x${p.height}) 밖이에요`,
+      );
+    return part;
+  }
+
+  /** 그 부분만 줄이지 않고 찍는다 (V5a). 좌표의 바탕은 바뀌지 않는다 */
+  async closeUp(crop: Box, monitor: number, ctx: VerbContext): Promise<string> {
+    return (await this.take(monitor, PHOTO_AREA, ctx, crop)).image;
+  }
+
   /** 손 전체의 읽기 권한이 없으면 볼 수 있는 창의 자리만 남긴다. 가릴 창은 찍을 때마다 새로 읽는다 */
-  private async take(monitor: number, area: number, ctx: VerbContext): Promise<Photo> {
+  private async take(monitor: number, area: number, ctx: VerbContext, crop?: Box): Promise<Photo> {
     const windows = await this.overview.all(ctx);
     const hide = windows.filter((w) => DeskOverview.hidden(w, ctx)).map((w) => w.window);
     const only = !ctx.allows('');
-    const args = { monitor, max: PHOTO_MAX, area, hide, ...(only ? { only } : {}) };
+    const args = {
+      monitor,
+      max: PHOTO_MAX,
+      area,
+      hide,
+      ...(only ? { only } : {}),
+      ...(crop ? { crop } : {}),
+    };
     return (await this.desk.call('screen', args, ctx.signal)) as Photo;
   }
 

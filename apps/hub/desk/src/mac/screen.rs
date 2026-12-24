@@ -83,7 +83,8 @@ pub fn thumb(args: &Value) -> DeskResult {
     Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
 }
 
-/** args: monitor(1부터) · max · hide(가릴 창 id) · only(가리지 않을 창의 자리만 남긴다) · area(그림의 넓이 한도 px, V1).
+/** args: monitor(1부터) · max · hide(가릴 창 id) · only(가리지 않을 창의 자리만 남긴다) · area(그림의 넓이 한도 px, V1) ·
+ * crop([왼쪽, 위, 오른쪽, 아래] 0~1, 그 부분만 크게, V5a).
  * on_screen은 지금 Space에 떠 있는 창 (앞에서 뒤로) */
 pub fn screen(args: &Value, on_screen: &[Win]) -> DeskResult {
     let (n, display, mut pixels, w, h) = display(args)?;
@@ -110,8 +111,7 @@ pub fn screen(args: &Value, on_screen: &[Win]) -> DeskResult {
         })
         .collect();
     picture::mask(&mut pixels, w, h, &layers, only);
-    let area = proto::number(args, "area", 0).max(0) as u64;
-    let (pixels, w, h) = picture::shrink(pixels, w, h, area);
+    let (pixels, w, h) = picture::sized(pixels, w, h, args)?;
     let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
         .ok_or_else(|| DeskError::new("too_large", "화면이 너무 커서 싣지 못했어요"))?;
     Ok(json!({

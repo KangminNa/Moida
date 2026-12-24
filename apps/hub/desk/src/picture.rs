@@ -2,9 +2,16 @@
 // OS와 상관없는 부분이라 Linux에서도 시험한다
 
 use jpeg_encoder::{ColorType, Encoder};
+use serde_json::Value;
+
+use crate::proto::{self, DeskError};
 
 pub const THUMB_W: u32 = 96;
 pub const THUMB_H: u32 = 60;
+/** 보내는 사진의 긴 변 (px). 넘으면 모델이 스스로 줄여 본다 */
+const LONG: f64 = 1500.0;
+/** 크게 볼 자리의 가장 짧은 변 (px) */
+const CROP_MIN: u32 = 16;
 
 /** BGRA(위에서 아래로, 한 줄 w*4) → (JPEG, 그 그림의 가로, 세로). max 바이트를 넘으면 질 · 크기를 낮춰 다시. 끝내 넘으면 None */
 pub fn jpeg_fit(bgra: &[u8], w: u32, h: u32, max: usize) -> Option<(Vec<u8>, u32, u32)> {
@@ -138,7 +145,6 @@ pub fn mask(bgra: &mut [u8], w: u32, h: u32, layers: &[(Area, bool)], only: bool
 /** 넓이가 area(px) · 긴 변이 LONG을 넘으면 칸마다 평균 내어 줄인다 (V1). 모델은 큰 그림을 스스로 줄여 보므로
  * 미리 줄여야 모델이 말한 좌표가 이 그림의 좌표다. 평균이라 작은 글자도 읽힌다. area 0이면 그대로 */
 pub fn shrink(bgra: Vec<u8>, w: u32, h: u32, area: u64) -> (Vec<u8>, u32, u32) {
-    const LONG: f64 = 1500.0;
     let fits = (w as u64) * (h as u64) <= area && f64::from(w.max(h)) <= LONG;
     if area == 0 || w == 0 || h == 0 || fits || bgra.len() < (w * h * 4) as usize {
         return (bgra, w, h);
@@ -173,6 +179,88 @@ pub fn shrink(bgra: Vec<u8>, w: u32, h: u32, area: u64) -> (Vec<u8>, u32, u32) {
         }
     }
     (out, sw, sh)
+}
+
+/** 그림의 한 부분만 크게 (V5a). crop은 [왼쪽, 위, 오른쪽, 아래]를 0~1로. 줄이지 않고 잘라 두 배까지 키우되
+ * area · LONG 안이다: 화면 전체를 줄인 사진에서는 작은 글자를 잘못 읽는다. 너무 작은 자리면 None */
+pub fn close_up(
+    bgra: &[u8],
+    w: u32,
+    h: u32,
+    crop: [f64; 4],
+    area: u64,
+) -> Option<(Vec<u8>, u32, u32)> {
+    if bgra.len() < (w as usize) * (h as usize) * 4 || crop.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let at = |v: f64, size: u32| (v.clamp(0.0, 1.0) * f64::from(size)).round() as u32;
+    let (x0, y0, x1, y1) = (
+        at(crop[0], w),
+        at(crop[1], h),
+        at(crop[2], w),
+        at(crop[3], h),
+    );
+    if x1 < x0 + CROP_MIN || y1 < y0 + CROP_MIN {
+        return None;
+    }
+    let (cw, ch) = (x1 - x0, y1 - y0);
+    let mut cut = Vec::with_capacity((cw * ch * 4) as usize);
+    for y in y0..y1 {
+        let from = ((y * w + x0) * 4) as usize;
+        cut.extend_from_slice(&bgra[from..from + (cw * 4) as usize]);
+    }
+    let by_area = (area as f64 / (f64::from(cw) * f64::from(ch))).sqrt();
+    let scale = by_area.min(LONG / f64::from(cw.max(ch))).min(2.0);
+    if scale <= 1.0 {
+        return Some(shrink(cut, cw, ch, area));
+    }
+    let to = |v: u32| (f64::from(v) * scale).round() as u32;
+    let (sw, sh) = (to(cw), to(ch));
+    Some((enlarge(&cut, cw, ch, sw, sh), sw, sh))
+}
+
+/** 네 점 사이를 섞어 키운다 */
+fn enlarge(bgra: &[u8], w: u32, h: u32, sw: u32, sh: u32) -> Vec<u8> {
+    // 새 점이 놓이는 원래 두 점과 섞는 몫
+    let between = |i: u32, small: u32, big: u32| {
+        let at = ((f64::from(i) + 0.5) * f64::from(small) / f64::from(big) - 0.5)
+            .clamp(0.0, f64::from(small - 1));
+        let a = at.floor() as u32;
+        (a, (a + 1).min(small - 1), at - at.floor())
+    };
+    let mut out = Vec::with_capacity((sw * sh * 4) as usize);
+    for y in 0..sh {
+        let (y0, y1, fy) = between(y, h, sh);
+        for x in 0..sw {
+            let (x0, x1, fx) = between(x, w, sw);
+            for c in 0..3u32 {
+                let px = |x: u32, y: u32| f64::from(bgra[((y * w + x) * 4 + c) as usize]);
+                let top = px(x0, y0) * (1.0 - fx) + px(x1, y0) * fx;
+                let low = px(x0, y1) * (1.0 - fx) + px(x1, y1) * fx;
+                out.push((top * (1.0 - fy) + low * fy).round() as u8);
+            }
+            out.push(255);
+        }
+    }
+    out
+}
+
+/** 찍은 화면 → 보낼 크기: crop이 있으면 그 부분만 크게, 없으면 전체를 area까지 줄여서 */
+pub fn sized(
+    bgra: Vec<u8>,
+    w: u32,
+    h: u32,
+    args: &Value,
+) -> Result<(Vec<u8>, u32, u32), DeskError> {
+    let area = proto::number(args, "area", 0).max(0) as u64;
+    let Some(list) = args.get("crop").and_then(Value::as_array) else {
+        return Ok(shrink(bgra, w, h, area));
+    };
+    let v: Vec<f64> = list.iter().filter_map(Value::as_f64).collect();
+    <[f64; 4]>::try_from(v)
+        .ok()
+        .and_then(|crop| close_up(&bgra, w, h, crop, area))
+        .ok_or_else(|| DeskError::new("not_found", "크게 볼 자리가 너무 작거나 화면 밖이에요"))
 }
 
 /** 가장 가까운 점으로 줄이며 BGRA → RGB */
@@ -253,6 +341,40 @@ mod tests {
         let mut one = vec![9u8; (w * h * 4) as usize];
         mask(&mut one, w, h, &[(area(2, 3), false)], true);
         assert_eq!((one[0], one[2 * 4], one[4 * 4], one[5 * 4]), (40, 9, 9, 40));
+    }
+
+    #[test]
+    fn close_up_cuts_and_enlarges() {
+        // 왼쪽 절반은 검고 오른쪽 절반은 흰 200x100
+        let px: Vec<u8> = (0..200u32 * 100)
+            .flat_map(|i| [if i % 200 < 100 { 0 } else { 250 }; 4])
+            .collect();
+        let (out, w, h) = close_up(&px, 200, 100, [0.5, 0.0, 1.0, 1.0], 1_000_000).unwrap();
+        assert_eq!((w, h, out.len()), (200, 200, 200 * 200 * 4));
+        assert!(out.as_chunks::<4>().0.iter().all(|p| p[0] == 250));
+        // 넓은 자리는 두 배보다 덜 키우고, 한도를 넘으면 줄인다
+        let big = vec![9u8; 1920 * 1080 * 4];
+        let (_, w, h) = close_up(&big, 1920, 1080, [0.0, 0.0, 0.4, 0.8], 1_000_000).unwrap();
+        assert!(w > 768 && h > 864 && w * h <= 1_002_000);
+        let (_, w, h) = close_up(&big, 1920, 1080, [-1.0, 0.0, 2.0, 1.0], 1_000_000).unwrap();
+        assert!(w * h <= 1_002_000);
+        // 너무 작은 자리 · 뒤집힌 자리
+        assert!(close_up(&big, 1920, 1080, [0.5, 0.5, 0.501, 0.9], 1_000_000).is_none());
+        assert!(close_up(&big, 1920, 1080, [0.9, 0.0, 0.1, 1.0], 1_000_000).is_none());
+        assert!(close_up(&big, 1920, 1080, [f64::NAN, 0.0, 0.1, 1.0], 1_000_000).is_none());
+    }
+
+    #[test]
+    fn sized_reads_the_crop_from_args() {
+        let px = vec![9u8; 400 * 200 * 4];
+        let of = |args| sized(px.clone(), 400, 200, &args).map(|(_, w, h)| (w, h));
+        assert_eq!(
+            of(serde_json::json!({ "area": 1_000_000 })).ok(),
+            Some((400, 200))
+        );
+        let crop = serde_json::json!({ "area": 1_000_000, "crop": [0, 0, 0.5, 0.5] });
+        assert_eq!(of(crop).ok(), Some((400, 200)));
+        assert!(of(serde_json::json!({ "area": 1_000_000, "crop": [0, 0, 1] })).is_err());
     }
 
     #[test]

@@ -88,7 +88,8 @@ pub(super) fn thumb(args: &Value) -> DeskResult {
 }
 
 /** args: monitor(1부터, 기본 1) · max(바이트) · hide(가릴 창 id 목록) ·
- * only(가리지 않을 창의 자리만 남긴다) · area(그림의 넓이 한도 px, V1) */
+ * only(가리지 않을 창의 자리만 남긴다) · area(그림의 넓이 한도 px, V1) ·
+ * crop([왼쪽, 위, 오른쪽, 아래] 0~1, 그 부분만 크게, V5a) */
 pub(super) fn screen(args: &Value) -> DeskResult {
     let (n, mon, w, h) = monitor(args)?;
     let max = proto::number(args, "max", 240_000).clamp(20_000, 2_000_000) as usize;
@@ -119,8 +120,7 @@ pub(super) fn screen(args: &Value) -> DeskResult {
         })
         .collect();
     picture::mask(&mut pixels, w as u32, h as u32, &layers, only);
-    let area = proto::number(args, "area", 0).max(0) as u64;
-    let (pixels, sw, sh) = picture::shrink(pixels, w as u32, h as u32, area);
+    let (pixels, sw, sh) = picture::sized(pixels, w as u32, h as u32, args)?;
     let (jpeg, width, height) = picture::jpeg_fit(&pixels, sw, sh, max)
         .ok_or_else(|| DeskError::new("too_large", "화면이 너무 커서 싣지 못했어요"))?;
     Ok(json!({
