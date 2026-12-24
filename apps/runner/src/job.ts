@@ -140,6 +140,8 @@ export class Job {
     readonly notes: readonly JobNote[] = [],
     /** 작업 폴더 (L1, payload.chat.workDir · 나눈 일은 payload.workDir): 그 컴퓨터의 사람 폴더에서 일한다. 없으면 null */
     readonly workDir: string | null = null,
+    /** 이번 실행의 id (next_jobs의 run_id, RunRef). 옛 서버면 null */
+    readonly runId: string | null = null,
   ) {}
 
   /**
@@ -193,6 +195,7 @@ export class Job {
       Boolean(payload.optionalText('delegatedBy')),
       JobNotes.from(payload, raw),
       payload.child('chat').optionalText('workDir') ?? payload.optionalText('workDir'),
+      raw.optionalText('run_id'),
     );
   }
 
@@ -273,6 +276,7 @@ export class Job {
       this.delegated,
       notes,
       this.workDir,
+      this.runId,
     );
   }
 

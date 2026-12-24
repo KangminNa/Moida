@@ -29,9 +29,7 @@ export class CheckStateInput extends BaseRequest {
       const given = f.text('state', 20);
       const state = CHECK_STATE.find((s) => s === given);
       if (!state) f.reject('state', `${CHECK_STATE.join(' · ')} 중 하나여야 해요`);
-      const commit = f.optionalText('commit', 64);
-      if (commit !== null && !/^[0-9a-f]{40,64}$/.test(commit))
-        f.reject('commit', '커밋 id여야 해요');
+      const commit = f.optionalCommit('commit');
       return new CheckStateInput(f.uuid('checkId'), {
         state: state ?? 'broken',
         commit,

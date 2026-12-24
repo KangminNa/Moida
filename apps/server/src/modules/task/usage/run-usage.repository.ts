@@ -21,10 +21,17 @@ export class RunUsageRepository extends BaseRepository<RunUsage> {
   }
 
   /**
-   * 그 러너의 이 작업의 마지막 실행에 합을 적는다 (덮어쓰기). 엔진은 작업이 쓴 엔진, 에이전트는 실행의 에이전트.
-   * 실행이 없으면(옛 기록) 아무것도 하지 않는다
+   * 그 실행(runId)에 합을 적는다 (덮어쓰기). 알리지 않는 옛 러너면 그 러너의 이 작업의 마지막 실행에. 엔진은 작업이 쓴 엔진,
+   * 에이전트는 실행의 에이전트. 실행이 없으면(옛 기록) 아무것도 하지 않는다
    */
-  async save(taskId: string, runnerId: string, tool: string, usage: RunUsage, now: Date) {
+  async save(
+    taskId: string,
+    runnerId: string,
+    tool: string,
+    usage: RunUsage,
+    now: Date,
+    runId: string | null = null,
+  ) {
     const f = usage.fields;
     await this.sql`
       INSERT INTO task.run_usage (run_id, space_id, task_id, agent_id, tool, model, method,
@@ -33,6 +40,7 @@ export class RunUsageRepository extends BaseRepository<RunUsage> {
         ${f.input_tokens}, ${f.output_tokens}, ${f.cache_read_tokens}, ${f.cache_write_tokens},
         ${f.cost_micros}, r.started_at, ${now}
       FROM task.task_runs r WHERE r.task_id = ${taskId} AND r.runner_id = ${runnerId}
+        AND (${runId}::uuid IS NULL OR r.id = ${runId})
       ORDER BY r.seq DESC LIMIT 1
       ON CONFLICT (run_id) DO UPDATE SET
         model = coalesce(EXCLUDED.model, run_usage.model), method = EXCLUDED.method,

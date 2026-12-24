@@ -9,9 +9,16 @@ import {
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
-import { ForgeRefused, type ForgeSource } from './forge.gateway';
-import { ForgePullGateway } from './forge-pull.gateway';
-import { checkBranch, keepPull, registered, type TakenPull } from './outside-pulls';
+import type { ForgeSource } from './forge.gateway';
+import { refused } from './github-repos';
+import {
+  checkBranch,
+  keepPull,
+  pullForge,
+  registered,
+  type TakenPull,
+  takenOf,
+} from './outside-pulls';
 import { pulls } from './schema';
 import type { PullRow } from './tables';
 import { PullView } from './views';
@@ -65,19 +72,9 @@ export class OpenPullRequest extends Read<OpenInput> {
     );
     if (input.branch === repo.base)
       throw new RuleViolation('기준 브랜치에서는 PR을 만들 수 없어요').because('base_branch');
-    const forge = await ForgePullGateway.of(this.forges, spaceId);
-    if (!forge)
-      throw new RuleViolation(
-        'GitHub 토큰이 없어요. 설정 › 연결 › MCP의 GitHub에 넣어 주세요',
-      ).because('code_credential');
+    const forge = await pullForge(this.forges, spaceId);
     const { branch, title, body, chatId, follow } = input;
-    const pull = await forge
-      .ensure(repo.url, branch, repo.base, title, body)
-      .catch((error: unknown) => {
-        if (error instanceof ForgeRefused)
-          throw new RuleViolation(error.message).because('forge_refused');
-        throw error;
-      });
+    const pull = await forge.ensure(repo.url, branch, repo.base, title, body).catch(refused);
     return (await this.own('keepOpened', {
       spaceId,
       repo: input.repo,
@@ -99,11 +96,7 @@ export class KeepOpened extends Command<KeepInput> {
   input(raw: unknown): KeepInput {
     return this.fields(raw, (f) => ({
       spaceId: f.uuid('spaceId'),
-      repo: f.text('repo', 140),
-      number: f.integer('number', 1, 2_147_483_647),
-      headSha: f.text('headSha', 40),
-      branch: f.text('branch', 255),
-      title: f.optionalText('title', 300) ?? '',
+      ...takenOf(f),
       ...openerOf(f, raw),
     }));
   }

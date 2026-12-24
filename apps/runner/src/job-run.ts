@@ -12,15 +12,17 @@ import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import { OutputShots } from './output-shots';
 import { OutputUploader } from './output-uploader';
-import { ProgressState, RunEvent, RunResult } from './progress';
+import { RunEvent, RunResult } from './progress';
 import { ProgressReporter } from './progress-reporter';
 import { PromptPack } from './prompt-pack';
 import type { Redactor, RunLog } from './redactor';
 import { RunEnding } from './run-ending';
 import { RunRecorder } from './run-recorder';
+import type { RunStop } from './run-stop';
 import type { RunnerConfig } from './runner-config';
 import type { SandboxStage } from './sandbox-stage';
 import { StageCheck } from './stage-check';
+import { WorkCommits } from './work-commits';
 
 /** AI CLI를 실행조차 못 함. 일마다 똑같이 실패할 테니 러너를 멈춘다 */
 export class CliUnavailable extends Error {}
@@ -31,6 +33,7 @@ export class CliUnavailable extends Error {}
 //   cancelled     → 끄고 끝. 주인이 멈췄으니 제출하지 않는다
 //   waiting       → 끄고 끝. 에이전트가 결재를 올렸으니 제출하지 않는다 (서버는 waiting에 대한 제출을 거절한다)
 //   paused        → 끄고 돌려준다 (release_job). 에이전트가 다시 움직이면 다른 실행이 맡는다
+//   over          → 끄고 끝. 일이 대기열로 돌아갔거나 다른 실행이 맡았다 (승인이 바로 나 곧바로 다시 빌린 일)
 //   거절           → 끄고 끝. 임대를 잃었으니 이 일은 이제 이 러너의 것이 아니다
 // AI CLI가 스스로 끝나면 남은 기록을 먼저 보내고 답을 본 뒤 제출한다: 결재를 올리자마자 끝난 실행을 done으로 보내면 안 된다.
 // 칸의 일(stage)은 AI 앞뒤가 더 있다: 코드 작업은 clone · setup과 checks · push.
@@ -43,8 +46,6 @@ export class JobRun {
   private static readonly RETRY_MAX_MS = 30_000;
   /** 멈추는 중에는 서버가 답하지 않아도 이만큼만 더 시도한다 */
   private static readonly STOP_RETRY_MS = 5_000;
-  private static readonly STOPPING = '러너가 멈춰요';
-  private static readonly PAUSED = '에이전트가 멈췄어요';
 
   private readonly redactor: Redactor;
   private readonly reporter: ProgressReporter;
@@ -60,6 +61,7 @@ export class JobRun {
   private readonly tool: AiTool | null;
   /** 대화에 넣은 사진(photos/, ②-b): 작업 자리에 받아 AI CLI가 직접 본다 */
   private readonly inputs: JobPhotos;
+  private readonly commits: WorkCommits;
 
   constructor(
     private readonly job: Job,
@@ -68,13 +70,14 @@ export class JobRun {
     private readonly config: RunnerConfig,
     private readonly log: RunLog,
     redactor: Redactor,
-    private readonly stop: AbortSignal,
+    private readonly stop: RunStop,
     /** 코드 러너 칸에서 하는 일의 앞뒤 (코드). 그 밖의 일은 null */
     private readonly stage: SandboxStage | null = null,
   ) {
     const engine = EngineAdapters.of(job.tool);
     this.tool = login.toolFor(engine, config);
     this.inputs = new JobPhotos(job, server, config.serverUrl, engine?.photos ?? null);
+    this.commits = new WorkCommits(job.workDir);
     // 자격 안의 토큰 (Codex auth.json의 access · refresh) · 외부 도구의 머리글 값까지 로그와 기록에서 지운다
     this.redactor = [...(this.tool?.secrets ?? []), ...job.runtime.secrets].reduce(
       (r, secret) => r.with(secret),
@@ -103,6 +106,7 @@ export class JobRun {
       const job = await this.recorder.begin(stage?.aiJob(prompts) ?? this.job);
       const place = await this.tool.open(job, stage?.workspaceRoom ?? null, this.recorder.kept);
       workspace = place.workIn(job.workDir);
+      this.reporter.noteCommit(await this.commits.head());
       await place.handOver();
       JobWorkspace.logSkill(this.job, this.config.skillsDir, this.log);
       // 사진을 받는 동안에도 보고 고리를 돌린다 (임대 · 취소). 사진은 덤이라 받지 못해도 이어 간다
@@ -130,14 +134,13 @@ export class JobRun {
   private async during<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T | RunEnding> {
     const cut = new AbortController();
     const wake = new AbortController();
-    const running = work(AbortSignal.any([cut.signal, this.stop])).finally(() => wake.abort());
-    const alarm = AbortSignal.any([wake.signal, this.stop]);
+    const { stop } = this;
+    const running = work(AbortSignal.any([cut.signal, stop.signal])).finally(() => wake.abort());
+    const alarm = AbortSignal.any([wake.signal, stop.signal]);
     for (;;) {
       await pause(JobRun.REPORT_MS, alarm);
       if (wake.signal.aborted) return running;
-      const ending = this.stop.aborted
-        ? RunEnding.release(JobRun.STOPPING)
-        : await this.reportOnce();
+      const ending = stop.aborted ? stop.ending : await this.reportOnce();
       if (ending) {
         cut.abort();
         await running.catch(() => {});
@@ -148,7 +151,7 @@ export class JobRun {
 
   /** 시작도 하지 않고 끝낼 일 */
   private refusal(): RunEnding | null {
-    if (this.stop.aborted) return RunEnding.release(JobRun.STOPPING);
+    if (this.stop.aborted) return this.stop.ending;
     // 모르는 엔진 · 쓰지 않는 모델(Fable, 2026-11-19) · 권한이 없어진 작업 폴더(L1)
     const error = EngineAdapters.refusal(this.job.tool) ?? this.job.refusalOn(this.config);
     return error === null ? null : RunEnding.submit(error, RunResult.failed(error, this.redactor));
@@ -199,6 +202,7 @@ export class JobRun {
     const decided = await this.watch(stream, wake.signal);
     if (decided) await child.kill();
     const exit = await child.exited;
+    await this.commits.end();
     this.reporter.finishStream(stream);
     if (exit.spawnError !== null) {
       await this.conclude(RunEnding.release(ChildExit.spawnFailure(exit.spawnError, tool.bin)));
@@ -208,8 +212,10 @@ export class JobRun {
     const ending = decided
       ? ((await this.flush()) ?? decided)
       : ((await this.flushForSubmit()) ?? this.fromExit(exit, stream, child));
-    // 다음 실행이 재개해도 되는 세션: 스스로 잘 끝났거나, 승인 · 위임으로 기다리게 되어 러너가 껐다
-    const ok = ending.waits || (!decided && exit.code === 0 && !stream.failure);
+    // 다음 실행이 재개해도 되는 세션: 스스로 잘 끝났거나, 승인 · 위임으로 기다리게 되어 러너가 껐거나, 그 승인이 바로 나
+    // 다음 실행에 물려줬다. 임대가 끝나 물려준 것은 하던 중에 끊긴 것이라 새로 시작하게 한다
+    const handed = ending.over && !this.reporter.leaseOver;
+    const ok = ending.waits || handed || (!decided && exit.code === 0 && !stream.failure);
     return { ending, stream, ok };
   }
 
@@ -220,8 +226,8 @@ export class JobRun {
   ): Promise<RunEnding | null> {
     const found = await this.during((signal) => stage.check(signal, this.note));
     if (found instanceof RunEnding) return found;
-    // 러너가 멈춰 검사가 돌린 데까지만 돌아왔다
-    if (this.stop.aborted) return RunEnding.release(JobRun.STOPPING);
+    // 멈춰서 검사가 돌린 데까지만 돌아왔다
+    if (this.stop.aborted) return this.stop.ending;
     this.checks = retried ? found.map((c) => c.asRetried()) : found;
     return null;
   }
@@ -264,12 +270,12 @@ export class JobRun {
     signal: AbortSignal,
   ): Promise<RunEnding | null> {
     const uploader = new OutputUploader(this.server, this.config.serverUrl);
-    const sent = await uploader.ship(this.job.taskId, workspace, signal, this.note);
+    const sent = await uploader.ship(this.job, workspace, signal, this.note);
     if (typeof sent === 'string')
       return RunEnding.submit(sent, RunResult.failed(sent, this.redactor));
     this.sent = sent;
     // 찍은 결과 화면은 결과물과 따로 (2026-11-29)
-    await uploader.shipShots(this.job.taskId, workspace, signal, this.note);
+    await uploader.shipShots(this.job, workspace, signal, this.note);
     return null;
   }
 
@@ -285,11 +291,11 @@ export class JobRun {
    * wake는 AI CLI가 끝났거나 격리가 깨졌을 때 울린다. 스스로 끝났으면 null
    */
   private async watch(stream: AiStream, wake: AbortSignal): Promise<RunEnding | null> {
-    const alarm = AbortSignal.any([wake, this.stop]);
+    const alarm = AbortSignal.any([wake, this.stop.signal]);
     for (;;) {
       await pause(JobRun.REPORT_MS, alarm);
       if (stream.breach !== null || stream.stuck !== null) return this.breached(stream);
-      if (this.stop.aborted) return RunEnding.release(JobRun.STOPPING);
+      if (this.stop.aborted) return this.stop.ending;
       if (wake.aborted) return null;
       const ending = await this.reportOnce();
       if (ending) return ending;
@@ -304,7 +310,7 @@ export class JobRun {
 
   private async reportOnce(): Promise<RunEnding | null> {
     try {
-      return JobRun.decide(await this.reporter.send());
+      return RunEnding.of(await this.reporter.send());
     } catch (error) {
       const ending = JobRun.endingOfFailure(error);
       if (ending) return ending;
@@ -317,7 +323,7 @@ export class JobRun {
   private async flush(): Promise<RunEnding | null> {
     try {
       do {
-        const ending = JobRun.decide(await this.reporter.send());
+        const ending = RunEnding.of(await this.reporter.send());
         if (ending && ending.releaseReason === null) return ending;
       } while (!this.reporter.idle);
       return null;
@@ -333,7 +339,7 @@ export class JobRun {
     try {
       do {
         const state = await this.persist(() => this.reporter.send());
-        if (state.cancelled || state.status !== ProgressState.RUNNING) return JobRun.decide(state);
+        if (!state.mine) return RunEnding.of(state);
       } while (!this.reporter.idle);
       return null;
     } catch (error) {
@@ -353,19 +359,25 @@ export class JobRun {
     return RunEnding.submit(error, RunResult.failed(error, this.redactor, stream.connectorCalls));
   }
 
-  /** 끝을 알린다. 칸의 검사를 돌렸으면 제출하는 결과에 마지막 검사를 싣는다 */
-  private async conclude(ending: RunEnding): Promise<void> {
+  /**
+   * 끝을 알린다. 칸의 검사를 돌렸으면 제출하는 결과에 마지막 검사를 싣는다.
+   * 새 실행에 자리를 내준 실행은 무엇으로 끝나든 알리지 않는다 (RunStop). 앱의 O.D도 새 실행이 이어 쓴다
+   */
+  private async conclude(given: RunEnding): Promise<void> {
+    const { replaced } = this.stop;
+    const ending = replaced ? this.stop.ending : given;
     this.log.info(this.redactor.clean(`${this.job.taskId}: ${ending.note}`));
     const { releaseReason } = ending;
     const result = ending.result?.with(StageCheck.resultOf(this.checks)) ?? null;
     try {
       if (releaseReason !== null)
-        await this.persist(() => this.server.release(this.job.taskId, releaseReason));
-      if (result !== null) await this.persist(() => this.server.submit(this.job.taskId, result));
+        await this.persist(() => this.server.release(this.job, releaseReason));
+      if (result !== null)
+        await this.persist(() => this.server.submit(this.job, result, this.commits.last));
     } catch (error) {
       this.log.info(`${this.job.taskId}: 끝을 알리지 못했어요: ${(error as Error).message}`);
     }
-    this.reporter.ended(ending);
+    if (!replaced) this.reporter.ended(ending);
   }
 
   /** 닿지 못하면 임대가 살아 있는 동안 같은 요청을 다시 보낸다. 임대가 끝나면 서버가 어차피 거절한다 */
@@ -384,15 +396,6 @@ export class JobRun {
         await backoff.wait();
       }
     }
-  }
-
-  /** 서버의 답으로 끝낼지 정한다. 계속해도 되면 null */
-  private static decide(state: ProgressState): RunEnding | null {
-    if (state.cancelled) return RunEnding.quiet('주인이 취소했어요');
-    if (state.status === ProgressState.WAITING) return RunEnding.waiting();
-    if (state.status !== ProgressState.RUNNING)
-      return RunEnding.quiet(`이미 ${state.status} 상태예요`);
-    return state.paused ? RunEnding.release(JobRun.PAUSED) : null;
   }
 
   /** 다시 보내도 소용없는 실패면 그만둔다. 일은 이미 이 러너의 것이 아니다 */

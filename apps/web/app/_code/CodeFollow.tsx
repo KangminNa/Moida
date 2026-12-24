@@ -23,6 +23,11 @@ const STOPPED: Readonly<Record<string, string>> = {
   other_branch: '폴더가 PR의 브랜치에 있지 않아 올리지 못했어요',
   moved: '폴더의 커밋이 PR과 이어지지 않아 올리지 못했어요',
 };
+/** 고친 커밋을 사람이 보고 올려야 하는 까닭 */
+const HELD: Readonly<Record<string, string>> = {
+  needs_person: '테스트나 CI 설정이 바뀌었어요. 변경을 보고 올리면 이어서 해요',
+  unpushed: '올리지 않은 다른 커밋이 함께 있어요. 변경을 보고 올리면 이어서 해요',
+};
 const CI: Readonly<Record<string, string>> = {
   success: 'CI 통과',
   pending: 'CI 도는 중',
@@ -33,7 +38,6 @@ const REVIEW: Readonly<Record<string, string>> = {
   asked: '리뷰 의견이 달렸어요. 하던 일이 끝나면 고쳐요',
   fixing: '리뷰 의견을 반영하는 중이에요',
   pushing: '고친 커밋을 올리는 중이에요',
-  held: '테스트나 CI 설정이 바뀌었어요. 변경을 보고 올리면 이어서 해요',
 };
 
 /** PR을 이 세션의 Moda가 이어서 고치기: CI 실패(O6a, docs/허브.md 5w) · 리뷰 의견(O6b, 5x). 켜 둔 PR에만 앱이 커밋을 올린다 */
@@ -122,18 +126,19 @@ function Switch({
 }
 
 function ciState({ ci, follow }: CodePull): string | null {
-  const { on, stop, status, attempt, failed } = follow;
+  const { on, stop, status, reason, attempt, failed } = follow;
   if (on && stop) return STOPPED[stop] ?? '고친 커밋을 올리지 못해 멈췄어요';
   if (on && status === 'asked') return 'CI가 실패했어요. 하던 일이 끝나면 고쳐요';
   if (on && status === 'fixing') return `${attempt}번째 고치는 중 · ${failed.join(' · ')}`;
   if (on && status === 'pushing') return '고친 커밋을 올리는 중이에요';
-  if (on && status === 'held')
-    return '테스트나 CI 설정이 바뀌었어요. 변경을 보고 올리면 이어서 해요';
+  if (on && status === 'held') return heldBy(reason);
   return CI[ci ?? ''] ?? null;
 }
 
-function reviewState({ review: { on, stop, status } }: CodePull): string | null {
+function reviewState({ review: { on, stop, status, reason } }: CodePull): string | null {
   if (!on) return null;
   if (stop) return STOPPED[stop] ?? '고친 커밋을 올리지 못해 멈췄어요';
-  return REVIEW[status ?? ''] ?? null;
+  return status === 'held' ? heldBy(reason) : (REVIEW[status ?? ''] ?? null);
 }
+
+const heldBy = (reason: string | null) => HELD[reason ?? ''] ?? HELD.needs_person ?? null;

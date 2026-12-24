@@ -1,4 +1,4 @@
-import type { FollowPlace, FollowPush, FollowPushAsk, Sql } from '../../platform';
+import type { FollowPlace, FollowPush, FollowPushAsk, FollowWork, Sql } from '../../platform';
 import type { HubRelay } from '../link/hub-relay';
 import { Push } from './push';
 import { PushRepository } from './push.repository';
@@ -15,7 +15,7 @@ export class PushDesk {
     spaceId: string,
     at: FollowPlace,
     requestId: string,
-    ask: FollowPushAsk,
+    ask: FollowPushAsk & FollowWork,
   ): Promise<FollowPush> {
     const store = new PushRepository(sql);
     const before = await store.lockRequest(spaceId, requestId);

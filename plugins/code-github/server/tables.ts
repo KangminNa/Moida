@@ -50,6 +50,7 @@ export interface PullRepairRow {
   updated_at: Date;
   kind: PullRepairKind;
   task_id: string | null;
+  reason: string | null;
 }
 export type PullRepairNew = Partial<PullRepairRow> & Pick<PullRepairRow, 'id' | 'space_id' | 'pull_id' | 'attempt' | 'head_sha' | 'checks'>;
 
@@ -89,6 +90,7 @@ export interface PullRow {
   review_followed_at: Date | null;
   review_stop: string | null;
   review_read_at: Date | null;
+  head_at: Date;
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 

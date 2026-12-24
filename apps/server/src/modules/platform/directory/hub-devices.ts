@@ -18,9 +18,14 @@ export class HubDevices {
     this.desk = desk;
   }
 
-  /** 허브 앱 기기가 아니면 묻지 않고 null */
+  /** 허브 앱의 기기인가. 앱이 아직 서버에 컴퓨터를 알리지 않았어도(hello 전) 앱의 기기다 */
+  static isApp(actor: Actor): boolean {
+    return actor.kind === 'device' && actor.can(Actor.HUB) && actor.id !== null;
+  }
+
+  /** 허브 앱 기기가 아니면 묻지 않고 null. 앱이어도 hello 전이면 null이라 서버의 기기인지는 isApp으로 가른다 */
   async hubOf(actor: Actor): Promise<string | null> {
-    if (actor.kind !== 'device' || !actor.can(Actor.HUB) || actor.id === null) return null;
+    if (!HubDevices.isApp(actor)) return null;
     if (!this.desk) throw new Error('허브 기기 창구를 등록한 모듈이 없어요');
     return this.desk.hubOf(actor);
   }

@@ -115,6 +115,7 @@ async function take(): Promise<{
   revision_note: string | null;
   agent: Json;
   run_token: string;
+  run_id: string;
 }> {
   const { ok: done, body } = await tool(runner, 'next_jobs');
   assert.equal(done, true, JSON.stringify(body));
@@ -299,7 +300,7 @@ describe('가짜 러너', () => {
     });
     assert.deepEqual(
       { ...progress.body, lease_until: undefined },
-      { status: 'running', cancelled: false, paused: false, lease_until: undefined },
+      { status: 'running', cancelled: false, paused: false, over: false, lease_until: undefined },
     );
 
     const asked = await askApproval(job.run_token, {
@@ -731,6 +732,157 @@ describe('취소와 임대', () => {
     assert.equal(state.attempts, 2);
     assert.equal(state.result, null);
     assert.equal((state.events as Json[])[0]?.kind, 'error');
+  });
+
+  test('같은 러너가 같은 일을 다시 빌리면 앞 실행은 임대를 늘리지도, 끝내지도, 결과물을 올리지도 못한다 (run_id)', async () => {
+    const task = await newTask(await newAgent());
+    const first = await take();
+    assert.match(first.run_id, /^[0-9a-f-]{36}$/);
+    const asked = await askApproval(first.run_token);
+    assert.equal(asked.ok, true, JSON.stringify(asked.body));
+    const approval = await getApproval(asked.body.approval_id);
+    // 승인을 기다리는 동안은 아직 그 실행의 몫이다
+    const waiting = await tool(runner, 'report_progress', {
+      task_id: task.id,
+      run_id: first.run_id,
+      events: [],
+    });
+    assert.deepEqual([waiting.body.status, waiting.body.over], ['waiting', false]);
+    ok(await decide(approval.id, approval.version, 'revise', '짧게 고쳐 주세요'));
+    // 대기열로 돌아갔다: 다시 빌리기 전에도 앞 실행의 몫은 끝났다
+    const queued = await tool(runner, 'report_progress', {
+      task_id: task.id,
+      run_id: first.run_id,
+      events: [],
+    });
+    assert.deepEqual([queued.body.status, queued.body.over], ['queued', true]);
+
+    const second = await take();
+    assert.equal(second.task.id, task.id);
+    assert.notEqual(second.run_id, first.run_id);
+    await db.sql`UPDATE task.tasks SET lease_until = now() + interval '10 seconds' WHERE id = ${String(task.id)}`;
+    const soon = (await getTask(task.id)).leaseUntil;
+
+    const usage = (input: number) => ({ method: 'subscription', input_tokens: input });
+    const late = await tool(runner, 'report_progress', {
+      task_id: task.id,
+      run_id: first.run_id,
+      events: [{ kind: 'write', body: '앞 실행이 마지막에 쓴 글', tokens: 3 }],
+      cli_session: 'cli-first',
+      resumed: false,
+      run_usage: usage(11),
+    });
+    assert.deepEqual(late.body, {
+      status: 'running',
+      cancelled: false,
+      paused: false,
+      over: true,
+      lease_until: null,
+    });
+    assert.equal((await getTask(task.id)).leaseUntil, soon);
+    for (const [name, args] of [
+      [
+        'submit_result',
+        { request_id: randomUUID(), status: 'done', result: { text: '쓰다 만 글' } },
+      ],
+      ['release_job', { reason: '러너가 멈춰요' }],
+      ['begin_upload', { name: '초안.md', size: 3, sha256: 'a'.repeat(64) }],
+    ] as const) {
+      const refused = await tool(runner, name, { task_id: task.id, run_id: first.run_id, ...args });
+      assert.deepEqual(
+        [refused.ok, refused.body.code, refused.body.reason],
+        [false, 'rule_violation', 'run_over'],
+        name,
+      );
+    }
+    const kept = await getTask(task.id);
+    assert.deepEqual([kept.status, kept.result, kept.leaseUntil], ['running', null, soon]);
+
+    const now = await tool(runner, 'report_progress', {
+      task_id: task.id,
+      run_id: second.run_id,
+      events: [],
+      cli_session: 'cli-second',
+      resumed: true,
+      run_usage: usage(22),
+    });
+    assert.deepEqual([now.body.over, now.body.status], [false, 'running']);
+    assert.equal(Date.parse(String(now.body.lease_until)) > Date.parse(String(soon)), true);
+    // 늦게 온 기록과 사용량도 자기 실행의 줄에 남는다
+    assert.equal((kept.events as Json[]).at(-1)?.body, '앞 실행이 마지막에 쓴 글');
+    const runs = await db.sql<{ id: string; cli_session: string; input_tokens: string }[]>`
+      SELECT r.id, r.cli_session, u.input_tokens FROM task.task_runs r
+      JOIN task.run_usage u ON u.run_id = r.id WHERE r.task_id = ${String(task.id)} ORDER BY r.seq`;
+    assert.deepEqual(
+      runs.map((r) => [r.id, r.cli_session, Number(r.input_tokens)]),
+      [
+        [first.run_id, 'cli-first', 11],
+        [second.run_id, 'cli-second', 22],
+      ],
+    );
+
+    const done = await tool(runner, 'submit_result', {
+      task_id: task.id,
+      run_id: second.run_id,
+      request_id: randomUUID(),
+      status: 'done',
+      result: { text: '고친 글' },
+    });
+    assert.equal(done.body.status, 'done', JSON.stringify(done.body));
+    assert.equal(((await getTask(task.id)).result as Json).text, '고친 글');
+  });
+
+  test('실행이 작업 폴더에서 한 일의 처음과 끝 커밋은 실행마다 한 번 남고, 커밋 id가 아니면 거절한다', async () => {
+    const task = await newTask(await newAgent());
+    const { run_id } = await take();
+    const run = { task_id: task.id, run_id };
+    const [from, to, later] = ['a', 'b', 'c'].map((c) => c.repeat(40));
+    const submit = { ...run, request_id: randomUUID(), status: 'done', result: { text: '끝' } };
+    for (const bad of ['main', 'A'.repeat(40), 'a'.repeat(39), `${from}\n`, 7]) {
+      const report = await tool(runner, 'report_progress', { ...run, events: [], work_from: bad });
+      assert.deepEqual([report.ok, report.body.code], [false, 'invalid_request'], String(bad));
+      const sent = await tool(runner, 'submit_result', { ...submit, work_to: bad });
+      assert.deepEqual([sent.ok, sent.body.code], [false, 'invalid_request'], String(bad));
+    }
+    const commits = async () => {
+      const [row] = await db.sql<{ work_from: string | null; work_to: string | null }[]>`
+        SELECT work_from, work_to FROM task.task_runs WHERE id = ${run_id}`;
+      return [row?.work_from, row?.work_to];
+    };
+    assert.deepEqual(await commits(), [null, null]);
+    for (const work_from of [undefined, from, later]) {
+      const { ok: done } = await tool(runner, 'report_progress', { ...run, events: [], work_from });
+      assert.equal(done, true);
+    }
+    assert.deepEqual(await commits(), [from, null], '처음 것 그대로');
+    const sent = await tool(runner, 'submit_result', { ...submit, work_to: to });
+    assert.equal(sent.body.status, 'done', JSON.stringify(sent.body));
+    assert.deepEqual(await commits(), [from, to]);
+    await assert.rejects(
+      db.sql`UPDATE task.task_runs SET work_to = ${later as string} WHERE id = ${run_id}`.then(),
+      /한 번 채우는 것/,
+    );
+  });
+
+  test('다른 일의 run_id로는 보고도 제출도 하지 못한다', async () => {
+    const agent = await newAgent();
+    const other = await newTask(agent);
+    const otherRun = await take();
+    assert.equal(otherRun.task.id, other.id);
+    const task = await newTask(agent);
+    assert.equal((await take()).task.id, task.id);
+    for (const [name, args] of [
+      ['report_progress', { events: [] }],
+      ['submit_result', { request_id: randomUUID(), status: 'done', result: { text: '글' } }],
+    ] as const) {
+      const refused = await tool(runner, name, {
+        task_id: task.id,
+        run_id: otherRun.run_id,
+        ...args,
+      });
+      assert.deepEqual([refused.ok, refused.body.code], [false, 'rule_violation'], name);
+    }
+    assert.equal((await getTask(task.id)).status, 'running');
   });
 
   test('임대가 세 번 끝나면 실패로 둔다', async () => {

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { OutboxWorker, PluginRegistry } from '../modules/platform';
 import { ApiClient, type ApiResult, TestUser } from './api-client';
-import { type Computer, call, computer } from './share-pair';
+import { type Computer, call, computer, finishJob, type Work } from './share-pair';
 
 // PR에 리뷰 의견이 달리면 그 PR을 연 세션에서 이어 고치기 (O6b 2026-12-24, docs/허브.md 5x).
 // GitHub는 테스트용 API(fake-forge), 앱은 테스트용 허브, AI는 이 테스트가 답한다. 반복 작업은 runJob이 대신 돌린다
@@ -76,18 +76,16 @@ const lease = async (chatId: string): Promise<Json | null> => {
   return (jobs as Json[]).find((j) => j.task.payload?.chat?.chatId === chatId) ?? null;
 };
 /** 의견에 답하고 끝낸다. 답할 것은 의견의 글에서 고른다 */
-async function finish(job: Json, answers: Json[] | null = null): Promise<void> {
+async function finish(
+  job: Json,
+  answers: Json[] | null = null,
+  work: Work = { from: newSha(), to: newSha() },
+): Promise<void> {
   if (answers) {
     const got = await call(api, job.run_token, 'code_review_answer', { items: answers });
     assert.deepEqual(got, { left: [] });
   }
-  const got = await call(api, pc.token, 'submit_result', {
-    task_id: job.task.id,
-    request_id: randomUUID(),
-    status: 'done',
-    result: { text: '고쳤어요' },
-  });
-  assert.ok(!got.error, JSON.stringify(got));
+  await finishJob(api, pc.token, job, work);
   await drain();
 }
 /** 10분 전에 단 말 (조용해진 지 2분이 지났다) */
@@ -271,11 +269,15 @@ describe('리뷰 의견 이어 고치기 (O6b)', () => {
     assert.ok(wrong.error, '이 회차에 맡긴 의견만');
     const part = await call(api, job.run_token, 'code_review_answer', { items: [answers[0]] });
     assert.deepEqual(part, { left: [answers[1]?.id] });
-    await finish(job, answers);
+    const work = { from: sha, to: newSha() };
+    await finish(job, answers, work);
 
-    const next = newSha();
+    const next = work.to;
     const push = await answerPush(id, shipped(branch, next));
-    assert.deepEqual([push.op, push.since], ['push_fix', sha]);
+    assert.deepEqual(
+      [push.op, push.since, push.start, push.sha],
+      ['push_fix', sha, work.from, work.to],
+    );
     await until(id, (p) => p.review.status === 'pushed', '올림');
     assert.equal((await pullOf(id)).headSha, next);
     assert.ok((await notices(chatId)).some((t) => t.startsWith('리뷰 의견 2개를 처리했어요')));

@@ -41,7 +41,7 @@ export class OutputService extends EntityService<Output> {
 
   /** 러너: 올리기 표. 임대를 쥔 이번 실행이어야 하고, 이름 · 한도를 미리 본다 (받을 때 다시 센다) */
   async beginUpload(actor: Actor, req: BeginUploadInput): Promise<UploadTicketView> {
-    const run = await this.tasks.heldRun(actor, req.taskId);
+    const run = await this.tasks.heldRun(actor, req.taskId, req.runId);
     OutputPolicy.assertName(req.name);
     if (!req.shot) OutputPolicy.assertDeliverable(req.name);
     const now = new Date();

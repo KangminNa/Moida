@@ -66,6 +66,8 @@ function run(more: Partial<TaskRunRow> = {}): TaskRunRow {
     lineage: 'task:t',
     cli_session: 'cli-1',
     resumed: false,
+    work_from: null,
+    work_to: null,
     ...more,
   };
 }

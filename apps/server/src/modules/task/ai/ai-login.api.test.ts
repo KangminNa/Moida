@@ -1061,6 +1061,42 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
     assert.equal(foreign.ok, false, '맡지 않았던 러너는 되돌려 쓰지 못한다');
   });
 
+  test('ai_login_refresh: 엔진을 Codex로 골라 맡긴 일도, 도는 사이 에이전트의 도구를 바꾼 일도 그 실행이 쓴 로그인을 되돌려 쓴다', async () => {
+    await codexLogin();
+    const ability = { ...NOTHING, tools: ['codex'] };
+    const writeBack = async (task: Json, name: string): Promise<void> => {
+      const { version } = (await tool(runner, 'ai_login', { tool: 'codex' })).body;
+      const saved = await tool(runner, 'ai_login_refresh', {
+        task_id: task.id,
+        tool: 'codex',
+        version,
+        credential: JSON.stringify({ tokens: { refresh_token: name, access_token: name } }),
+      });
+      assert.equal(saved.ok, true, `${name}: ${JSON.stringify(saved.body)}`);
+    };
+
+    // Claude 에이전트에게 엔진을 Codex로 골라 맡긴 일
+    const chosen = await newTask(await newAgent());
+    await db.sql`
+      UPDATE task.tasks SET payload = payload || '{"runtime": {"tool": "codex"}}'
+      WHERE id = ${String(chosen.id)}`;
+    assert.deepEqual(idsOf(await leaseAs(ability)), [chosen.id]);
+    await writeBack(chosen, 'chosen');
+    assert.equal((await submit(chosen.id, 'done')).ok, true);
+
+    // Codex 에이전트의 일이 도는 사이 관리자가 도구를 Claude로 바꾼다
+    const agent = await codexAgent();
+    const running = await newTask(agent);
+    assert.deepEqual(idsOf(await leaseAs(ability)), [running.id]);
+    ok(
+      await api.request('PATCH', `/api/agents/${agent.id}`, owner, {
+        version: agent.version,
+        tool: 'claude',
+      }),
+    );
+    await writeBack(running, 'swapped');
+  });
+
   test('동시에 두 번 시작해도 로그인 작업은 하나다', async () => {
     const [a, b] = await Promise.all([start('codex'), start('codex')]);
     assert.equal(a.taskId, b.taskId);

@@ -5,6 +5,7 @@ import { Json } from './json';
 import { McpProbe, ProbeFailed } from './mcp-probe';
 import type { RunResult } from './progress';
 import { Redactor, RunLog } from './redactor';
+import type { RunRef } from './run-ref';
 import { ToolCheckRun } from './tool-check-run';
 
 // 커넥터 확인 일 (tool_check): AI 없이 도구 목록을 result.tools로, 실패면 까닭만
@@ -25,7 +26,7 @@ class FakeProbe extends McpProbe {
 
 async function run(job: Job, probe: McpProbe) {
   const sent: RunResult[] = [];
-  const server = { submit: async (_id: string, result: RunResult) => void sent.push(result) };
+  const server = { submit: async (_run: RunRef, result: RunResult) => void sent.push(result) };
   const log = new RunLog(new Redactor([]));
   await new ToolCheckRun(
     job,

@@ -43,6 +43,6 @@ export class ToolCheckRun {
         result = RunResult.failed(why, redactor);
       }
     this.log.info(redactor.clean(`${this.job.taskId}: 커넥터 확인 ${result.status}`));
-    await this.server.submit(this.job.taskId, result);
+    await this.server.submit(this.job, result);
   }
 }

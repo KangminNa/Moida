@@ -8,10 +8,10 @@ import {
   RuleViolation,
   SecretBox,
 } from '../../platform';
-import { AgentRepository } from '../agent/agent.repository';
 import { RunnerRepository } from '../runner/runner.repository';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
+import { TaskRunRepository } from '../task/task-run.repository';
 import { TaskSignin } from '../task/task-signin';
 import type { AiLoginMethod } from '../task.tables';
 import { AiLogin } from './ai-login';
@@ -234,10 +234,8 @@ export class AiLoginService extends BaseService {
       const task = await new TaskRepository(tx).lock(spaceId, req.taskId);
       task.assertWorkedBy(runnerId);
       // 그 일이 쓴 도구의 로그인만 바꾼다: 다른 도구로 일한 작업의 id로 이 도구의 로그인을 덮지 못하게.
-      // 에이전트의 도구는 잠그지 않고 읽는다 (잠그는 순서 작업 → 로그인을 지키고, 도구는 바뀌어도 이 일의 것이 아니다)
-      const used = task.agentless
-        ? task.toolFor(null)
-        : (await new AgentRepository(tx).load(spaceId, task.agentId ?? '')).tool;
+      // 에이전트의 지금 도구가 아니라 그 실행이 쓴 도구다 (엔진을 골라 맡긴 일, 도는 사이 바꾼 설정)
+      const used = await new TaskRunRepository(tx).toolOf(task, runnerId);
       if (used !== req.tool) throw new RuleViolation(`이 작업은 ${req.tool}로 일하지 않았어요`);
       const logins = new AiLoginRepository(tx);
       const login = await logins.lockTool(spaceId, req.tool);

@@ -29,6 +29,39 @@ export async function call(api: ApiClient, token: string, name: string, args: Js
   return result.structuredContent;
 }
 
+/** 회차가 작업 폴더에 남긴 커밋: 시작할 때와 AI가 끝났을 때 */
+export interface Work {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** 그 컴퓨터의 러너가 일 하나를 끝낸다. work가 null이면 커밋을 알리지 않는 옛 앱의 러너 */
+export async function finishJob(
+  api: ApiClient,
+  token: string,
+  job: Json,
+  work: Work | null,
+  result: Json = { text: '고쳤어요' },
+): Promise<void> {
+  const run = { task_id: job.task.id, run_id: job.run_id };
+  if (work) {
+    const at = await call(api, token, 'report_progress', {
+      ...run,
+      events: [],
+      work_from: work.from,
+    });
+    assert.ok(!at.error, JSON.stringify(at));
+  }
+  const got = await call(api, token, 'submit_result', {
+    ...run,
+    request_id: randomUUID(),
+    status: 'done',
+    result,
+    ...(work ? { work_to: work.to } : {}),
+  });
+  assert.ok(!got.error, JSON.stringify(got));
+}
+
 /** 그 사람의 컴퓨터 하나를 켠다 */
 export async function computer(
   api: ApiClient,

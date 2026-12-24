@@ -799,6 +799,8 @@ export interface TaskRunRow {
   lineage: string | null;
   cli_session: string | null;
   resumed: boolean | null;
+  work_from: string | null;
+  work_to: string | null;
 }
 export type TaskRunNew = Partial<TaskRunRow> & Pick<TaskRunRow, 'id' | 'space_id' | 'task_id' | 'seq' | 'runner_id'>;
 

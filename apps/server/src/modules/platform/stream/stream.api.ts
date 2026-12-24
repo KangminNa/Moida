@@ -4,7 +4,8 @@ import type { Actor } from '../base/actor';
 import { CurrentActor } from '../http/current-actor';
 import { ChangeStream } from './change-stream';
 
-// 콘솔의 변경 알림 (SSE). 신호({ topic, id })만 보내고, 화면은 REST로 다시 읽는다. 주인만.
+// 콘솔의 변경 알림 (SSE). 신호({ topic, id })만 보내고, 화면은 REST로 다시 읽는다. 관리자와 팀원만:
+// 팀원도 팀의 세션 · 대화 · 컴퓨터를 보고(O5a), 내용은 REST가 그 사람에게 다시 거른다.
 // HttpSetup이 모든 응답에 no-store를 걸지만 여기서는 no-transform까지 필요하다.
 // 없으면 Next의 압축이 스트림을 모아 두었다가 끝날 때 한꺼번에 보낸다 (Next 16.4.2에서 시험, API설계 6장).
 @Controller('api/stream')
@@ -15,7 +16,7 @@ export class StreamController {
 
   @Get()
   async open(@CurrentActor() actor: Actor, @Res() res: ServerResponse): Promise<void> {
-    actor.assertOwner();
+    actor.assertPerson();
     let closed = false;
     let stop = (): void => {};
     let keepAlive: NodeJS.Timeout | undefined;

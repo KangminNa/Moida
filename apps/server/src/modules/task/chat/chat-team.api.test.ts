@@ -107,6 +107,73 @@ describe('팀의 대화', () => {
     assert.equal(await lease(hubs.owner.token, true), 1);
   });
 
+  test('팀원의 화면도 변경 신호를 받는다. 신호에는 주제와 id뿐이고, 방문자 · 기기는 받지 못한다', async () => {
+    const stop = new AbortController();
+    const stream = (headers: Record<string, string>) =>
+      fetch(`${api.baseUrl}/api/stream`, { headers, signal: stop.signal });
+    assert.equal((await stream({})).status, 403, '방문자');
+    assert.equal((await stream({ authorization: `Bearer ${server}` })).status, 403, '기기');
+    const res = await stream({ cookie: member.header });
+    assert.equal(res.status, 200);
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    const heard = async (found: string) => {
+      while (!text.includes(found)) {
+        const { value, done } = await reader.read();
+        assert.equal(done, false, `끊겼다: ${text}`);
+        text += decoder.decode(value, { stream: true });
+      }
+    };
+    await heard(': 연결됨');
+    const mine = ok(await open(member, hubs.member.id, '신호가 오는 말'), 201);
+    await heard(JSON.stringify({ topic: 'task.chat.changed', id: mine.id }));
+    for (const line of text.split('\n').filter((l) => l.startsWith('data: ')))
+      assert.deepEqual(Object.keys(JSON.parse(line.slice(6))).sort(), ['id', 'topic']);
+    stop.abort();
+  });
+
+  test('컴퓨터를 알리지 않은 앱은 아무 일도 받지 못하고, 알리면 묻고 있던 그 요청이 자기 일을 받는다', async () => {
+    const waiting = ok(await open(owner, null, '서버가 할 일'), 201);
+    const at = async (who: TestUser, name: string) => {
+      const token = await TestHub.device(api, who, name);
+      assert.equal(await lease(token, true), 0, `${name}: 서버 러너가 할 관리자의 일`);
+      return token;
+    };
+    await at(owner, `새 관리자 PC ${randomUUID().slice(0, 4)}`);
+    const name = `새 민지 PC ${randomUUID().slice(0, 4)}`;
+    const token = await at(member, name);
+    // 앱 안의 러너는 앱이 서버에 연결하기 전에 일부터 묻는다
+    const asking = call(token, 'next_jobs', {
+      tools: ['claude'],
+      own_logins: ['claude'],
+      wait_seconds: 20,
+      limit: 1,
+    });
+    const link = await TestHub.ready(api, token, { name });
+    const hub = (ok(await api.get('/api/hubs', member)).hubs as Json[]).find(
+      (h) => h.name === name,
+    );
+    const mine = ok(await open(member, String(hub?.id)), 201);
+    const got = await asking;
+    assert.deepEqual(
+      (got.jobs as Json[]).map((j) => j.task.payload?.chat?.chatId),
+      [mine.id],
+      JSON.stringify(got),
+    );
+    link.close();
+    const left = await call(server, 'next_jobs', {
+      tools: ['claude'],
+      own_logins: ['claude'],
+      wait_seconds: 0,
+      limit: 10,
+    });
+    assert.ok(
+      (left.jobs as Json[]).some((j) => j.task.payload?.chat?.chatId === waiting.id),
+      '관리자의 일은 서버 러너가',
+    );
+  });
+
   test('팀원의 앱에는 관리자의 AI 로그인을 받는 도구가 없다', async () => {
     const got = await call(hubs.member.token, 'ai_login', { tool: 'claude' });
     assert.equal(got.error?.code, 'forbidden', JSON.stringify(got));

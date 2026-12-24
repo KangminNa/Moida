@@ -14,6 +14,7 @@ export class PcMcp {
   readonly secret = randomBytes(32).toString('base64url');
   private server: Server | null = null;
   private port = 0;
+  private opening: Promise<string> | null = null;
 
   constructor(private readonly tools: PcTools) {}
 
@@ -22,8 +23,12 @@ export class PcMcp {
     return this.server ? `http://127.0.0.1:${this.port}/mcp` : null;
   }
 
-  async start(): Promise<string> {
-    if (this.server) return this.url as string;
+  start(): Promise<string> {
+    this.opening ??= this.open();
+    return this.opening;
+  }
+
+  private async open(): Promise<string> {
     const server = createServer((req, res) => {
       this.handle(req, res).catch((error: Error) => {
         console.warn(`앱 MCP: 요청을 처리하지 못했어요 (${error.message})`);
@@ -39,7 +44,10 @@ export class PcMcp {
     return this.url as string;
   }
 
+  /** 여는 중에 닫아도 다 열린 뒤에 닫는다: 그냥 두면 앞 로그인의 서버가 열린 채 남는다 */
   async stop(): Promise<void> {
+    await this.opening?.catch(() => {});
+    this.opening = null;
     const server = this.server;
     this.server = null;
     if (server) await new Promise<void>((resolve) => server.close(() => resolve()));

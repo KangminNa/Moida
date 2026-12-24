@@ -75,6 +75,7 @@ export class PlanMerge extends Command<PlanInput> {
       planned_by: actor.id as string,
       planned_sha: pull.head_sha,
       head_sha: pull.head_sha,
+      head_at: pull.head_at,
     });
     // 전에 연 PR이면 결과를 알릴 세션이 없다
     if (!pull.chat_id && (await work.follow.ready(pull.space_id, input.chatId)))
@@ -181,11 +182,12 @@ export class StepPlan extends Command<StepInput> {
     return new MergeReportedView(true);
   }
 
-  /** Moda가 고쳐 올린 커밋까지 예약을 옮긴다 */
+  /** Moda가 고쳐 올린 커밋까지 예약을 옮긴다. 예약하기 전에 올린 것은 사람이 그것을 두고 이 커밋을 고른 것이라 보지 않는다 */
   private async advanced(work: Work, plan: MergePlanRow): Promise<MergePlanRow> {
     const pushed = await work.sql<PullRepairRow[]>`
       SELECT * FROM code_github.pull_repairs
-      WHERE pull_id = ${plan.pull_id} AND status = 'pushed' ORDER BY id`;
+      WHERE pull_id = ${plan.pull_id} AND status = 'pushed' AND updated_at >= ${plan.created_at}
+      ORDER BY id`;
     const head = PlanPolicy.reached(plan.head_sha, pushed);
     if (head === plan.head_sha) return plan;
     await work.updateRows(
@@ -200,7 +202,6 @@ export class StepPlan extends Command<StepInput> {
     const repair = await liveRepair(work, pull.id);
     return {
       head: plan.head_sha,
-      moved: plan.head_sha !== plan.planned_sha,
       headMs: Date.now() - plan.head_at.getTime(),
       planMs: Date.now() - plan.created_at.getTime(),
       // CI가 막 떨어졌고 곧 맡길 것도 고치는 중으로 본다

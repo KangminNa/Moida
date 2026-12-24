@@ -23,6 +23,7 @@ import {
   TaskRunView,
   TaskView,
 } from './task.view';
+import { TaskRunRepository } from './task-run.repository';
 import { TaskSignin } from './task-signin';
 
 /** 러너가 돌린 일과 그 대화 (session 모듈이 Moda 세션을 넣을 때, S1c) */
@@ -122,12 +123,12 @@ export class TaskQuery extends BaseQuery {
 
   /**
    * 이 러너가 지금 임대를 쥐고 도는 작업의 이번 실행 (결과물 올리기 표를 줄 때, output 묶음이 묻는다).
-   * 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났으면 RuleViolation. 잠그지 않고 읽는다:
+   * 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났거나 · 앞 실행(runId)이면 RuleViolation. 잠그지 않고 읽는다:
    * 표는 허락일 뿐이고, 그사이 취소돼도 받은 파일이 취소된 작업의 결과물로 남을 뿐이다
    */
-  async heldRun(actor: Actor, taskId: string): Promise<TaskRunRow> {
+  async heldRun(actor: Actor, taskId: string, runId: string | null): Promise<TaskRunRow> {
     await this.heldTask(actor, taskId);
-    return this.runOf(actor, taskId);
+    return this.runOf(actor, taskId, runId);
   }
 
   /**
@@ -250,14 +251,19 @@ export class TaskQuery extends BaseQuery {
     return task;
   }
 
-  /** 이 러너의 마지막 실행 (heldTask 뒤에 부른다) */
-  private async runOf(actor: Actor, taskId: string): Promise<TaskRunRow> {
+  /** 이 러너의 마지막 실행 (heldTask 뒤에 부른다). 어느 실행인지(runId) 알린 러너면 그 실행이 마지막이어야 한다 */
+  private async runOf(
+    actor: Actor,
+    taskId: string,
+    runId: string | null = null,
+  ): Promise<TaskRunRow> {
     const run = await this.row(
       taskRuns,
       { task_id: taskId, runner_id: actor.id ?? '' },
       { order: ['seq desc'], limit: 1 },
     );
     if (!run) throw new RuleViolation('이 러너의 실행 기록이 없는 작업이에요');
+    if (runId !== null && run.id !== runId) throw TaskRunRepository.over();
     return run;
   }
 

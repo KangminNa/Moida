@@ -1,23 +1,30 @@
 import type { LocalScripts } from './local/local-scripts';
 import { PcMcp } from './local/pc-mcp';
 import { PcTools } from './local/pc-tools';
-import { ModaRunner } from './moda-runner';
+import { ModaRunner, type RunnerFiles, type RunnerSpawn } from './moda-runner';
 import type { OwnClaude, OwnClaudeView } from './own-claude';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
 import type { ReplyWatches } from './watch/reply-watches';
 
 // 앱 안의 Moda 한 벌: 러너(M2)와 그 러너가 이 컴퓨터의 손을 부르는 로컬 MCP(M3). 로그인마다 새로 띄운다
 export class AppModa {
-  readonly files = process.env.MOIDA_HUB_MODA === 'off' ? null : ModaRunner.bundled(__dirname);
   private runner: ModaRunner | null = null;
   private pc: PcMcp | null = null;
   private again: (() => void) | null = null;
+  /** 이번 로그인에서 서버가 이 컴퓨터를 알았는가 */
+  private joined = false;
   private folders: readonly string[] = [];
 
   /** live: 앱 안의 Moda가 지금 하는 일 (V2, ModaRunner) */
   constructor(
     private readonly live: (body: string | null) => void,
     private readonly claude: OwnClaude,
+    /** 함께 실은 러너 (없으면 Moda는 서버가 한다) */
+    readonly files: RunnerFiles | null = process.env.MOIDA_HUB_MODA === 'off'
+      ? null
+      : ModaRunner.bundled(__dirname),
+    /** 시험이 바꿔 끼운다 */
+    private readonly launch?: RunnerSpawn,
   ) {}
 
   /** 내 Claude 로그인 넣기 · 지우기 (O5a). 바뀌면 러너를 새 로그인으로 다시 띄운다 (하던 일은 서버에 돌려준다) */
@@ -30,6 +37,7 @@ export class AppModa {
     return this.claude.view();
   }
 
+  /** 로그인했다. 러너는 만들어만 두고, 서버가 이 컴퓨터를 알면(join) 띄운다 */
   start(
     site: string,
     token: () => Promise<string>,
@@ -38,13 +46,17 @@ export class AppModa {
   ): void {
     this.stop();
     watches?.attach(scripts);
-    this.again = () => this.start(site, token, scripts, watches);
+    this.again = () => {
+      const { joined } = this;
+      this.start(site, token, scripts, watches);
+      if (joined) this.join();
+    };
     const runner = new ModaRunner(
       this.files,
       site,
       token,
       (l) => console.error(`[moda] ${l}`),
-      undefined,
+      this.launch,
       undefined,
       this.live,
       () => this.claude.env(),
@@ -59,11 +71,20 @@ export class AppModa {
         (error: Error) => console.error(`앱 MCP를 열지 못했어요 (${error.message})`),
       );
     }
-    runner.start();
+  }
+
+  /**
+   * 서버가 이 컴퓨터를 알았다 (welcome). 이때부터 러너가 일을 묻는다: 그 전에 물으면 서버는 어느 컴퓨터의 러너인지 모른다
+   * (2026-12-24). 다시 붙을 때마다 불러도 러너는 하나다
+   */
+  join(): void {
+    this.joined = true;
+    this.runner?.start();
   }
 
   stop(): void {
     this.again = null;
+    this.joined = false;
     this.runner?.stop();
     this.runner = null;
     void this.pc?.stop();

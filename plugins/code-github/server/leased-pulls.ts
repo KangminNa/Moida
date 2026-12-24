@@ -164,7 +164,7 @@ export class PullOpened extends Command<OpenedInput> {
           status: 'open',
           version: moved ? before.version + 1 : before.version,
           // head가 바뀌면 CI · 미리 보기는 새 커밋 것을 다시 읽는다 (CiJob)
-          ...(moved ? { ci: null, preview_url: null, ci_checked_at: null } : {}),
+          ...(moved ? { head_at: Rule.now, ci: null, preview_url: null, ci_checked_at: null } : {}),
           updated_at: Rule.now,
         },
         { id: before.id },

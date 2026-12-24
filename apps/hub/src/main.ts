@@ -227,6 +227,7 @@ function run(preview: boolean): void {
       confirm: bridge,
       onStatus: (status) => {
         hubId = status.hubId;
+        if (hubId) moda.join();
         bridge.status(status);
         moda.useFolders(workspaces.folders(status.paused, status.grants));
         ready();

@@ -4,6 +4,7 @@ import {
   type FollowPlace,
   type FollowReply,
   type FollowTurn,
+  type FollowWork,
   Idempotency,
   NoticeKind,
   Notices,
@@ -19,6 +20,7 @@ import { TaskNotices } from '../task-notices';
 import { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
 import { ChatHistory, type ChatTurnExtra } from './chat-history.policy';
+import { ChatRequest } from './chat-request.policy';
 
 /**
  * PR의 CI가 떨어지거나(O6a 2026-12-23, docs/허브.md 5w) 리뷰 의견이 달리면(O6b 2026-12-24, 5x)
@@ -80,6 +82,24 @@ export class ChatPullFix {
     }));
   }
 
+  /**
+   * 고치는 회차가 작업 폴더에 남긴 커밋의 처음과 끝 (2026-12-24, 러너가 실행마다 적는 task_runs.work_from · work_to).
+   * 처음은 첫 실행이 시작할 때, 끝은 검토 루프가 이어 고친 회차까지 마지막으로 끝난 실행이다. 옛 앱의 러너는 적지 않는다
+   */
+  async workOf(
+    sql: Sql,
+    spaceId: string,
+    chatId: string,
+    requestId: string,
+  ): Promise<FollowWork | null> {
+    const once = await new Idempotency(sql, spaceId, requestId, ChatPullFix.ACTION).peek();
+    if (!once) return null;
+    const round = await this.roundOf(sql, spaceId, chatId, String(once.taskId));
+    const start = round[0]?.start ?? null;
+    const to = round.findLast((turn) => turn.to !== null)?.to ?? null;
+    return start && to ? { start, to } : null;
+  }
+
   /** 세션에 서버의 회차 하나를 넣는다. 이미 넣었으면 그 지금 모습 */
   private async open(
     sql: Sql,
@@ -126,15 +146,38 @@ export class ChatPullFix {
 
   private async stateOf(sql: Sql, chat: Chat, taskId: string): Promise<FollowTurn> {
     if (await new ChatRepository(sql).busy(chat)) return { state: 'working', taskId };
-    const [task] = await sql<{ status: string; settled: boolean }[]>`
-      SELECT status, finished_at < now() - ${ChatPullFix.SETTLE_MS} * interval '1 millisecond' AS settled
-      FROM task.tasks WHERE id = ${taskId}`;
-    if (!task) return { state: 'gone', taskId };
-    if (task.status !== Task.DONE) {
-      const going = ['queued', 'running', 'waiting'].includes(task.status);
+    const round = await this.roundOf(sql, chat.spaceId, chat.id, taskId);
+    const [first] = round;
+    if (!first) return { state: 'gone', taskId };
+    if (first.status !== Task.DONE) {
+      const going = ['queued', 'running', 'waiting'].includes(first.status);
       return { state: going ? 'working' : 'failed', taskId };
     }
-    return { state: task.settled ? 'done' : 'working', taskId };
+    // 이어 고치던 회차를 사람이 멈췄으면 그 앞까지도 올리지 않는다
+    if (round.some((turn) => turn.status === Task.CANCELLED)) return { state: 'failed', taskId };
+    return { state: round.at(-1)?.settled ? 'done' : 'working', taskId };
+  }
+
+  /** 넣은 회차와 검토 루프가 이어 고친 회차들. 그 뒤 사람이 시킨 회차부터는 뺀다 */
+  private async roundOf(
+    sql: Sql,
+    spaceId: string,
+    chatId: string,
+    taskId: string,
+  ): Promise<readonly RoundTurn[]> {
+    const turns = await sql<(RoundTurn & { fix: boolean })[]>`
+      SELECT t.status, coalesce((t.payload->'chat'->>'fix')::boolean, false) AS fix,
+        t.finished_at < now() - ${ChatPullFix.SETTLE_MS} * interval '1 millisecond' AS settled,
+        (SELECT r.work_from FROM task.task_runs r
+          WHERE r.task_id = t.id AND r.work_from IS NOT NULL ORDER BY r.seq LIMIT 1) AS start,
+        (SELECT r.work_to FROM task.task_runs r WHERE r.task_id = t.id ORDER BY r.seq DESC LIMIT 1) AS to
+      FROM task.tasks root JOIN task.chats c ON c.space_id = root.space_id AND c.id = ${chatId}
+      CROSS JOIN generate_series((root.payload->'chat'->>'turn')::int, c.turns) AS n(turn)
+      JOIN task.tasks t ON t.space_id = root.space_id
+        AND t.request_id = ${`${ChatRequest.TURN_PREFIX}${chatId}:`} || n.turn
+      WHERE root.space_id = ${spaceId} AND root.id = ${taskId} ORDER BY n.turn`;
+    const next = turns.findIndex((turn, i) => i > 0 && !turn.fix);
+    return next < 0 ? turns : turns.slice(0, next);
   }
 
   /** 회차의 지시문과 화면에 보일 한 줄 */
@@ -160,6 +203,14 @@ export class ChatPullFix {
       note: `리뷰 의견 ${ask.opinions.length}개 반영하기`,
     };
   }
+}
+
+/** 회차 하나의 끝과, 그 회차가 작업 폴더에 남긴 커밋 (첫 실행의 시작 · 마지막 실행의 끝) */
+interface RoundTurn {
+  readonly status: string;
+  readonly settled: boolean;
+  readonly start: string | null;
+  readonly to: string | null;
 }
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ');

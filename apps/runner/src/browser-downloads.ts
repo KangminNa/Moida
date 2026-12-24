@@ -7,6 +7,7 @@ import type { MoidaServer } from './moida-server';
 import { OutputBatch, OutputFile } from './output-batch';
 import { OutputUploader } from './output-uploader';
 import { RunEvent } from './progress';
+import type { RunRef } from './run-ref';
 import type { RunnerConfig } from './runner-config';
 
 /** 올릴 내려받기 하나 또는 뺀 이유 */
@@ -57,13 +58,13 @@ export class BrowserDownloads {
     private readonly place: DownloadPlace,
     private readonly server: MoidaServer,
     private readonly serverUrl: string,
-    private readonly taskId: string,
+    private readonly run: RunRef,
   ) {}
 
   /** 설정에 자리가 있으면 */
-  static of(config: RunnerConfig, server: MoidaServer, taskId: string): BrowserDownloads | null {
+  static of(config: RunnerConfig, server: MoidaServer, run: RunRef): BrowserDownloads | null {
     const place = config.browserDownloads;
-    return place ? new BrowserDownloads(place, server, config.serverUrl, taskId) : null;
+    return place ? new BrowserDownloads(place, server, config.serverUrl, run) : null;
   }
 
   /** 이름 · 형식 · 개수로 고른다 (크기는 파일을 보고 ship이) */
@@ -107,7 +108,7 @@ export class BrowserDownloads {
     try {
       if (files.length === 0) return 0;
       const uploader = new OutputUploader(this.server, this.serverUrl);
-      const sent = await uploader.uploadAll(this.taskId, files, signal, note);
+      const sent = await uploader.uploadAll(this.run, files, signal, note);
       if (typeof sent === 'string') {
         note(new RunEvent(RunEvent.ERROR, sent, 0));
         return 0;

@@ -28,6 +28,8 @@ interface CodeAsk {
   readonly find: string | null;
   readonly sha: string | null;
   readonly text: string | null;
+  /** push_fix만: 회차를 시작할 때의 커밋 */
+  readonly start?: string;
 }
 
 type Answer = Readonly<Record<string, unknown>>;
@@ -109,7 +111,13 @@ export class CodeDesk {
       case 'push':
         return { ship: await ship.push() };
       case 'push_fix':
-        return { ship: await ship.pushFix(ask.find ?? '', ask.since ?? '', ask.text ?? '') };
+        return {
+          ship: await ship.pushFix(ask.find ?? '', ask.text ?? '', {
+            from: ask.since ?? '',
+            start: ask.start ?? '',
+            to: ask.sha ?? '',
+          }),
+        };
     }
   }
 

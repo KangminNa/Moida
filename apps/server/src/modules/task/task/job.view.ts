@@ -292,10 +292,14 @@ export class JobView {
     return this;
   }
 
+  /** 이번 실행의 id (task_runs). 러너가 보고 · 제출 · 돌려주기 · 올리기에 되돌려 보내면 서버가 지금 실행인지 견준다 (2026-12-24) */
+  private runId: string | null = null;
+
   /** 이번 실행의 세션 키 · CLI 세션 (2026-11-17). 기록하지 않는 일은 null */
   private run: { toJSON(): unknown } | null = null;
 
-  withRun(run: { toJSON(): unknown } | null): this {
+  withRun(runId: string | null, run: { toJSON(): unknown } | null): this {
+    this.runId = runId;
     this.run = run;
     return this;
   }
@@ -359,6 +363,7 @@ export class JobView {
         repo_id: this.here.repo_id,
       },
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
+      run_id: this.runId,
       run: this.run?.toJSON() ?? null,
     };
   }

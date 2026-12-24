@@ -13,10 +13,10 @@ const seen = (over: Partial<PullFacts> = {}): PullFacts => ({
   checks: 'success',
   ...over,
 });
+const LATE = PlanPolicy.SETTLE_MS;
 const at = (over: Partial<PlanAt> = {}): PlanAt => ({
   head: A,
-  moved: false,
-  headMs: 1000,
+  headMs: LATE,
   planMs: 1000,
   fixing: false,
   pushing: false,
@@ -34,12 +34,14 @@ describe('머지 예약 (O6c)', () => {
     assert.deepEqual(next({ checks: 'failure' }, { fixing: true }), { wait: 'fixing', count: 0 });
   });
 
-  test('CI가 없는 저장소와 방금 고쳐 올린 커밋은 2분을 기다린다', () => {
-    const late = PlanPolicy.SETTLE_MS + 1;
-    assert.deepEqual(next({ checks: 'none' }), { wait: 'ci', count: 0 });
-    assert.deepEqual(next({ checks: 'none' }, { headMs: late }), { merge: true });
-    assert.deepEqual(next({}, { moved: true }), { wait: 'ci', count: 0 });
-    assert.deepEqual(next({}, { moved: true, headMs: late }), { merge: true });
+  test('방금 올라온 커밋은 검사가 다 뜰 때까지 2분을 기다린다. CI가 없는 저장소도', () => {
+    for (const checks of ['success', 'none'] as const) {
+      assert.deepEqual(next({ checks }, { headMs: LATE - 1 }), { wait: 'ci', count: 0 });
+      assert.deepEqual(next({ checks }), { merge: true });
+    }
+    assert.deepEqual(next({ checks: 'failure' }, { headMs: 0 }), { wait: 'ci_failed', count: 0 });
+    assert.equal(PlanPolicy.early(new Date()), true);
+    assert.equal(PlanPolicy.early(new Date(Date.now() - LATE)), false);
   });
 
   test('다른 커밋 · 충돌 · 닫힘 · 7일은 취소. 앱이 올리는 중이면 적을 때까지 기다린다', () => {

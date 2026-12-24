@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -241,6 +242,176 @@ describe('코드 작업 (코드 러너 칸)', () => {
       assert.deepEqual(await readdir(work), [], '작업 자리는 남지 않는다');
     } finally {
       await rm(work, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('같은 일을 다시 빌린다 (run_id)', () => {
+  // AI CLI 자리의 스크립트: 뜬 것과 꺼진 것을 순서대로 적는다. 첫 실행은 꺼질 때까지 일하고 다음 실행은 바로 답한다
+  const SCRIPT = (log: string) => `#!/usr/bin/env node
+const { appendFileSync, readFileSync } = require('node:fs');
+if (process.argv[2] === '--version') { console.log('2.1.302 (Claude Code)'); process.exit(0); }
+const note = (line) => appendFileSync(${JSON.stringify(log)}, line + '\\n');
+const say = (line) => console.log(JSON.stringify(line));
+const nth = readFileSync(${JSON.stringify(log)}, 'utf8').split('\\n').filter((l) => l.endsWith('시작')).length + 1;
+note(nth + ' 시작');
+process.on('SIGTERM', () => setTimeout(() => { note(nth + ' 꺼짐'); process.exit(143); }, 200));
+say({ type: 'system', subtype: 'init', cwd: process.cwd(), model: 'fake', apiKeySource: 'none', tools: [], mcp_servers: [], session_id: 's' + nth });
+if (nth === 1) setInterval(() => {}, 1000);
+else {
+  say({ type: 'result', subtype: 'success', is_error: false, result: '두 번째 실행의 답' });
+  process.exit(0);
+}
+`;
+  const lease = (runId: string) => ({ ...aiTest, run_id: runId });
+
+  let dir: string;
+  let log_: string;
+  let loop: Runner;
+  let running: Promise<void>;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'runner-again-'));
+    log_ = join(dir, 'log');
+    const cli = join(dir, 'claude.cjs');
+    await writeFile(log_, '');
+    await writeFile(cli, SCRIPT(log_), { mode: 0o755 });
+    const none = [null, null, null, null] as const;
+    loop = new Runner(
+      new RunnerConfig(url, 'device-token', {}, { claude: cli }, '/없는', ...none, dir, 3, dir),
+    );
+    answers.ai_login = (res) => result(res, { token: 'server-token' });
+    answers.submit_result = (res) => result(res, { status: 'done' });
+    answers.release_job = (res) => result(res, {});
+    answers.next_jobs = (res) => {
+      answers.next_jobs = (late) => setTimeout(() => result(late, { jobs: [] }), 10);
+      result(res, { jobs: [lease('run-1')] });
+    };
+    answers.report_progress = (res) => result(res, { status: 'running', cancelled: false });
+  });
+
+  const steps = async () => (await readFile(log_, 'utf8')).split('\n').filter(Boolean);
+  const seen = async (line: string) => {
+    let lines: string[] = [];
+    const timer = setInterval(() => void steps().then((l) => (lines = l)), 10);
+    await until(line, () => lines.includes(line)).finally(() => clearInterval(timer));
+  };
+  const finish = async () => {
+    loop.stop();
+    await running;
+    await rm(dir, { recursive: true, force: true });
+  };
+
+  test('앞 실행을 끄고 끝난 뒤에 새 실행을 시작한다. 앞 실행은 제출하지도 돌려주지도 않는다', async () => {
+    running = loop.run();
+    try {
+      await seen('1 시작');
+      answers.next_jobs = (res) => {
+        answers.next_jobs = (late) => setTimeout(() => result(late, { jobs: [] }), 10);
+        result(res, { jobs: [lease('run-2')] });
+      };
+      await until('결과를 보냄', () => count('submit_result') === 1);
+      assert.deepEqual(await steps(), ['1 시작', '1 꺼짐', '2 시작']);
+      const sent = calls.find((c) => c.tool === 'submit_result')?.args;
+      assert.equal(sent?.run_id, 'run-2');
+      assert.deepEqual(sent?.result, { text: '두 번째 실행의 답' });
+      assert.equal(count('release_job'), 0);
+      const reported = calls.filter((c) => c.tool === 'report_progress').map((c) => c.args.run_id);
+      assert.ok(reported.length > 0 && reported.every((id) => id === 'run-1' || id === 'run-2'));
+    } finally {
+      await finish();
+    }
+    assert.equal(count('submit_result'), 1);
+    assert.equal(count('release_job'), 0, '멈출 때도 끝난 일을 돌려주지 않는다');
+  });
+
+  test('서버가 이 실행의 몫이 끝났다고 하면(over) 끄고 아무것도 알리지 않는다', async () => {
+    answers.report_progress = (res) =>
+      result(res, { status: 'running', cancelled: false, lease_until: null, over: true });
+    running = loop.run();
+    try {
+      await seen('1 꺼짐');
+      await until('끝을 적음', () => logLines().some((l) => l.includes('다른 실행이 이 일을')));
+      assert.equal(count('submit_result'), 0);
+      assert.equal(count('release_job'), 0);
+    } finally {
+      await finish();
+    }
+  });
+});
+
+describe('작업 폴더에서 한 일의 커밋 (work_from · work_to)', () => {
+  // AI CLI 자리의 스크립트: 작업 폴더에 커밋 하나를 남기고 답한다
+  const SCRIPT = `#!/usr/bin/env node
+const { execFileSync } = require('node:child_process');
+if (process.argv[2] === '--version') { console.log('2.1.302 (Claude Code)'); process.exit(0); }
+const say = (line) => console.log(JSON.stringify(line));
+say({ type: 'system', subtype: 'init', cwd: process.cwd(), model: 'fake', apiKeySource: 'none', tools: [], mcp_servers: [], session_id: 's1' });
+const who = ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false'];
+execFileSync('git', [...who, 'commit', '-qm', '고침', '--allow-empty']);
+say({ type: 'result', subtype: 'success', is_error: false, result: '고쳤어요' });
+`;
+
+  /** 작업 폴더의 일 하나를 끝까지: 서버에 알린 처음과 끝 커밋 */
+  async function commitsOf(folder: string, dir: string) {
+    const cli = join(dir, 'claude.cjs');
+    await writeFile(cli, SCRIPT, { mode: 0o755 });
+    const none = [null, null, null, null] as const;
+    const bins = { claude: cli };
+    const config = new RunnerConfig(url, 'device-token', {}, bins, '/없는', ...none, dir, 1, dir);
+    answers.ai_login = (res) => result(res, { token: 'server-token' });
+    answers.submit_result = (res) => result(res, { status: 'done' });
+    answers.report_progress = (res) => result(res, { status: 'running', cancelled: false });
+    answers.next_jobs = (res) => {
+      answers.next_jobs = (late) => setTimeout(() => result(late, { jobs: [] }), 10);
+      const payload = { ...aiTest.task.payload, chat: { chatId: 'c1', turn: 1, workDir: folder } };
+      result(res, { jobs: [{ ...aiTest, run_id: 'run-1', task: { ...aiTest.task, payload } }] });
+    };
+    const loop = new Runner(
+      config.inApp(
+        () => true,
+        () => {},
+      ),
+    );
+    const running = loop.run();
+    await until('결과를 보냄', () => count('submit_result') === 1);
+    loop.stop();
+    await running;
+    const told = calls.filter((c) => c.tool === 'report_progress' && c.args.work_from);
+    const sent = calls.find((c) => c.tool === 'submit_result')?.args;
+    assert.equal(sent?.status, 'done', String(sent?.error));
+    return { from: told.map((c) => c.args.work_from), to: sent?.work_to };
+  }
+
+  const git = (dir: string, ...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      ],
+      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+
+  test('AI를 띄우기 전의 커밋은 보고에, 끝난 뒤의 커밋은 제출에 한 번 싣는다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'runner-commits-'));
+    try {
+      const folder = join(dir, 'app');
+      await mkdir(folder);
+      git(folder, 'init', '-q', '-b', 'main');
+      git(folder, 'commit', '-qm', '처음', '--allow-empty');
+      const before = git(folder, 'rev-parse', 'HEAD');
+      const told = await commitsOf(folder, dir);
+      const after = git(folder, 'rev-parse', 'HEAD');
+      assert.notEqual(after, before);
+      assert.deepEqual(told, { from: [before], to: after });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
     }
   });
 });

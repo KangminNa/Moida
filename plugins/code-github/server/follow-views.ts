@@ -109,6 +109,7 @@ export class PullReviewView {
       on: this.pull.review_followed_at !== null,
       stop: this.pull.review_stop,
       status: this.repair?.status ?? null,
+      reason: this.repair?.reason ?? null,
     };
   }
 }
@@ -129,6 +130,8 @@ export class PullFollowView {
       stop: pull.follow_stop,
       attempt: repair?.attempt ?? 0,
       status: repair?.status ?? null,
+      /** status가 held일 때, 사람이 보고 올려야 하는 까닭 */
+      reason: repair?.reason ?? null,
       failed: ((repair?.checks as { name: string }[] | undefined) ?? []).map((c) => c.name),
     };
   }

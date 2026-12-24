@@ -9,8 +9,11 @@ type FakeStatus = string | { state: string; context: string; target_url?: string
 // 테스트용 GitHub REST (검색 S8 (f)): ForgeGateway가 부르는 PR 읽기 · 커밋 상태 · check run · 머지만.
 // 토큰 머리글(Bearer)을 확인하고, 머지한 것을 남긴다. 127.0.0.1에서만 연다
 export class FakeForge {
-  /** PR 번호 → head · 닫힘 */
-  readonly pulls = new Map<number, { sha: string; merged: boolean }>();
+  /** PR 번호 → head · 닫힘. ref · title이 없으면 정해 둔 글 */
+  readonly pulls = new Map<
+    number,
+    { sha: string; merged: boolean; ref?: string; title?: string }
+  >();
   /** 커밋 → CI 상태들 (success · pending · failure, 미리 보기는 context에 preview) */
   readonly statuses = new Map<string, FakeStatus[]>();
   /** 커밋 → GitHub Actions의 check run들 */
@@ -23,6 +26,11 @@ export class FakeForge {
       details_url?: string;
       [more: string]: unknown;
     }[]
+  >();
+  /** 커밋 → 검사 묶음(check suite)들. 없으면 그 커밋의 check run으로 셈한 하나 */
+  readonly suites = new Map<
+    string,
+    { status: string; latest_check_runs_count: number; app?: { slug: string } }[]
   >();
   /** Actions 작업 → 로그 글 (O6a). 없으면 403 (토큰에 Actions 읽기가 없음) */
   readonly logs = new Map<string, string>();
@@ -112,17 +120,8 @@ export class FakeForge {
     if (own) return send(own[0], own[1]);
     const read = this.read(path, address.searchParams);
     if (read) return send(read[0], read[1]);
-    const status = /\/commits\/([0-9a-f]{40})\/status$/.exec(path);
-    if (status) {
-      const sha = status[1] ?? '';
-      this.checked.push(sha);
-      const statuses = (this.statuses.get(sha) ?? []).map((s) =>
-        typeof s === 'string' ? { state: s, context: 'ci' } : s,
-      );
-      return send(200, { statuses });
-    }
-    const runs = /\/commits\/([0-9a-f]{40})\/check-runs$/.exec(path);
-    if (runs) return send(200, { check_runs: this.runs.get(runs[1] ?? '') ?? [] });
+    const checks = this.checksAt(path, address.searchParams);
+    if (checks) return send(200, checks);
     const failure = this.failure(path);
     if (failure) return send(failure[0], failure[1]);
     const review = this.review(req.method ?? 'GET', path, String(req.headers.accept ?? ''));
@@ -135,11 +134,11 @@ export class FakeForge {
     if (!pull[2])
       return send(200, {
         number: Number(pull[1]),
-        title: `PR ${pull[1]}`,
+        title: found.title ?? `PR ${pull[1]}`,
         body: '',
         state: found.merged || this.closed.has(Number(pull[1])) ? 'closed' : 'open',
         merged: found.merged,
-        head: { sha: found.sha, ref: 'moida/x' },
+        head: { sha: found.sha, ref: found.ref ?? 'moida/x' },
         base: { ref: 'main' },
       });
     if (req.method !== 'PUT') return send(405, { message: 'Method Not Allowed' });
@@ -209,7 +208,31 @@ export class FakeForge {
     };
   }
 
-  /** 떨어진 검사의 출력과 기준 브랜치의 검사 (O6a). 아니면 null */
+  /** 커밋이나 브랜치 하나의 상태 · check run · 검사 묶음. GitHub처럼 쪽으로 나누고 전체 수를 준다. 아니면 null */
+  private checksAt(path: string, query: URLSearchParams): Json | null {
+    const at = /\/commits\/([^/]+)\/(status|check-runs|check-suites)$/.exec(path);
+    if (!at) return null;
+    const ref = decodeURIComponent(at[1] ?? '');
+    const runs = this.runs.get(ref) ?? [];
+    const page = (key: string, rows: readonly unknown[]): Json => {
+      const size = Number(query.get('per_page') ?? '30');
+      const from = (Number(query.get('page') ?? '1') - 1) * size;
+      return { total_count: rows.length, [key]: rows.slice(from, from + size) };
+    };
+    if (at[2] === 'check-runs') return page('check_runs', runs);
+    if (at[2] === 'check-suites') {
+      const status = runs.every((r) => r.status === 'completed') ? 'completed' : 'in_progress';
+      const own = runs.length > 0 ? [{ status, latest_check_runs_count: runs.length }] : [];
+      return page('check_suites', this.suites.get(ref) ?? own);
+    }
+    this.checked.push(ref);
+    const rows = (this.statuses.get(ref) ?? []).map((s) =>
+      typeof s === 'string' ? { state: s, context: 'ci' } : s,
+    );
+    return page('statuses', rows);
+  }
+
+  /** 떨어진 검사의 출력 (O6a). 아니면 null */
   private failure(path: string): [number, unknown] | null {
     const job = /\/actions\/jobs\/(\d+)\/logs$/.exec(path);
     if (job) {
@@ -217,13 +240,7 @@ export class FakeForge {
       return log === undefined ? [403, { message: 'Resource not accessible' }] : [200, log];
     }
     const notes = /\/check-runs\/(\d+)\/annotations$/.exec(path);
-    if (notes) return [200, this.annotations.get(notes[1] ?? '') ?? []];
-    const branch = /\/commits\/([^/]+)\/(status|check-runs)$/.exec(path);
-    if (!branch) return null;
-    const key = decodeURIComponent(branch[1] ?? '');
-    return branch[2] === 'status'
-      ? [200, { statuses: [] }]
-      : [200, { check_runs: this.runs.get(key) ?? [] }];
+    return notes ? [200, this.annotations.get(notes[1] ?? '') ?? []] : null;
   }
 
   /** 저장소 하나 · 만들기 · 나 (2026-12-07 GitHub 연결을 대화로). 아니면 null */

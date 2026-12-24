@@ -30,7 +30,6 @@ export class ForgeCheckGateway extends ForgeGateway {
   private static readonly OUTPUT = 6000;
   /** 로그는 끝의 이만큼만 다듬는다 */
   private static readonly RAW = 400_000;
-  private static readonly PASS = ['success', 'neutral', 'skipped'];
   // biome-ignore lint/suspicious/noControlCharactersInRegex: 터미널 색 글자를 뺀다
   private static readonly ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
   // biome-ignore lint/suspicious/noControlCharactersInRegex: 줄바꿈 · 탭 말고는 DB가 받지 않는 것이 있다
@@ -48,15 +47,13 @@ export class ForgeCheckGateway extends ForgeGateway {
     const headSha = String((pull.head as Json | undefined)?.sha ?? '');
     const now = { open: pull.state === 'open', headSha };
     if (!now.open || headSha !== sha) return { ...now, pending: false, checks: [] };
-    const found = await this.checksOf(repo, sha);
-    if (found.some((c) => c.state === 'pending')) return { ...now, pending: true, checks: [] };
+    const { found, more } = await this.checksOf(repo, sha);
+    if (more || found.some((c) => c.state === 'pending'))
+      return { ...now, pending: true, checks: [] };
     const failed = found.filter((c) => c.state !== 'pass');
     if (failed.length === 0) return { ...now, pending: false, checks: [] };
-    const broken = new Set(
-      (await this.checksOf(repo, encodeURIComponent(base)))
-        .filter((c) => c.state === 'failure')
-        .map((c) => c.name),
-    );
+    const before = await this.checksOf(repo, encodeURIComponent(base));
+    const broken = new Set(before.found.filter((c) => c.state === 'failure').map((c) => c.name));
     const checks: FailedCheck[] = [];
     let read = 0;
     for (const check of failed) {
@@ -72,30 +69,27 @@ export class ForgeCheckGateway extends ForgeGateway {
     return { ...now, pending: false, checks };
   }
 
-  private async checksOf(repo: string, ref: string): Promise<Found[]> {
-    const runs = (await this.request(
-      'GET',
-      `${repo}/commits/${ref}/check-runs?per_page=100`,
-    )) as Json;
-    const combined = (await this.request('GET', `${repo}/commits/${ref}/status`)) as Json;
-    return [
-      ...((runs.check_runs as Json[] | undefined) ?? []).map((run) => {
+  private async checksOf(repo: string, ref: string): Promise<{ found: Found[]; more: boolean }> {
+    const { runs, statuses, more } = await this.checksAt(repo, ref);
+    const found = [
+      ...runs.map((run) => {
         const ended = String(run.conclusion);
         const state =
           run.status !== 'completed'
             ? 'pending'
-            : ForgeCheckGateway.PASS.includes(ended)
+            : ForgeCheckGateway.PASSED.includes(ended)
               ? 'pass'
               : ended;
         return { name: String(run.name ?? ''), state, run, said: '' };
       }),
-      ...((combined.statuses as Json[] | undefined) ?? []).map((s) => ({
+      ...statuses.map((s) => ({
         name: String(s.context ?? ''),
         state: s.state === 'success' ? 'pass' : String(s.state),
         run: null,
         said: String(s.description ?? ''),
       })),
     ];
+    return { found, more };
   }
 
   private async outputOf(repo: string, { run, said }: Found): Promise<string> {

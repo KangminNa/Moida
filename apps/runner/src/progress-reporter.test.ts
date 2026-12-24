@@ -12,6 +12,9 @@ import {
 } from './progress';
 import { ProgressReporter } from './progress-reporter';
 import { Redactor } from './redactor';
+import type { RunRef } from './run-ref';
+
+const RUN: RunRef = { taskId: 'task', runId: 'run' };
 
 /** 보낸 묶음을 적어 두는 서버. failures만큼 닿지 못한다 */
 class RecordingServer extends MoidaServer {
@@ -22,7 +25,7 @@ class RecordingServer extends MoidaServer {
     super(new McpClient('http://127.0.0.1:1/mcp', 'token'));
   }
 
-  override async report(_taskId: string, batch: ProgressBatch): Promise<ProgressState> {
+  override async report(_run: RunRef, batch: ProgressBatch): Promise<ProgressState> {
     this.batches.push(batch);
     if (this.failures-- > 0) throw new ServerUnreachable('닿지 못했어요');
     return new ProgressState('running', false, false, this.lease);
@@ -30,7 +33,7 @@ class RecordingServer extends MoidaServer {
 }
 
 const reporterOn = (server: MoidaServer, redactor = new Redactor([])) =>
-  new ProgressReporter(server, 'task', redactor, new Date(Date.now() + 60_000));
+  new ProgressReporter(server, RUN, redactor, new Date(Date.now() + 60_000));
 
 const read = (body: string, tokens = 0) => new RunEvent(RunEvent.READ, body, tokens);
 
@@ -121,12 +124,7 @@ describe('진행 보고', () => {
 
   test('임대가 지나면 응답 없이도 끝났음을 안다. 취소 뒤 null은 전 값을 지킨다', async () => {
     const server = new RecordingServer();
-    const reporter = new ProgressReporter(
-      server,
-      'task',
-      new Redactor([]),
-      new Date(Date.now() - 1),
-    );
+    const reporter = new ProgressReporter(server, RUN, new Redactor([]), new Date(Date.now() - 1));
     assert.equal(reporter.leaseOver, true);
     await reporter.send();
     assert.equal(reporter.leaseOver, false);

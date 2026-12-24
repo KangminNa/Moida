@@ -23,6 +23,7 @@ export type CodeRefusal =
   | 'moved'
   | 'nothing_new'
   | 'needs_person'
+  | 'unpushed'
   | 'failed';
 
 export class CodeError extends Error {

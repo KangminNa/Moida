@@ -189,9 +189,10 @@ describe('올리기 (code.ask push)', () => {
     assert.equal((await pc.ok('ship')).repo, null);
   });
 
-  test('CI 실패 고치기(O6a): 떨어진 커밋 위에 쌓은 것만 그 PR의 브랜치 · 저장소로 올린다', async () => {
+  test('CI 실패 고치기(O6a): 회차의 커밋만 그 PR의 브랜치 · 저장소로 올린다', async () => {
     const pc = new Pc();
     const find = 'moida/1222-ab12';
+    const onRemote = () => pc.run(pc.remote, 'rev-parse', `refs/heads/${find}`);
     const commit = (path: string, text: string) => {
       mkdirSync(dirname(join(pc.dir, path)), { recursive: true });
       pc.write(path, text);
@@ -206,25 +207,64 @@ describe('올리기 (code.ask push)', () => {
     pc.git('config', 'core.sshCommand', `sh '${ssh}'`);
     pc.git('remote', 'set-url', 'origin', 'git@github.com:me/app.git');
     await pc.ok('push');
-    const since = pc.git('rev-parse', 'HEAD');
-    const ask = { find, since, text: 'github.com/Me/app' };
-    assert.equal(await pc.no('push_fix', ask), 'nothing_new');
+    const pr = pc.git('rev-parse', 'HEAD');
+    const text = 'github.com/Me/app';
+    /** PR의 커밋(since)에서 시작해 sha까지 고친 회차 */
+    const fix = (since: string, sha: string, over: Json = {}) => ({
+      ...{ find, since, start: since, sha, text },
+      ...over,
+    });
+    assert.equal(await pc.no('push_fix', fix(pr, pr)), 'nothing_new');
     const fixed = commit('a.txt', '고침\n');
-    assert.equal(await pc.no('push_fix', { ...ask, find: 'other' }), 'other_branch');
-    assert.equal(await pc.no('push_fix', { ...ask, text: 'github.com/me/other' }), 'other_repo');
-    assert.equal(await pc.no('push_fix', { ...ask, since: 'a'.repeat(40) }), 'moved');
-    assert.equal((await pc.ok('push_fix', ask)).head, fixed);
-    assert.equal(pc.run(pc.remote, 'rev-parse', `refs/heads/${find}`), fixed);
+    assert.equal(await pc.no('push_fix', fix(pr, fixed, { find: 'other' })), 'other_branch');
+    const other = { text: 'github.com/me/other' };
+    assert.equal(await pc.no('push_fix', fix(pr, fixed, other)), 'other_repo');
+    assert.equal(await pc.no('push_fix', fix('a'.repeat(40), fixed)), 'moved');
+    assert.equal(await pc.no('push_fix', fix(pr, 'a'.repeat(40))), 'moved', '폴더에 없는 커밋');
+    // 어디까지인지 알리지 않는 옛 서버의 부탁은 아무것도 올리지 않는다
+    assert.equal(await pc.no('push_fix', { find, since: pr, text }), 'moved');
+    const after = commit('b.txt', '사람이 그 뒤에 더한 커밋\n');
+    const ship = await pc.ok('push_fix', fix(pr, fixed));
+    assert.deepEqual([ship.head, onRemote()], [fixed, fixed], '그 회차까지만');
+    assert.deepEqual([ship.pushed, ship.ahead], [true, 1]);
+    // 다음 회차는 올리지 않은 커밋이 이미 있는 채로 시작했다: 사람이 보고 올린다
+    const next = commit('a.txt', '또 고침\n');
+    assert.equal(await pc.no('push_fix', fix(fixed, next, { start: after })), 'unpushed');
+    assert.equal(await pc.no('push_fix', fix(fixed, next, { start: 'x' })), 'unpushed');
+    assert.equal(onRemote(), fixed);
 
     // 새 테스트를 더하는 것은 올리고, 있던 테스트나 CI 설정을 바꾸면 사람이 본다
+    await pc.ok('push');
     const more = commit('test/b.test.ts', '새 검사\n');
-    assert.equal((await pc.ok('push_fix', { ...ask, since: fixed })).head, more);
-    commit('test/a.test.ts', '느슨하게\n');
-    assert.equal(await pc.no('push_fix', { ...ask, since: more }), 'needs_person');
+    assert.equal((await pc.ok('push_fix', fix(next, more))).head, more);
+    const loose = commit('test/a.test.ts', '느슨하게\n');
+    assert.equal(await pc.no('push_fix', fix(more, loose)), 'needs_person');
     pc.git('reset', '-q', '--hard', more);
-    commit('.github/workflows/ci.yml', 'on: push\n');
-    assert.equal(await pc.no('push_fix', { ...ask, since: more }), 'needs_person');
-    assert.equal(pc.run(pc.remote, 'rev-parse', `refs/heads/${find}`), more);
+    const config = commit('.github/workflows/ci.yml', 'on: push\n');
+    assert.equal(await pc.no('push_fix', fix(more, config)), 'needs_person');
+    assert.equal(onRemote(), more);
+  });
+
+  test('이어 고친 커밋을 올리는 동안 PR에 다른 커밋이 올라와 있으면 덮지 않는다', async () => {
+    const pc = new Pc();
+    const find = 'moida/1222-ab12';
+    const ssh = join(pc.base, 'ssh.sh').replace(/\\/g, '/');
+    writeFileSync(ssh, `for last; do :; done\ncd '${pc.base}' && eval "$last"\n`);
+    pc.git('config', 'core.sshCommand', `sh '${ssh}'`);
+    pc.git('remote', 'set-url', 'origin', 'git@github.com:me/app.git');
+    pc.write('a.txt', 'PR\n');
+    pc.git('commit', '-qam', 'PR');
+    await pc.ok('push');
+    const since = pc.git('rev-parse', 'HEAD');
+    // 다른 곳에서 PR 브랜치를 되돌렸다: 보통 push면 앞으로 간 것으로 보고 되살린다
+    const before = pc.git('rev-parse', 'HEAD~1');
+    pc.run(pc.remote, 'update-ref', `refs/heads/${find}`, before);
+    pc.write('a.txt', '고침\n');
+    pc.git('commit', '-qam', '고침');
+    const sha = pc.git('rev-parse', 'HEAD');
+    const ask = { find, since, start: since, sha, text: 'github.com/me/app' };
+    assert.equal(await pc.no('push_fix', ask), 'push_behind');
+    assert.equal(pc.run(pc.remote, 'rev-parse', `refs/heads/${find}`), before);
   });
 
   test('주소에서 호스트와 이름만 읽고, 주소에 든 자격은 답에도 오류에도 없다', async () => {

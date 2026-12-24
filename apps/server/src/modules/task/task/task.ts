@@ -247,7 +247,12 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
    * 되돌려 써야 한다: 버리면 다음 실행이 이미 쓴 갱신 토큰을 내밀어 로그인이 깨진다
    */
   assertWorkedBy(runnerId: string): void {
-    if (this.row.leased_by !== runnerId) throw new RuleViolation('다른 러너가 맡은 작업이에요');
+    if (!this.workedBy(runnerId)) throw new RuleViolation('다른 러너가 맡은 작업이에요');
+  }
+
+  /** 이 러너가 맡았고 그 뒤로 대기열에 돌아가지 않았는가 */
+  workedBy(runnerId: string): boolean {
+    return this.row.leased_by === runnerId;
   }
 
   /** 이 러너가 자격을 넘겨 이미 끝난 웹 로그인인가. 응답을 잃은 러너가 다시 보내도 같은 답을 준다 */
@@ -567,9 +572,9 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     ).withModels((tool, model) => Engines.find(tool)?.modelFor(model) ?? model);
   }
 
-  /** 진행 보고의 답. agentPaused는 이 작업의 에이전트가 멈췄는가 */
-  progressView(agentPaused: boolean): ProgressView {
-    return new ProgressView(this.row, this.cancelled, agentPaused);
+  /** 진행 보고의 답. agentPaused는 이 작업의 에이전트가 멈췄는가, over는 보고한 실행의 몫이 끝났는가 */
+  progressView(agentPaused: boolean, over = false): ProgressView {
+    return new ProgressView(this.row, this.cancelled, agentPaused, over);
   }
 
   /** submit_result · release_job의 답 */

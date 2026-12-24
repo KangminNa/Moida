@@ -10,6 +10,8 @@ export class ProgressView {
     private readonly cancelled: boolean,
     /** 에이전트가 멈췄는가 (한도를 넘겼거나 주인이 멈춤). 러너는 release_job으로 돌려줄 수 있다 */
     private readonly paused: boolean,
+    /** 보고한 실행의 몫이 끝났는가: 다른 실행이 맡는다. 러너는 AI를 끄고 아무것도 제출하지 않는다 (run_id를 보낸 러너에게만) */
+    private readonly over: boolean,
   ) {}
 
   toJSON() {
@@ -17,7 +19,9 @@ export class ProgressView {
       status: this.row.status,
       cancelled: this.cancelled,
       paused: this.paused,
-      lease_until: this.row.lease_until?.toISOString() ?? null,
+      over: this.over,
+      // 다른 실행의 임대는 알리지 않는다
+      lease_until: this.over ? null : (this.row.lease_until?.toISOString() ?? null),
     };
   }
 }

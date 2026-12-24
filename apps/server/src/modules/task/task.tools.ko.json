@@ -76,7 +76,8 @@
       "name": "파일 이름 (폴더 없이)",
       "size": "바이트",
       "sha256": "내용의 sha256 (소문자 16진수)",
-      "shot": "러너가 찍은 결과 화면이면 true (결과 카드에만 싣고 결과물에는 넣지 않는다)"
+      "shot": "러너가 찍은 결과 화면이면 true (결과 카드에만 싣고 결과물에는 넣지 않는다)",
+      "run_id": "next_jobs가 준 이번 실행의 id. 앞 실행이 보내면 거절한다"
     }
   },
   "split": {
@@ -156,7 +157,7 @@
     }
   },
   "next_jobs": {
-    "description": "할 일을 빌린다 (임대 15분). 일이 없으면 wait_seconds까지 기다리다가 일이 생기면 바로 돌려준다. 일마다 지시, 대상, 스킬, 에이전트, 작업 토큰(run_token)이 온다. AI CLI에게는 run_token만 넘긴다. 일하는 동안 report_progress로 임대를 늘리고, 끝나면 submit_result, 못 하면 release_job을 부른다. 코드 작업(code)은 코드 러너 칸 기기에만, 칸에는 코드 작업만 준다 (러너가 알리는 값이 아니라 기기로 정한다). 답의 concurrency는 관리자가 러너 메뉴에서 정한 동시에 하는 일의 수다 (null이면 러너가 띄울 때의 값). 러너는 다음 빌리기부터 그 수로 바꾼다.",
+    "description": "할 일을 빌린다 (임대 2분). 일이 없으면 wait_seconds까지 기다리다가 일이 생기면 바로 돌려준다. 일마다 지시, 대상, 스킬, 에이전트, 작업 토큰(run_token)이 온다. AI CLI에게는 run_token만 넘긴다. 일하는 동안 report_progress로 임대를 늘리고, 끝나면 submit_result, 못 하면 release_job을 부른다. run_id는 이번 실행의 id다: 이 도구들과 begin_upload에 그대로 실어 보내면 서버가 다시 빌려 준 뒤의 앞 실행을 가린다. 코드 작업(code)은 코드 러너 칸 기기에만, 칸에는 코드 작업만 준다 (러너가 알리는 값이 아니라 기기로 정한다). 답의 concurrency는 관리자가 러너 메뉴에서 정한 동시에 하는 일의 수다 (null이면 러너가 띄울 때의 값). 러너는 다음 빌리기부터 그 수로 바꾼다.",
     "input": {
       "wait_seconds": "일이 없을 때 기다릴 시간. 기본 0",
       "limit": "한 번에 빌릴 일의 수. 기본 1",
@@ -233,6 +234,7 @@
     "description": "처리하지 못한 일을 돌려준다. 다른 러너가 다시 빌려 갈 수 있다.",
     "input": {
       "task_id": "작업 id",
+      "run_id": "next_jobs가 준 이번 실행의 id. 앞 실행이 보내면 거절한다",
       "reason": "돌려주는 이유"
     }
   },
@@ -246,9 +248,10 @@
     }
   },
   "report_progress": {
-    "description": "실행 기록을 모아 남기고 임대를 늘린다. 임대가 끝나기 전에 부르고, 남길 기록이 없으면 events를 비워 부른다. AI CLI가 알려 준 구독 사용률이 있으면 plan_usage로 함께 보낸다. 어느 도구의 값인지는 서버가 작업의 에이전트로 정한다. 답의 cancelled가 true면 작업을 멈춘다. paused가 true면 에이전트가 멈춘 것이니 release_job으로 돌려줄 수 있다. status가 waiting이면 결재를 기다리는 중이니 이 실행을 끝낸다. submit_result는 부르지 않는다.",
+    "description": "실행 기록을 모아 남기고 임대를 늘린다. 임대가 끝나기 전에 부르고, 남길 기록이 없으면 events를 비워 부른다. AI CLI가 알려 준 구독 사용률이 있으면 plan_usage로 함께 보낸다. 어느 도구의 값인지는 서버가 작업의 에이전트로 정한다. 답의 cancelled가 true면 작업을 멈춘다. paused가 true면 에이전트가 멈춘 것이니 release_job으로 돌려줄 수 있다. over가 true면 이 실행의 몫이 끝나고 다른 실행이 맡은 것이니 AI를 끄고 submit_result · release_job을 부르지 않는다. status가 waiting이면 결재를 기다리는 중이니 이 실행을 끝낸다. submit_result는 부르지 않는다.",
     "input": {
       "task_id": "작업 id",
+      "run_id": "next_jobs가 준 이번 실행의 id. 보내지 않으면 러너만 견준다",
       "request_id": "이 보고의 id. 다시 보낼 때 같은 값을 쓰면 토큰을 두 번 세지 않는다",
       "events": "실행 기록. 비어 있어도 된다",
       "events[].kind": "기록 종류",
@@ -257,6 +260,7 @@
       "model": "AI CLI가 알린 모델. 이 실행의 기록에 한 번 남긴다 (이미 있으면 그대로)",
       "cli_session": "AI CLI의 세션 id. 같은 세션 키의 다음 실행이 재개할 후보가 된다. 이 실행의 기록에 한 번 남긴다",
       "resumed": "이 실행이 앞 실행의 CLI 세션을 재개했는지. 이 실행의 기록에 한 번 남긴다",
+      "work_from": "시작할 때 작업 폴더의 커밋 id. 폴더가 git 저장소일 때만. 이 실행의 기록에 한 번 남긴다",
       "plan_usage": "구독 사용률 창들. 없어도 된다. five_hour · seven_day만 저장하고 모르는 창은 넘어간다",
       "plan_usage[].window": "창 이름",
       "plan_usage[].percent": "사용률. 초과 사용이면 100을 넘는다",
@@ -287,10 +291,12 @@
     "description": "작업을 끝낸다. status는 done이나 failed이고, 실패면 error에 이유를 적는다. 임대가 살아 있어야 한다. 임대가 끝났거나 결재를 기다리는 작업은 끝낼 수 없다.",
     "input": {
       "task_id": "작업 id",
+      "run_id": "next_jobs가 준 이번 실행의 id. 앞 실행이 보내면 거절한다",
       "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
       "status": "어떻게 끝났는가",
       "result": "결과. 답 글은 text, 하네스 검사는 checks([{name, ok, how, retried}] 20개까지: 검사 이름 · 통과 · 어떻게 끝났나 · AI에게 한 번 더 고치게 했나). 결과 카드가 checks를 항목 옆에 보인다. 따른 교훈은 lessons(교훈 이름 <스킬>/L<번호> 목록, 20개까지): 러너가 싣지 않으면 서버가 text 끝의 \"따른 교훈: moida-code/L3\" 줄을 떼어 채운다",
-      "error": "실패했을 때의 이유"
+      "error": "실패했을 때의 이유",
+      "work_to": "AI가 끝났을 때 작업 폴더의 커밋 id (report_progress의 work_from과 짝). 이어 고치기가 자동으로 올리는 것은 여기까지다"
     }
   },
   "inbox": {

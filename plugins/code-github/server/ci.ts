@@ -6,6 +6,7 @@ import {
   Rule,
   type Work,
 } from '../../../apps/server/src/plugin-api';
+import { PlanPolicy } from './plan.policy';
 import { pulls } from './schema';
 import { PULL_CI, type PullCi } from './tables';
 import { CiQueueView, MergeReportedView } from './views';
@@ -41,7 +42,10 @@ export class ClaimChecks extends Read<Record<string, never>> {
 
 type ReportInput = { pullId: string; headSha: string; ci: PullCi; preview: string | null };
 
-/** 반복 작업이 읽은 CI 상태 · 미리 보기를 적는다. 그 사이 head가 바뀌었으면 버린다 (다음 차례에 새 head로 다시) */
+/**
+ * 반복 작업이 읽은 CI 상태 · 미리 보기를 적는다. 그 사이 head가 바뀌었으면 버린다 (다음 차례에 새 head로 다시).
+ * 방금 올라온 커밋은 떨어진 것만 바로 적는다: 검사가 다 뜨지 않았는데 통과로 보이지 않게
+ */
 export class ReportChecks extends Command<ReportInput> {
   readonly name = 'reportChecks';
   readonly allow = Operation.SYSTEM;
@@ -62,9 +66,10 @@ export class ReportChecks extends Command<ReportInput> {
   async run(work: Work, _actor: Actor, input: ReportInput): Promise<MergeReportedView> {
     const pull = await work.row(pulls, { id: input.pullId });
     if (!pull || pull.head_sha !== input.headSha) return new MergeReportedView(false);
+    const ci = input.ci !== 'failure' && PlanPolicy.early(pull.head_at) ? 'pending' : input.ci;
     await work.updateRows(
       pulls,
-      { ci: input.ci, preview_url: input.preview, ci_checked_at: Rule.now },
+      { ci, preview_url: input.preview, ci_checked_at: Rule.now },
       { id: pull.id },
     );
     return new MergeReportedView(true);

@@ -16,9 +16,7 @@ export type PullFacts = {
 export type PlanAt = {
   /** 머지해도 되는 커밋 */
   readonly head: string;
-  /** 그 커밋이 예약한 뒤에 올라왔나 */
-  readonly moved: boolean;
-  /** 그 커밋을 안 지 · 예약한 지 얼마나 됐나 */
+  /** 그 커밋이 올라온 지 · 예약한 지 얼마나 됐나 */
   readonly headMs: number;
   readonly planMs: number;
   /** Moda가 고치는 중 · 그중 앱이 올리는 중 */
@@ -33,9 +31,14 @@ export type PlanStep =
 
 // 예약한 PR을 지금 머지해도 되는지 (O6c 2026-12-24, docs/허브.md 5y). AI 없이 규칙으로만
 export class PlanPolicy {
-  /** 새 커밋의 CI가 뜰 때까지 기다리는 시간. 이만큼 지나도 없으면 CI가 없는 저장소로 본다 */
+  /** 새 커밋의 CI가 다 뜰 때까지 기다리는 시간. 이만큼 지나도 없으면 CI가 없는 저장소로 본다 */
   static readonly SETTLE_MS = 2 * 60_000;
   static readonly MAX_MS = 7 * 24 * 60 * 60_000;
+
+  /** 방금 올라온 커밋인가: 검사가 아직 다 뜨지 않았을 수 있어 통과로 보지 않는다 (승인한 머지 · 예약 · 카드의 CI) */
+  static early(headAt: Date): boolean {
+    return Date.now() - headAt.getTime() < PlanPolicy.SETTLE_MS;
+  }
 
   static next(seen: PullFacts, at: PlanAt): PlanStep {
     const wait = (what: MergePlanWaitFor, count = 0): PlanStep => ({ wait: what, count });
@@ -47,9 +50,7 @@ export class PlanPolicy {
     if (at.fixing) return wait('fixing');
     if (seen.checks === 'failure') return wait('ci_failed');
     if (seen.blocking > 0) return wait('opinions', seen.blocking);
-    // 방금 올라온 커밋은 검사가 아직 다 뜨지 않았을 수 있다
-    const early = at.headMs < PlanPolicy.SETTLE_MS && (at.moved || seen.checks === 'none');
-    if (seen.checks === 'pending' || early) return wait('ci');
+    if (seen.checks === 'pending' || at.headMs < PlanPolicy.SETTLE_MS) return wait('ci');
     if (seen.mergeable === null) return wait('checking');
     return { merge: true };
   }

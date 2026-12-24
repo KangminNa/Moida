@@ -240,7 +240,11 @@ export class ReportProgressInput extends BaseRequest {
     readonly cliSession: string | null,
     readonly resumed: boolean | null,
     /** 이 실행에서 지금까지 쓴 토큰의 쪼갠 합 · CLI 비용 (2026-12-01). 옛 러너는 보내지 않는다 */
-    readonly runUsage: ReportedRunUsage | null = null,
+    readonly runUsage: ReportedRunUsage | null,
+    /** 어느 실행의 보고인가 (next_jobs의 run_id, 2026-12-24). 옛 러너는 보내지 않는다 */
+    readonly runId: string | null,
+    /** 시작할 때 작업 폴더의 커밋. git 저장소의 폴더에서 일할 때만, 이 실행의 기록에 한 번 남긴다 */
+    readonly workFrom: string | null,
   ) {
     super();
   }
@@ -262,6 +266,8 @@ export class ReportProgressInput extends BaseRequest {
           f.optionalText('cli_session', ReportProgressInput.CLI_SESSION_MAX),
           ReportProgressInput.resumedOf(raw, f),
           ReportProgressInput.runUsageOf(raw, f),
+          f.optionalUuid('run_id'),
+          f.optionalCommit('work_from'),
         ),
     );
   }
@@ -291,6 +297,8 @@ export class ReleaseJobInput extends BaseRequest {
   private constructor(
     readonly taskId: string,
     readonly reason: string,
+    /** 어느 실행이 돌려주는가 (next_jobs의 run_id). 옛 러너는 보내지 않는다 */
+    readonly runId: string | null,
   ) {
     super();
   }
@@ -298,7 +306,8 @@ export class ReleaseJobInput extends BaseRequest {
   static from(raw: unknown): ReleaseJobInput {
     return BaseRequest.read(
       raw,
-      (f) => new ReleaseJobInput(f.uuid('task_id'), f.text('reason', 1000)),
+      (f) =>
+        new ReleaseJobInput(f.uuid('task_id'), f.text('reason', 1000), f.optionalUuid('run_id')),
     );
   }
 }

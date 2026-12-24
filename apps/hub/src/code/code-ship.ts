@@ -21,6 +21,13 @@ export interface CodeShipState {
   readonly base: string | null;
 }
 
+/** 이어 고친 회차의 커밋: PR의 커밋 · 회차를 시작할 때의 커밋 · 끝났을 때의 커밋 */
+interface FixRange {
+  readonly from: string;
+  readonly start: string;
+  readonly to: string;
+}
+
 // 커밋과 올리기 (O3b 2026-12-22, docs/허브.md 5o). 웹에서 사람이 누른 것만 오고 AI는 끼지 않는다.
 // 고른 파일만 커밋한다: 사람이 따로 담아 둔(staged) 다른 파일은 그대로 둔다. 올리기는 같은 이름의 브랜치로만,
 // 강제로 덮지 않고, 원격의 기본 브랜치에는 올리지 않는다. 자격은 그 컴퓨터의 git 로그인
@@ -30,6 +37,7 @@ export class CodeShip {
   private static readonly CI_CONFIG =
     /^\.(github|circleci|buildkite)\/|(^|\/)(\.gitlab-ci|\.travis|azure-pipelines|bitbucket-pipelines)\.ya?ml$|(^|\/)Jenkinsfile$/i;
   private static readonly BEHIND = /\[rejected\]|non-fast-forward|fetch first/i;
+  private static readonly COMMIT = /^[0-9a-f]{40,64}$/;
   private static readonly WHO =
     /tell me who you are|empty ident|unable to auto-detect email|auto-detection is disabled/i;
 
@@ -92,10 +100,15 @@ export class CodeShip {
 
   /** 지금 커밋을 원격의 같은 이름 브랜치로 */
   async push(): Promise<CodeShipState> {
-    const { branch, head, repo } = await this.state();
-    const remote = await this.remotes.name();
+    const { branch, head } = await this.state();
     if (!branch || !head) throw new CodeError('no_branch');
-    if (!remote || !repo) throw new CodeError('no_remote');
+    return this.send(branch, head);
+  }
+
+  /** onto를 주면 원격 브랜치가 그 커밋일 때만 올린다. 그 위에 쌓인 것만 올리므로 덮어쓰는 일은 없다 */
+  private async send(branch: string, head: string, onto?: string): Promise<CodeShipState> {
+    const remote = await this.remotes.name();
+    if (!remote) throw new CodeError('no_remote');
     const base = await this.guarded(() => this.defaultOf(remote));
     if (branch === base || CodeShip.MAIN.includes(branch)) throw new CodeError('default_branch');
     await this.guarded(() =>
@@ -106,6 +119,7 @@ export class CodeShip {
         '--quiet',
         '--no-follow-tags',
         '--recurse-submodules=no',
+        ...(onto ? [`--force-with-lease=refs/heads/${branch}:${onto}`] : []),
         remote,
         `${head}:refs/heads/${branch}`,
       ]),
@@ -118,28 +132,36 @@ export class CodeShip {
   }
 
   /**
-   * CI 실패를 고친 커밋만 (O6a 2026-12-23, docs/허브.md 5w): 사람이 PR에서 켜 둔 동안 서버가 부른다.
-   * from(CI가 떨어진 커밋) 위에 쌓은 것이고 그 PR의 브랜치 · 저장소일 때만. 테스트를 고치거나 지웠거나 CI 설정이 바뀌었으면 사람이 보고 올린다
+   * CI 실패를 고친 회차의 커밋만 (O6a 2026-12-23, docs/허브.md 5w): 사람이 PR에서 켜 둔 동안 서버가 부른다.
+   * from 위에 쌓은 것이고 그 PR의 브랜치 · 저장소일 때, to까지만 올린다 (2026-12-24). 그 뒤에 사람이 더한 커밋은 올리지 않는다.
+   * 회차를 시작할 때 이미 PR에 없는 커밋이 있었거나, 테스트를 고치거나 지웠거나 CI 설정이 바뀌었으면 사람이 보고 올린다
    */
-  async pushFix(branch: string, from: string, repo: string): Promise<CodeShipState> {
+  async pushFix(
+    branch: string,
+    repo: string,
+    { from, start, to }: FixRange,
+  ): Promise<CodeShipState> {
     if ((await this.branch()) !== branch) throw new CodeError('other_branch');
     if (!(await this.remotes.same(repo))) throw new CodeError('other_repo');
-    const head = await this.ask('rev-parse', '--verify', '--quiet', 'HEAD^{commit}');
-    if (head === from) throw new CodeError('nothing_new');
-    if (
-      !/^[0-9a-f]{40,64}$/.test(from) ||
-      (await this.ask('merge-base', '--is-ancestor', from, 'HEAD')) === null
-    )
+    if (to === from) throw new CodeError('nothing_new');
+    if (!(await this.within(from, to)) || !(await this.within(to, 'HEAD')))
       throw new CodeError('moved');
-    const tests = (await this.changed(from, 'MDT')).some((path) => CheckTree.isTest(path));
-    const config = (await this.changed(from, 'AMDT')).some((p) => CodeShip.CI_CONFIG.test(p));
+    if (!(await this.within(start, from))) throw new CodeError('unpushed');
+    const tests = (await this.changed(from, to, 'MDT')).some((path) => CheckTree.isTest(path));
+    const config = (await this.changed(from, to, 'AMDT')).some((p) => CodeShip.CI_CONFIG.test(p));
     if (tests || config) throw new CodeError('needs_person');
-    return this.push();
+    return { ...(await this.send(branch, to, from)), head: to };
   }
 
-  private async changed(from: string, kinds: string): Promise<string[]> {
+  /** ref의 역사에 그 커밋이 있는가 (같은 커밋이어도) */
+  private async within(commit: string, ref: string): Promise<boolean> {
+    if (!CodeShip.COMMIT.test(commit)) return false;
+    return (await this.ask('merge-base', '--is-ancestor', commit, ref)) !== null;
+  }
+
+  private async changed(from: string, to: string, kinds: string): Promise<string[]> {
     const args = ['diff', '--name-only', '-z', '--no-renames', `--diff-filter=${kinds}`];
-    const out = await this.git.run(this.files.dir, [...args, from, 'HEAD', '--']);
+    const out = await this.git.run(this.files.dir, [...args, from, to, '--']);
     return out.split('\0').filter(Boolean);
   }
 
