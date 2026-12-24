@@ -1,7 +1,8 @@
 import { HandError, type Verb, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
 import { EarlyEyes, type Eyes } from './desk-eyes';
-import { DeskFlight, type FlightParts } from './desk-flight';
+import { DeskFlight } from './desk-flight';
+import { DeskNames } from './desk-names';
 import type { DeskNotes } from './desk-notes';
 import type { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
@@ -9,6 +10,7 @@ import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
 import type { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import type { FlightParts } from './flight-acts';
 import { PilotSteps } from './pilot-steps';
 import type { PilotTask } from './pilot-task';
 
@@ -68,7 +70,8 @@ export class DeskPilot {
           };
           if (!Number.isFinite(spot.x + spot.y))
             throw new HandError('not_found', 'x · y는 마지막 screen 사진의 픽셀이에요');
-          return { app: await ended(this.touch.at(spot, kind, ctx)) };
+          const { app } = await ended(this.touch.at(spot, kind, ctx));
+          return { app };
         },
       },
     };
@@ -112,6 +115,7 @@ export class DeskPilot {
 
   private parts(): FlightParts {
     const { desk, sight, touch, overview, shelf, notes, wait, attach, now } = this;
-    return { desk, sight, touch, overview, shelf, notes, wait, attach, now };
+    const names = new DeskNames(desk, wait);
+    return { desk, sight, touch, names, overview, shelf, notes, wait, attach, now };
   }
 }

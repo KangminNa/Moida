@@ -1,10 +1,12 @@
-// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck, read?, sent?, step? }. 모양은 prompts-hub-pilot.md.
+// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck, read?, sent?, step?, play? }. 모양은 prompts-hub-pilot.md.
 // 모르는 명령 · 틀린 자리는 버리지 않고 답 전체를 못 읽은 것으로 본다: 앞 명령만 하고 뒤가 빠지면 엉뚱한 화면이 된다
 
 export type Box = readonly [number, number, number, number];
 
 export type PilotAct =
   | { kind: 'click' | 'double'; x: number; y: number; on: string }
+  /** 이름으로 누르기 (배운 순서, D1c-2). row는 같은 이름이 여럿일 때 그 줄의 글, check는 앞에서 멈춰 확인할 것 */
+  | { kind: 'press'; on: string; row: string; check: boolean }
   | { kind: 'scroll'; x: number; y: number; dy: number }
   | { kind: 'type'; text: string }
   | { kind: 'key'; key: string; why: string }
@@ -29,9 +31,12 @@ export interface PilotAnswer {
   readonly sent: string | null;
   /** 단계로 나눈 일에서 지금 하는 단계 (1부터, D1b) */
   readonly step: number | null;
+  /** 배운 순서를 이번 일의 값으로 채운 것. go는 확인했으니 이어서 (D1c-2) */
+  readonly play: readonly PilotAct[] | 'go' | null;
 }
 
 const ACTS_MAX = 6;
+const PLAY_MAX = 40;
 const TEXT_MAX = 4000;
 const WAIT_MAX = 3000;
 /** 읽은 글은 이만큼. 넘으면 앞(오래된 말)을 버린다 */
@@ -58,16 +63,29 @@ export function readPilot(text: string): PilotAnswer | null {
   const list = raw.do === undefined ? [] : raw.do;
   if (!Array.isArray(list)) return null;
   const acts = list.slice(0, ACTS_MAX).map((one) => act((one ?? {}) as Raw));
-  if (acts.some((a) => a === null)) return null;
+  const play = playing(raw.play);
+  if (acts.some((a) => a === null) || play === undefined) return null;
   return {
     say: word(raw.say, 80),
     acts: acts as PilotAct[],
-    done: raw.done === true,
+    done: raw.done === true && play === null,
     stuck: word(raw.stuck, 300) || null,
     read: reading(raw.read),
     sent: typeof raw.sent === 'string' ? raw.sent.trim().slice(0, TEXT_MAX) : null,
     step: Number.isInteger(raw.step) && Number(raw.step) > 0 ? Number(raw.step) : null,
+    play,
   };
+}
+
+/** 순서는 이름 · 글 · 키로만. 하나라도 읽을 수 없으면 undefined (앞만 하고 뒤가 빠지면 틀린 값이 저장된다) */
+function playing(raw: unknown): PilotAnswer['play'] | undefined {
+  if (raw === undefined || raw === null || raw === false) return null;
+  if (raw === 'go') return 'go';
+  if (!Array.isArray(raw) || raw.length > PLAY_MAX) return undefined;
+  if (raw.length === 0) return null;
+  const acts = raw.map((one) => act((one ?? {}) as Raw));
+  const ok = acts.every((a) => a !== null && ['press', 'type', 'key'].includes(a.kind));
+  return ok ? (acts as PilotAct[]) : undefined;
 }
 
 function reading(raw: unknown): PilotAnswer['read'] {
@@ -80,6 +98,8 @@ function reading(raw: unknown): PilotAnswer['read'] {
 /** 기록 한 마디. 친 글은 싣지 않는다 (StepLabel과 같은 규칙) */
 export function actLabel(act: PilotAct): string {
   switch (act.kind) {
+    case 'press':
+      return `"${act.on}" 누르기`;
     case 'click':
       return act.on ? `"${act.on}" 누르기` : `(${act.x}, ${act.y}) 누르기`;
     case 'double':
@@ -108,6 +128,10 @@ function act(raw: Raw): PilotAct | null {
     if (raw[kind] === undefined) continue;
     const p = spot(raw[kind]);
     return p && { kind, ...p, on: word(raw.on, 80) };
+  }
+  if (raw.press !== undefined) {
+    const on = word(raw.press, 200);
+    return on ? { kind: 'press', on, row: word(raw.row, 200), check: raw.check === true } : null;
   }
   if (raw.scroll !== undefined) {
     const p = spot(raw.scroll);

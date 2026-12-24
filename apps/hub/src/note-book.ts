@@ -1,4 +1,5 @@
-import { BookFile } from './book-file';
+import type { BookFile } from './book-file';
+import type { RoutineBook } from './routine-book';
 
 /** 사용법이 붙는 자리. app과 site 가운데 하나는 빈 글자 */
 export interface NotePlace {
@@ -30,6 +31,8 @@ export class NoteBook {
   constructor(
     readonly notes: BookFile<AppNote>,
     readonly features: BookFile<AppFeature>,
+    /** 이 컴퓨터에서 배운 순서. 서버와 주고받지 않는다 (D1c-2) */
+    readonly routines: RoutineBook,
   ) {}
 
   find(place: NotePlace): AppNote | null {

@@ -16,7 +16,10 @@ export class AppOutcomeQuery extends BaseQuery {
       SELECT s.id, s.goal, s.task_id, s.created_at, e.data #>> '{did,why}' AS why,
         CASE WHEN e.data #> '{did,site}' IS NULL THEN h.os ELSE '' END AS os,
         coalesce(e.data #>> '{did,app}', '') AS app, coalesce(e.data #>> '{did,site}', '') AS site,
-        (e.data #>> '{did,turns}')::int AS turns, (e.data #>> '{did,ms}')::int AS ms
+        (e.data #>> '{did,turns}')::int AS turns, (e.data #>> '{did,ms}')::int AS ms,
+        coalesce((e.data #>> '{did,pressed}')::int, 0) AS pressed,
+        coalesce((e.data #>> '{did,named}')::int, 0) AS named,
+        coalesce((e.data #>> '{did,routine}')::int, 0) AS routine
       FROM hub.scripts s
       JOIN hub.hubs h ON h.id = s.hub_id
       JOIN hub.script_events e ON e.script_id = s.id AND e.kind = 'script.end'
@@ -25,11 +28,16 @@ export class AppOutcomeQuery extends BaseQuery {
     const [counts, fails, old] = await Promise.all([
       this.sql<OutcomeCount[]>`
         SELECT os, app, site, why, count(*)::int AS runs,
-          round(avg(turns), 1)::float8 AS turns, round(avg(ms))::float8 AS ms
+          round(avg(turns), 1)::float8 AS turns, round(avg(ms))::float8 AS ms,
+          sum(pressed)::int AS pressed, sum(named)::int AS named,
+          count(*) FILTER (WHERE routine > 0)::int AS routine_runs,
+          round(avg(ms) FILTER (WHERE routine > 0))::float8 AS routine_ms,
+          round(avg(ms) FILTER (WHERE routine = 0))::float8 AS plain_ms
         FROM (${runs}) r GROUP BY os, app, site, why ORDER BY app || site, os`,
       this.sql<OutcomeFail[]>`
         SELECT * FROM (
-          SELECT r.*, row_number() OVER (PARTITION BY os, app, site ORDER BY id DESC) AS nth
+          SELECT os, app, site, why, id, goal, task_id, created_at,
+            row_number() OVER (PARTITION BY os, app, site ORDER BY id DESC) AS nth
           FROM (${runs}) r WHERE why IS NOT NULL
         ) f WHERE nth <= ${AppOutcomeQuery.FAILS_MAX} ORDER BY id DESC`,
       this.sql<{ name: string }[]>`

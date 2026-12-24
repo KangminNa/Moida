@@ -35,6 +35,13 @@ export class ScriptDidPolicy {
       turns: ScriptDidPolicy.count(did.turns, 1000),
       ms: ScriptDidPolicy.count(did.ms, 86_400_000),
       ...(typeof model === 'string' && ScriptDidPolicy.MODEL.test(model) ? { model } : {}),
+      ...(typeof did.pressed === 'number'
+        ? {
+            pressed: ScriptDidPolicy.count(did.pressed, 10_000),
+            named: ScriptDidPolicy.count(did.named, 10_000),
+            routine: ScriptDidPolicy.count(did.routine, 10_000),
+          }
+        : {}),
       ...(steps
         ? {
             steps: {

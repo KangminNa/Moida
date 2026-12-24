@@ -12,7 +12,7 @@ export interface TrailAct {
 
 const HIDDEN = '[가림]';
 const TEXT_MAX = 80;
-const ACTS_MAX = 6;
+export const ACTS_MAX = 6;
 /** 메일 주소 · 전화나 계좌 같은 긴 번호 */
 const PERSONAL = [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, /\d(?:[\d -]{4,})\d/g];
 
@@ -59,6 +59,8 @@ export class TrailMask {
     switch (a.kind) {
       case 'click':
         return a.on ? { kind: a.kind, on: this.text(a.on) } : { kind: a.kind };
+      case 'press':
+        return { kind: 'click', on: this.text(a.on) };
       case 'key':
         // 글자 하나는 친 글이다
         return a.key.length > 1 ? { kind: a.kind, key: a.key.slice(0, 40) } : { kind: a.kind };

@@ -27,6 +27,7 @@ const flight = (over: object) => ({
       turns: 7,
       model: 'sonnet',
       ms: { total: 41_000, look: 1, think: 1, act: 1, person: 10_000 },
+      presses: { all: 5, named: 4, routine: 2 },
       steps: { done: 1, left: ['비밀 약속 보내기'] },
       log: ['비밀 약속'],
       ...over,
@@ -46,6 +47,9 @@ test('해냈는지와 까닭 · 차례 · 사람을 뺀 시간만 싣는다. 친
       turns: 7,
       ms: 31_000,
       model: 'sonnet',
+      pressed: 5,
+      named: 4,
+      routine: 2,
       steps: { done: 1, total: 2 },
     },
   });
