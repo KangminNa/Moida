@@ -134,14 +134,11 @@ export class ScriptRun {
   /** Moda의 답: 물은 자리부터 이 단계들로 */
   reply(steps: readonly StepSpec[]): void {
     this.answer?.([...steps]);
-    this.answer = null;
   }
 
   /** 멈춤 (서버의 stop, 사람의 멈춤 · 손 움직임) */
   stop(summary = '멈췄어요'): void {
     this.abort.abort(new RunEnd('stopped', summary));
-    this.answer?.(null);
-    this.answer = null;
   }
 
   private async step(i: number): Promise<void> {
@@ -314,10 +311,14 @@ export class ScriptRun {
 
   /** Moda에게 묻고 답(이어 할 단계)을 기다린다. 멈추면 RunEnd */
   private async escalate(i: number, question: string): Promise<void> {
-    this.deps.emit('escalate', { step: i, question: brief(question, 500) });
+    this.live();
     const steps = await new Promise<StepSpec[] | null>((resolve) => {
       this.answer = resolve;
+      // 멈춤 · 시간 한도(drive의 타이머)는 모두 abort로 온다: 답을 기다리는 동안에도 끝난다
+      this.abort.signal.addEventListener('abort', () => resolve(null), { once: true });
+      this.deps.emit('escalate', { step: i, question: brief(question, 500) });
     });
+    this.answer = null;
     this.live();
     if (steps === null) throw new RunEnd('stopped', '멈췄어요');
     this.steps = [...this.steps.slice(0, i), ...steps];

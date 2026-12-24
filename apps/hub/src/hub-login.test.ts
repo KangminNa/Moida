@@ -17,6 +17,8 @@ let scope = 'hub sessions delegate run';
 let asked = 'hub';
 let refreshCount = 0;
 let refreshRefused = false;
+/** 새로 받는 동안 끼어들 일 */
+let refreshing: () => void = () => {};
 
 before(async () => {
   server = createServer(async (req, res) => {
@@ -49,6 +51,7 @@ before(async () => {
         return reply(200, { access_token: 'a1', refresh_token: 'r1', expires_in: 3600, scope });
       if (refreshRefused) return reply(400, { error: 'invalid_grant' });
       refreshCount++;
+      refreshing();
       assert.equal(form.get('refresh_token'), 'r1');
       return reply(200, { access_token: `a${refreshCount + 1}`, expires_in: 3600, scope });
     }
@@ -82,6 +85,33 @@ test('로그인하면 열쇠를 0600 파일에 두고, 끝나 가면 새로 받�
   refreshRefused = true;
   await assert.rejects(login.token(Date.now() + 120 * 60_000), LoginError);
   refreshRefused = false;
+});
+
+test('한꺼번에 물어도 새로 받기는 한 번이고, 그사이 로그아웃했으면 파일을 되살리지 않는다', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'hub-login-')), 'hub.json');
+  const login = new HubLogin(file, browser, 5000);
+  await login.login(site, '내 맥', () => {});
+  const soon = Date.now() + 56 * 60_000;
+  const before = refreshCount;
+  const got = await Promise.all([login.token(soon), login.token(soon), login.token(soon)]);
+  assert.equal(refreshCount, before + 1, '두 번 내밀면 서버가 훔친 것으로 본다');
+  assert.equal(new Set(got).size, 1);
+  assert.equal(login.read()?.accessToken, got[0]);
+
+  await login.login(site, '내 맥', () => {});
+  refreshing = () => login.forget();
+  try {
+    await login.token(soon);
+  } finally {
+    refreshing = () => {};
+  }
+  assert.equal(login.read(), null);
+  // 실패도 기억하지 않는다: 다음에 물으면 다시 받는다
+  await login.login(site, '내 맥', () => {});
+  refreshRefused = true;
+  await assert.rejects(login.token(soon), LoginError);
+  refreshRefused = false;
+  assert.ok(await login.token(soon));
 });
 
 test('받은 권한이 허브 모양이 아니면 버린다', async () => {

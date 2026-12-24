@@ -19,7 +19,7 @@ export class PartCopyQuery extends BaseQuery {
   /** 컴퓨터에서 도는 나눈 일의 수만큼 사본을 더 둘 수 있는가. 넘으면 RuleViolation workspace_limit */
   async assertRoom(actor: Actor, taskId: string, orders: readonly SubtaskOrder[]): Promise<void> {
     const base = await new PartCopyRepository(this.sql).baseOf(taskId);
-    if (base === null || !this.folders.splits(base.hubId)) return;
+    if (base === null || !(await this.folders.canSplit(base.hubId))) return;
     const here = orders.filter(
       (o) => TaskKinds.runsOnOf(String(o.fields.kind ?? Task.GENERAL), base.hubId) !== null,
     );

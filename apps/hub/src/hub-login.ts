@@ -72,6 +72,9 @@ export const systemBrowser: OpenBrowser = (url) => {
 };
 
 export class HubLogin {
+  /** 같은 때 여럿이 물어도 갱신 토큰은 한 번만 내민다: 두 번 내밀면 서버가 훔친 것으로 보고 기기를 끊는다 */
+  private refreshing: Promise<string> | null = null;
+
   constructor(
     private readonly file: string,
     private readonly openBrowser: OpenBrowser = systemBrowser,
@@ -161,6 +164,13 @@ export class HubLogin {
     const saved = this.read();
     if (!saved) throw new LoginError(`${this.profile.what} 로그인이 없어요`);
     if (Date.parse(saved.expiresAt) - now > EARLY_MS) return saved.accessToken;
+    this.refreshing ??= this.refresh(saved, now).finally(() => {
+      this.refreshing = null;
+    });
+    return this.refreshing;
+  }
+
+  private async refresh(saved: HubCredential, now: number): Promise<string> {
     const token = await send(
       saved.tokenEndpoint,
       form({
@@ -170,7 +180,8 @@ export class HubLogin {
       }),
     );
     const credential = this.credentialOf(token, saved, now);
-    this.save(credential);
+    // 받는 사이 로그아웃했거나 다른 계정으로 로그인했으면 그 파일을 덮지 않는다
+    if (this.read()?.refreshToken === saved.refreshToken) this.save(credential);
     return credential.accessToken;
   }
 

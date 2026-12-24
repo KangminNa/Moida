@@ -103,14 +103,15 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
 
   /**
    * 허브에 다시 보낼 모양 (연결될 때마다 끝나지 않은 것을 다시 보낸다. 허브는 id마다 한 번만 돈다).
-   * 로컬 스크립트는 local: 앱이 그 스크립트를 쥐고 있지 않으면(다시 켜졌으면) 새로 돌리지 않고 끝을 알린다
+   * 로컬 스크립트와 이미 시작한 스크립트는 local: 앱이 쥐고 있으면 그대로 이어 하고, 쥐고 있지 않으면(다시 켜졌으면)
+   * 처음부터 다시 돌리지 않고 끝을 알린다. 아직 시작하지 않은 것(줄 서던 것까지)은 그대로 보내 처음으로 돈다
    */
   message(): Readonly<Record<string, unknown>> {
     return {
       id: this.id,
       script: this.row.script,
       dryRun: this.row.dry_run,
-      ...(this.isLocal ? { local: true } : {}),
+      ...(this.isLocal || this.row.started_at !== null ? { local: true } : {}),
       ...(this.isGuest ? { guest: { personId: this.row.asked_by ?? null } } : {}),
     };
   }
@@ -126,6 +127,11 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
 
   get hubId(): string {
     return this.row.hub_id;
+  }
+
+  /** 맡긴 일 (작업 토큰의 일). 사람이 맡겼으면 null */
+  get taskId(): string | null {
+    return this.row.task_id ?? null;
   }
 
   get spaceId(): string {
@@ -190,9 +196,9 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
   }
 
   /** 멈춘다 (Moda · 관리자 · 허브가 끊긴 채 오래). 이미 끝났으면 그대로 (false) */
-  stop(by: string, now: Date): boolean {
+  stop(by: string, now: Date, summary = `${by}가 멈췄어요`): boolean {
     if (!this.isOpen) return false;
-    this.end('stopped', `${by}가 멈췄어요`, now);
+    this.end('stopped', summary, now);
     this.drafts.push({ kind: 'stop', data: { by }, at: now });
     return true;
   }

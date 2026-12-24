@@ -4,6 +4,7 @@ import { Hands, NO_CONFIRM } from '../hands';
 import { HubLink, type Socket } from '../hub-link';
 import { NO_L2 } from '../l2';
 import { Protocol } from '../protocol';
+import type { ScriptSpec } from '../script';
 import type { ReplyWatches } from '../watch/reply-watches';
 import type { LocalScripts } from './local-scripts';
 import { PcMcp } from './pc-mcp';
@@ -191,6 +192,32 @@ test('pc_run은 앱이 먼저 돌리고 기록(script.local → 사건)을 서�
   assert.ok(['stopped', 'escalated'].includes(stopped.status));
   const end = await tool('pc_status', { script_id: run.id, wait_seconds: 2 });
   assert.equal(end.status, 'stopped');
+});
+
+test('그 일의 AI가 끝나면 묻고 있던 스크립트도 끝난다. 사람이 누른 답과 다른 일의 것은 둔다', async (t) => {
+  const { mcp, link, tool } = await setup();
+  t.after(() => mcp.stop());
+  const mine = await tool('pc_run', { script: SCRIPT, wait_seconds: 1 });
+  assert.equal(mine.status, 'escalated');
+  // 손은 하나라 뒤의 것은 줄을 선다
+  const other = await tool('pc_run', { script: SCRIPT, wait_seconds: 0 }, OTHER);
+  const reply = link.local.run(TASK, SCRIPT as ScriptSpec, false, null, {
+    logged: SCRIPT as ScriptSpec,
+    watchId: '0193e000-0000-7000-8000-0000000000aa',
+    sends: () => true,
+  });
+  link.local.left(TASK);
+  const end = await tool('pc_status', { script_id: mine.id, wait_seconds: 2 });
+  assert.deepEqual([end.status, end.summary], ['stopped', 'Moda의 일이 끝나 멈췄어요']);
+  const next = await tool('pc_status', { script_id: other.id, wait_seconds: 2 }, OTHER);
+  assert.equal(next.status, 'escalated', '다른 일의 것은 차례가 와 이어 한다');
+  assert.equal(link.local.get(TASK, reply).endedAt, null);
+  // 러너가 꺼지면 남은 일도 모두
+  link.local.left(null);
+  const last = await tool('pc_status', { script_id: other.id, wait_seconds: 2 }, OTHER);
+  assert.equal(last.status, 'stopped');
+  assert.equal((await link.local.wait(TASK, reply, 1000)).status, 'escalated');
+  link.local.stop(TASK, reply);
 });
 
 test('서버가 기록을 받지 않으면(error re) 그 스크립트를 멈춘다', async (t) => {

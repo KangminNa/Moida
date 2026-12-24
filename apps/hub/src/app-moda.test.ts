@@ -21,7 +21,7 @@ class FakeChild extends EventEmitter {
   }
 }
 
-test('러너는 서버가 이 컴퓨터를 안 뒤에 뜬다. 다시 붙어도 하나, 로그인을 바꾸면 바로 다시', async () => {
+function setup() {
   const children: FakeChild[] = [];
   const launch: RunnerSpawn = () => {
     const child = new FakeChild();
@@ -31,8 +31,32 @@ test('러너는 서버가 이 컴퓨터를 안 뒤에 뜬다. 다시 붙어도 �
   const claude = new OwnClaude(join(mkdtempSync(join(tmpdir(), 'app-moda-')), 'claude.json'));
   const files = { main: '/app/runner/main.js', skills: '/app/skills' };
   const moda = new AppModa(() => {}, claude, files, launch);
-  const login = () =>
-    moda.start('https://moida.example', () => Promise.resolve('tok'), {} as LocalScripts);
+  const left: (string | null)[] = [];
+  const scripts = { left: (id: string | null) => left.push(id) } as unknown as LocalScripts;
+  const login = () => moda.start('https://moida.example', () => Promise.resolve('tok'), scripts);
+  return { children, moda, left, login };
+}
+
+test('러너가 일을 놓으면 그 일의 스크립트를, 러너가 꺼지면 모두 멈춘다', async () => {
+  const { children, moda, left, login } = setup();
+  try {
+    login();
+    moda.join();
+    const line = (taskId: string, state: string) =>
+      children[0]?.stdout.write(`live ${JSON.stringify({ taskId, state })}\n`);
+    for (const state of ['work', 'waiting', 'done', 'failed', 'gone']) line(`t-${state}`, state);
+    for (let i = 0; i < 100 && left.length < 3; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(left, ['t-done', 't-failed', 't-gone'], '하는 중 · 승인을 기다림은 둔다');
+    children[0]?.emit('exit', 1, null);
+    for (let i = 0; i < 100 && left.length < 4; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(left.at(-1), null);
+  } finally {
+    moda.stop();
+  }
+});
+
+test('러너는 서버가 이 컴퓨터를 안 뒤에 뜬다. 다시 붙어도 하나, 로그인을 바꾸면 바로 다시', async () => {
+  const { children, moda, login } = setup();
   const tokens = ['a', 'b'].map((c) => `sk-ant-oat01-${c.repeat(24)}`);
   try {
     login();

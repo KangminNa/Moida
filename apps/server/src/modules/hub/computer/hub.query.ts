@@ -60,6 +60,16 @@ export class HubQuery extends BaseQuery {
     return row?.id ?? null;
   }
 
+  /**
+   * 그 컴퓨터의 앱이 나눈 일의 사본을 만들고 합칠 줄 아는가 (O4a): 마지막으로 붙었을 때 알린 것이라 꺼져 있어도, 이벤트를
+   * 처리하는 에이전트 프로세스에서도 답한다. 아직 알리지 않았으면 null
+   */
+  async canSplit(hubId: string): Promise<boolean | null> {
+    const [row] = await this.sql<Pick<HubRow, 'parts'>[]>`
+      SELECT parts FROM hub.hubs WHERE id = ${hubId}`;
+    return row?.parts ?? null;
+  }
+
   /** 맡기기 전에 볼 허브와 살아 있는 권한 (ScriptService). 준비된 사본(O2)은 원본의 파일 · 셸 권한을 그대로 갖는다 */
   async gateOf(actor: Actor, hubId: string): Promise<HubGateRows> {
     const hub = await this.mine(actor, hubId);

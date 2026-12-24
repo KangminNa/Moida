@@ -58,7 +58,7 @@ export class AppModa {
       (l) => console.error(`[moda] ${l}`),
       this.launch,
       undefined,
-      this.live,
+      (body) => this.heard(scripts, body),
       () => this.claude.env(),
     );
     runner.useFolders(this.folders);
@@ -80,6 +80,22 @@ export class AppModa {
   join(): void {
     this.joined = true;
     this.runner?.start();
+  }
+
+  /** 러너의 한 줄: O.D에 보이고, 일이 끝났거나 러너가 꺼졌으면 그 일이 돌린 pc_* 스크립트를 멈춘다 (부르던 AI가 없다) */
+  private heard(scripts: LocalScripts, body: string | null): void {
+    this.live(body);
+    if (body === null) {
+      scripts.left(null);
+      return;
+    }
+    try {
+      const { taskId, state } = JSON.parse(body) as { taskId?: unknown; state?: unknown };
+      const over = state === 'done' || state === 'failed' || state === 'gone';
+      if (over && typeof taskId === 'string') scripts.left(taskId);
+    } catch {
+      // 읽지 못한 한 줄은 넘긴다 (앱과 함께 묶인 러너라 모양은 같다)
+    }
   }
 
   stop(): void {

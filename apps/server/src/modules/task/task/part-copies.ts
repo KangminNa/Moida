@@ -25,8 +25,9 @@ export class PartCopies {
     const { runs_on: hubId, title, payload } = child.unsaved;
     // 검증 · 고치기는 그 일의 사본을 이어 쓴다 (PartCopy.handed)
     const shares = PartCopy.of(payload) !== null;
-    if (base === null || shares || hubId !== base.hubId || !this.folders.splits(base.hubId))
-      return this.rows.insertOnce(child);
+    if (base === null || shares || hubId !== base.hubId) return this.rows.insertOnce(child);
+    // 옛 앱이거나 아직 알리지 않았으면 세션의 폴더에서 차례로. 꺼져 있으면 다시 붙을 때 사본을 만든다
+    if (!(await this.folders.canSplit(base.hubId))) return this.rows.insertOnce(child);
     const copy = ChatPlace.copy(ChatPlace.HERE, now);
     child.declare((p) => ({ ...PartCopy.start(p, base, copy) }));
     if (!(await this.rows.insertOnce(child))) return false;

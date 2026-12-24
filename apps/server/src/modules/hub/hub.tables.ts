@@ -271,6 +271,7 @@ export interface HubRow {
   updated_at: Date;
   procs: unknown;
   owner_id: string | null;
+  parts: boolean | null;
 }
 export type HubNew = Partial<HubRow> & Pick<HubRow, 'id' | 'space_id' | 'device_id' | 'name' | 'os' | 'arch' | 'app_version'>;
 
