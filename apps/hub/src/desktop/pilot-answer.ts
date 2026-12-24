@@ -1,5 +1,7 @@
-// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck, read? }. 모양은 prompts-hub-pilot.md.
+// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck, read?, sent? }. 모양은 prompts-hub-pilot.md.
 // 모르는 명령 · 틀린 자리는 버리지 않고 답 전체를 못 읽은 것으로 본다: 앞 명령만 하고 뒤가 빠지면 엉뚱한 화면이 된다
+
+export type Box = readonly [number, number, number, number];
 
 export type PilotAct =
   | { kind: 'click' | 'double'; x: number; y: number; on: string }
@@ -7,6 +9,8 @@ export type PilotAct =
   | { kind: 'type'; text: string }
   | { kind: 'key'; key: string; why: string }
   | { kind: 'wait'; ms: number }
+  /** 그 부분만 크게 보기: 지금 사진의 [왼쪽, 위, 오른쪽, 아래] (V5a) */
+  | { kind: 'zoom'; box: Box }
   /** 목록의 탭 번호로 · 앱 열기 (V3a) */
   | { kind: 'tab'; n: number }
   | { kind: 'open'; app: string }
@@ -21,6 +25,8 @@ export interface PilotAnswer {
   readonly stuck: string | null;
   /** 할 일이 읽기일 때 읽은 글과 대화 상대 (V4) */
   readonly read: { readonly with: string; readonly text: string } | null;
+  /** 보낸 뒤 대화창에서 본 내 마지막 말. 안 보이면 '' (V5a) */
+  readonly sent: string | null;
 }
 
 const ACTS_MAX = 6;
@@ -49,6 +55,7 @@ export function readPilot(text: string): PilotAnswer | null {
     done: raw.done === true,
     stuck: word(raw.stuck, 300) || null,
     read: reading(raw.read),
+    sent: typeof raw.sent === 'string' ? raw.sent.trim().slice(0, TEXT_MAX) : null,
   };
 }
 
@@ -74,6 +81,8 @@ export function actLabel(act: PilotAct): string {
       return `${act.key} 키`;
     case 'wait':
       return '기다리기';
+    case 'zoom':
+      return '크게 보기';
     case 'tab':
       return `${act.n}번 탭으로`;
     case 'open':
@@ -102,6 +111,10 @@ function act(raw: Raw): PilotAct | null {
     return { kind: 'key', key: keyName(raw.key), why: word(raw.for, 20) };
   if (typeof raw.wait === 'number' && raw.wait >= 0)
     return { kind: 'wait', ms: Math.min(raw.wait, WAIT_MAX) };
+  if (raw.zoom !== undefined) {
+    const box = corners(raw.zoom);
+    return box && { kind: 'zoom', box };
+  }
   if (raw.tab !== undefined)
     return Number.isInteger(raw.tab) ? { kind: 'tab', n: Number(raw.tab) } : null;
   if (raw.open !== undefined) {
@@ -121,6 +134,13 @@ function spot(raw: unknown): { x: number; y: number } | null {
   const [x, y] = raw;
   const ok = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x + y);
   return ok ? { x, y } : null;
+}
+
+function corners(raw: unknown): Box | null {
+  if (!Array.isArray(raw) || raw.length !== 4) return null;
+  const [a, b, c, d] = raw.map((v) => (typeof v === 'number' ? v : Number.NaN)) as unknown as Box;
+  if (!Number.isFinite(a + b + c + d)) return null;
+  return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
 }
 
 /** 모델이 쓰는 키 이름(Control · ArrowDown)을 손가락의 이름으로 */

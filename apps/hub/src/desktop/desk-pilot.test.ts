@@ -51,7 +51,7 @@ class FakeScreen implements DeskClient {
       case 'screen':
         return {
           type: 'image/jpeg',
-          image: `s${this.level}${Number(args.area) < 1_000_000 ? 'small' : ''}`,
+          image: `s${this.level}${args.crop ? 'close' : Number(args.area) < 1_000_000 ? 'small' : ''}`,
           width: 1000,
           height: 500,
           monitor: { n: 1, x: 100, y: 0, w: 2000, h: 1000 },
@@ -92,6 +92,7 @@ interface Seen {
   text: string;
   scenes: readonly string[];
   now: string;
+  close?: string | null;
 }
 
 /** 정한 답을 차례로 내는 가짜 모델 */
@@ -100,8 +101,8 @@ function eyes(answers: (object | string | ((s: Seen) => object))[], seen: Seen[]
     ready: true,
     models: ['fast', 'better'],
     open: (model) => ({
-      look: async (text, scenes, now) => {
-        const s = { model, text, scenes, now };
+      look: async (text, scenes, now, _signal, close) => {
+        const s = { model, text, scenes, now, close };
         seen.push(s);
         const a = answers.shift() ?? { do: [], stuck: '답이 없어요' };
         const out = typeof a === 'function' ? a(s) : a;
@@ -113,6 +114,7 @@ function eyes(answers: (object | string | ((s: Seen) => object))[], seen: Seen[]
 }
 
 const DONE = { say: '확인', do: [], done: true, stuck: null };
+const ZOOM = { say: '크게 보기', do: [{ zoom: [400, 100, 1000, 500] }] };
 
 function setup(answers: Parameters<typeof eyes>[0], over: Partial<VerbContext> = {}, yes = true) {
   const desk = new FakeScreen();
@@ -154,18 +156,20 @@ test('do: 사진의 좌표를 화면의 자리로 바꿔 누르고, 보내기는
       say: '보내기',
       do: [{ type: '안녕\n반가워' }, { send: 'Enter', to: '김민수', text: '다른 말' }],
     },
-    DONE,
+    ZOOM,
+    { ...DONE, sent: '안녕 반가워' },
   ]);
   const out = await run('do', { goal: '김민수에게 인사', app: 'kakaotalk' });
   assert.equal(out.done, true);
-  assert.equal(out.turns, 3);
+  assert.equal(out.turns, 4);
+  assert.deepEqual(out.sent, { to: '김민수', state: 'seen' });
   assert.equal(out.app, 'kakaotalk');
   const point = desk.did('point')[0];
   assert.deepEqual([point?.x, point?.y, point?.do, point?.app], [301, 101, 'double', 'kakaotalk']);
   assert.deepEqual(asked, ['김민수에 보내기: 안녕\n반가워']);
   // 줄바꿈은 보내기가 되지 않게 Shift+Enter
   assert.deepEqual(desk.did('keys'), [{ keys: 'shift+enter' }, { keys: 'enter' }]);
-  assert.deepEqual(says, ['김민수 찾기', '보내기', '확인']);
+  assert.deepEqual(says, ['김민수 찾기', '보내기', '크게 보기', '확인']);
   assert.match(String(seen[0]?.text), /할 일: 김민수에게 인사/);
   assert.ok(!JSON.stringify(out.log).includes('안녕'), '친 글은 기록에 싣지 않는다');
 });
@@ -376,7 +380,8 @@ test('pilot 답의 tab · open (V3a)', () => {
 test('do: 앱의 사용법을 참고로 주고, 끝나면 자취를 보내며, 거절하면 보내지 않는다', async () => {
   const answers = () => [
     { say: '보내기', do: [{ type: '안녕' }, { send: 'Enter', to: '김민수' }] },
-    DONE,
+    ZOOM,
+    { ...DONE, sent: '안녕' },
   ];
   const sent: Record<string, unknown>[] = [];
   const book = {
@@ -399,15 +404,16 @@ test('do: 앱의 사용법을 참고로 주고, 끝나면 자취를 보내며, �
 
 test('do: 읽은 글과 상대를 글로 돌려주고, 보내기만 해도 상대는 남는다 (V4)', async () => {
   const read = { with: '김민준', text: '김민준: 결제 오류 고쳤어?\n나: 보고 있어' };
-  const s = setup([
-    { say: '열기', do: [{ click: [1, 1] }] },
-    { ...DONE, read },
-  ]);
+  const s = setup([{ say: '열기', do: [{ click: [1, 1] }] }, ZOOM, { ...DONE, read }]);
   const out = await s.run('do', { goal: '민준과의 대화를 읽는다', app: 'kakaotalk' });
   assert.deepEqual([out.with, out.read], [read.with, read.text]);
   assert.ok(!JSON.stringify(out.log).includes('결제'), '읽은 글은 기록에 싣지 않는다');
 
-  const sent = setup([{ say: '', do: [{ type: 'a' }, { send: 'Enter', to: '김민준' }] }, DONE]);
+  const sent = setup([
+    { say: '', do: [{ type: 'a' }, { send: 'Enter', to: '김민준' }] },
+    DONE,
+    DONE,
+  ]);
   const done = await sent.run('do', { goal: 'g' });
   assert.equal(done.with, '김민준');
   assert.ok(!('read' in done));
@@ -420,4 +426,34 @@ test('답 읽기: 읽은 글은 줄을 살리고, 길면 최근 것을 남긴다
   assert.equal(got?.text.length, 3000);
   assert.ok(got?.text.endsWith('\n끝'));
   assert.equal(readPilot(JSON.stringify(DONE))?.read, null);
+});
+
+test('do: 크게 본 사진은 다음 차례에 함께 주고, 누르는 좌표는 전체 사진의 것이다 (V5a)', async () => {
+  const s = setup([ZOOM, { say: '누르기', do: [{ click: [100, 50] }] }, DONE]);
+  await s.run('do', { goal: 'g', app: 'kakaotalk' });
+  const shot = s.desk.did('screen').find((a) => a.crop);
+  assert.deepEqual(shot?.crop, [0.4, 0.2, 1, 1]);
+  assert.deepEqual([s.seen[0]?.close, s.seen[1]?.close, s.seen[2]?.close], [null, 's0close', null]);
+  assert.deepEqual([s.desk.did('point')[0]?.x, s.desk.did('point')[0]?.y], [301, 101]);
+  assert.doesNotMatch(String(s.seen[1]?.text), /그대로/);
+});
+
+test('do: 사진 밖을 크게 보자고 하면 다시 고르게 한다 (V5a)', async () => {
+  const s = setup([{ say: '', do: [{ zoom: [1200, 0, 1500, 400] }] }, DONE]);
+  await s.run('do', { goal: 'g' });
+  assert.match(String(s.seen[1]?.text), /못 함.*사진\(1000x500\) 밖/);
+  assert.equal(s.desk.did('screen').filter((a) => a.crop).length, 0);
+});
+
+test('do: 보낸 글이 뜨지 않았으면 unseen으로 끝내고 다시 보내지 않는다 (V5a)', async () => {
+  const s = setup([
+    { say: '', do: [{ type: '네' }, { send: 'Enter', to: '김민준' }] },
+    DONE,
+    ZOOM,
+    { ...DONE, sent: '' },
+  ]);
+  const out = await s.run('do', { goal: 'g' });
+  assert.match(String(s.seen[2]?.text), /보낸 글이 대화창에 떴는지/);
+  assert.deepEqual([out.done, out.sent], [true, { to: '김민준', state: 'unseen' }]);
+  assert.equal(s.asked.length, 1);
 });

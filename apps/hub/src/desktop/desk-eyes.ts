@@ -6,12 +6,14 @@ import { ClaudeTalk } from '../claude-talk';
 
 /** 한 가지 일을 하는 동안의 대화 */
 export interface EyesTalk {
-  /** 그사이 지나간 장면들(시간 순) · 지금 화면 · 글 → 답 글. 답하지 못했으면 null */
+  /** 그사이 지나간 장면들(시간 순) · 지금 화면 · 글(· 크게 본 부분) → 답 글. 답하지 못했으면 null */
   look(
     text: string,
     scenes: readonly string[],
     now: string,
     signal: AbortSignal,
+    /** 크게 본 부분 (V5a). 읽기만 하고 좌표는 지금 화면의 것이다 */
+    close?: string | null,
   ): Promise<string | null>;
   close(): void;
 }
@@ -41,7 +43,7 @@ export class ClaudeEyes implements Eyes {
       { command: this.command, args: ['--effort', 'low'] },
     );
     return {
-      look: (text, scenes, now, signal) =>
+      look: (text, scenes, now, signal, close) =>
         talk.ask(
           [
             ...scenes.flatMap((jpeg, i) => [
@@ -50,6 +52,12 @@ export class ClaudeEyes implements Eyes {
             ]),
             { type: 'text', text: '지금 화면' },
             ClaudeEyes.image(now),
+            ...(close
+              ? [
+                  { type: 'text', text: '크게 본 부분 (읽기만. 좌표는 "지금 화면"의 것)' },
+                  ClaudeEyes.image(close),
+                ]
+              : []),
             { type: 'text', text },
           ],
           signal,
