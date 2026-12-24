@@ -59,6 +59,8 @@ export class FakeForge {
   readonly opened: Json[] = [];
   /** PR 번호 → 리뷰 의견 (GraphQL의 칸 그대로, O6b). 스레드의 말은 comments 하나에 */
   readonly opinions = new Map<number, { threads: Json[]; reviews: Json[]; comments: Json[] }>();
+  /** 기준 브랜치와 충돌하는 PR (O6c). 셈하는 중이면 unknown */
+  readonly mergeable = new Map<number, 'CONFLICTING' | 'UNKNOWN'>();
   /** 올라온 답글: [스레드나 PR의 id, 글] */
   readonly replies: [string, string][] = [];
   /** 답글을 받고도 답하지 않는다 (연결이 끊긴 것처럼) */
@@ -177,9 +179,13 @@ export class FakeForge {
     const pullRequest = {
       id: `pr-${at.number}`,
       state: this.closed.has(Number(at.number)) ? 'CLOSED' : 'OPEN',
+      headRefOid: this.pulls.get(Number(at.number))?.sha,
+      mergeable: this.mergeable.get(Number(at.number)) ?? 'MERGEABLE',
+      latestOpinionatedReviews: said(found.reviews),
       reviewThreads: said(
         found.threads.map(({ comments, ...t }) => ({
           ...t,
+          comments: said((comments as Json[]).slice(0, 1)),
           first: said((comments as Json[]).slice(0, 1)),
           last: said((comments as Json[]).slice(-20)),
         })),

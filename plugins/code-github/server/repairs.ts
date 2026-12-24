@@ -1,9 +1,10 @@
 import { Rule, type Work } from '../../../apps/server/src/plugin-api';
 import { tellStopped } from './follow-notes';
-import type { LastRepairs } from './follow-views';
+import type { PullSides } from './follow-views';
+import { endPlan } from './plan-rows';
 import { ReviewPolicy } from './review.policy';
 import { pullRepairs, pulls, reviewItems } from './schema';
-import type { PullRepairKind, PullRepairRow, PullRow } from './tables';
+import type { MergePlanRow, PullRepairKind, PullRepairRow, PullRow } from './tables';
 
 // 이어 고치기의 한 번(pull_repairs)을 다루는 곳. CI 실패(O6a, follow.ts)와 리뷰 의견(O6b, review.ts)이 함께 쓴다.
 // 켜기 · 멈춘 까닭은 둘이 따로이고, 한 PR에서 고치는 것은 한 번에 하나다
@@ -69,16 +70,16 @@ export async function stop(
 ): Promise<void> {
   if (repair) await giveUp(work, repair);
   await work.updateRows(pulls, { [LANES[kind].stop]: why }, { id: pull.id });
-  await tellStopped(work, pull, kind, why);
+  await tellStopped(work, pull, kind, why, await endPlan(work, pull.id, 'stopped'));
 }
 
-/** PR마다 켠 뒤의 마지막 고치기, 종류마다 (콘솔) */
-export async function lastRepairs(
+/** PR마다 켠 뒤의 마지막 고치기, 종류마다. 그리고 마지막 머지 예약 (콘솔) */
+export async function sidesOf(
   work: Work,
   rows: readonly PullRow[],
-): Promise<Map<string, LastRepairs>> {
-  const ids = rows.filter((r) => r.followed_at ?? r.review_followed_at).map((r) => r.id);
-  const last = new Map<string, LastRepairs>();
+): Promise<Map<string, PullSides>> {
+  const ids = rows.map((r) => r.id);
+  const last = new Map<string, PullSides>();
   if (ids.length === 0) return last;
   const found = await work.sql<PullRepairRow[]>`
     SELECT DISTINCT ON (f.pull_id, f.kind) f.* FROM code_github.pull_repairs f
@@ -88,5 +89,9 @@ export async function lastRepairs(
     ORDER BY f.pull_id, f.kind, f.id DESC`;
   for (const repair of found)
     last.set(repair.pull_id, { ...last.get(repair.pull_id), [repair.kind]: repair });
+  const plans = await work.sql<MergePlanRow[]>`
+    SELECT DISTINCT ON (pull_id) * FROM code_github.merge_plans
+    WHERE pull_id = ANY(${ids}::uuid[]) ORDER BY pull_id, id DESC`;
+  for (const plan of plans) last.set(plan.pull_id, { ...last.get(plan.pull_id), plan });
   return last;
 }

@@ -1,5 +1,6 @@
 import { ExternalFailure } from '../../../apps/server/src/plugin-api';
 import { ForgeGateway, ForgeRefused, type ForgeSource, type Json } from './forge.gateway';
+import type { PullFacts } from './plan.policy';
 import type { ReviewItemKind } from './tables';
 
 /** 의견에 달린 말 하나 */
@@ -50,6 +51,17 @@ const READ = `query($owner: String!, $name: String!, $number: Int!) {
     } }
     reviews(last: 50) { nodes { ${WORD} state } }
     comments(last: 50) { nodes { ${WORD} } }
+  } }
+}`;
+
+const STANDING = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    state headRefOid mergeable
+    reviewThreads(first: 100, after: $after) {
+      nodes { isResolved comments(first: 1) { nodes { state } } }
+      pageInfo { hasNextPage endCursor }
+    }
+    latestOpinionatedReviews(first: 100) { nodes { state } }
   } }
 }`;
 
@@ -129,6 +141,33 @@ export class ForgeOpinionGateway extends ForgeGateway {
     };
   }
 
+  /** 머지해도 되는지 볼 것 (O6c): 지금의 커밋 · 충돌 · 해결되지 않은 줄 의견과 "변경 요청"의 수 */
+  async standing(repoUrl: string, number: number): Promise<Omit<PullFacts, 'checks'>> {
+    let after: string | null = null;
+    let unresolved = 0;
+    for (;;) {
+      const pull: Json = await this.pullOf(STANDING, repoUrl, number, { after });
+      unresolved += nodesOf(pull.reviewThreads).filter(
+        // 토큰 주인이 아직 내지 않은 리뷰의 스레드도 보인다
+        (t) => t.isResolved !== true && nodesOf(t.comments)[0]?.state !== 'PENDING',
+      ).length;
+      const page = (pull.reviewThreads as Json | null)?.pageInfo as Json | null | undefined;
+      if (page?.hasNextPage === true && typeof page.endCursor === 'string') {
+        after = page.endCursor;
+        continue;
+      }
+      const wanted = nodesOf(pull.latestOpinionatedReviews).filter(
+        (r) => r.state === 'CHANGES_REQUESTED',
+      ).length;
+      return {
+        open: pull.state === 'OPEN',
+        headSha: String(pull.headRefOid ?? ''),
+        mergeable: pull.mergeable === 'UNKNOWN' ? null : pull.mergeable !== 'CONFLICTING',
+        blocking: unresolved + wanted,
+      };
+    }
+  }
+
   /** 답글 하나를 올리고 그 id를 준다. 앞 차례에 올리고 적지 못했으면 올리지 않고 그것을 준다 */
   async reply(repoUrl: string, number: number, reply: OpinionReply): Promise<string> {
     if (reply.kind === 'line') {
@@ -146,9 +185,14 @@ export class ForgeOpinionGateway extends ForgeGateway {
     return idOf(((made.addComment as Json | null)?.commentEdge as Json | null)?.node);
   }
 
-  private async pullOf(query: string, repoUrl: string, number: number): Promise<Json> {
+  private async pullOf(
+    query: string,
+    repoUrl: string,
+    number: number,
+    more: Json = {},
+  ): Promise<Json> {
     const [, , owner, name] = this.repoPath(repoUrl).split('/');
-    const { repository } = await this.ask(query, { owner, name, number });
+    const { repository } = await this.ask(query, { owner, name, number, ...more });
     const pull = (repository as Json | null)?.pullRequest as Json | null | undefined;
     if (!pull) throw new ForgeRefused('토큰으로 볼 수 없는 PR이에요');
     return pull;

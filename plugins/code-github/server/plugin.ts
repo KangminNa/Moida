@@ -9,10 +9,12 @@ import { ForgeSource } from './forge.gateway';
 import { GithubRepos, LinkRepo, RepoLink } from './github-repos';
 import { Credential, PullOpened } from './leased-pulls';
 import { MergeJob } from './merge.job';
+import { BlindPlan, CancelPlan, ClaimPlans, PlanMerge, StepPlan } from './merge-plans';
 import { ClaimMerges, ConfirmMerge, ReportMerge } from './merges';
 import { ArchiveRepo, CreateRepo, ListRepos, RequestCode, UpdateRepo } from './operations';
 import { TakePull } from './outside-pulls';
 import { KeepOpened, OpenPullRequest } from './own-pulls';
+import { PlanJob } from './plan.job';
 import { MapRequested } from './project-map';
 import { PullDiff } from './pull-diff';
 import { GetPull, ListPulls } from './pull-reads';
@@ -115,6 +117,13 @@ export default class CodeGithubPlugin extends BasePlugin {
     ])
       moida.addOperation(operation);
     moida.every('30s', new ReviewJob(forges));
+    // 머지 예약: 사람이 누르면 조건을 갖춘 뒤 MergeJob이 머지한다 (O6c 2026-12-24)
+    moida.addOperation(new PlanMerge());
+    moida.addOperation(new CancelPlan());
+    moida.addOperation(new ClaimPlans());
+    moida.addOperation(new StepPlan());
+    moida.addOperation(new BlindPlan());
+    moida.every('30s', new PlanJob(forges));
     moida.addOperation(new PullDiff(forges));
     for (const closed of ['rejected', 'revision_requested', 'cancelled']) {
       moida.onEvent(`task.approval.${closed}`, new DropAsked());

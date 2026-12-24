@@ -9,7 +9,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { repoOf } from './code-task';
-import { giveUp, isOn, lastRepairs, liveRepair, requestOf } from './repairs';
+import { giveUp, isOn, liveRepair, requestOf, sidesOf } from './repairs';
 import { pulls } from './schema';
 import type { PullRepairKind, PullRow } from './tables';
 import { PullView } from './views';
@@ -51,7 +51,7 @@ export class FollowPull extends Command<FollowInput> {
       else if (on === false) await this.end(work, pull, kind);
     }
     const now = (await work.row(pulls, { id: pull.id })) as PullRow;
-    const last = await lastRepairs(work, [now]);
+    const last = await sidesOf(work, [now]);
     return new PullView(now, (await repoOf(work, space, pull.repo_id)).name, last.get(now.id));
   }
 

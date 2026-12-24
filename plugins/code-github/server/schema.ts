@@ -4,9 +4,26 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { boolean, integer, jsonb, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { PullCi, PullRepairKind, PullRepairStatus, PullStatus, RepoAskKind, RepoAskStatus, ReviewItemKind, ReviewItemReplyStatus, ReviewItemResult, ReviewItemStatus, TaskAskStatus } from './tables';
+import type { MergePlanReason, MergePlanStatus, MergePlanWaitFor, PullCi, PullRepairKind, PullRepairStatus, PullStatus, RepoAskKind, RepoAskStatus, ReviewItemKind, ReviewItemReplyStatus, ReviewItemResult, ReviewItemStatus, TaskAskStatus } from './tables';
 
 const codeGithubSchema = pgSchema('code_github');
+
+/** code_github.merge_plans */
+export const mergePlans = codeGithubSchema.table('merge_plans', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  pull_id: uuid('pull_id').notNull(),
+  planned_by: uuid('planned_by').notNull(),
+  planned_sha: text('planned_sha').notNull(),
+  head_sha: text('head_sha').notNull(),
+  head_at: timestamp('head_at', { withTimezone: true }).notNull(),
+  status: text('status').$type<MergePlanStatus>().notNull(),
+  wait_for: text('wait_for').$type<MergePlanWaitFor>().notNull(),
+  wait_count: integer('wait_count').notNull(),
+  reason: text('reason').$type<MergePlanReason>(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
 
 /** code_github.pull_repairs */
 export const pullRepairs = codeGithubSchema.table('pull_repairs', {

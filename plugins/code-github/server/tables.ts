@@ -2,6 +2,33 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** code_github.merge_plans.status (값 목록 CHECK) */
+export const MERGE_PLAN_STATUS = ['waiting', 'merging', 'merged', 'canceled'] as const;
+export type MergePlanStatus = (typeof MERGE_PLAN_STATUS)[number];
+/** code_github.merge_plans.wait_for (값 목록 CHECK) */
+export const MERGE_PLAN_WAIT_FOR = ['checking', 'ci', 'ci_failed', 'opinions', 'fixing'] as const;
+export type MergePlanWaitFor = (typeof MERGE_PLAN_WAIT_FOR)[number];
+/** code_github.merge_plans.reason (값 목록 CHECK) */
+export const MERGE_PLAN_REASON = ['person', 'other_commit', 'held', 'stopped', 'conflict', 'closed', 'refused', 'unreadable', 'expired'] as const;
+export type MergePlanReason = (typeof MERGE_PLAN_REASON)[number];
+/** code_github.merge_plans */
+export interface MergePlanRow {
+  id: string;
+  space_id: string;
+  pull_id: string;
+  planned_by: string;
+  planned_sha: string;
+  head_sha: string;
+  head_at: Date;
+  status: MergePlanStatus;
+  wait_for: MergePlanWaitFor;
+  wait_count: number;
+  reason: MergePlanReason | null;
+  created_at: Date;
+  updated_at: Date;
+}
+export type MergePlanNew = Partial<MergePlanRow> & Pick<MergePlanRow, 'id' | 'space_id' | 'pull_id' | 'planned_by' | 'planned_sha' | 'head_sha'>;
+
 /** code_github.pull_repairs.status (값 목록 CHECK) */
 export const PULL_REPAIR_STATUS = ['asked', 'fixing', 'pushing', 'held', 'pushed', 'answered', 'stopped'] as const;
 export type PullRepairStatus = (typeof PULL_REPAIR_STATUS)[number];

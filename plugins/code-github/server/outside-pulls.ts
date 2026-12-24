@@ -31,6 +31,15 @@ export type TakenPull = {
   title: string;
 };
 
+/** 이미 있는 줄을 그대로 다시 적을 때 (headSha만 바꿔 쓴다) */
+export const taken = (pull: PullRow): TakenPull => ({
+  repo: '',
+  number: pull.number,
+  headSha: pull.head_sha,
+  branch: pull.branch,
+  title: pull.title,
+});
+
 /** owner/이름 → 이 공간에 등록한 저장소 (보관한 것은 빼고). 주소 끝이 같은 것 */
 export async function registered(
   work: Work,

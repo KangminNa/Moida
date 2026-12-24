@@ -127,6 +127,28 @@
   overflow-wrap: anywhere;
 }
 
+.code-ship-pull > p {
+  margin: 0;
+}
+
+.code-ship-plan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.code-ship-plan p {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.code-ship-plan span {
+  color: var(--muted);
+}
+
 .code-span {
   display: flex;
   gap: 2px;
