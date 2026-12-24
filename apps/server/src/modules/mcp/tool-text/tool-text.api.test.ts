@@ -135,8 +135,6 @@ describe('콘솔 판', () => {
       (now.revisionList as Json[]).map((r) => r.revision),
       [1],
     );
-    const one = ok(await api.get(`/api/tool-texts/${TOOL}/revisions/1`, owner));
-    assert.deepEqual(one.input, { 'events[].kind': '기록 종류: 읽기 · 쓰기 · 결과 · 오류' });
 
     const back = ok(
       await api.request('PUT', `/api/tool-texts/${TOOL}/active`, owner, {

@@ -6,15 +6,14 @@ import { Database, DomainEvent, OutboxWorker } from '../../platform';
 import { SkillReviewHandler } from './skill-review.handler';
 import { SkillReviews } from './skill-review.policy';
 
-// 일 종류마다 스킬을 키운다 (2026-11-28 역할마다, 2026-12-14 Moda 하나라 종류마다): 종류별 스킬 · 성장 기록
-// (GET api/skill-roles/:kind)과 성장 점검 (Moda가 끝낸 일이 EVERY_DONE개 쌓이면 Moda에게 그 종류의 "스킬 점검" 일 하나)
+// 일 종류마다 스킬을 키운다 (2026-11-28 역할마다, 2026-12-14 Moda 하나라 종류마다):
+// 성장 점검 (Moda가 끝낸 일이 EVERY_DONE개 쌓이면 Moda에게 그 종류의 "스킬 점검" 일 하나)
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let writerDevice: Record<string, string>;
 let db: Database;
 let worker: OutboxWorker;
 let spaceId: string;
@@ -57,7 +56,6 @@ before(async () => {
   owner = await api.signIn();
   db = api.service(Database);
   worker = api.service(OutboxWorker);
-  writerDevice = { authorization: `Bearer ${await api.writeDevice(owner, 'skill-role-writer')}` };
   // 대화를 열면 대표가 생긴다
   ok(
     await api.request('POST', '/api/chats', owner, { requestId: randomUUID(), message: '안녕' }),
@@ -93,29 +91,7 @@ after(async () => {
   await api.close();
 });
 
-describe('종류별 스킬 · 성장 점검', () => {
-  test('종류의 스킬은 관리자만: 그 종류를 키우는 스킬과 모든 종류 스킬, 모르는 종류는 빈 목록', async () => {
-    assert.ok(
-      [401, 403].includes((await api.get('/api/skill-roles/general', TestUser.visitor)).status),
-    );
-    const device = await api.request(
-      'GET',
-      '/api/skill-roles/general',
-      TestUser.visitor,
-      undefined,
-      writerDevice,
-    );
-    assert.equal(device.status, 403);
-    const role = ok(await api.get('/api/skill-roles/general', owner));
-    const names = (role.skills as Json[]).map((s) => s.name);
-    assert.equal(role.roleName, 'general 일');
-    assert.ok(names.includes('moida-work'), 'moida-kinds가 없으면 모든 종류');
-    assert.equal(names.includes('moida-code'), false, '다른 종류의 스킬은 빼고');
-    assert.equal(names.includes('moida-runner'), false, '지시문 틀은 스킬 목록이 아니다');
-    const none = ok(await api.get('/api/skill-roles/nobody', owner));
-    assert.deepEqual([none.roleName, none.skills], [null, []]);
-  });
-
+describe('종류별 성장 점검', () => {
   test('Moda가 일을 EVERY_DONE개 끝내면 Moda에게 그 종류의 스킬 점검 일 하나 (두 번 와도 하나)', async () => {
     const handler = api.service(SkillReviewHandler);
     const event = (taskId: string) =>

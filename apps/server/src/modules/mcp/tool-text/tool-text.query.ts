@@ -10,12 +10,7 @@ import {
 } from '../../platform';
 import type { ToolTextRevisionRow, ToolTextRow } from '../mcp.tables';
 import { McpToolbox } from '../mcp-toolbox';
-import {
-  ToolTextDetailView,
-  ToolTextListView,
-  ToolTextRevisionView,
-  ToolTextSummaryView,
-} from './tool-text.view';
+import { ToolTextDetailView, ToolTextListView, ToolTextSummaryView } from './tool-text.view';
 
 /** 도구 설명 줄과 지금 쓰는 콘솔 판의 글 */
 interface ToolTextWithActive extends ToolTextRow {
@@ -72,17 +67,6 @@ export class ToolTextQuery extends BaseQuery {
       ToolTexts.types(tool.inputSchema),
       revisions,
     );
-  }
-
-  async revision(actor: Actor, name: string, revision: number): Promise<ToolTextRevisionView> {
-    actor.assertOwner();
-    if (!Number.isInteger(revision) || revision < 1)
-      throw new NotFound(`없는 버전이에요: ${revision}`);
-    const [row] = await this.sql<ToolTextRevisionRow[]>`
-      SELECT r.* FROM mcp.tool_text_revisions r JOIN mcp.tool_texts t ON t.id = r.tool_text_id
-      WHERE t.space_id = ${actor.requireSpace()} AND t.tool = ${name} AND r.revision = ${revision}`;
-    if (!row) throw new NotFound(`없는 버전이에요: ${revision}`);
-    return new ToolTextRevisionView(row);
   }
 
   private summary(tool: BaseTool, row: ToolTextWithActive | null): ToolTextSummaryView {

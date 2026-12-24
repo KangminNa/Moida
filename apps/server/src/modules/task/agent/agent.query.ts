@@ -1,25 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, NotFound } from '../../platform';
+import { type Actor, BaseQuery } from '../../platform';
 import { TaskStates } from '../task/task-states.policy';
-import { agentRevisions, agents } from '../task.schema';
 import type { AgentRow } from '../task.tables';
 import type { ListAgentsInput } from './agent.input';
-import { AgentLeadView, AgentListView, AgentRevisionListView, AgentView } from './agent.view';
+import { AgentLeadView, AgentListView, AgentView } from './agent.view';
 
 // 에이전트 읽기. 주인만. 이번 달 사용량은 실행 기록에서 더한다.
 // 대표(O-2)는 목록 · 다른 모듈의 카드에 보이지 않고 lead로만 읽는다
 @Injectable()
 export class AgentQuery extends BaseQuery {
-  /** 설정 판 목록 (새 판부터). 실행 기록의 agentRevision을 이 판과 맞춰 본다 */
-  async revisions(actor: Actor, id: string): Promise<AgentRevisionListView> {
-    actor.assertOwner();
-    if (!(await this.exists(agents, { space_id: actor.requireSpace(), id })))
-      throw new NotFound('에이전트를 찾을 수 없어요');
-    return new AgentRevisionListView(
-      await this.rows(agentRevisions, { agent_id: id }, { order: ['revision desc'] }),
-    );
-  }
-
   /**
    * 지우면 안 되는 까닭 (없으면 빈 목록): 진행 중인 작업(대기 · 실행 · 결재 · 하위 작업 대기), 스케줄, 도는 목표 실행.
    * 조용히 취소하지 않는다: 주인이 끝내거나 옮긴 뒤 지운다

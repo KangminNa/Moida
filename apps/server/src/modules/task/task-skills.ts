@@ -12,7 +12,6 @@ import { SkillPilotHandler } from './skill-draft/skill-pilot.handler';
 import { SkillPilotService } from './skill-draft/skill-pilot.service';
 import { SkillReviewHandler } from './skill-use/skill-review.handler';
 import { SkillReviewQuery } from './skill-use/skill-review.query';
-import { SkillRoleController } from './skill-use/skill-use.api';
 import { SkillUseQuery } from './skill-use/skill-use.query';
 import { SkillUseService } from './skill-use/skill-use.service';
 
@@ -40,11 +39,7 @@ export class TaskSkills implements OnModuleInit {
     SkillPilotHandler,
   ] as const;
   /** 모듈의 controllers에 펼치는 것 */
-  static readonly CONTROLLERS = [
-    SkillController,
-    SkillDraftController,
-    SkillRoleController,
-  ] as const;
+  static readonly CONTROLLERS = [SkillController, SkillDraftController] as const;
 
   constructor(
     private readonly workers: CoreWorkers,

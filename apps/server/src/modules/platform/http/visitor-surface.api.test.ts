@@ -46,7 +46,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/auth/me': 401,
   'GET /api/agents': 403,
   'GET /api/agents/lead': 403,
-  'GET /api/agents/:id/revisions': 403,
   'GET /api/ai': 403,
   'GET /api/ai/engines': 403,
   'GET /api/ai/prices': 403,
@@ -88,7 +87,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/projects/:id': 403,
   // 프로젝트의 자동화 · 개요 (작업장.md 17.4 C): 관리자만
   'GET /api/projects/:id/automations': 403,
-  'GET /api/projects/:id/overview': 403,
   // 에이전트 훅 (docs/운영.md D28 · 13.5 P5): 관리자만
   'GET /api/hooks': 403,
   'GET /api/projects/:id/hooks': 403,
@@ -99,14 +97,11 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/sessions/folders': 403,
   'GET /api/lessons': 403,
   'GET /api/skill-drafts': 403,
-  'GET /api/skill-roles/:role': 403,
   'GET /api/runner-skills': 403,
   'GET /api/runner-skills/:name': 403,
-  'GET /api/runner-skills/:name/revisions/:revision': 403,
   'GET /api/runners': 403,
   'GET /api/tool-texts': 403,
   'GET /api/tool-texts/:tool': 403,
-  'GET /api/tool-texts/:tool/revisions/:revision': 403,
   'GET /api/library': 403,
   // 허브 (H1): 관리자 · Moda만
   'GET /api/hubs': 403,
@@ -140,7 +135,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/sessions': 403,
   'GET /api/sessions/:id': 403,
   'GET /api/sessions/:id/lines': 400,
-  'GET /api/sessions/:id/related': 403,
   'GET /api/sessions/plan-stats': 403,
   // 대상 이력 (C1): target 없이는 모양 오류가 먼저
   'GET /api/sessions/trail': 400,

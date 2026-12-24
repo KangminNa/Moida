@@ -6,7 +6,7 @@ import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-c
 // context 계획 C2 (docs/세션.md 10장). 보는 사람별:
 // 작업 토큰(Moda): session_plan · session_related를 부르고, 부른 계획과 session_read한 구간이 기록된다 (대화는 토큰에서)
 // memory 기기(사람의 AI 도구): 같은 도구를 부르지만 기록하지 않는다. sessions 기기: 부르지 못한다
-// 주인: GET api/sessions/uses?chat_id= · :id/related. 화면의 줄 읽기(:id/lines)는 기록하지 않는다
+// 주인: GET api/sessions/uses?chat_id=. 화면의 줄 읽기(:id/lines)는 기록하지 않는다
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -226,9 +226,8 @@ describe('context 계획 (C2)', () => {
 
     const outline = await tool(reader, 'session_outline', { session_id: rareId });
     assert.ok((outline.body.related as Json[]).some((r) => r.sessionId === rareTwin));
-    const web = ok(await api.get(`/api/sessions/${rareId}/related`, owner));
-    assert.equal(web.sessionId, rareId);
-    assert.equal((await api.get(`/api/sessions/${randomUUID()}/related`, owner)).status, 404);
+    const none = await tool(reader, 'session_related', { session_id: randomUUID() });
+    assert.equal(none.ok, false, '없는 세션');
   });
 
   test('관계로 넓히기 (C3a): 부모 · 나중에 고침 · 비슷한 질문', async () => {

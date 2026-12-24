@@ -215,14 +215,9 @@ describe('일 종류마다 스킬을 키운다', () => {
     assert.equal((await tool(token, 'use_skill', { name: 'no-such-skill' })).ok, false);
     await finish(job);
 
-    const role = ok(await api.get('/api/skill-roles/general', owner));
-    assert.equal(role.roleName, 'general 일');
     const detail = ok(await api.get('/api/runner-skills/moida-browse', owner));
     const grown = (detail.roleScores as Json[]).find((s) => s.role === 'general') as Json;
     assert.ok(grown?.tasks >= 1, '고른 일이 그 종류의 점수가 된다');
-    assert.ok(
-      [401, 403].includes((await api.get('/api/skill-roles/general', TestUser.visitor)).status),
-    );
   });
 
   test('propose_skill: 일은 기다리지 않고, 일이 끝난 뒤 받아들이면 새 스킬이 생겨 그 역할에 실린다', async () => {

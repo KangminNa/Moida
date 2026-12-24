@@ -25,7 +25,6 @@ export class MemberRoutes {
     'GET /api/sessions/uses',
     'GET /api/sessions/:id',
     'GET /api/sessions/:id/lines',
-    'GET /api/sessions/:id/related',
     // 대화: 읽기는 팀 전체, 쓰기는 자기 것
     'GET /api/chats',
     'POST /api/chats',

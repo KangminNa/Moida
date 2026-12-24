@@ -310,12 +310,6 @@ describe('저장소 없는 프로젝트 · 자동화 · 개요 (C, docs/작업�
       mine.map((a) => [a.source, a.title]),
       [['schedule', '매주 정리']],
     );
-    const overview = ok(await api.get(`/api/projects/${made.id}/overview`, owner));
-    assert.deepEqual(
-      [overview.running, overview.watching, overview.waiting, overview.automations.total],
-      [0, 0, 0, 1],
-    );
-    assert.equal((await api.get(`/api/projects/${made.id}/overview`)).status, 403);
     const writerSees = await api.request(
       'GET',
       `/api/projects/${made.id}/automations`,

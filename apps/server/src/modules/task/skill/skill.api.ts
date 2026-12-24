@@ -3,12 +3,7 @@ import { type Actor, CurrentActor } from '../../platform';
 import { ActivateSkillInput, RetireSkillInput, SaveSkillRevisionInput } from './skill.input';
 import { SkillQuery } from './skill.query';
 import { SkillService } from './skill.service';
-import type {
-  SkillDetailView,
-  SkillListView,
-  SkillRevisionView,
-  SkillSavedView,
-} from './skill.view';
+import type { SkillDetailView, SkillListView, SkillSavedView } from './skill.view';
 
 // 콘솔 "스킬" 메뉴: 러너 스킬의 콘솔 판. 주인만 (Service · Query 첫 줄에서 확인).
 // api/skills는 앱에 올릴 스킬 zip(mcp 모듈)이 쓰고 있어 api/runner-skills를 쓴다.
@@ -27,15 +22,6 @@ export class SkillController {
   @Get(':name')
   detail(@CurrentActor() actor: Actor, @Param('name') name: string): Promise<SkillDetailView> {
     return this.query.detail(actor, name);
-  }
-
-  @Get(':name/revisions/:revision')
-  revision(
-    @CurrentActor() actor: Actor,
-    @Param('name') name: string,
-    @Param('revision') revision: string,
-  ): Promise<SkillRevisionView> {
-    return this.query.revision(actor, name, Number(revision));
   }
 
   /** 새 판 (바로 그 판을 쓴다) */

@@ -144,8 +144,9 @@ describe('모델 · 생각 강도 (2차 7단계)', () => {
     assert.deepEqual([job?.agent?.model, job?.agent?.effort], ['opus', 'max']);
     const cleared = ok(await patch(a.id, { model: '', effort: '' }));
     assert.deepEqual([cleared.model, cleared.effort], ['', '']);
-    const { revisions } = ok(await api.get(`/api/agents/${a.id}/revisions`, owner));
-    assert.equal((revisions as Json[]).find((r) => r.revision === 1)?.settings.effort, 'max');
+    const [first] = await db.sql<{ settings: Json }[]>`
+      SELECT settings FROM task.agent_revisions WHERE agent_id = ${a.id} AND revision = 1`;
+    assert.equal(first?.settings.effort, 'max');
   });
 
   test('도구가 받지 않는 강도 · 설정 파일에 못 쓰는 모델 이름은 422', async () => {
