@@ -61,6 +61,9 @@ import { ShareRequestQuery } from './share/share-request.query';
 import { HubTransferController } from './transfer/hub-transfer.api';
 import { HubTransferQuery } from './transfer/hub-transfer.query';
 import { HubTransferService } from './transfer/hub-transfer.service';
+import { ReplyWatchController } from './watch/reply-watch.api';
+import { ReplyWatchQuery } from './watch/reply-watch.query';
+import { ReplyWatchService } from './watch/reply-watch.service';
 import { WorkspaceController } from './workspace/workspace.api';
 import { WorkspaceHandler } from './workspace/workspace.handler';
 import { WorkspaceQuery } from './workspace/workspace.query';
@@ -87,6 +90,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     CheckCommandController,
     AppNoteController,
     AppFeatureController,
+    ReplyWatchController,
   ],
   providers: [
     HubLinks,
@@ -127,6 +131,8 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     AppNoteService,
     AppFeatureQuery,
     AppFeatureService,
+    ReplyWatchQuery,
+    ReplyWatchService,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
@@ -168,6 +174,7 @@ export class HubModule implements OnModuleInit {
     private readonly memberShares: MemberSharesHandler,
     private readonly pushes: PushService,
     private readonly follows: ChatFollows,
+    private readonly watches: ReplyWatchService,
   ) {}
 
   onModuleInit(): void {
@@ -222,6 +229,7 @@ export class HubModule implements OnModuleInit {
       features: this.features,
       checks: this.checks,
       pushes: this.pushes,
+      watches: this.watches,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);

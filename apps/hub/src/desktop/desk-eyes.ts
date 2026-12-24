@@ -66,7 +66,7 @@ export class ClaudeEyes implements Eyes {
     };
   }
 
-  private static image(data: string): Readonly<Record<string, unknown>> {
+  static image(data: string): Readonly<Record<string, unknown>> {
     return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } };
   }
 }

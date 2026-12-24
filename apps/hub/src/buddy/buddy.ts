@@ -142,6 +142,23 @@ export class Buddy {
     this.draw();
   }
 
+  /** 지켜보는 대화의 답이 사람이 누르기를 기다린다 (V5b). 없으면 null */
+  asks(title: string | null): void {
+    const [key, doing] = ['reply-watch', '보내기를 기다려요'];
+    if (title === null) this.items.delete(key);
+    else
+      this.items.set(key, {
+        key,
+        chatId: null,
+        title,
+        doing,
+        thought: '',
+        mood: 'wait',
+        until: null,
+      });
+    this.draw();
+  }
+
   /** 사람이 멈췄다 */
   halted(): void {
     this.items.clear();

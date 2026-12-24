@@ -90,6 +90,15 @@
         "follows": {
           "$comment": "CI 실패를 고친 커밋을 올릴 줄 아는 앱 (O6a). 이것을 보낸 앱에만 code.ask의 push_fix가 간다",
           "type": "boolean"
+        },
+        "watches": {
+          "$comment": "앱이 들고 있는 답장 지켜보기의 id (V5b). 여기 없는 것은 서버가 끝난 것으로 적는다",
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       }
     },
@@ -205,6 +214,11 @@
       "additionalProperties": false,
       "properties": {
         "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "watchId": {
+          "$comment": "사람이 앱에서 누른 답장이면 그 지켜보기 (V5b): 회차가 끝난 뒤에도 받는다. script의 목표에는 답 글 대신 표시만",
           "type": "string",
           "format": "uuid"
         },
@@ -774,6 +788,42 @@
         }
       }
     },
+    "watch.state": {
+      "$comment": "답장을 기다리는 대화창 하나의 모습 (V5b, docs/허브.md 5z-3). 바뀔 때마다, heard인 동안은 15초마다. 읽은 말과 쓴 답은 싣지 않는다. 처음 것을 서버가 거절하면(error, re) 앱이 지켜보기를 끝낸다",
+      "type": "object",
+      "required": [
+        "watchId",
+        "taskId",
+        "app",
+        "partner",
+        "state",
+        "reason",
+        "n",
+        "replies",
+        "max",
+        "until"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "watchId": { "type": "string", "format": "uuid" },
+        "taskId": { "type": "string", "format": "uuid" },
+        "app": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "partner": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "state": {
+          "enum": ["watching", "paused", "heard", "drafted", "sending", "stopped"]
+        },
+        "reason": { "type": ["string", "null"], "maxLength": 40 },
+        "n": {
+          "$comment": "몇 번째 깨움인가. 같은 n은 회차 하나",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "replies": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "max": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "until": { "type": "string", "maxLength": 40 }
+      }
+    },
     "check.state": {
       "type": "object",
       "required": ["checkId", "state", "commit", "exit", "ms", "tail", "testFiles", "error"],
@@ -1163,6 +1213,27 @@
             "maxLength": 300
           }
         }
+      }
+    },
+    "watch.turn": {
+      "$comment": "heard에 대한 답: 그 세션에 넣은 회차의 지금 (V5b). busy는 세션이 다른 일을 하는 중, gone은 세션이 없어짐",
+      "type": "object",
+      "required": ["watchId", "n", "state", "taskId"],
+      "additionalProperties": false,
+      "properties": {
+        "watchId": { "type": "string", "format": "uuid" },
+        "n": { "type": "integer", "minimum": 0 },
+        "state": { "enum": ["busy", "working", "done", "failed", "gone"] },
+        "taskId": { "type": ["string", "null"], "maxLength": 36 }
+      }
+    },
+    "watch.off": {
+      "$comment": "웹에서 지켜보기를 멈췄다 (V5b)",
+      "type": "object",
+      "required": ["watchId"],
+      "additionalProperties": false,
+      "properties": {
+        "watchId": { "type": "string", "format": "uuid" }
       }
     },
     "check.stop": {
@@ -1731,6 +1802,49 @@
     }
   },
   "examples": [
+    {
+      "dir": "up",
+      "message": {
+        "type": "watch.state",
+        "id": "0193e000-0000-7000-8000-0000000000f3",
+        "ts": "2026-12-24T09:00:00.000Z",
+        "data": {
+          "watchId": "0193e000-0000-7000-8000-0000000000f1",
+          "taskId": "0193e000-0000-7000-8000-0000000000f2",
+          "app": "KakaoTalk",
+          "partner": "김민준",
+          "state": "heard",
+          "reason": null,
+          "n": 1,
+          "replies": 0,
+          "max": 10,
+          "until": "2026-12-24T11:00:00.000Z"
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "watch.turn",
+        "id": "0193e000-0000-7000-8000-0000000000f4",
+        "ts": "2026-12-24T09:00:00.000Z",
+        "data": {
+          "watchId": "0193e000-0000-7000-8000-0000000000f1",
+          "n": 1,
+          "state": "working",
+          "taskId": "0193e000-0000-7000-8000-0000000000f2"
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "watch.off",
+        "id": "0193e000-0000-7000-8000-0000000000f5",
+        "ts": "2026-12-24T09:00:00.000Z",
+        "data": { "watchId": "0193e000-0000-7000-8000-0000000000f1" }
+      }
+    },
     {
       "dir": "down",
       "message": {
@@ -2851,6 +2965,43 @@
     }
   ],
   "invalid": [
+    {
+      "dir": "up",
+      "why": "지켜보기에 읽은 말을 실음",
+      "message": {
+        "type": "watch.state",
+        "id": "0193e000-0000-7000-8000-0000000000f6",
+        "ts": "2026-12-24T09:00:00.000Z",
+        "data": {
+          "watchId": "0193e000-0000-7000-8000-0000000000f1",
+          "taskId": "0193e000-0000-7000-8000-0000000000f2",
+          "app": "KakaoTalk",
+          "partner": "김민준",
+          "state": "heard",
+          "reason": null,
+          "n": 1,
+          "replies": 0,
+          "max": 10,
+          "until": "2026-12-24T11:00:00.000Z",
+          "text": "3시 가능해요?"
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "why": "회차의 모르는 모습",
+      "message": {
+        "type": "watch.turn",
+        "id": "0193e000-0000-7000-8000-0000000000f7",
+        "ts": "2026-12-24T09:00:00.000Z",
+        "data": {
+          "watchId": "0193e000-0000-7000-8000-0000000000f1",
+          "n": 1,
+          "state": "maybe",
+          "taskId": null
+        }
+      }
+    },
     {
       "dir": "up",
       "why": "ship에 파일 이름이 있음",

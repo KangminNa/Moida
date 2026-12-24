@@ -7,7 +7,7 @@ import type { PreviewMode } from './preview-mode';
 import type { UpType } from './protocol';
 import type { RunObserver } from './run-board';
 import type { Emit, ScriptSpec, StepSpec } from './script';
-import { ScriptRun } from './script-run';
+import { type RunDeps, ScriptRun } from './script-run';
 
 /** 서버에 보내지 않는 칸과 그 자리에 적는 말 */
 const SCREEN: Readonly<Record<string, string>> = { image: '[그림]', read: '[읽은 글]' };
@@ -85,6 +85,8 @@ export interface StartOptions {
   readonly permits?: () => Permits;
   /** 허락받은 남이 시킨 일 (O5b): 그 사람의 허락 안에서만, 이 컴퓨터의 L2 없이 */
   readonly guest?: Guest;
+  /** 사람이 이미 글과 상대를 보고 누른 보내기인가 (V5b). true면 보낼 때 다시 묻지 않는다 */
+  readonly sends?: RunDeps['sends'];
 }
 
 // 이 컴퓨터에서 도는 스크립트들 (HubLink에서 나눔, M3 2026-12-20). 스크립트는 id마다 한 번만 돈다.
@@ -175,6 +177,7 @@ export class HubRuns {
       lock: this.lock,
       permits: guest ? () => guest.permits : (opts.permits ?? deps.permits),
       guest: guest?.name,
+      sends: opts.sends,
       preview: () => deps.preview?.on ?? false,
       emit: (kind, data, result) => {
         const event = {

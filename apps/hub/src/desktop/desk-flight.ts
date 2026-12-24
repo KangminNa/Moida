@@ -260,7 +260,10 @@ export class DeskFlight {
         const text = this.typed || act.text;
         const key = `${act.to}\n${text}`;
         if (!this.approved.has(key)) {
-          if (!(await ctx.ask(`${act.to || '지금 창'}에 보내기: ${text}`)))
+          if (
+            !ctx.sends?.(act.to, text) &&
+            !(await ctx.ask(`${act.to || '지금 창'}에 보내기: ${text}`))
+          )
             throw new HandError('declined', '보내기를 거절했어요');
           this.approved.add(key);
         }

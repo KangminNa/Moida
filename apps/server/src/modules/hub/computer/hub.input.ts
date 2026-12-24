@@ -1,4 +1,4 @@
-import { BaseRequest, type Unchecked } from '../../platform';
+import { BaseRequest, type RequestFields, type Unchecked } from '../../platform';
 import type { HubRow } from '../hub.tables';
 import { HubMessageInput } from '../link/hub-message.input';
 
@@ -21,6 +21,7 @@ export class HelloInput extends BaseRequest {
     'takes',
     'follows',
     'featuresVersion',
+    'watches',
   ];
 
   private constructor(
@@ -44,8 +45,17 @@ export class HelloInput extends BaseRequest {
     readonly follows: boolean = false,
     /** 든 기능 카드의 판 (V5c). 아직 없으면 none, 카드를 모르는 옛 앱은 null */
     readonly featuresVersion: string | null = null,
+    /** 앱이 들고 있는 지켜보기들 (V5b). 옛 앱은 비어 있다 */
+    readonly watches: readonly string[] = [],
   ) {
     super();
+  }
+
+  private static watchesOf(f: RequestFields): readonly string[] {
+    const ids = f.optionalTextList('watches', 20, 36) ?? [];
+    if (ids.some((id) => !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)))
+      f.reject('watches', 'uuid 목록이어야 해요');
+    return ids;
   }
 
   static from(raw: unknown): HelloInput {
@@ -70,6 +80,7 @@ export class HelloInput extends BaseRequest {
         (raw as { takes?: unknown }).takes === undefined ? false : f.boolean('takes'),
         (raw as { follows?: unknown }).follows === undefined ? false : f.boolean('follows'),
         f.optionalText('featuresVersion', 64),
+        HelloInput.watchesOf(f),
       );
     });
   }

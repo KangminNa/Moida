@@ -56,6 +56,8 @@ export interface VerbContext {
   site(url: string | null): boolean;
   /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
   ask(summary: string): Promise<boolean>;
+  /** 사람이 이미 이 글을 이 상대에게 보내라고 눌렀나 (지켜보는 대화의 답, V5b). 앱 안에서만 준다 */
+  sends?(to: string, text: string): boolean;
   /** 화면을 보는 모델이 한 턴 생각했다 (desktop.do, V1): 지금 무엇을 왜 하는지 한 줄. 앱의 작업 중 표시와 서버의 사건으로 */
   turn?(info: { readonly say: string; readonly steps: number }): void;
   /** 배경 창 모드 (스크립트의 background, 없으면 auto, docs/허브.md 5i) */

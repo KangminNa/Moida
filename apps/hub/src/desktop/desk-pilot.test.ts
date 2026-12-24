@@ -377,6 +377,19 @@ test('pilot 답의 tab · open (V3a)', () => {
   assert.equal(readPilot('{"do":[{"tab":"세 번째"}]}'), null);
 });
 
+test('do: 사람이 앱에서 이미 누른 답장(V5b)은 다시 묻지 않는다. 글이나 상대가 다르면 묻는다', async () => {
+  const asks = async (text: string) => {
+    const { run, asked } = setup(
+      [{ say: '', do: [{ type: '네' }, { send: 'Enter', to: '김민준' }] }, DONE],
+      { sends: (to, typed) => to === '김민준' && typed === text },
+    );
+    await run('do', { goal: '답한다', app: 'kakaotalk' });
+    return asked.length;
+  };
+  assert.equal(await asks('네'), 0);
+  assert.equal(await asks('네!'), 1);
+});
+
 test('do: 앱의 사용법을 참고로 주고, 끝나면 자취를 보내며, 거절하면 보내지 않는다', async () => {
   const answers = () => [
     { say: '보내기', do: [{ type: '안녕' }, { send: 'Enter', to: '김민수' }] },

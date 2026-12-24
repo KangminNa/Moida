@@ -32,6 +32,8 @@ export interface RunDeps {
   readonly preview?: () => boolean;
   /** 허락받은 남이 시킨 일이면 그 사람의 이름 (O5b). permits는 이미 그 사람의 허락까지 본다 */
   readonly guest?: string;
+  /** 사람이 이미 글과 상대를 보고 누른 보내기인가 (V5b) */
+  readonly sends?: (to: string, text: string) => boolean;
 }
 
 /** 스크립트를 끝내는 것 (멈춤 · 시간 · 권한) */
@@ -286,6 +288,7 @@ export class ScriptRun {
           this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
         site: (url) => Permits.siteIn(this.script.scope, url),
         ask: (what) => ask(what.slice(0, 200)),
+        sends: this.deps.sends,
         background: this.script.background ?? 'auto',
         turn: ({ say, steps }) =>
           this.deps.emit('l2.turn', { step: this.current, steps, say: brief(say, 80) }),

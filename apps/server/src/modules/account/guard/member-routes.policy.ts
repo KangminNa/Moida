@@ -57,6 +57,8 @@ export class MemberRoutes {
     'POST /api/hub-grants/:id/restore',
     'POST /api/hubs/:id/shares',
     'POST /api/hub-shares/:id/revoke',
+    'GET /api/reply-watches',
+    'POST /api/reply-watches/:id/stop',
     'GET /api/share-requests',
     'POST /api/hubs/:id/share-requests',
     'POST /api/share-requests/:id/send',

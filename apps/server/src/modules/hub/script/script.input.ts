@@ -127,18 +127,21 @@ export class ScriptLocalInput extends BaseRequest {
     readonly taskId: string,
     readonly plan: ScriptPlanInput,
     readonly dryRun: boolean,
+    /** 사람이 앱에서 누른 답이면 그 지켜보기 (V5b) */
+    readonly watchId: string | null,
   ) {
     super();
   }
 
   static from(raw: unknown): ScriptLocalInput {
     return BaseRequest.read(raw, (f) => {
-      HubMessageInput.only(f, raw, ['id', 'taskId', 'script', 'dryRun']);
+      HubMessageInput.only(f, raw, ['id', 'taskId', 'script', 'dryRun', 'watchId']);
       return new ScriptLocalInput(
         f.uuid('id'),
         f.uuid('taskId'),
         ScriptPlanInput.parse(f.nested('script')),
         f.optionalBoolean('dryRun'),
+        (raw as { watchId?: unknown }).watchId === undefined ? null : f.uuid('watchId'),
       );
     });
   }

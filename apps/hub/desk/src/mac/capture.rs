@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use base64::Engine;
 use core_foundation::base::TCFType;
 use core_foundation::data::CFData;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::ffi::{self, CGPoint, CGRect, CGSize};
 use crate::picture;
@@ -21,8 +21,10 @@ const SIDE_MAX: usize = 8000;
 /** screencapture를 기다리는 시간. 넘으면 끝낸다 (손가락이 묶이지 않게) */
 const CAPTURE_MS: u64 = 5000;
 
-pub fn shot(window: u32, bounds: CGRect, max: usize) -> DeskResult {
+/** args의 area · crop이면 화면 사진처럼 그 크기로 (picture::sized) */
+pub fn shot(window: u32, bounds: CGRect, max: usize, args: &Value) -> DeskResult {
     let (pixels, w, h) = grab(window, Some(bounds.size))?;
+    let (pixels, w, h) = picture::sized(pixels, w, h, args)?;
     let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
         .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))?;
     Ok(json!({

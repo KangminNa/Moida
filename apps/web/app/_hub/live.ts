@@ -25,6 +25,7 @@ import type {
   HubScriptDetail,
   HubScriptList,
   HubSessions,
+  ReplyWatchList,
   ShareAskList,
 } from './types';
 
@@ -43,6 +44,15 @@ export function useChatShareAsks(chatId: string) {
   return useLiveValue(
     `chat-share-asks:${chatId}`,
     () => api<ShareAskList>('GET', `/api/share-requests?chat=${chatId}`),
+    HUB_TOPICS,
+  );
+}
+
+/** 이 세션이 지켜보는 대화들 (V5b) */
+export function useReplyWatches(chatId: string) {
+  return useLiveValue(
+    `reply-watches:${chatId}`,
+    () => api<ReplyWatchList>('GET', `/api/reply-watches?chat=${chatId}`),
     HUB_TOPICS,
   );
 }

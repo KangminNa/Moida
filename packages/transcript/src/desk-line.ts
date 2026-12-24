@@ -5,6 +5,8 @@ import { type Rec, rec, str } from './rec';
 // 그 표시에서 대상(app `kakaotalk/김민준`, site)을 뽑아 "그 사람과 한 일"을 다시 찾을 수 있다
 
 const TOOL = /(^|[^a-z])(pc|hub)_(do|look|act|run|status|reply)$/;
+/** 답장 지켜보기의 도구 (V5b): 결과에 상대의 말이 든다. 앱 · 상대와 무엇을 했는지만 남긴다 */
+const WATCH = /(^|[^a-z])pc_(watch|watch_read|answer|watch_stop)$/;
 const DO = /(^|[^a-z])(pc|hub)_do$/;
 const MARK = /\[앱 ([^\]·]+)(?: · 사이트 ([^\]·]+))?(?: · 상대 ([^\]·]+))?\]/g;
 /** 읽은 글이 든 결과인데 JSON으로 읽지 못했을 때 (잘린 결과) */
@@ -22,6 +24,7 @@ export const DeskLine = {
 
   /** 결과 글을 바꿔 쓸 것. 화면을 보며 한 일이 아니면 null (그대로 쓴다) */
   shape(tool: string, result: string): string | null {
+    if (WATCH.test(tool)) return watched(result);
     if (!TOOL.test(tool)) return null;
     let body: Rec | null = null;
     try {
@@ -39,7 +42,7 @@ export const DeskLine = {
 
   /** 줄의 `→` 뒤 표시에서 앱 · 사이트 · 상대 */
   places(tool: string, text: string): DeskPlace[] {
-    if (!TOOL.test(tool)) return [];
+    if (!TOOL.test(tool) && !WATCH.test(tool)) return [];
     const arrow = text.indexOf(' → [앱 ');
     if (arrow < 0) return [];
     return [...text.slice(arrow).matchAll(MARK)].map((m) => ({
@@ -49,6 +52,19 @@ export const DeskLine = {
     }));
   },
 };
+
+function watched(result: string): string {
+  let body: Rec | null = null;
+  try {
+    body = rec(JSON.parse(result));
+  } catch {
+    // 읽지 못한 결과에는 대화가 들어 있을 수 있다
+    return '';
+  }
+  const [app, person] = [word(body?.app), word(body?.with)];
+  const mark = app && person ? `[앱 ${app} · 상대 ${person}] ` : '';
+  return `${mark}${word(body?.code) || word(body?.state)}`.trim();
+}
 
 function line(run: Rec): string {
   const site = word(run.site);

@@ -50,6 +50,10 @@ export interface AppCommands {
   askNew(): void;
   /** 웹 콘솔을 로그인한 채로 열 주소를 만들어 달라 (5f). 답은 consoleAt. chatId면 그 세션을 연다 (V2) */
   console(chatId: string | null): void;
+  /** 지켜보는 대화의 답 (V5b): 보내기 · 보내지 않기. text면 고쳐서 */
+  answer(draftId: string, send: boolean, text: string | null): void;
+  /** 지켜보기 그만두기 (V5b) */
+  watchOff(watchId: string): void;
   /** O.D 숨기기: 지금 하는 일이 끝날 때까지 (V2) */
   buddyHide(): void;
   /** O.D 보이기 · 생각 보이기 (V2) */

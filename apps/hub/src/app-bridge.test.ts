@@ -55,6 +55,8 @@ function commands(log: string[]): AppCommands {
     halt: (reason) => log.push(`halt:${reason}`),
     preview: (on) => log.push(`preview:${on}`),
     console: (chatId) => log.push(chatId ? `console:${chatId}` : 'console'),
+    answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
+    watchOff: (id) => log.push(`watchOff:${id}`),
     buddyHide: () => log.push('buddyHide'),
     buddyPrefs: (c) => log.push(`buddyPrefs:${JSON.stringify(c)}`),
   };
@@ -94,7 +96,15 @@ test('화면이 보낸 명령을 고른 모양만 받는다', () => {
   bridge.receive('not json', c);
   bridge.receive('null', c);
   bridge.receive('{"type":"quit"}', c);
-  assert.deepEqual(log, ['pause:true', 'grantOff:g1', 'stop:s1', 'watch:false', 'quit']);
+  assert.deepEqual(log.splice(0), ['pause:true', 'grantOff:g1', 'stop:s1', 'watch:false', 'quit']);
+  // 답장 지켜보기 (V5b)
+  bridge.receive('{"type":"answer","id":"d1","ok":true,"text":"네"}', c);
+  bridge.receive('{"type":"answer","id":"d1","ok":false}', c);
+  bridge.receive('{"type":"answer","id":"d1"}', c);
+  bridge.receive(JSON.stringify({ type: 'answer', id: 'd1', ok: true, text: 'a'.repeat(1001) }), c);
+  bridge.receive('{"type":"watchOff","id":"w1"}', c);
+  bridge.receive('{"type":"watchOff"}', c);
+  assert.deepEqual(log, ['answer:d1:true:네', 'answer:d1:false:null', 'watchOff:w1']);
 });
 
 test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화면에도', () => {
@@ -237,6 +247,27 @@ test('맡기기의 확인 (A2): 화면을 찍지 않고, 오늘 묻지 않기를
   press({ ok: false, today: true });
   assert.equal(await third, 'no');
   assert.equal(await bridge.askHandoff(q, 10), 'timeout');
+});
+
+test('지켜보기 (V5b): 허락은 화면을 찍지 않고 묻고, 새로 붙은 화면도 기다리는 답을 받는다', async () => {
+  const bridge = new AppBridge({ thumb: async () => 'data:image/jpeg;base64,AAAA' });
+  const got: string[] = [];
+  bridge.attach((l) => got.push(l));
+  const ok = bridge.askWatch({ title: '김민준 님의 답장을 지켜볼까요?', fields: [] }, 1000);
+  const ask = read(got).find((m) => m.type === 'confirm');
+  assert.deepEqual([ask?.shot, ask?.seconds], [null, 1]);
+  bridge.receive(JSON.stringify({ type: 'confirm', id: ask?.id, ok: true }), commands([]));
+  assert.equal(await ok, true);
+  bridge.watches([]);
+  bridge.answerReady();
+  const late: string[] = [];
+  bridge.attach((l) => late.push(l));
+  assert.ok(read(late).some((m) => m.type === 'watches'));
+  assert.equal(
+    read(late).some((m) => m.type === 'answerReady'),
+    false,
+    '창 띄우기는 되풀이하지 않는다',
+  );
 });
 
 test('확인에 답이 없으면 시간이 지나 막는다', async () => {

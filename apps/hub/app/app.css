@@ -453,6 +453,9 @@ button:focus-visible,
 .grants + .grants {
   margin-top: 8px;
 }
+.grants.watches {
+  margin-bottom: 10px;
+}
 .ask {
   display: grid;
   gap: 8px;

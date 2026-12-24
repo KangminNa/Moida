@@ -63,6 +63,7 @@ export class ExternalMcp {
         'pc_do — 화면을 보며 하는 일 하나를 끝까지 맡기기 (hub_do와 같음, 화면 일은 이것부터)',
         'pc_act — 데스크톱 손으로 몇 단계 하고 바뀐 화면 받기 (hub_act와 같음)',
         'pc_run · pc_status · pc_reply · pc_stop — 스크립트 (hub_run · hub_status · hub_reply · hub_stop과 같음)',
+        'pc_watch · pc_watch_read · pc_answer · pc_watch_stop — 열린 1:1 대화에서 상대의 답장을 기다렸다가 이어서 답하기 (보내기는 사람이 앱에서 누른다)',
       ],
     );
   }

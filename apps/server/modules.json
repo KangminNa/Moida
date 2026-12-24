@@ -63,7 +63,7 @@
       "schemas": ["hub"],
       "registries": {
         "provides": ["chat-follows", "sockets"],
-        "asks": ["people"]
+        "asks": ["chat-follows", "people"]
       }
     },
     "mcp": {

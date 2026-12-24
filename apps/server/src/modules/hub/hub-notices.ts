@@ -1,7 +1,9 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind, type NoticeNew, Notices, type Sql } from '../platform';
+import type { Hub } from './computer/hub';
 import type { HubRow, ShareRequestRow } from './hub.tables';
 import type { Script } from './script/script';
+import type { ReplyWatch } from './watch/reply-watch';
 
 /** 요청을 받은 컴퓨터와 요청한 사람의 이름 */
 export interface ShareAsked {
@@ -54,6 +56,24 @@ export class HubNotices implements OnModuleInit {
       group_key: HubNotices.groupOf(scriptId),
       data: { hubId: hub.id, scriptId },
     };
+  }
+
+  /** 지켜보는 대화의 답이 사람이 누르기를 기다리면 알리고, 아니면 그 알림을 읽음으로 (V5b). 답의 글은 싣지 않는다 */
+  static async answering(tx: Sql, hub: Hub, watch: ReplyWatch): Promise<void> {
+    const group = HubNotices.groupOf(watch.id);
+    const { spaceId, hubId } = watch;
+    if (!watch.asking) return new Notices(tx).settle(spaceId, group, new Date());
+    if (hub.ownerId !== null) return;
+    await new Notices(tx).post({
+      space_id: spaceId,
+      kind: HubNotices.CONFIRM,
+      severity: NoticeKind.IMMEDIATE,
+      title: `${watch.partner}에게 보낼 답장을 확인해 주세요`,
+      body: `${hub.name}의 Moida 앱에서 눌러야 나가요`,
+      link: `/admin/chats/${watch.chatId}`,
+      group_key: group,
+      data: { hubId, watchId: watch.id },
+    });
   }
 
   /** 확인이 끝났거나 스크립트가 끝났다: 그 알림을 읽음으로 */

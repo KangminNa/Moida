@@ -310,6 +310,23 @@ test('화면에서 읽은 대화 글은 줄에 싣지 않고 앱 · 상대만 �
     head,
     '못 읽으면 통째로 뺀다',
   );
+  // 답장 지켜보기 (V5b): 상대의 말이 든 결과는 앱 · 상대 · 모습만
+  const watch = {
+    app: 'kakaotalk',
+    with: '김민준',
+    state: 'heard',
+    lines: [{ who: 'them', text: '비밀 이야기' }],
+  };
+  const goal = '민준과의 대화를 읽는다';
+  assert.equal(
+    line('mcp__pc__pc_watch_read', watch),
+    `mcp__pc__pc_watch_read ${goal} → [앱 kakaotalk · 상대 김민준] heard`,
+  );
+  assert.equal(line('mcp__pc__pc_watch', '{"lines":[잘림'), `mcp__pc__pc_watch ${goal}`);
+  assert.equal(
+    line('mcp__pc__pc_answer', { code: 'new_message' }),
+    `mcp__pc__pc_answer ${goal} → new_message`,
+  );
   assert.match(String(line('mcp__pc__pc_look', { note: '화면' })), /화면/);
   assert.match(String(line('Other', view)), /비밀/, '다른 도구는 그대로');
 });
