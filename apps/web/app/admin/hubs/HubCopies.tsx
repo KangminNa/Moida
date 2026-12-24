@@ -5,7 +5,7 @@ import { useHubCopies } from '../../_hub/live';
 import type { Hub, HubCopy } from '../../_hub/types';
 import { ago } from '../../_lib/time-ago';
 import type { Action } from '../../_lib/use-action';
-import { CHAT_HREF } from '../menu';
+import { CHATS_HREF } from '../menu';
 import { removeCopy } from './copy-actions';
 
 /** 컴퓨터마다 둘 수 있는 사본 수 (서버 Workspace.MAX) */
@@ -34,7 +34,7 @@ export function HubCopies({ hub, action }: { hub: Hub; action: Action }) {
         {copies.map((c) => (
           <li key={c.id} className="row">
             <span className="item-main">
-              <Link href={`${CHAT_HREF}/${c.chatId}`} title={c.path ?? undefined}>
+              <Link href={`${CHATS_HREF}/${c.chatId}`} title={c.path ?? undefined}>
                 {c.branch}
               </Link>
               <small className="note">

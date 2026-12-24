@@ -334,10 +334,10 @@ export class JobService extends BaseService {
 
   /**
    * 어느 컴퓨터의 러너인지 아는가. 앱의 기기인데 아직 컴퓨터를 모르면 빌려주지 않는다: 서버 러너로 보고 빌려주면
-   * 방금 로그인한 팀원의 앱이 관리자의 일(지시문 · 작업 토큰)을 받는다 (2026-12-24)
+   * 방금 로그인한 팀원의 앱이 관리자의 일(지시문 · 작업 토큰)을 받는다 (2026-12-24). 앱이 아닌 팀원의 기기도 맡을 일이 없다
    */
   private static placed(actor: Actor, runner: RunnerRow): boolean {
-    return runner.hub_id !== null || !HubDevices.isApp(actor);
+    return runner.hub_id !== null || (actor.ownerId === null && !HubDevices.isApp(actor));
   }
 
   /**

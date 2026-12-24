@@ -204,8 +204,8 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
   },
 ];
 
-/** 팀원에게 여는 콘솔 화면 (O5a, docs/팀.md): 작업 화면 · 컴퓨터 · 세션 · 팀원 · 계정. 나머지는 관리자만 */
-const MEMBER_HREFS = [HOME_HREF, HUBS_HREF, SESSIONS_HREF, MEMBERS_HREF, ACCOUNT_HREF];
+/** 팀원에게 여는 콘솔 화면 (O5a, docs/팀.md): 작업 화면 · 대화 · 컴퓨터 · 세션 · 팀원 · 계정. 나머지는 관리자만 */
+const MEMBER_HREFS = [HOME_HREF, CHATS_HREF, HUBS_HREF, SESSIONS_HREF, MEMBERS_HREF, ACCOUNT_HREF];
 /** 팀원의 설정은 세션에서 시작한다 */
 export const MEMBER_SETTINGS_HREF = SESSIONS_HREF;
 

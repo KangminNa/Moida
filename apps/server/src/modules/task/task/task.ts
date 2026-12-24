@@ -243,8 +243,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /**
-   * 이 러너가 맡았던 일인가 (지금 상태와 상관없이). 실행 중에 CLI가 갱신한 자격은 주인이 취소한 뒤에도
-   * 되돌려 써야 한다: 버리면 다음 실행이 이미 쓴 갱신 토큰을 내밀어 로그인이 깨진다
+   * 이 러너가 맡았던 일인가 (지금 상태와 상관없이). 대기열로 돌아간 일은 아니다
    */
   assertWorkedBy(runnerId: string): void {
     if (!this.workedBy(runnerId)) throw new RuleViolation('다른 러너가 맡은 작업이에요');
@@ -533,14 +532,16 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 이 작업을 하는 에이전트의 요청자. 그 에이전트의 권한만 담아 작업 토큰이 된다.
-   * 고른 참조와 종류가 정한 payload의 id(task-kinds.json의 reads)에 읽기 허락을 더한다
+   * 고른 참조와 종류가 정한 payload의 id(task-kinds.json의 reads)에 읽기 허락을 더한다.
+   * 이번 실행의 번호도 담는다: 같은 일을 다시 빌려 주면 앞 실행의 토큰은 죽는다 (TaskQuery.isLive)
    */
   actorFor(agent: Agent): AgentActor {
     const [tools, more] = TaskKinds.tokenOf(this.row.kind, this.payload);
     const reads = new Set([...this.refs.readIds, ...more]);
     const { space_id, owner_id } = this.row;
     const scopes = new Set(agent.scopes);
-    return new AgentActor(space_id, agent.id, this.id, scopes, reads, tools, owner_id);
+    const run = this.run?.id ?? null;
+    return new AgentActor(space_id, agent.id, this.id, scopes, reads, tools, owner_id, run);
   }
 
   /** 바꾼 작업 하나. 목록의 한 줄과 같은 모양이고, 화면은 이 version으로 다음 변경을 보낸다 */

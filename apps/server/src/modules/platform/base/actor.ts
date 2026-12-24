@@ -266,6 +266,8 @@ export class AgentActor extends Actor {
     private readonly tools: ReadonlySet<string> | null = null,
     /** 팀원이 맡긴 일이면 그 팀원 */
     private readonly member: string | null = null,
+    /** 이 토큰을 받은 실행 (task.task_runs의 id). 이 칸이 생기기 전에 나간 토큰은 null */
+    readonly runId: string | null = null,
   ) {
     super(spaceId, agentId);
   }
@@ -298,6 +300,7 @@ export class AgentActor extends Actor {
       reads?: string[];
       tools?: string[] | null;
       member?: string | null;
+      run?: string | null;
     };
     const tools = Array.isArray(v.tools) ? new Set(v.tools) : null;
     return new AgentActor(
@@ -308,6 +311,7 @@ export class AgentActor extends Actor {
       new Set(v.reads),
       tools,
       v.member ?? null,
+      v.run ?? null,
     );
   }
 
@@ -325,6 +329,7 @@ export class AgentActor extends Actor {
       reads: [...this.reads],
       tools: this.tools ? [...this.tools] : null,
       member: this.member,
+      run: this.runId,
     });
     return `${AgentActor.PREFIX}${box.pack(AgentActor.PURPOSE, value, seconds)}`;
   }

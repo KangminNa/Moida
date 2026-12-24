@@ -252,10 +252,11 @@ describe('Actor: 팀원 (O5a)', () => {
     assert.equal(device.ownerId, 'm');
     assert.throws(() => device.assertPerson(), Forbidden);
     const box = SecretBox.fromEnv({ MOIDA_SECRET_KEY: SecretBox.newKey() });
-    const sealed = new AgentActor('s', 'a', 't', new Set(), new Set(), null, 'm').seal(box, 60);
-    assert.equal(AgentActor.open(box, sealed)?.ownerId, 'm');
-    const plain = new AgentActor('s', 'a', 't', new Set()).seal(box, 60);
-    assert.equal(AgentActor.open(box, plain)?.ownerId, null);
+    const run = new AgentActor('s', 'a', 't', new Set(), new Set(), null, 'm', 'r');
+    const opened = AgentActor.open(box, run.seal(box, 60));
+    assert.deepEqual([opened?.ownerId, opened?.runId], ['m', 'r']);
+    const plain = AgentActor.open(box, new AgentActor('s', 'a', 't', new Set()).seal(box, 60));
+    assert.deepEqual([plain?.ownerId, plain?.runId], [null, null]);
   });
 });
 

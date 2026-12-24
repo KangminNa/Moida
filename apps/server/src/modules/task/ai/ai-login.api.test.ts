@@ -1097,6 +1097,33 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
     await writeBack(running, 'swapped');
   });
 
+  test('ai_login_refresh: 임대가 끝나 대기열로 돌아간 일도 돌렸던 러너의 되돌려 쓰기는 받고, 돌린 적 없는 러너는 거절한다', async () => {
+    await codexLogin();
+    const task = await newTask(await codexAgent());
+    assert.deepEqual(idsOf(await leaseAs({ ...NOTHING, tools: ['codex'] })), [task.id]);
+    const { version } = (await tool(runner, 'ai_login', { tool: 'codex' })).body;
+    await db.sql`
+      UPDATE task.tasks SET lease_until = now() - interval '1 minute' WHERE id = ${String(task.id)}`;
+    await api.service(JobService).reclaim(new SystemActor());
+    assert.equal((await getTask(task.id)).status, 'queued');
+
+    const rotated = JSON.stringify({ tokens: { refresh_token: 'late', access_token: 'late' } });
+    const refresh = (token: string, task_id: unknown) =>
+      tool(token, 'ai_login_refresh', { task_id, tool: 'codex', version, credential: rotated });
+    const other = (await api.runnerDevice(owner, `남의-러너-${randomUUID().slice(0, 8)}`)) as {
+      token: string;
+    };
+    // 에이전트가 없는 일(연결 확인)은 payload의 도구를 쓴다: 그래도 돌린 러너만
+    const check = ok(await api.request('POST', '/api/ai/codex/test', owner));
+    for (const id of [task.id, check.taskId]) {
+      const foreign = await refresh(other.token, id);
+      assert.deepEqual([foreign.ok, foreign.body.code], [false, 'rule_violation']);
+    }
+    const kept = await refresh(runner, task.id);
+    assert.equal(kept.ok, true, JSON.stringify(kept.body));
+    assert.equal((await tool(runner, 'ai_login', { tool: 'codex' })).body.token, rotated);
+  });
+
   test('동시에 두 번 시작해도 로그인 작업은 하나다', async () => {
     const [a, b] = await Promise.all([start('codex'), start('codex')]);
     assert.equal(a.taskId, b.taskId);

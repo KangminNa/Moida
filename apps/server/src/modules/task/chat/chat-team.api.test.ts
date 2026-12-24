@@ -133,6 +133,36 @@ describe('팀의 대화', () => {
     stop.abort();
   });
 
+  test('팀원을 내보내면 그 사람의 변경 신호는 바로 끝나고 다시 열리지 않는다. 다른 사람의 것은 그대로', async () => {
+    const { user, id } = await api.joinMember(owner, '나갈 사람');
+    const stream = (who: TestUser) =>
+      fetch(`${api.baseUrl}/api/stream`, {
+        headers: { cookie: who.header },
+        signal: AbortSignal.timeout(20_000),
+      });
+    /** 찾는 글이 오면 true, 그 전에 서버가 연결을 끝내면 false */
+    const heard = async (res: Response, wanted: string): Promise<boolean> => {
+      const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+      const decoder = new TextDecoder();
+      let text = '';
+      while (!text.includes(wanted)) {
+        const { value, done } = await reader.read();
+        if (done) return false;
+        text += decoder.decode(value, { stream: true });
+      }
+      await reader.cancel();
+      return true;
+    };
+    const [leaving, staying] = [await stream(user), await stream(owner)];
+    assert.deepEqual([leaving.status, staying.status], [200, 200]);
+    ok(await post(`/api/members/${id}/remove`, owner));
+    assert.equal(await heard(leaving, '오지 않는 글'), false);
+    assert.equal((await stream(user)).status, 403);
+    // 신호의 id는 내보낸 사람이다: 스트림이 이것으로 끊는다
+    const removed = JSON.stringify({ topic: 'account.member.removed', id });
+    assert.equal(await heard(staying, removed), true);
+  });
+
   test('컴퓨터를 알리지 않은 앱은 아무 일도 받지 못하고, 알리면 묻고 있던 그 요청이 자기 일을 받는다', async () => {
     const waiting = ok(await open(owner, null, '서버가 할 일'), 201);
     const at = async (who: TestUser, name: string) => {
@@ -210,6 +240,18 @@ describe('팀의 대화', () => {
         tries.map((r) => r.text).join('\n'),
       );
     }
+  });
+
+  test('휴지통에는 자기가 버린 대화만 보이고, 거기서 되살린다', async () => {
+    const chat = ok(await open(member, hubs.member.id), 201);
+    ok(await post(`/api/chats/${chat.id}/trash`, member, { version: chat.version }));
+    const trashed = async (who: TestUser): Promise<Json | undefined> =>
+      (ok(await api.get('/api/chats/trash', who)).chats as Json[]).find((c) => c.id === chat.id);
+    const line = await trashed(member);
+    assert.ok(line);
+    assert.equal(await trashed(owner), undefined);
+    ok(await post(`/api/chats/${chat.id}/restore`, member, { version: line.version }));
+    assert.equal(await trashed(member), undefined);
   });
 });
 

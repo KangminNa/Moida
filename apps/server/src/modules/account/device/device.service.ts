@@ -175,7 +175,10 @@ export class DeviceService extends EntityService<Device> {
     return code;
   }
 
-  /** 토큰 받기: 승인 코드 → 새 기기와 토큰, 또는 갱신 토큰 → 새 토큰 (갱신 토큰은 한 번만 쓸 수 있다) */
+  /**
+   * 토큰 받기: 승인 코드 → 새 기기와 토큰, 또는 갱신 토큰 → 새 토큰.
+   * 갱신 토큰은 쓰면 바뀐다. 바뀐 것이 유예(Device.REFRESH_GRACE_MS) 뒤에 또 오면 기기를 끊는다
+   */
   async token(req: TokenInput): Promise<Device> {
     return req.grantType === TokenInput.CODE ? this.redeem(req) : this.refresh(req);
   }
@@ -242,8 +245,8 @@ export class DeviceService extends EntityService<Device> {
       const device = await devices.lockByRefresh(hash);
       if (!device || device.revoked || (req.clientId && req.clientId !== device.clientId))
         throw new OAuthError('invalid_grant', '맞지 않거나 끊긴 기기의 갱신 토큰이에요');
-      if (device.refreshWasReused()) {
-        // 이미 쓴 갱신 토큰이 다시 왔다 = 누군가 훔쳐 먼저 썼을 수 있다. 기기를 끊고 저장한 뒤 거절한다
+      if (device.refreshWasReused(now)) {
+        // 유예가 지났거나 버린 갱신 토큰이 다시 왔다 = 누군가 훔쳐 먼저 썼을 수 있다. 기기를 끊고 저장한 뒤 거절한다
         device.revoke(now, 'token_reused');
         await devices.save(device);
         return null;

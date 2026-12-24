@@ -760,6 +760,17 @@ describe('취소와 임대', () => {
     const second = await take();
     assert.equal(second.task.id, task.id);
     assert.notEqual(second.run_id, first.run_id);
+    // 꺼지기 전의 AI가 새 실행의 일에 손대지 못한다: 앞 실행의 작업 토큰은 죽고, 그 토큰으로 승인도 올리지 못한다
+    assert.equal((await api.mcp(second.run_token, 'tools/list')).status, 200);
+    assert.equal((await api.mcp(first.run_token, 'tools/list')).status, 401);
+    const { length } = await db.sql`
+      SELECT 1 FROM task.approvals WHERE task_id = ${String(task.id)}`;
+    await api.mcp(first.run_token, 'tools/call', {
+      name: 'request_approval',
+      arguments: { request_id: randomUUID(), action: 'blog.post.publish' },
+    });
+    const asks = await db.sql`SELECT 1 FROM task.approvals WHERE task_id = ${String(task.id)}`;
+    assert.equal(asks.length, length);
     await db.sql`UPDATE task.tasks SET lease_until = now() + interval '10 seconds' WHERE id = ${String(task.id)}`;
     const soon = (await getTask(task.id)).leaseUntil;
 

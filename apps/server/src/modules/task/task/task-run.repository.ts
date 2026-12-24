@@ -64,7 +64,7 @@ export class TaskRunRepository extends BaseRepository<Task> {
 
   /**
    * 이 러너가 이 일을 마지막으로 돌린 AI 도구: 맡길 때 고른 엔진, 없으면 그때 에이전트 설정의 도구
-   * (도는 사이 에이전트의 도구를 바꿨어도 그 실행이 쓴 것을 준다)
+   * (도는 사이 에이전트의 도구를 바꿨어도 그 실행이 쓴 것을 준다). 돌린 적이 없는 러너면 RuleViolation
    */
   async toolOf(task: Task, runnerId: string): Promise<string | null> {
     const [run] = await this.sql<{ tool: string | null }[]>`
@@ -72,7 +72,8 @@ export class TaskRunRepository extends BaseRepository<Task> {
       LEFT JOIN task.agents a ON a.id = r.agent_id
       LEFT JOIN task.agent_revisions v ON v.agent_id = r.agent_id AND v.revision = r.agent_revision
       WHERE r.task_id = ${task.id} AND r.runner_id = ${runnerId} ORDER BY r.seq DESC LIMIT 1`;
-    return task.toolFor(run?.tool ?? null);
+    if (!run) throw new RuleViolation('다른 러너가 맡은 작업이에요');
+    return task.toolFor(run.tool);
   }
 
   /** 같은 세션 키의 바로 앞 실행 (CLI 세션 재개 판단, RunLineage). run은 이번에 넣은 실행, 기록하지 않는 일이면 null */

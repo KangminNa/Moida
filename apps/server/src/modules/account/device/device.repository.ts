@@ -41,12 +41,22 @@ export class DeviceRepository extends TableRepository<DeviceRow, Device> {
     return this.find(mine, { order: ['id'], lock: true });
   }
 
-  /** 갱신 토큰으로 기기를 찾아 잠근다 (이미 무효인 토큰도 찾는다: 재사용 감지) */
+  /**
+   * 갱신 토큰으로 기기를 찾아 잠근다 (이미 무효인 토큰도 찾는다: 재사용 감지).
+   * token_replaced: 그 토큰이 무효가 된 때나 그 뒤에 나간 갱신 토큰이 살아 있다 = 갱신으로 바뀐 것
+   * (무효로 한 때와 새 토큰의 created_at은 한 트랜잭션의 now()라 같다)
+   */
   async lockByRefresh(tokenHash: string): Promise<Device | null> {
     const [row] = await this.sql<
-      (DeviceRow & { token_expires_at: Date; token_revoked_at: Date | null })[]
+      (DeviceRow & {
+        token_expires_at: Date;
+        token_revoked_at: Date | null;
+        token_replaced: boolean;
+      })[]
     >`
-      SELECT d.*, t.expires_at AS token_expires_at, t.revoked_at AS token_revoked_at
+      SELECT d.*, t.expires_at AS token_expires_at, t.revoked_at AS token_revoked_at, EXISTS (
+        SELECT 1 FROM account.oauth_tokens n WHERE n.device_id = d.id AND n.kind = 'refresh'
+          AND n.revoked_at IS NULL AND n.created_at >= t.revoked_at) AS token_replaced
       FROM account.oauth_tokens t JOIN account.devices d ON d.id = t.device_id
       WHERE t.token_hash = ${tokenHash} AND t.kind = 'refresh' AND NOT EXISTS (
         SELECT 1 FROM account.space_members m WHERE m.user_id = d.user_id AND m.ended_at IS NOT NULL)
@@ -57,6 +67,7 @@ export class DeviceRepository extends TableRepository<DeviceRow, Device> {
       tokenHash,
       row.token_expires_at,
       row.token_revoked_at,
+      row.token_replaced,
     );
     return Device.restore(row, presented);
   }

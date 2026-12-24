@@ -293,13 +293,17 @@ export class TaskQuery extends BaseQuery {
   /**
    * 이 작업 토큰이 아직 쓸 수 있는가. 작업이 진행 중이거나 결재를 기다리고, 임대가 살아 있어야 한다.
    * 결재를 기다리는 동안은 임대가 남은 만큼만 (응답을 놓친 request_approval을 다시 보낼 수 있게).
+   * 같은 일을 다시 빌려 줬으면 앞 실행의 토큰은 죽는다: 꺼지기 전의 AI가 새 실행의 일에 승인을 올리거나 일을 나누지 못하게
    */
   async isLive(actor: Actor): Promise<boolean> {
     if (!(actor instanceof AgentActor)) return false;
+    const { taskId, agentId, runId } = actor;
     const [row] = await this.sql`
-      SELECT 1 FROM task.tasks
-      WHERE id = ${actor.taskId} AND agent_id = ${actor.agentId}
-        AND status IN (${Task.RUNNING}, ${Task.WAITING}) AND lease_until > now()`;
+      SELECT 1 FROM task.tasks t
+      WHERE t.id = ${taskId} AND t.agent_id = ${agentId}
+        AND t.status IN (${Task.RUNNING}, ${Task.WAITING}) AND t.lease_until > now()
+        AND (${runId}::uuid IS NULL OR ${runId}::uuid = (
+          SELECT r.id FROM task.task_runs r WHERE r.task_id = t.id ORDER BY r.seq DESC LIMIT 1))`;
     return row !== undefined;
   }
 }
