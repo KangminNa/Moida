@@ -1,7 +1,11 @@
 // desktop.do의 일 하나와, 모델에게 주는 첫 글 (V1, docs/허브.md 5m장)
 
+import type { PilotStep } from './pilot-steps';
+
 export interface PilotTask {
   readonly goal: string;
+  /** 나눠 할 단계 (D1b). 없으면 goal 하나로 */
+  readonly steps: readonly PilotStep[];
   readonly app: string | null;
   readonly url?: unknown;
   /** 이미 열린 탭의 이름(일부). 있으면 주소 · 앱을 새로 열지 않고 그 탭으로 (V3a) */
@@ -20,12 +24,14 @@ export function pilotBrief(
   around: readonly string[],
   log: readonly string[],
   before: string | null,
+  steps: readonly string[] = [],
 ): string {
   const { goal, app, until } = task;
   const mac = process.platform === 'darwin';
   return [
     `할 일: ${goal}`,
     ...(until ? [`끝난 모습: ${until}`] : []),
+    ...steps,
     `컴퓨터: ${mac ? 'macOS (단축키는 Cmd)' : 'Windows (단축키는 Ctrl)'}${app ? ` · 앱: ${app}` : ''}`,
     ...around,
     ...(log.length > 0 ? [`지금까지: ${log.slice(-12).join(' / ')}`] : []),

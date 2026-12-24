@@ -229,6 +229,23 @@ test('do: 두 번 나아가지 못하면 다음 모델, 그래도 막히면 까�
   assert.equal(out.image, 's0');
 });
 
+test('do: 단계로 나눈 일은 모델이 바뀌어도 끝난 단계를 알리고, 못 끝내면 남은 것만 돌려준다 (D1b)', async () => {
+  const s = setup([
+    { say: '메모', do: [{ click: [1, 1] }], step: 1 },
+    { say: '일정', do: [{ click: [500, 250] }], step: 2 },
+    { say: '', do: [], stuck: '저장이 안 돼요', step: 2 },
+    { say: '', do: [], stuck: '저장이 안 돼요', step: 2 },
+  ]);
+  const steps = [{ do: '메모 추가', until: '메모가 보인다' }, { do: '일정 등록' }, { do: '글' }];
+  const out = await s.run('do', { goal: 'g', steps });
+  assert.match(String(s.seen[0]?.text), /1\. \[지금\] 메모 추가 → 끝난 모습: 메모가 보인다/);
+  const handed = String(s.seen[3]?.text);
+  assert.equal(s.seen[3]?.model, 'better');
+  assert.match(handed, /1\. \[끝남\] 메모 추가/);
+  assert.match(handed, /2\. \[하다가 멈춤[^\]]*\] 일정 등록/);
+  assert.deepEqual(out.steps, { done: 1, left: ['일정 등록', '글'] });
+});
+
 test('do: 화면이 바뀌는 동안 같은 굴리기를 되풀이해도, 로딩을 기다려도 모델을 바꾸지 않는다', async () => {
   const scroll = { say: '아래로', do: [{ scroll: [500, 300, 400] }] };
   const a = setup([scroll, scroll, scroll, scroll, DONE]);

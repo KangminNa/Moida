@@ -9,6 +9,7 @@ import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
 import type { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import { PilotSteps } from './pilot-steps';
 import type { PilotTask } from './pilot-task';
 
 // 화면을 보며 끝까지 하기 (desktop.do, V1 2026-12-22, docs/허브.md 5m장). Moda는 목표를 한 번 맡기고,
@@ -82,6 +83,7 @@ export class DeskPilot {
       throw new HandError('out_of_scope', '앱 이름만 열어요 (글자 · 숫자 · 공백 · _ -)');
     return {
       goal,
+      steps: PilotSteps.read(args.steps),
       app: args.app === undefined ? null : DeskPolicy.app(args.app),
       url: args.url,
       tab: text(args.tab, 200),

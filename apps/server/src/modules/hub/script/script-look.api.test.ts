@@ -194,6 +194,7 @@ describe('hub_look · hub_act', () => {
       app: 'kakaotalk',
       tab: '받은편지함',
       aim: '어제 물어본 것에 답하기',
+      steps: [{ do: '대화창 열기', until: '김민수의 대화창' }, { do: '보내기' }],
       seconds: 60,
     });
     const big = 'A'.repeat(320 * 1024);
@@ -212,6 +213,7 @@ describe('hub_look · hub_act', () => {
           app: 'kakaotalk',
           tab: '받은편지함',
           aim: '어제 물어본 것에 답하기',
+          steps: [{ do: '대화창 열기', until: '김민수의 대화창' }, { do: '보내기' }],
         },
       },
     ]);
@@ -223,6 +225,8 @@ describe('hub_look · hub_act', () => {
     assert.equal(done.images[0]?.data.length, big.length);
     const long = { hub_id: hubId, request_id: randomUUID(), goal: '무엇', seconds: 9999 };
     assert.equal((await call('hub_do', long)).ok, false);
+    const one = { hub_id: hubId, request_id: randomUUID(), goal: '무엇', steps: [{ do: '하나' }] };
+    assert.equal((await call('hub_do', one)).ok, false);
   });
 
   test('배경 창 모드: background를 스크립트에 싣고, 사람이 쓰는 중인지는 hub_list의 inUse (5i)', async () => {

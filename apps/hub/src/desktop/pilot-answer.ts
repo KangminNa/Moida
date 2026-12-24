@@ -1,4 +1,4 @@
-// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck, read?, sent? }. 모양은 prompts-hub-pilot.md.
+// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck, read?, sent?, step? }. 모양은 prompts-hub-pilot.md.
 // 모르는 명령 · 틀린 자리는 버리지 않고 답 전체를 못 읽은 것으로 본다: 앞 명령만 하고 뒤가 빠지면 엉뚱한 화면이 된다
 
 export type Box = readonly [number, number, number, number];
@@ -27,6 +27,8 @@ export interface PilotAnswer {
   readonly read: { readonly with: string; readonly text: string } | null;
   /** 보낸 뒤 대화창에서 본 내 마지막 말. 안 보이면 '' (V5a) */
   readonly sent: string | null;
+  /** 단계로 나눈 일에서 지금 하는 단계 (1부터, D1b) */
+  readonly step: number | null;
 }
 
 const ACTS_MAX = 6;
@@ -34,6 +36,13 @@ const TEXT_MAX = 4000;
 const WAIT_MAX = 3000;
 /** 읽은 글은 이만큼. 넘으면 앞(오래된 말)을 버린다 */
 const READ_MAX = 3000;
+
+/** 답이 오지 않음 · 읽지 못한 답 */
+export const NO_ANSWER = '화면을 보는 모델이 답하지 못했어요';
+export const UNREADABLE = {
+  text: '답의 모양이 틀렸습니다. 정한 JSON 하나로만 답하세요.',
+  failed: true,
+};
 
 type Raw = Readonly<Record<string, unknown>>;
 
@@ -56,6 +65,7 @@ export function readPilot(text: string): PilotAnswer | null {
     stuck: word(raw.stuck, 300) || null,
     read: reading(raw.read),
     sent: typeof raw.sent === 'string' ? raw.sent.trim().slice(0, TEXT_MAX) : null,
+    step: Number.isInteger(raw.step) && Number(raw.step) > 0 ? Number(raw.step) : null,
   };
 }
 

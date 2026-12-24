@@ -10,8 +10,10 @@ import { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
 import { FlightPace } from './flight-pace';
 import { FlightReport } from './flight-report';
-import { actLabel, type Box, type PilotAct, type PilotAnswer, readPilot } from './pilot-answer';
+import type { Box, PilotAct, PilotAnswer } from './pilot-answer';
+import { actLabel, NO_ANSWER, readPilot, UNREADABLE } from './pilot-answer';
 import { PilotReading } from './pilot-reading';
+import { PilotSteps } from './pilot-steps';
 import { type PilotTask, pilotBrief } from './pilot-task';
 
 // desktop.do의 일 하나 (V1, docs/허브.md 5m장): 화면의 흐름 → 모델 → 동작을 끝날 때까지. 규칙은 desk-pilot.ts의 머리
@@ -49,6 +51,7 @@ export class DeskFlight {
   private readonly approved = new Set<string>();
   private turns = 0;
   private readonly reading = new PilotReading();
+  private readonly steps: PilotSteps;
   /** 모델이 크게 보자고 한 부분. 다음 차례에 함께 보낸다 (V5a) */
   private part: Box | null = null;
 
@@ -59,6 +62,7 @@ export class DeskFlight {
     ctx: VerbContext,
   ) {
     this.out = new FlightReport(p.now);
+    this.steps = new PilotSteps(task.steps);
     this.notes = p.notes.open(ctx, task.feature);
     this.ctx = {
       ...ctx,
@@ -82,7 +86,7 @@ export class DeskFlight {
       const talk = this.eyes.open(model);
       try {
         const around = [...(await this.p.shelf.lines(task.app, ctx)), ...this.notes.begin()];
-        let text = pilotBrief(task, around, this.out.log, stuck);
+        let text = pilotBrief(task, around, this.out.log, stuck, this.steps.lines(stuck !== null));
         let close: string | null = null;
         const pace = new FlightPace(model === this.eyes.models.at(-1));
         let again = false;
@@ -109,6 +113,7 @@ export class DeskFlight {
           }
           const plan = answer === null ? null : readPilot(answer);
           this.reading.add(plan);
+          this.steps.add(plan);
           if (answer === null) stuck = NO_ANSWER;
           else if (plan?.stuck) stuck = plan.stuck;
           if (stuck !== null) break;
@@ -322,7 +327,7 @@ export class DeskFlight {
     return this.out.view(photo, {
       app: this.home?.app ?? null,
       site: this.notes.site || null,
-      reading: this.reading.view(),
+      reading: { ...this.reading.view(), ...this.steps.view() },
       done,
       stuck,
       turns: this.turns,
@@ -330,9 +335,3 @@ export class DeskFlight {
     });
   }
 }
-
-const NO_ANSWER = '화면을 보는 모델이 답하지 못했어요';
-const UNREADABLE = {
-  text: '답의 모양이 틀렸습니다. 정한 JSON 하나로만 답하세요.',
-  failed: true,
-};
