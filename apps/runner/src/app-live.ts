@@ -13,7 +13,7 @@ export type AppLiveState = 'work' | 'waiting' | 'done' | 'failed' | 'gone';
 // 서버에 보내는 실시간 보기(run_live)와 같은 글에서 뽑고, 일마다 1초에 한 줄을 넘지 않는다. AI를 더 부르지 않는다.
 // 생각은 마지막 문장만 80자까지. 토큰은 이미 지운 글을 받는다 (LiveDraft.snapshot)
 export class AppLive {
-  static readonly EVERY_MS = 1_000;
+  static readonly EVERY_MS = 300;
   static readonly THOUGHT_MAX = 80;
   private static readonly DOING_MAX = 80;
   private static readonly TITLE_MAX = 60;

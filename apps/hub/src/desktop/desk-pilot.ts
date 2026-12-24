@@ -1,6 +1,6 @@
 import { HandError, type Verb, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
-import type { Eyes } from './desk-eyes';
+import { EarlyEyes, type Eyes } from './desk-eyes';
 import { DeskFlight, type FlightParts } from './desk-flight';
 import type { DeskNotes } from './desk-notes';
 import type { DeskOverview } from './desk-overview';
@@ -102,7 +102,9 @@ export class DeskPilot {
     if (ctx.background === 'on')
       throw new HandError('needs_front', '화면을 보며 하는 일은 창이 앞에 있어야 해요');
     this.sight.forget();
-    return new DeskFlight(this.parts(), eyes, task, { ...ctx, background: 'off' }).fly();
+    const early = new EarlyEyes(eyes);
+    const flight = new DeskFlight(this.parts(), early, task, { ...ctx, background: 'off' });
+    return flight.fly().finally(() => early.close());
   }
 
   private parts(): FlightParts {

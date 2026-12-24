@@ -11,6 +11,8 @@ const PHOTO_MAX = 240_000;
 /** 멈췄는지 보는 사이 · 길어야 기다리는 시간 (ms). 움직이는 그림 · 영상은 멈추지 않는다 */
 const LOOK_MS = 100;
 const SETTLE_MS = 1500;
+/** 이만큼 지났는데 화면의 1%보다 적게 움직이면(도는 그림 · 작은 영상) 멈춘 것으로 본다 (ms) */
+const CALM_MS = 800;
 /** 한 칸(96x60의 하나)이 바뀌었다고 보는 밝기 차이, 아직 움직인다고 보는 칸 수 (깜빡이는 글 커서는 한두 칸) */
 const CELL_DIFF = 8;
 const MOVING_CELLS = 3;
@@ -50,6 +52,7 @@ export class DeskSight {
     private readonly desk: DeskClient,
     private readonly overview: DeskOverview,
     private readonly wait: (ms: number) => Promise<unknown>,
+    private readonly now = () => Date.now(),
   ) {}
 
   /** 지금 화면 한 장: 좌표의 바탕 */
@@ -95,8 +98,8 @@ export class DeskSight {
   }
 
   /** 앞에서 남긴 것과 많이 다르면 장면으로 남긴다. 돌려주는 것은 지금 모습 */
-  async glance(monitor: number, ctx: VerbContext): Promise<Uint8Array> {
-    const now = await this.gray(monitor, ctx.signal);
+  async glance(monitor: number, ctx: VerbContext, seen?: Uint8Array): Promise<Uint8Array> {
+    const now = seen ?? (await this.gray(monitor, ctx.signal));
     if (this.kept && DeskSight.cells(this.kept, now) >= SCENE_CELLS) {
       this.scenes.push((await this.take(monitor, SCENE_AREA, ctx)).image);
       if (this.scenes.length > SCENES_MAX) this.scenes.shift();
@@ -126,7 +129,8 @@ export class DeskSight {
     let gray: Uint8Array | null = null;
     while (!over && !ctx.signal.aborted) {
       await Promise.race([watched, this.wait(WATCH_MS)]);
-      gray = await this.glance(monitor, ctx);
+      // 답이 왔으면 화면이 그대로인지만 본다. 장면 사진은 다음에 볼 때 남긴다 (답을 손에 쥐고 기다리지 않게)
+      gray = over ? await this.gray(monitor, ctx.signal) : await this.glance(monitor, ctx);
     }
     return { answer: await thinking, gray };
   }
@@ -173,14 +177,17 @@ export class DeskSight {
 
   /** 화면이 멈출 때까지 기다린다. 돌려주는 것은 멈춘 모습(96x60 회색) */
   async settled(monitor: number, ctx: VerbContext): Promise<Uint8Array> {
+    // 찍는 데 걸린 시간도 센다: 찍기가 느린 컴퓨터에서 한도가 몇 배로 늘지 않게
+    const from = this.now();
     let before = await this.gray(monitor, ctx.signal);
-    for (let waited = 0; waited < SETTLE_MS; waited += LOOK_MS) {
+    for (let waited = 0; waited < SETTLE_MS; ) {
       await this.wait(LOOK_MS);
       const now = await this.gray(monitor, ctx.signal);
-      const still = DeskSight.cells(before, now) < MOVING_CELLS;
+      waited = Math.max(waited + LOOK_MS, this.now() - from);
+      const still = DeskSight.cells(before, now) < (waited >= CALM_MS ? SCENE_CELLS : MOVING_CELLS);
       before = now;
       if (still) break;
-      await this.glance(monitor, ctx);
+      await this.glance(monitor, ctx, now);
     }
     this.kept = before;
     return before;

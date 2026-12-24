@@ -10,6 +10,7 @@ import { AppPreview } from './app-preview';
 import type { HubReady } from './app-shapes';
 import { HubTalk } from './ask/hub-talk';
 import { openBuddy } from './buddy/open-buddy';
+import { MarkLinger } from './desktop/desk-aim';
 import { AsideDesk } from './desktop/desk-aside';
 import { ClaudeEyes } from './desktop/desk-eyes';
 import { DeskPermit } from './desktop/desk-permit';
@@ -135,7 +136,8 @@ function run(preview: boolean): void {
   // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
   // 화면의 흐름을 보고 다루는 모델 (V1): 빠른 모델이 두 번 막히면 sonnet. 이 컴퓨터의 claude가 있을 때만
   const eyes = new ClaudeEyes([model, 'sonnet'], () => local?.ready === true);
-  const desktop = desk ? new DesktopHand(desk, undefined, (m) => bridge.mark(m), eyes) : null;
+  const marks = new MarkLinger((m) => bridge.mark(m));
+  const desktop = desk ? new DesktopHand(desk, undefined, (m) => marks.mark(m), eyes) : null;
   const hands = new Hands([
     new FilesHand(undefined, undo, undefined, transfers),
     shell,

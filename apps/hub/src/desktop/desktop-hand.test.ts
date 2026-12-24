@@ -718,7 +718,7 @@ test('보이는 손: 글 칸에 넣기 전에 커서가 그 칸으로 간다 (H4
       .map((a) => a.do),
     ['show', 'set'],
   );
-  assert.deepEqual(desk.did('act').at(-2), { ref: 'd2', do: 'show', ms: 450 });
+  assert.deepEqual(desk.did('act').at(-2), { ref: 'd2', do: 'show', ms: 200 });
 });
 
 test('브라우저도 데스크톱 손으로: open{url} · 쓰기 전 지금 사이트가 sites 안 (H4f)', async () => {

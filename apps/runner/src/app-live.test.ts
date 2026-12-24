@@ -20,7 +20,7 @@ function live(redactor = new Redactor([])) {
 }
 
 describe('앱에 알리는 지금 하는 일', () => {
-  test('서버가 받지 않는 일도 알리고, 1초에 한 줄을 넘지 않는다', async () => {
+  test('서버가 받지 않는 일도 알리고, 0.3초에 한 줄을 넘지 않는다', async () => {
     mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
     try {
       const { app, lines, said } = live(new Redactor(['비밀값']));
@@ -32,7 +32,7 @@ describe('앱에 알리는 지금 하는 일', () => {
       await Promise.resolve();
       await Promise.resolve();
       for (let i = 0; i < 50; i++) draft.read(think(` 고친다${i}.`), []);
-      mock.timers.tick(999);
+      mock.timers.tick(AppLive.EVERY_MS - 1);
       assert.equal(lines.length, 1);
       assert.deepEqual(said()[0], {
         taskId: 't1',

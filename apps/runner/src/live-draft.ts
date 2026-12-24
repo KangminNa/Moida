@@ -25,7 +25,7 @@ export class LiveDraft {
   static readonly TEXT_MAX = 20_000;
   static readonly THINKING_MAX = 8_000;
   static readonly DOING_MAX = 300;
-  static readonly EVERY_MS = 1_000;
+  static readonly EVERY_MS = 400;
   private static readonly FAILURES = 3;
   private static readonly WRITING = '답을 쓰는 중';
   private static readonly THINKING = '생각하는 중';

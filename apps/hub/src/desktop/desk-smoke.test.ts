@@ -93,6 +93,26 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
     const mine = windows.find((w) => w.app.toLowerCase() === APP.toLowerCase());
     assert.ok(mine?.rect, '연 앱의 창이 화면 목록에 없어요');
     assert.equal(mine.here, true);
+    // 걸린 시간: 화면을 보는 일(V1)은 차례마다 thumb 두 번과 screen 한 번을 쓴다
+    const took = async (op: string, args: Record<string, unknown>) => {
+      const from = Date.now();
+      for (let i = 0; i < 5; i++) await desk.call(op, args);
+      return Math.round((Date.now() - from) / 5);
+    };
+    console.log('took(ms)', {
+      thumb: await took('thumb', { monitor: 1 }),
+      screen: await took('screen', { monitor: 1, max: 240_000, area: 1_150_000, hide: [] }),
+      windows: await took('windows', {}),
+      monitors: await took('monitors', {}),
+    });
+    if (process.platform === 'darwin')
+      for (const type of ['png', 'tiff', 'bmp', 'jpg']) {
+        const from = Date.now();
+        const file = join(tmpdir(), `moida-took.${type}`);
+        for (let i = 0; i < 5; i++)
+          execFileSync('/usr/sbin/screencapture', ['-x', '-t', type, '-D', '1', file]);
+        console.log('screencapture', type, Math.round((Date.now() - from) / 5));
+      }
   }
 
   const first = await run('tree');
