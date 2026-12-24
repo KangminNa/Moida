@@ -5,6 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { Job } from './job';
 import { JobContext } from './job-context';
 import { Json } from './json';
+import type { ChooseFor } from './session-chooser';
 import { REPO_PROMPTS } from './testing/repo-prompts';
 
 // 미리 계획 (C2): 새 대화 회차면 CLI 앞에서 session_plan을 한 번 부르고 묶음 글을 지시문에 붙인다.
@@ -92,13 +93,46 @@ describe('JobContext', () => {
     answer = () => ({ planId: 'p3', text: '## 지금 잇는 것' });
     const given = job({ chat: { chatId: 'c1', turn: 4 } });
     const chosen = [{ session_id: 's1', n: 3, role: 'now', why: '까닭' }];
-    await JobContext.before(given, url, stop, { choose: async () => chosen });
-    await JobContext.before(given, url, stop, { choose: async () => [] });
+    await JobContext.before(given, url, stop, {
+      choose: async () => ({ turns: chosen, reading: '' }),
+    });
+    await JobContext.before(given, url, stop, {
+      choose: async () => ({ turns: [], reading: '' }),
+    });
     await JobContext.before(given, url, stop, { choose: async () => null });
     assert.deepEqual(
       asked.map((a) => a.args.chosen),
       [chosen, [], undefined],
     );
+  });
+
+  test('앞 두 회차의 말과 답을 고르는 모델에 주고, 푼 뜻은 reading으로 남긴다 (Q1)', async () => {
+    asked.length = 0;
+    answer = () => ({ planId: 'p4', text: '## 정한 것' });
+    const history = [
+      { from: 'title', text: '1회차 · 옛말 · done' },
+      { from: 'owner', text: '첫 말' },
+      { from: 'agent', text: '첫 답' },
+      { from: 'owner', text: '알림은 어디로 와?' },
+      { from: 'agent', text: '가'.repeat(900) },
+      { from: 'owner', text: '셋째 말' },
+      { from: 'agent', text: '셋째 답' },
+    ];
+    const given = job({ chat: { chatId: 'c1', turn: 5, history } }, '그건 왜 없앴더라?');
+    let before: ChooseFor['before'];
+    await JobContext.before(given, url, stop, {
+      choose: async (of) => {
+        before = of.before;
+        return { turns: [], reading: '알림을 왜 없앴는지' };
+      },
+    });
+    assert.deepEqual(before, [
+      ['owner', '알림은 어디로 와?'],
+      ['agent', `${'가'.repeat(400)}…`],
+      ['owner', '셋째 말'],
+      ['agent', '셋째 답'],
+    ]);
+    assert.deepEqual([asked[0]?.args.reading, asked[0]?.args.chosen], ['알림을 왜 없앴는지', []]);
   });
 
   test('고른 것이 없거나 서버가 실패하면 그대로', async () => {

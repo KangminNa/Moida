@@ -47,6 +47,14 @@ export class ChatTurn {
       .map((line) => [line.text('from'), line.text('text')] as const);
   }
 
+  /** 앞 대화의 마지막 말과 답 (앞 두 회차까지, 줄마다 max자). 지난 세션을 고르는 빠른 모델이 "그거"를 풀 때 본다 (Q1) */
+  recent(max: number): (readonly [string, string])[] {
+    return this.lines
+      .filter(([from]) => /(^|-)(owner|agent)$/.test(from))
+      .slice(-4)
+      .map(([from, text]) => [from, text.length > max ? `${text.slice(0, max)}…` : text] as const);
+  }
+
   static said(lines: readonly (readonly [string, string])[], prompts: PromptPack): string {
     return lines
       .map(([from, text]) => {

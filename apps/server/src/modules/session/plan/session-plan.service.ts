@@ -43,7 +43,7 @@ export class SessionPlanService extends BaseService {
     const answer = view.toJSON();
     const plan = SessionPlan.open(
       by,
-      req.request,
+      { request: req.request, reading: req.reading },
       { signals: { ...answer.signals, pack: answer.pack }, picks: answer.picks },
       Date.now() - started,
       new Date(),

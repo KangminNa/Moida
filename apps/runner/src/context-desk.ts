@@ -80,7 +80,7 @@ export class ContextDesk {
         'session_plan',
         {
           request: ask.request,
-          chosen,
+          chosen: chosen.turns,
           client_session: ask.client,
           budget: ContextDesk.BUDGET,
           ...(ask.cwd ? { cwd: ask.cwd } : {}),
@@ -88,7 +88,7 @@ export class ContextDesk {
         0,
         AbortSignal.timeout(ContextDesk.PLAN_MS),
       );
-      if (chosen.length === 0) {
+      if (chosen.turns.length === 0) {
         // 볼 세션이 없다는 것도 남긴다. 사람의 질문은 기다리게 하지 않는다
         plan.catch(() => null);
         return { state: 'none', text: '' };

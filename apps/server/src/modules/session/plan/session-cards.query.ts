@@ -46,6 +46,9 @@ export class SessionCardsQuery extends BaseQuery {
   private static readonly TOUCHED = 3;
   /** 예산을 정해 부르면 세션 하나에 이만큼은 준다 */
   private static readonly SESSION_ROOM = 200;
+  /** 앞 대화에서 더할 낱말 수, 드물다고 보는 세션의 몫 (넘으면 "버전" · "이미지"처럼 어디에나 나오는 말이다) */
+  private static readonly BEFORE_TERMS = 6;
+  private static readonly BEFORE_SHARE = 8;
 
   constructor(
     db: Database,
@@ -69,13 +72,14 @@ export class SessionCardsQuery extends BaseQuery {
       if ((await SessionPrefQuery.chooseOf(this.sql, spaceId)) === 'score') return none('off');
     }
     const question = PlanQuestionReader.read({ q: req.request }, now);
-    const terms = [...new Set([...req.terms, ...question.terms])];
     const steer = await SessionMarkQuery.steerOf(this.sql, spaceId, chatId, []);
     const hidden = [
       ...(await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId)),
       ...(await this.taken.of(spaceId, chatId)),
     ];
     const names = await this.people.of(actor);
+    const own = [...new Set([...req.terms, ...question.terms])];
+    const terms = [...(await this.rareOf(spaceId, req.before, own, hidden, now)), ...own];
     if (req.sessions.length > 0) {
       const kept = PlanCards.keep(
         await this.load(spaceId, await this.rowsOf(spaceId, req.sessions, hidden), steer, names),
@@ -96,6 +100,34 @@ export class SessionCardsQuery extends BaseQuery {
     if (list.length === 0) return none('empty');
     const { text, refs } = PlanCards.sessions(list, terms, now, req.budget ?? undefined, left);
     return new SessionCardsView(PlanCards.clock(now), text, refs, left, null);
+  }
+
+  /** 앞 대화의 낱말 가운데 사람의 말에 나온 적이 있고 드문 것 (드문 것부터, Q1) */
+  private async rareOf(
+    spaceId: string,
+    before: string | null,
+    own: readonly string[],
+    hidden: readonly string[],
+    now: number,
+  ): Promise<string[]> {
+    if (before === null) return [];
+    const words = PlanQuestionReader.read({ q: before }, now).terms.filter(
+      (t) => t.length >= 2 && !own.includes(t),
+    );
+    if (words.length === 0) return [];
+    const rows = await this.sql<{ word: string; n: number; total: number }[]>`
+      WITH s AS (SELECT id FROM session.sessions
+                  WHERE space_id = ${spaceId} AND parent_kind IS DISTINCT FROM 'subagent'
+                    AND id <> ALL(${hidden}::uuid[]))
+      SELECT w.word, count(DISTINCT t.session_id)::int AS n, (SELECT count(*)::int FROM s) AS total
+        FROM unnest(${words}::text[]) AS w(word)
+        JOIN session.turns t ON strpos(lower(t.ask), lower(w.word)) > 0
+        JOIN s ON s.id = t.session_id
+       GROUP BY w.word ORDER BY n, w.word`;
+    return rows
+      .filter((r) => r.n <= Math.max(1, r.total / SessionCardsQuery.BEFORE_SHARE))
+      .slice(0, SessionCardsQuery.BEFORE_TERMS)
+      .map((r) => r.word);
   }
 
   /** 목록에 실을 세션: 말한 날에 일한 것, 낱말이 사람 말이나 제목에 나온 것부터 자리의 절반까지, 나머지는 최근 것 */

@@ -5870,6 +5870,13 @@ label.ghost.disabled {
   text-decoration: line-through;
 }
 
+/* 앞 대화로 푼 뜻 (Q1) */
+.plan-reading {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
 /* 빠른 모델이 고른 까닭 (C5a): 좁으면 까닭부터 줄어든다 */
 .plan-why {
   flex: 0 1 auto;

@@ -63,6 +63,7 @@ export const plans = sessionSchema.table('plans', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   device_id: uuid('device_id'),
   client_session: text('client_session'),
+  reading: text('reading'),
 });
 
 /** session.raw_chunks */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ContextDesk } from './context-desk';
 import { Json } from './json';
-import type { ChooseFor, ChosenTurn } from './session-chooser';
+import type { ChooseFor, Chosen, ChosenTurn } from './session-chooser';
 import { REPO_PROMPTS } from './testing/repo-prompts';
 
 // 지난 세션 붙이기 (F1): 앱의 부탁 한 줄 → 고르기 → session_plan → 답 한 줄.
@@ -26,7 +26,7 @@ function desk(chosen: ChosenTurn[] | null, text: string | Error = '## 지금 잇
     {
       choose: async (of) => {
         asked.push(of);
-        return chosen;
+        return chosen && { turns: chosen, reading: '' };
       },
     },
     REPO_PROMPTS,
@@ -96,8 +96,8 @@ describe('ContextDesk', () => {
   });
 
   test('둘을 넘는 부탁은 바로 못 한다고 답한다', async () => {
-    let open: (v: ChosenTurn[]) => void = () => {};
-    const wait = new Promise<ChosenTurn[]>((r) => {
+    let open: (v: Chosen) => void = () => {};
+    const wait = new Promise<Chosen>((r) => {
       open = r;
     });
     const it = new ContextDesk({ choose: () => wait }, REPO_PROMPTS, () => ({
@@ -105,7 +105,7 @@ describe('ContextDesk', () => {
     }));
     const two = [it.answer(ask()), it.answer(ask({ id: 'a2' }))];
     assert.match(await it.answer(ask({ id: 'a3' })), /"id":"a3","state":"failed"/);
-    open([]);
+    open({ turns: [], reading: '' });
     await Promise.all(two);
   });
 });

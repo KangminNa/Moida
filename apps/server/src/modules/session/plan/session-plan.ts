@@ -21,7 +21,7 @@ export class SessionPlan extends BaseEntity {
 
   static open(
     who: PlanWho,
-    request: string,
+    said: { request: string; reading: string | null },
     answer: { signals: unknown; picks: readonly PickedSpan[] },
     ms: number,
     now: Date,
@@ -33,7 +33,8 @@ export class SessionPlan extends BaseEntity {
         ...('taskId' in who
           ? { task_id: who.taskId, chat_id: who.chatId }
           : { device_id: who.deviceId, client_session: who.client }),
-        request,
+        request: said.request,
+        reading: said.reading,
         signals: answer.signals,
         picks: answer.picks,
         ms: Math.max(0, Math.round(ms)),

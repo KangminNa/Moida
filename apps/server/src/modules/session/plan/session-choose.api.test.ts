@@ -206,6 +206,27 @@ describe('빠른 모델이 고르기 (C5a)', () => {
     );
   });
 
+  test('앞 대화(Q1): 가리키기만 하는 말이면 앞 대화의 드문 낱말로 ★를 붙이고, 푼 뜻은 기록에 남는다', async () => {
+    const ask = '그건 왜 없앴더라?';
+    const line = (body: Json) =>
+      (body.text as string).split('\n').find((l) => l.startsWith(`${refOf(body, newsletter)} |`));
+    const alone = await cards(runToken, ask);
+    assert.doesNotMatch(line(alone.body) ?? '', /★/);
+    const got = await cards(runToken, ask, { before: `소식지${u} 지금 어때?\n지웠어요` });
+    assert.equal(got.ok, true, got.body.text);
+    assert.match(line(got.body) ?? '', new RegExp(`★소식지${u} 만들자`));
+    assert.equal((await cards(runToken, ask, { before: 'x'.repeat(1001) })).ok, false);
+
+    const reading = `소식지${u}를 왜 없앴는지`;
+    const args = { request: ask, chosen: [], reading };
+    const plan = await tool(runToken, 'session_plan', args);
+    assert.equal(plan.ok, true, plan.body.text);
+    const plans = ok(await api.get(`/api/sessions/uses?chat_id=${chatId}`, owner)).plans as Json[];
+    assert.equal(plans.find((p) => p.id === plan.body.planId)?.reading, reading);
+    const long = await tool(runToken, 'session_plan', { ...args, reading: 'x'.repeat(201) });
+    assert.equal(long.ok, false);
+  });
+
   test('앱이 사람의 도구에 붙이는 계획(F1): 지금 세션은 빼고, 기기와 그 세션의 것으로 남긴다', async () => {
     const mine = randomUUID();
     const now = await push([`여행${u} 짐 싸기`], { sid: mine });

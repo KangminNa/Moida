@@ -58,6 +58,7 @@ export class SessionPlanTool extends BaseTool {
           required: ['session_id', 'n', 'role'],
         },
       },
+      reading: { type: 'string', maxLength: SessionPlanInput.READING_MAX },
       client_session: {
         type: 'string',
         pattern: ClientSession.PATTERN,
@@ -107,6 +108,7 @@ export class SessionCardsTool extends BaseTool {
         maximum: SessionCardsInput.BUDGET_MAX,
       },
       person: { type: 'string', minLength: 1, maxLength: SessionCardsInput.PERSON_MAX },
+      before: { type: 'string', maxLength: SessionCardsInput.BEFORE_MAX },
     },
     required: ['request'],
   };
