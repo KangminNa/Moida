@@ -85,11 +85,11 @@ export class SessionTurnQuery extends BaseQuery {
     });
   }
 
-  /** 이 대상에 맞는 대상 줄 (별칭 tt). 파일은 끝부분도 */
+  /** 이 대상에 맞는 대상 줄 (별칭 tt). 파일은 끝부분도, 앱은 상대까지 */
   static match(sql: BaseQuery['sql'], target: SessionTarget) {
-    const suffix = target.suffix;
+    const near = target.near;
     return sql`tt.kind = ${target.kind} AND (tt.key = ${target.key}
-      ${suffix === null ? sql`` : sql`OR tt.key LIKE ${suffix}`})`;
+      ${near === null ? sql`` : sql`OR tt.key LIKE ${near}`})`;
   }
 
   /** 회차마다 판정 (열쇠 "세션 id:n"). 다음 회차까지 읽어 견준다 (context 계획 C2의 점수) */

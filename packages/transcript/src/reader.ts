@@ -1,3 +1,4 @@
+import { DeskLine } from './desk-line';
 import {
   emptyMeta,
   type Line,
@@ -6,15 +7,10 @@ import {
   type SessionMeta,
   type SignalKind,
 } from './line';
+import { type Rec, rec, str } from './rec';
 import { LIMIT, TextShape } from './text-shape';
 
-export type Rec = Record<string, unknown>;
-
-export const rec = (value: unknown): Rec | null =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : null;
-
-export const str = (value: unknown): string | null =>
-  typeof value === 'string' && value !== '' ? value : null;
+export { type Rec, rec, str };
 
 /** 지난 세션 찾기 MCP(moida-past)의 도구. Claude Code는 이름 앞에 mcp__moida-past__를 붙인다 */
 const PAST_TOOL = /(^|__)past_(find|read|trail)$/;
@@ -162,7 +158,9 @@ export abstract class Reader {
   protected toolLine(id: string, call: PendingCall, result: string, at: string | null): void {
     const head = `${call.name} ${call.target}`.trim();
     // 찾기 도구가 돌려준 옛 세션의 글은 싣지 않는다: 지난 글이 이 세션의 글로 불어난다 (F2)
-    const shaped = TextShape.clip(PAST_TOOL.test(call.name) ? '' : result.trim(), LIMIT.result);
+    // 화면에서 읽은 대화 글도 싣지 않는다: 앱 · 상대만 (V4)
+    const said = PAST_TOOL.test(call.name) ? '' : DeskLine.shape(call.name, result);
+    const shaped = TextShape.clip(said ?? result.trim(), LIMIT.result);
     const text = shaped.text ? `${head} → ${shaped.text}` : head;
     this.emit('tool', text, Infinity, call.at ?? at, `tool:${id}`, {
       tool: call.name,

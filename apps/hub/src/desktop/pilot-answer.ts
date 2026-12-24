@@ -1,4 +1,4 @@
-// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck }. 모양은 prompts-hub-pilot.md.
+// 화면을 보는 모델의 답 (V1, docs/허브.md 5m장): { say, do: [명령 1~6개], done, stuck, read? }. 모양은 prompts-hub-pilot.md.
 // 모르는 명령 · 틀린 자리는 버리지 않고 답 전체를 못 읽은 것으로 본다: 앞 명령만 하고 뒤가 빠지면 엉뚱한 화면이 된다
 
 export type PilotAct =
@@ -19,11 +19,15 @@ export interface PilotAnswer {
   readonly acts: readonly PilotAct[];
   readonly done: boolean;
   readonly stuck: string | null;
+  /** 할 일이 읽기일 때 읽은 글과 대화 상대 (V4) */
+  readonly read: { readonly with: string; readonly text: string } | null;
 }
 
 const ACTS_MAX = 6;
 const TEXT_MAX = 4000;
 const WAIT_MAX = 3000;
+/** 읽은 글은 이만큼. 넘으면 앞(오래된 말)을 버린다 */
+const READ_MAX = 3000;
 
 type Raw = Readonly<Record<string, unknown>>;
 
@@ -44,7 +48,15 @@ export function readPilot(text: string): PilotAnswer | null {
     acts: acts as PilotAct[],
     done: raw.done === true,
     stuck: word(raw.stuck, 300) || null,
+    read: reading(raw.read),
   };
+}
+
+function reading(raw: unknown): PilotAnswer['read'] {
+  if (raw === null || typeof raw !== 'object') return null;
+  const { with: who, text } = raw as Raw;
+  const read = { with: word(who, 60), text: typeof text === 'string' ? text.trim() : '' };
+  return read.with || read.text ? { ...read, text: read.text.slice(-READ_MAX) } : null;
 }
 
 /** 기록 한 마디. 친 글은 싣지 않는다 (StepLabel과 같은 규칙) */

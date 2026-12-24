@@ -9,6 +9,9 @@ import type { RunObserver } from './run-board';
 import type { Emit, ScriptSpec, StepSpec } from './script';
 import { ScriptRun } from './script-run';
 
+/** 서버에 보내지 않는 칸과 그 자리에 적는 말 */
+const SCREEN: Readonly<Record<string, string>> = { image: '[그림]', read: '[읽은 글]' };
+
 /** 스크립트를 돌리는 데 쓰는 것 (HubLink가 준다) */
 export interface RunsDeps {
   readonly hands: Hands;
@@ -180,7 +183,7 @@ export class HubRuns {
           ...(Object.keys(data).length ? { data } : {}),
           ...(result === undefined
             ? {}
-            : { result: HubRuns.capped(local ? HubRuns.withoutImages(result) : result) }),
+            : { result: HubRuns.capped(local ? HubRuns.withoutScreen(result) : result) }),
         };
         if (kind === 'script.end') this.remember(id, event);
         if (kind === 'script.end') deps.preview?.skipped(HubRuns.previewed(result));
@@ -229,11 +232,11 @@ export class HubRuns {
     return bytes <= HubRuns.RESULT_MAX ? result : { truncated: true, bytes };
   }
 
-  /** 로컬 스크립트(pc_*)의 그림은 앱 안의 Moda가 이미 받았다: 서버에는 보내지 않는다 */
-  static withoutImages(result: unknown): unknown {
+  /** 로컬 스크립트(pc_*)의 그림과 화면에서 읽은 글(V4)은 앱 안의 Moda가 이미 받았다: 서버에는 보내지 않는다 */
+  static withoutScreen(result: unknown): unknown {
     return JSON.parse(
       JSON.stringify(result, (key, value) =>
-        key === 'image' && typeof value === 'string' ? '[그림]' : value,
+        typeof value === 'string' && SCREEN[key] ? SCREEN[key] : value,
       ),
     );
   }

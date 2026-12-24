@@ -126,3 +126,14 @@ test('apply_patch는 대상의 파일마다 쓰기 3', () => {
   ]);
   assert.deepEqual(keys([tool('apply_patch', '*** Begin Patch')]), []);
 });
+
+test('화면을 보며 한 일: 결과의 표시에서 앱 · 사이트 · 상대, 목표 글은 대상이 아니다 (V4)', () => {
+  const said = (mark: string) => tool('mcp__pc__pc_do', 'open slack', mark);
+  assert.deepEqual(keys([said('[앱 KakaoTalk · 상대 김민준] 끝남')]), ['app kakaotalk/김민준 3']);
+  assert.deepEqual(keys([said('[앱 chrome · 사이트 app.slack.com · 상대 김민준] 끝남')]), [
+    'app app.slack.com/김민준 3',
+    'site app.slack.com 3',
+  ]);
+  assert.deepEqual(keys([said('{"status":"running"}')]), []);
+  assert.deepEqual(keys([tool('Bash', 'echo', '[앱 slack] 끝남')]), []);
+});

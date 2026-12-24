@@ -271,3 +271,45 @@ test('지난 세션 찾기 도구(F2)가 돌려준 옛 글은 다시 모으지 �
   assert.equal(JSON.stringify(lines).includes('옛 글'), false);
   assert.ok(lines.some((l) => l.text === '그만두기로 했어요'));
 });
+
+test('화면에서 읽은 대화 글은 줄에 싣지 않고 앱 · 상대만 남긴다 (V4)', () => {
+  const line = (name: string, result: unknown) =>
+    read([
+      assistant('1', [
+        { type: 'tool_use', id: 't1', name, input: { goal: '민준과의 대화를 읽는다', app: 'x' } },
+      ]),
+      user('2', [
+        {
+          type: 'tool_result',
+          tool_use_id: 't1',
+          content: [
+            { type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result) },
+            { type: 'image', source: {} },
+          ],
+        },
+      ]),
+    ]).lines[0]?.text;
+  const run = {
+    app: 'kakaotalk',
+    with: '김민준]',
+    read: '김민준: 비밀 이야기',
+    done: true,
+    turns: 2,
+  };
+  const view = { id: 's', status: 'done', result: { outputs: [run] } };
+  const head = 'mcp__pc__pc_do 민준과의 대화를 읽는다';
+  assert.equal(line('mcp__pc__pc_do', view), `${head} → [앱 kakaotalk · 상대 김민준] 끝남`);
+  assert.equal(
+    line('mcp__moida__hub_status', {
+      result: { outputs: [{ ...run, with: '', done: false, stuck: '여럿 · 김민준\n박민준' }] },
+    }),
+    'mcp__moida__hub_status 민준과의 대화를 읽는다 → [앱 kakaotalk] 못 끝냄: 여럿 김민준 박민준',
+  );
+  assert.equal(
+    line('mcp__pc__pc_do', `${JSON.stringify(view)}잘림`),
+    head,
+    '못 읽으면 통째로 뺀다',
+  );
+  assert.match(String(line('mcp__pc__pc_look', { note: '화면' })), /화면/);
+  assert.match(String(line('Other', view)), /비밀/, '다른 도구는 그대로');
+});

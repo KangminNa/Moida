@@ -9,6 +9,7 @@ import { DeskSight, type Photo } from './desk-sight';
 import { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
 import { actLabel, type PilotAct, type PilotAnswer, readPilot } from './pilot-answer';
+import { PilotReading } from './pilot-reading';
 import { type PilotTask, pilotBrief } from './pilot-task';
 
 // desktop.do의 일 하나 (V1, docs/허브.md 5m장): 화면의 흐름 → 모델 → 동작을 끝날 때까지. 규칙은 desk-pilot.ts의 머리
@@ -57,6 +58,7 @@ export class DeskFlight {
   /** 사람이 허락한 보내기. 보낸 뒤 화면이 바뀌면 지운다 */
   private readonly approved = new Set<string>();
   private turns = 0;
+  private readonly reading = new PilotReading();
 
   constructor(
     private readonly p: FlightParts,
@@ -116,6 +118,7 @@ export class DeskFlight {
             continue;
           }
           const plan = answer === null ? null : readPilot(answer);
+          this.reading.add(plan);
           if (answer === null) stuck = NO_ANSWER;
           else if (plan?.stuck) stuck = plan.stuck;
           if (stuck !== null) break;
@@ -245,6 +248,7 @@ export class DeskFlight {
         }
         if (act.at) await p.touch.at(act.at, 'click', ctx, true);
         else await this.press('enter');
+        this.reading.sent(act.to);
         this.typed = '';
       }
     }
@@ -298,6 +302,8 @@ export class DeskFlight {
     if (stuck !== NO_ANSWER) this.notes.end(done, this.turns, total - person);
     return {
       ...(this.home ? { app: this.home.app } : {}),
+      ...(this.notes.site ? { site: this.notes.site } : {}),
+      ...this.reading.view(),
       done,
       ...(stuck ? { stuck } : {}),
       turns: this.turns,

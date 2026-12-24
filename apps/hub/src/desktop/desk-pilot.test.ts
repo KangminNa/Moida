@@ -396,3 +396,28 @@ test('do: 앱의 사용법을 참고로 주고, 끝나면 자취를 보내며, �
   assert.equal(code(await no.run('do', { goal: 'g' }).catch((e) => e)), 'declined');
   assert.equal(sent.length, 1);
 });
+
+test('do: 읽은 글과 상대를 글로 돌려주고, 보내기만 해도 상대는 남는다 (V4)', async () => {
+  const read = { with: '김민준', text: '김민준: 결제 오류 고쳤어?\n나: 보고 있어' };
+  const s = setup([
+    { say: '열기', do: [{ click: [1, 1] }] },
+    { ...DONE, read },
+  ]);
+  const out = await s.run('do', { goal: '민준과의 대화를 읽는다', app: 'kakaotalk' });
+  assert.deepEqual([out.with, out.read], [read.with, read.text]);
+  assert.ok(!JSON.stringify(out.log).includes('결제'), '읽은 글은 기록에 싣지 않는다');
+
+  const sent = setup([{ say: '', do: [{ type: 'a' }, { send: 'Enter', to: '김민준' }] }, DONE]);
+  const done = await sent.run('do', { goal: 'g' });
+  assert.equal(done.with, '김민준');
+  assert.ok(!('read' in done));
+});
+
+test('답 읽기: 읽은 글은 줄을 살리고, 길면 최근 것을 남긴다 (V4)', () => {
+  const long = `${'옛'.repeat(4000)}\n끝`;
+  const got = readPilot(JSON.stringify({ ...DONE, read: { with: ' 김민준 ', text: long } }))?.read;
+  assert.equal(got?.with, '김민준');
+  assert.equal(got?.text.length, 3000);
+  assert.ok(got?.text.endsWith('\n끝'));
+  assert.equal(readPilot(JSON.stringify(DONE))?.read, null);
+});

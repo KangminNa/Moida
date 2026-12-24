@@ -20,7 +20,7 @@ export class SessionHitQuery extends BaseQuery {
   /** 낱말 · 대상마다 후보 수 */
   private static readonly PER_SIGNAL = 300;
 
-  /** 대상으로 맞은 회차: 질문의 대상(같은 열쇠 · 파일 끝 · 사이트 아래)과, 질문 낱말이 든 열쇠(명령 빼고) */
+  /** 대상으로 맞은 회차: 질문의 대상(같은 열쇠 · 파일 끝 · 사이트 아래 · 앱의 상대)과, 질문 낱말이 든 열쇠(명령 빼고) */
   static async targetHits(
     sql: BaseQuery['sql'],
     spaceId: string,
@@ -33,7 +33,7 @@ export class SessionHitQuery extends BaseQuery {
     for (const t of targets) {
       const esc = SessionReadQuery.escape(t.key);
       const near =
-        t.kind === 'site'
+        t.kind === 'site' || t.kind === 'app'
           ? sql`OR tt.key LIKE ${`${esc}/%`}`
           : t.kind === 'file' || (t.kind === null && !t.key.startsWith('/'))
             ? sql`OR tt.key LIKE ${`%/${esc}`}`
