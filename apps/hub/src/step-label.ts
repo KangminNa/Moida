@@ -13,6 +13,12 @@ export class StepLabel {
     return step.kind === 'intent' ? StepLabel.cut(step.text) : StepLabel.exact(step);
   }
 
+  /** 확인 창에 보일 목적 (desktop.do의 aim, G1) */
+  static aim({ hand, verb, args }: Pick<ExactStepSpec, 'hand' | 'verb' | 'args'>): string | null {
+    const aim = hand === 'desktop' && verb === 'do' ? args?.aim : null;
+    return typeof aim === 'string' && aim.trim() ? aim.trim().slice(0, 120) : null;
+  }
+
   static exact(step: Pick<ExactStepSpec, 'hand' | 'verb' | 'args'>): string {
     const args: Args = step.args ?? {};
     if (step.hand === 'files') return StepLabel.files(step.verb, args);

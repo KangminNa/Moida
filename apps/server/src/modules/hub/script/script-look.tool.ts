@@ -91,6 +91,7 @@ export class HubDoTool extends BaseTool {
       url: { type: 'string', maxLength: 500 },
       tab: { type: 'string', maxLength: 200 },
       feature: { type: 'string', maxLength: 40 },
+      aim: { type: 'string', maxLength: HubDoInput.AIM_MAX },
       until: { type: 'string', maxLength: 500 },
       seconds: { type: 'integer', minimum: 10, maximum: HubDoInput.SECONDS_MAX },
       monitor: MONITOR,

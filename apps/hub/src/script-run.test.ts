@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ActingLock } from './acting-lock';
-import { type Confirm, type HandDriver, HandError, Hands, NO_CONFIRM } from './hands';
+import {
+  type Confirm,
+  type ConfirmQuestion,
+  type HandDriver,
+  HandError,
+  Hands,
+  NO_CONFIRM,
+  type Verb,
+} from './hands';
 import { type L2, type L2Answer, NO_L2 } from './l2';
 import { type Grant, Permits } from './permits';
 import type { ScriptSpec, StepSpec } from './script';
@@ -405,4 +413,55 @@ test('미리 보기 모드(H4h): 읽기는 하고 쓰기는 하지 않은 채 pr
       { hand: 'browser', verb: 'send', target: 'https://mail.example.com' },
     ],
   });
+});
+
+test('desktop.do의 목적(aim)은 확인 창에 실리고, 보낼 글은 길어도 자르지 않는다 (G1)', async () => {
+  const text = `민준에게 보내기: ${'가'.repeat(600)}`;
+  const verb: Verb = {
+    mode: 'write',
+    target: () => 'kakaotalk',
+    confirm: () => false,
+    run: async (_args, ctx) => ({ ok: await ctx.ask(text) }),
+  };
+  const desktop: HandDriver = {
+    name: 'desktop',
+    verbs: { do: verb },
+    matches: async () => true,
+    glance: async () => '',
+  };
+  const asked: ConfirmQuestion[] = [];
+  const events: { kind: string; data: object }[] = [];
+  const go = (args: object) =>
+    new ScriptRun(
+      's9',
+      {
+        goal: '민준에게 답하기',
+        scope: { hands: ['desktop'], apps: ['kakaotalk'] },
+        steps: [{ kind: 'exact', hand: 'desktop', verb: 'do', args: { ...args } }],
+        limits: { seconds: 10, retries: 0, l2_turns: 0 },
+      },
+      false,
+      {
+        hands: new Hands([desktop]),
+        l2: NO_L2,
+        confirm: {
+          ask: async (q) => {
+            asked.push(q);
+            return true;
+          },
+        },
+        permits: () => new Permits(false, [{ ...write(), hand: 'desktop' }]),
+        emit: (kind, data) => events.push({ kind, data }),
+        expectMs: 0,
+      },
+    ).run();
+  await go({ goal: '보내기', aim: ' 어제 물어본 오류의 원인을 알리기 ' });
+  await go({ goal: '보내기' });
+  assert.deepEqual(
+    asked.map((q) => q.aim),
+    ['어제 물어본 오류의 원인을 알리기', null],
+  );
+  assert.equal(asked[0]?.what, text);
+  const wait = events.find((e) => e.kind === 'confirm.wait')?.data as { what: string };
+  assert.ok(wait.what.length <= 201, '서버에는 앞부분만');
 });

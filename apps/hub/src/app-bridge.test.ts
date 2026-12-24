@@ -208,11 +208,13 @@ test('확인: 화면에 대상 · 일 · 그림을 싣고, 누른 답을 돌려�
     what: '"보내기" 누르기',
     target: 'mail.corp.com',
     goal: '경비 보고 보내기',
+    aim: '어제 부탁받은 경비 보고를 내기',
   });
   await new Promise((r) => setImmediate(r));
   const ask = read(got).find((m) => m.type === 'confirm');
   assert.equal(ask?.title, '"보내기" 누르기');
   assert.deepEqual(ask?.fields, [
+    { label: '목적', value: '어제 부탁받은 경비 보고를 내기' },
     { label: '대상', value: 'mail.corp.com' },
     { label: '일', value: '경비 보고 보내기' },
   ]);

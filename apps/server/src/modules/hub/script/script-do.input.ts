@@ -2,11 +2,13 @@ import { BaseRequest } from '../../platform';
 import { HubRunInput } from './script.input';
 
 /**
- * hub_do { hub_id?, request_id, goal, app?, url?, tab?, until?, feature?, seconds?, monitor?, wait_seconds? } (V1 2026-12-22, docs/허브.md 5m장):
+ * hub_do { hub_id?, request_id, goal, app?, url?, tab?, until?, feature?, aim?, seconds?, monitor?, wait_seconds? } (V1 2026-12-22, docs/허브.md 5m장):
  * 목표 하나를 desktop.do 한 단계짜리 스크립트로. 그 컴퓨터의 앱이 화면을 보며 끝까지 한다. 앱의 pc_do와 같은 모양
  */
 export class HubDoInput extends BaseRequest {
   static readonly GOAL_MAX = 2000;
+  /** 그 컴퓨터의 확인 창에 보일 목적 한 줄 (G1) */
+  static readonly AIM_MAX = 120;
   static readonly SECONDS_MAX = 600;
   /** 화면을 보며 일하는 시간 (초). 사람의 확인을 기다린 시간은 앱이 빼고 센다 */
   private static readonly SECONDS = 180;
@@ -28,6 +30,7 @@ export class HubDoInput extends BaseRequest {
       const tab = f.optionalText('tab', 200);
       const until = f.optionalText('until', 500);
       const feature = f.optionalText('feature', 40);
+      const aim = f.optionalText('aim', HubDoInput.AIM_MAX);
       const monitor = f.optionalInteger('monitor', 1, 8);
       const args = {
         goal,
@@ -37,6 +40,7 @@ export class HubDoInput extends BaseRequest {
         ...(tab === null ? {} : { tab }),
         ...(until === null ? {} : { until }),
         ...(feature === null ? {} : { feature }),
+        ...(aim === null ? {} : { aim }),
         ...(monitor === null ? {} : { monitor }),
       };
       return new HubDoInput(

@@ -131,6 +131,8 @@ export interface ConfirmQuestion {
   readonly what: string;
   readonly target: string | null;
   readonly goal: string;
+  /** Moda가 이해한 목적 한 줄 (desktop.do의 aim, G1). 정하지 않았으면 없다 */
+  readonly aim?: string | null;
   /** 허락받아 시킨 사람 (O5b). 이 컴퓨터의 주인이 시켰으면 없다 */
   readonly by?: string;
 }

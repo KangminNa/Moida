@@ -222,6 +222,7 @@ export class AppBridge implements Confirm {
   async ask(q: ConfirmQuestion): Promise<ConfirmAnswer> {
     const shot = await this.shot();
     const fields = [
+      ...(q.aim ? [{ label: '목적', value: q.aim }] : []),
       ...(q.target ? [{ label: '대상', value: q.target }] : []),
       { label: '일', value: q.goal.slice(0, 120) },
       ...(q.by ? [{ label: '시킨 사람', value: q.by }] : []),
