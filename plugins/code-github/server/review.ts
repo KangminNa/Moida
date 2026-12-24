@@ -76,7 +76,9 @@ export class TakeOpinions extends Command<OpinionsInput> {
     // 읽는 사이 새 커밋을 적었으면 다음 차례에 다시 읽는다
     if (input.seen !== pull.head_sha) return new MergeReportedView(false);
     // 사람이 다른 곳에서 올린 커밋: 고치기는 PR의 지금 커밋에서 시작한다
-    if (input.headSha !== pull.head_sha && !(await liveRepair(work, pull.id)))
+    // (맡기기만 하고 아직 시작하지 않은 고치기는 stepFollow가 새 커밋으로 옮긴다)
+    const live = await liveRepair(work, pull.id);
+    if (input.headSha !== pull.head_sha && (!live || live.status === 'asked'))
       await keepPull(work, pull.space_id, await repoOf(work, pull.space_id, pull.repo_id), {
         ...taken(pull),
         headSha: input.headSha,

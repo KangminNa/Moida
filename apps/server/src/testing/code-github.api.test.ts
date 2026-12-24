@@ -1107,6 +1107,35 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     assert.deepEqual([moved.body.pull_id, moved.body.version], [second.body.pull_id, 2]);
     const withdrawn = ok(await api.get(`/api/approvals/${old.body.approval_id}`, owner));
     assert.equal(withdrawn.status, 'cancelled', '옛 커밋을 본 승인은 거둔다');
+
+    // 승인을 올린 뒤 GitHub에서 합칠 브랜치를 바꾸면 승인해도 머지하지 않는다
+    const last = await partnerToken();
+    const again = await tool(last.token, 'request_approval', {
+      request_id: randomUUID(),
+      action: 'code.pr.merge',
+      target_kind: 'pull_request',
+      target_id: moved.body.pull_id,
+      target_version: moved.body.version,
+      note: '머지할게요',
+    });
+    assert.equal(again.ok, true, JSON.stringify(again.body));
+    await drain();
+    const card = ok(await api.get(`/api/approvals/${again.body.approval_id}`, owner));
+    forge.pulls.set(72, { ...outside, sha: SHA(73), base: 'release' });
+    forge.statuses.set(SHA(73), ['success']);
+    const { version } = card;
+    ok(
+      await api.request('POST', `/api/approvals/${card.id}/decide`, owner, {
+        version,
+        decision: 'approve',
+      }),
+    );
+    await drain();
+    await runMerges();
+    const kept = ok(await api.get(`${BASE}/pulls/${moved.body.pull_id}`, owner));
+    assert.equal(kept.status, 'open');
+    assert.match(String(kept.mergeError), /합칠 브랜치가/);
+    assert.notEqual(forge.merged.at(-1)?.[1], 72);
   });
 
   test('사람이 웹에서 여는 PR (O3b): 올린 브랜치로 하나만, 표에는 바깥 PR처럼 한 줄', async () => {
@@ -1147,6 +1176,11 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
       [again.id, again.title, again.headSha, again.version],
       [first.id, '이름을 고침', next, 2],
     );
+    assert.equal(forge.opened.length, 1);
+    // GitHub에서 합칠 브랜치를 바꾼 PR이어도 새 PR을 열지 않는다
+    Object.assign(forge.opened[0] as Json, { base: 'develop' });
+    forge.branches.set(branch, sha);
+    assert.equal(ok(await open()).id, first.id);
     assert.equal(forge.opened.length, 1);
   });
 

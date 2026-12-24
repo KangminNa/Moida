@@ -60,7 +60,7 @@ export class MergeJob extends BaseJob {
           await report(late ? 'failed' : 'wait', late ? 'CI가 30분 안에 끝나지 않았어요' : null);
           continue;
         }
-        await forge.merge(pull.url, pull.number, pull.headSha);
+        await forge.merge(pull.url, pull.number, pull.headSha, pull.base);
         await report('merged');
       } catch (error) {
         if (error instanceof ForgeRefused) await report('failed', error.message);

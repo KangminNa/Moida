@@ -392,6 +392,30 @@ describe('리뷰 의견 이어 고치기 (O6b)', () => {
     assert.equal((await answerPush(id, shipped(branch, next))).since, theirs);
   });
 
+  test('맡기기만 한 사이 올라온 커밋이면 그 커밋에서 고치기 시작한다', async () => {
+    const { id, chatId, branch, number } = await open();
+    const { version } = ok(await api.get(`/api/chats/${chatId}`, owner)).chat;
+    const more = { requestId: randomUUID(), message: '다른 일', version };
+    ok(await post(`/api/chats/${chatId}/messages`, more), 201);
+    await drain();
+    const busy = await lease(chatId);
+    assert.ok(busy);
+    forge.opinions.get(number)?.threads.push(thread([word('이름을 바꿔 주세요')]));
+    await runJob('review');
+    assert.equal((await pullOf(id)).review.status, 'asked', '세션이 다른 일을 하는 중');
+    const theirs = newSha();
+    forge.branches.set(branch, theirs);
+    const pull = forge.pulls.get(number);
+    if (pull) pull.sha = theirs;
+    await runJob('review');
+    assert.equal((await pullOf(id)).headSha, theirs);
+    await finish(busy);
+    const job = await turnOf(id, chatId);
+    const [item] = await items(id);
+    await finish(job, [{ id: item?.id, result: 'fixed', reply: '바꿨어요' }]);
+    assert.equal((await answerPush(id, shipped(branch, newSha()))).since, theirs);
+  });
+
   test('테스트를 고쳤으면 사람을 기다리고, 닫히거나 읽지 못하면 멈춘다', async () => {
     const { id, chatId, sha, branch, number } = await open([
       thread([word('테스트도 고쳐 주세요')]),

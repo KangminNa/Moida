@@ -15,7 +15,7 @@ type ReadPull = OpenPull & {
 };
 
 // 바깥 PR 읽기 (code_pr_take)와 사람이 웹에서 여는 PR (O3b 2026-12-22, docs/허브.md 5o). 러너의 ForgePulls와 같은 규칙이다:
-// 같은 브랜치를 같은 기준 브랜치로 합치는 열린 PR이 있으면 그것을 준다 (다시 눌러도 하나). 사람이 GitHub에서 고친 제목 · 본문은 덮지 않는다
+// 같은 브랜치의 열린 PR이 있으면 그것을 준다 (다시 눌러도 하나). 기준 브랜치로 합치는 것이 먼저이고, 합칠 곳을 바꾼 PR도 그 PR이다. 사람이 GitHub에서 고친 제목 · 본문은 덮지 않는다
 export class ForgePullGateway extends ForgeGateway {
   /** 그 공간의 GitHub 길. 토큰이 없으면 null */
   static async of(source: ForgeSource, spaceId: string): Promise<ForgePullGateway | null> {
@@ -43,14 +43,11 @@ export class ForgePullGateway extends ForgeGateway {
   ): Promise<OpenPull> {
     const repo = this.repoPath(repoUrl);
     const head = encodeURIComponent(`${repo.split('/')[2]}:${branch}`);
-    const open = await this.request(
-      'GET',
-      `${repo}/pulls?state=open&head=${head}&base=${encodeURIComponent(base)}&per_page=50`,
+    const open = await this.request('GET', `${repo}/pulls?state=open&head=${head}&per_page=50`);
+    const same = (Array.isArray(open) ? (open as Json[]) : []).filter(
+      (p) => (p.head as Json | undefined)?.ref === branch,
     );
-    const found = (Array.isArray(open) ? (open as Json[]) : []).find(
-      (p) =>
-        (p.head as Json | undefined)?.ref === branch && (p.base as Json | undefined)?.ref === base,
-    );
+    const found = same.find((p) => (p.base as Json | undefined)?.ref === base) ?? same[0];
     const pull =
       found ??
       ((await this.request('POST', `${repo}/pulls`, { title, head: branch, base, body })) as Json);

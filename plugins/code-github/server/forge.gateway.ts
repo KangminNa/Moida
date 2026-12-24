@@ -96,7 +96,8 @@ export class ForgeGateway extends BaseGateway {
    * 보이는 검사가 모두 끝났어도 묶음(check suite)이 도는 중이면 끝난 것이 아니다. 묶음을 먼저 읽어야
    * 그 뒤에 읽은 목록이 마지막 목록이다. 검사를 하나도 만들지 않은 앱의 묶음은 늘 queued라 세지 않고,
    * GitHub Actions의 묶음만은 차례를 기다리는 동안(concurrency) 검사가 없어도 센다. Actions가 검사를 하나도 만들지 못하고 끝난
-   * 묶음도 본다: 워크플로 파일이 틀렸으면 떨어진 검사 하나로, 사람의 실행 승인을 기다리면 아직 도는 것으로
+   * 묶음도 본다: 워크플로 파일이 틀렸으면 떨어진 검사 하나로, 사람의 실행 승인을 기다리면 아직 도는 것으로.
+   * 묶음에는 어느 워크플로인지가 없어 같은 커밋의 다른 묶음이 통과해도 떨어진 것으로 둔다 (새 커밋이면 풀린다)
    */
   protected async checksAt(
     repo: string,
@@ -142,8 +143,8 @@ export class ForgeGateway extends BaseGateway {
     return { rows, whole: rows.length >= total };
   }
 
-  /** 승인한 head 그대로인지 보고 squash로 머지한다. 이미 머지됐으면 그대로 끝 */
-  async merge(repoUrl: string, number: number, sha: string): Promise<void> {
+  /** 승인한 head 그대로이고 여전히 기준 브랜치에 합치는지 보고 squash로 머지한다. 이미 머지됐으면 그대로 끝 */
+  async merge(repoUrl: string, number: number, sha: string, base: string): Promise<void> {
     const repo = this.repoPath(repoUrl);
     const pull = (await this.request('GET', `${repo}/pulls/${number}`)) as Json;
     if (pull.merged === true) return;
@@ -152,6 +153,8 @@ export class ForgeGateway extends BaseGateway {
         '승인한 뒤 PR에 새 커밋이 올라왔어요 (다시 올린 버전을 승인해 주세요)',
       );
     if (pull.state !== 'open') throw new ForgeRefused('닫힌 PR이에요');
+    if (String((pull.base as Json | undefined)?.ref ?? '') !== base)
+      throw new ForgeRefused(`합칠 브랜치가 ${base}에서 바뀌었어요. GitHub에서 확인해 주세요`);
     // sha를 함께 보내 그 사이 head가 바뀌면 GitHub가 409로 거절한다
     await this.request('PUT', `${repo}/pulls/${number}/merge`, {
       merge_method: 'squash',

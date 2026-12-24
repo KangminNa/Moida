@@ -122,6 +122,7 @@ export class FakeForgeApi {
         state: pull.merged ? 'closed' : 'open',
         merged: pull.merged,
         head: { ref: pull.head, sha: this.headOf(repo, pull.head) ?? '' },
+        base: { ref: pull.base },
       });
     }
     if (req.method === 'PATCH' && number && body) {
