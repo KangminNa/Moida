@@ -177,10 +177,16 @@ export class TakePull extends Read<TakeInput> {
   async run(work: Work, actor: Actor, input: TakeInput): Promise<PullTakenView> {
     const spaceId = actor.requireSpace();
     if (!SHA.test(input.headSha)) throw new RuleViolation('head_sha는 커밋 해시 40자예요');
-    const { url } = await registered(work, spaceId, input.repo);
+    const { url, base } = await registered(work, spaceId, input.repo);
     const forge = await pullForge(this.forges, spaceId);
-    const { open, branch, title, headSha } = await forge.read(url, input.number).catch(refused);
+    const pull = await forge.read(url, input.number).catch(refused);
+    const { open, branch, title, headSha } = pull;
     if (!open) throw new RuleViolation('닫혔거나 이미 머지된 PR이에요').because('closed');
+    // 승인 카드는 저장소의 기준 브랜치에 합치는 것으로 읽힌다
+    if (pull.base !== base)
+      throw new RuleViolation(
+        `${pull.base}에 합치는 PR이에요. 저장소의 기준 브랜치(${base})에 합치는 PR만 맡아요`,
+      ).because('other_base');
     if (headSha !== input.headSha)
       throw new RuleViolation(
         '읽은 뒤에 새 커밋이 올라온 PR이에요. PR을 다시 읽고 판단해 주세요',

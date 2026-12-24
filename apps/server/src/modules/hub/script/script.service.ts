@@ -203,7 +203,8 @@ export class ScriptService extends EntityService<Script> {
       throw new RuleViolation('이 앱의 러너가 쥔 일이 아니에요').because('not_my_task');
     await this.transaction(async (tx) => {
       const scripts = this.store(tx);
-      if (await scripts.findRequest(hubId, Script.localRequest(req.scriptId))) return;
+      const answer = req.watchId !== null;
+      if (await scripts.findRequest(hubId, Script.localRequest(req.scriptId, answer))) return;
       const plan = req.plan;
       await scripts.save(
         Script.local(
@@ -215,6 +216,7 @@ export class ScriptService extends EntityService<Script> {
           plan.toJSON(),
           req.dryRun,
           new Date(),
+          answer,
         ),
       );
     });

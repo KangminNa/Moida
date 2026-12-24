@@ -6,6 +6,7 @@ type Due = {
   id: string;
   spaceId: string;
   number: number;
+  headSha: string;
   url: string;
   read: boolean;
   reply: boolean;
@@ -37,7 +38,8 @@ export class ReviewJob extends BaseJob {
   private async read(own: OwnCall, forge: ForgeOpinionGateway, pull: Due): Promise<void> {
     const pullId = pull.id;
     try {
-      await own('takeOpinions', { pullId, ...(await forge.opinions(pull.url, pull.number)) });
+      const found = await forge.opinions(pull.url, pull.number);
+      await own('takeOpinions', { pullId, seen: pull.headSha, ...found });
       await own('startReview', { pullId });
     } catch (error) {
       if (!(error instanceof ForgeRefused)) throw error;

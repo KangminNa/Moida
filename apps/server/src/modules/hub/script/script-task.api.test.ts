@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { TestHub } from '../../../testing/hub-app';
 import { OutboxWorker } from '../../platform';
 
@@ -55,9 +56,12 @@ async function become(id: string, status: string): Promise<void> {
 }
 
 /** 이 대화의 일을 빌려 작업 토큰으로 스크립트를 맡긴다 */
-async function working(
-  message: string,
-): Promise<{ chatId: string; taskId: string; run: () => Promise<{ ok: boolean; body: Json }> }> {
+async function working(message: string): Promise<{
+  chatId: string;
+  taskId: string;
+  job: Json;
+  run: () => Promise<{ ok: boolean; body: Json }>;
+}> {
   const body = { requestId: randomUUID(), message };
   const chat = ok(await api.request('POST', '/api/chats', owner, body), 201);
   for (let round = 0; round < 20; round++) {
@@ -76,7 +80,7 @@ async function working(
           steps: [{ kind: 'exact', hand: 'desktop', verb: 'open', args: { app: 'chrome' } }],
         },
       });
-    return { chatId: chat.id, taskId: mine.task.id, run };
+    return { chatId: chat.id, taskId: mine.task.id, job: mine, run };
   }
   throw new Error('빌린 일이 없다');
 }
@@ -138,6 +142,25 @@ describe('일이 손을 놓으면 맡긴 스크립트도 멈춘다', () => {
     assert.match(late.body.text, /task_over/);
     await drain();
     assert.equal((await hub.next('stop')).data.id, id);
+    assert.equal(await statusOf(id), 'stopped');
+    await press(chatId, 'stop');
+    await drain();
+  });
+
+  test('나눈 일을 기다리는 회차도 대화를 멈추면 맡긴 스크립트가 멈춘다. 기다리기만 할 때는 그대로 돈다', async () => {
+    const { chatId, job, run } = await working('나눠 맡길 일');
+    const id = await started(run);
+    const token = String(job.run_token);
+    const part = { request_id: randomUUID(), title: '부분', instruction: '해 줘' };
+    const args = await DesignPlan.before(api, token, 'split', { subtasks: [part] });
+    const split = await tool(token, 'split', args);
+    assert.ok(split.ok, split.body.text);
+    await drain();
+    assert.equal(await statusOf(id), 'running');
+    await press(chatId, 'pause');
+    await drain();
+    // 앞에서 멈춘 것도 다시 알린다
+    while ((await hub.next('stop')).data.id !== id);
     assert.equal(await statusOf(id), 'stopped');
     await press(chatId, 'stop');
     await drain();

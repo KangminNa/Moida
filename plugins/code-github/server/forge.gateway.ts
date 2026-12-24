@@ -48,6 +48,8 @@ export class ForgeGateway extends BaseGateway {
   private static readonly CHECK_PAGES = 10;
   /** check run의 결과 중 통과로 보는 것 */
   protected static readonly PASSED = ['success', 'neutral', 'skipped'];
+  /** 검사를 만들지 못하고 끝난 묶음의 끝 */
+  private static readonly UNMADE = ['failure', 'startup_failure', 'timed_out'];
 
   constructor(
     protected readonly apiUrl: string,
@@ -93,7 +95,8 @@ export class ForgeGateway extends BaseGateway {
    * 커밋 하나의 검사 모두. more면 아직 더 나올 수 있다: 앞 작업이 끝나야 검사로 나타나는 작업(needs)이 있어
    * 보이는 검사가 모두 끝났어도 묶음(check suite)이 도는 중이면 끝난 것이 아니다. 묶음을 먼저 읽어야
    * 그 뒤에 읽은 목록이 마지막 목록이다. 검사를 하나도 만들지 않은 앱의 묶음은 늘 queued라 세지 않고,
-   * GitHub Actions의 묶음만은 차례를 기다리는 동안(concurrency) 검사가 없어도 센다
+   * GitHub Actions의 묶음만은 차례를 기다리는 동안(concurrency) 검사가 없어도 센다. Actions가 검사를 하나도 만들지 못하고 끝난
+   * 묶음도 본다: 워크플로 파일이 틀렸으면 떨어진 검사 하나로, 사람의 실행 승인을 기다리면 아직 도는 것으로
    */
   protected async checksAt(
     repo: string,
@@ -105,14 +108,24 @@ export class ForgeGateway extends BaseGateway {
       this.pages(`${at}/check-runs`, 'check_runs'),
       this.pages(`${at}/status`, 'statuses'),
     ]);
-    const running = suites.rows.some(
-      (s) =>
-        s.status !== 'completed' &&
-        (Number(s.latest_check_runs_count) > 0 ||
-          (s.app as Json | undefined)?.slug === 'github-actions'),
+    const actions = (s: Json) => (s.app as Json | undefined)?.slug === 'github-actions';
+    const made = (s: Json) => Number(s.latest_check_runs_count) > 0;
+    const running = suites.rows.some((s) =>
+      s.status === 'completed'
+        ? s.conclusion === 'action_required' && actions(s) && !made(s)
+        : made(s) || actions(s),
     );
+    const unmade = suites.rows
+      .filter((s) => s.status === 'completed' && actions(s) && !made(s))
+      .filter((s) => ForgeGateway.UNMADE.includes(String(s.conclusion)))
+      .map((s) => ({
+        ...s,
+        name: 'GitHub Actions',
+        conclusion: 'startup_failure',
+        details_url: '',
+      }));
     const more = running || !(suites.whole && runs.whole && statuses.whole);
-    return { runs: runs.rows, statuses: statuses.rows, more };
+    return { runs: [...runs.rows, ...unmade], statuses: statuses.rows, more };
   }
 
   /** 목록을 끝까지 읽는다. whole이 false면 다 읽지 못했다 */

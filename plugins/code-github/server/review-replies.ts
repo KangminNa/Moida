@@ -22,6 +22,7 @@ type ReviewDue = {
   id: string;
   space_id: string;
   number: number;
+  head_sha: string;
   url: string;
   read: boolean;
   reply: boolean;
@@ -40,7 +41,7 @@ export class ClaimReviews extends Read<Record<string, never>> {
     return new ReviewQueueView(
       await work.sql<ReviewDue[]>`
         SELECT * FROM (
-          SELECT p.id, p.space_id, p.number, r.url, p.review_read_at,
+          SELECT p.id, p.space_id, p.number, p.head_sha, r.url, p.review_read_at,
             (p.status = 'open' AND p.review_followed_at IS NOT NULL
               AND p.review_stop IS NULL) AS read,
             EXISTS (SELECT 1 FROM code_github.review_items i

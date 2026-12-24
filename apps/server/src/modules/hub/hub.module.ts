@@ -187,7 +187,7 @@ export class HubModule implements OnModuleInit {
     // 명령 책의 피드백 (T8b): 끝난 스크립트를 세고 큐에 넣는다
     this.workers.on(CommandEndHandler.TOPIC, this.commandEnd);
     // 끝났거나 멈춘 일이 맡긴 스크립트도 멈춘다
-    this.workers.on(ScriptTaskHandler.TOPIC, this.scriptTask);
+    for (const topic of ScriptTaskHandler.TOPICS) this.workers.on(topic, this.scriptTask);
     // 옮긴 파일 (H3b): 7일 안의 것만 쓰는 것으로 센다
     this.blobs.registerUse(['hub.transfers.blob_hash'], (actor, hashes) =>
       this.transfers.usedBlobs(actor, hashes),

@@ -113,6 +113,7 @@ export class ReportProgressTool extends BaseTool {
       cli_session: { type: 'string', maxLength: ReportProgressInput.CLI_SESSION_MAX },
       resumed: { type: 'boolean' },
       work_from: { type: 'string', maxLength: 64 },
+      work_to: { type: 'string', maxLength: 64 },
       plan_usage: {
         type: 'array',
         maxItems: ReportProgressInput.PLAN_USAGE_MAX,

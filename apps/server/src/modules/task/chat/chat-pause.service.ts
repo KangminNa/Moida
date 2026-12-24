@@ -31,11 +31,13 @@ export class ChatPauseService extends BaseService {
       const tasks = new TaskRepository(tx);
       const open = await tasks.lockOpenInChat(spaceId, chat.id);
       if (open.length === 0) throw new Conflict('일하는 중인 대화가 아니에요');
+      const pause = ChatPause.open(spaceId, chat.id, now);
       for (const task of open) {
         task.hold(now);
         await tasks.save(task);
+        pause.letGo(task.id);
       }
-      await pauses.save(ChatPause.open(spaceId, chat.id, now));
+      await pauses.save(pause);
       chat.note(ChatUpdates.REVIEW, ChatPauseService.PAUSED_LINE, null, chat.partnerId, now);
       await chats.save(chat);
       return chat;

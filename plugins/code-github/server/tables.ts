@@ -9,7 +9,7 @@ export type MergePlanStatus = (typeof MERGE_PLAN_STATUS)[number];
 export const MERGE_PLAN_WAIT_FOR = ['checking', 'ci', 'ci_failed', 'opinions', 'fixing'] as const;
 export type MergePlanWaitFor = (typeof MERGE_PLAN_WAIT_FOR)[number];
 /** code_github.merge_plans.reason (값 목록 CHECK) */
-export const MERGE_PLAN_REASON = ['person', 'other_commit', 'held', 'stopped', 'conflict', 'closed', 'refused', 'unreadable', 'expired'] as const;
+export const MERGE_PLAN_REASON = ['person', 'other_commit', 'held', 'stopped', 'conflict', 'closed', 'refused', 'unreadable', 'expired', 'other_base'] as const;
 export type MergePlanReason = (typeof MERGE_PLAN_REASON)[number];
 /** code_github.merge_plans */
 export interface MergePlanRow {

@@ -7,6 +7,7 @@ import { PULLS } from './use-pull';
 
 const ENDED: Readonly<Record<string, string>> = {
   other_commit: '예약한 뒤 다른 커밋이 올라와 취소했어요',
+  other_base: '합칠 브랜치가 저장소의 기준 브랜치가 아니라 취소했어요',
   held: '고친 커밋을 확인해야 해서 취소했어요. 변경을 보고 다시 예약해 주세요',
   stopped: '이어 고치기가 멈춰 취소했어요',
   conflict: '기준 브랜치와 충돌해 취소했어요',

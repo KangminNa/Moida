@@ -12,7 +12,7 @@ export class FakeForge {
   /** PR 번호 → head · 닫힘. ref · title이 없으면 정해 둔 글 */
   readonly pulls = new Map<
     number,
-    { sha: string; merged: boolean; ref?: string; title?: string }
+    { sha: string; merged: boolean; ref?: string; base?: string; title?: string }
   >();
   /** 커밋 → CI 상태들 (success · pending · failure, 미리 보기는 context에 preview) */
   readonly statuses = new Map<string, FakeStatus[]>();
@@ -30,7 +30,12 @@ export class FakeForge {
   /** 커밋 → 검사 묶음(check suite)들. 없으면 그 커밋의 check run으로 셈한 하나 */
   readonly suites = new Map<
     string,
-    { status: string; latest_check_runs_count: number; app?: { slug: string } }[]
+    {
+      status: string;
+      latest_check_runs_count: number;
+      conclusion?: string;
+      app?: { slug: string };
+    }[]
   >();
   /** Actions 작업 → 로그 글 (O6a). 없으면 403 (토큰에 Actions 읽기가 없음) */
   readonly logs = new Map<string, string>();
@@ -139,7 +144,7 @@ export class FakeForge {
         state: found.merged || this.closed.has(Number(pull[1])) ? 'closed' : 'open',
         merged: found.merged,
         head: { sha: found.sha, ref: found.ref ?? 'moida/x' },
-        base: { ref: 'main' },
+        base: { ref: found.base ?? 'main' },
       });
     if (req.method !== 'PUT') return send(405, { message: 'Method Not Allowed' });
     const sha = String(body.sha ?? '');
@@ -179,6 +184,7 @@ export class FakeForge {
       id: `pr-${at.number}`,
       state: this.closed.has(Number(at.number)) ? 'CLOSED' : 'OPEN',
       headRefOid: this.pulls.get(Number(at.number))?.sha,
+      baseRefName: this.pulls.get(Number(at.number))?.base ?? 'main',
       mergeable: this.mergeable.get(Number(at.number)) ?? 'MERGEABLE',
       latestOpinionatedReviews: said(found.reviews),
       reviewThreads: said(
@@ -307,16 +313,19 @@ export class FakeForge {
       number: p.number,
       title: p.title,
       head: { ref: p.head, sha: this.branches.get(String(p.head)) },
+      base: { ref: p.base },
     });
     if (method === 'GET') {
       const branch = (query.get('head') ?? '').split(':').slice(1).join(':');
-      return [200, this.opened.filter((p) => p.head === branch).map(shown)];
+      const base = query.get('base');
+      const found = this.opened.filter((p) => p.head === branch && (!base || p.base === base));
+      return [200, found.map(shown)];
     }
     const sha = this.branches.get(String(body.head));
     if (!sha) return [422, { message: 'Validation Failed', errors: [{ message: 'head invalid' }] }];
     const made = { ...body, number: 500 + this.opened.length };
     this.opened.push(made);
-    this.pulls.set(made.number, { sha, merged: false });
+    this.pulls.set(made.number, { sha, merged: false, base: String(body.base) });
     return [201, shown(made)];
   }
 

@@ -43,7 +43,8 @@ export class TaskRunRepository extends BaseRepository<Task> {
    * 이 칸들과 끝의 커밋(left)을 채우는 것만 허락한다
    */
   async note(taskId: string, runnerId: string, req: ReportProgressInput): Promise<void> {
-    if ([req.model, req.cliSession, req.resumed, req.workFrom].every((v) => v === null)) return;
+    if ([req.model, req.cliSession, req.resumed, req.workFrom].every((v) => v === null))
+      return this.left(req.runId, req.workTo);
     await this.sql`
       UPDATE task.task_runs SET model = coalesce(model, ${req.model}),
         cli_session = coalesce(cli_session, ${req.cliSession}),
@@ -53,6 +54,7 @@ export class TaskRunRepository extends BaseRepository<Task> {
         SELECT id FROM task.task_runs WHERE task_id = ${taskId} AND runner_id = ${runnerId}
           AND (${req.runId}::uuid IS NULL OR id = ${req.runId})
         ORDER BY seq DESC LIMIT 1)`;
+    await this.left(req.runId, req.workTo);
   }
 
   /** 끝낸 실행이 작업 폴더에 남긴 마지막 커밋. 회차가 어디까지 했는지는 ChatPullFix가 읽는다 */
@@ -63,17 +65,17 @@ export class TaskRunRepository extends BaseRepository<Task> {
   }
 
   /**
-   * 이 러너가 이 일을 마지막으로 돌린 AI 도구: 맡길 때 고른 엔진, 없으면 그때 에이전트 설정의 도구
-   * (도는 사이 에이전트의 도구를 바꿨어도 그 실행이 쓴 것을 준다). 돌린 적이 없는 러너면 RuleViolation
+   * 이 러너가 이 일을 그 AI 도구로 돌린 적이 있는가: 맡길 때 고른 엔진, 없으면 그때 에이전트 설정의 도구
+   * (도는 사이 에이전트의 도구를 바꾸고 같은 러너가 다시 빌렸어도 앞 실행의 도구를 안다). 돌린 적이 없는 러너면 RuleViolation
    */
-  async toolOf(task: Task, runnerId: string): Promise<string | null> {
-    const [run] = await this.sql<{ tool: string | null }[]>`
-      SELECT coalesce(v.settings->>'tool', a.tool) AS tool FROM task.task_runs r
+  async usedTool(task: Task, runnerId: string, tool: string): Promise<boolean> {
+    const runs = await this.sql<{ tool: string | null }[]>`
+      SELECT DISTINCT coalesce(v.settings->>'tool', a.tool) AS tool FROM task.task_runs r
       LEFT JOIN task.agents a ON a.id = r.agent_id
       LEFT JOIN task.agent_revisions v ON v.agent_id = r.agent_id AND v.revision = r.agent_revision
-      WHERE r.task_id = ${task.id} AND r.runner_id = ${runnerId} ORDER BY r.seq DESC LIMIT 1`;
-    if (!run) throw new RuleViolation('다른 러너가 맡은 작업이에요');
-    return task.toolFor(run.tool);
+      WHERE r.task_id = ${task.id} AND r.runner_id = ${runnerId}`;
+    if (runs.length === 0) throw new RuleViolation('다른 러너가 맡은 작업이에요');
+    return runs.some((run) => task.toolFor(run.tool) === tool);
   }
 
   /** 같은 세션 키의 바로 앞 실행 (CLI 세션 재개 판단, RunLineage). run은 이번에 넣은 실행, 기록하지 않는 일이면 null */

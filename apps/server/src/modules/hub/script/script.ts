@@ -21,6 +21,9 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
   private static readonly SUMMARY_MAX = 1000;
   private readonly drafts: ScriptEventDraft[] = [];
 
+  /** 지켜보던 대화창에 보낼 답을 사람이 눌렀다 (V5b): 회차가 끝나거나 멈춰도 끝까지 보낸다 */
+  static readonly ANSWER = 'answer:';
+
   static open(
     spaceId: string,
     hubId: string,
@@ -57,7 +60,7 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
 
   /**
    * 앱의 로컬 MCP(pc_*)로 앱이 먼저 돌린 스크립트 (M3 2026-12-20, docs/허브.md 5j). id는 앱이 만든 UUIDv7이고
-   * 같은 id를 다시 받으면 처음 것 (request_id = local:<id>). 기록만 받는다: 서버가 허브에 보내지 않는다
+   * 같은 id를 다시 받으면 처음 것 (request_id = local:<id>, 사람이 누른 답(V5b)은 answer:<id>). 기록만 받는다: 서버가 허브에 보내지 않는다
    */
   static local(
     spaceId: string,
@@ -68,6 +71,7 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
     plan: Readonly<Record<string, unknown>>,
     dryRun: boolean,
     now: Date,
+    answer = false,
   ): Script {
     return new Script(
       {
@@ -75,7 +79,7 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
         space_id: spaceId,
         hub_id: hubId,
         task_id: taskId,
-        request_id: Script.localRequest(id),
+        request_id: Script.localRequest(id, answer),
         goal,
         script: plan,
         dry_run: dryRun,
@@ -89,8 +93,8 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
   }
 
   /** 로컬 스크립트의 request_id (같은 id를 두 번 받지 않는다) */
-  static localRequest(id: string): string {
-    return `local:${id}`;
+  static localRequest(id: string, answer: boolean): string {
+    return `${answer ? Script.ANSWER : 'local:'}${id}`;
   }
 
   static restore(row: ScriptRow): Script {

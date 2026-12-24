@@ -84,7 +84,9 @@ export class ChatPullFix {
 
   /**
    * 고치는 회차가 작업 폴더에 남긴 커밋의 처음과 끝 (2026-12-24, 러너가 실행마다 적는 task_runs.work_from · work_to).
-   * 처음은 첫 실행이 시작할 때, 끝은 검토 루프가 이어 고친 회차까지 마지막으로 끝난 실행이다. 옛 앱의 러너는 적지 않는다
+   * 처음은 첫 실행이 시작할 때, 끝은 검토 루프가 이어 고친 회차까지 마지막으로 끝난 실행이다. 앞 실행이 끝난 커밋과 다음 실행이
+   * 시작한 커밋이 다르면(승인을 기다리는 사이 사람이 커밋함) 처음을 그 시작으로 옮긴다: 앱이 PR에 없는 커밋을 보고 사람에게 넘긴다.
+   * 앱이 나눈 일을 합친 커밋도 가리지 못해 사람이 보고 올린다. 옛 앱의 러너는 적지 않는다
    */
   async workOf(
     sql: Sql,
@@ -95,8 +97,14 @@ export class ChatPullFix {
     const once = await new Idempotency(sql, spaceId, requestId, ChatPullFix.ACTION).peek();
     if (!once) return null;
     const round = await this.roundOf(sql, spaceId, chatId, String(once.taskId));
-    const start = round[0]?.start ?? null;
-    const to = round.findLast((turn) => turn.to !== null)?.to ?? null;
+    const runs = round.flatMap((turn) => turn.runs);
+    const to = runs.findLast((run) => run.to !== null)?.to ?? null;
+    let start: string | null = null;
+    let end: string | null = null;
+    for (const run of runs) {
+      if (run.start !== end) start = run.start;
+      end = run.to ?? run.start;
+    }
     return start && to ? { start, to } : null;
   }
 
@@ -168,9 +176,8 @@ export class ChatPullFix {
     const turns = await sql<(RoundTurn & { fix: boolean })[]>`
       SELECT t.status, coalesce((t.payload->'chat'->>'fix')::boolean, false) AS fix,
         t.finished_at < now() - ${ChatPullFix.SETTLE_MS} * interval '1 millisecond' AS settled,
-        (SELECT r.work_from FROM task.task_runs r
-          WHERE r.task_id = t.id AND r.work_from IS NOT NULL ORDER BY r.seq LIMIT 1) AS start,
-        (SELECT r.work_to FROM task.task_runs r WHERE r.task_id = t.id ORDER BY r.seq DESC LIMIT 1) AS to
+        (SELECT coalesce(json_agg(json_build_object('start', r.work_from, 'to', r.work_to) ORDER BY r.seq), '[]')
+          FROM task.task_runs r WHERE r.task_id = t.id AND r.work_from IS NOT NULL) AS runs
       FROM task.tasks root JOIN task.chats c ON c.space_id = root.space_id AND c.id = ${chatId}
       CROSS JOIN generate_series((root.payload->'chat'->>'turn')::int, c.turns) AS n(turn)
       JOIN task.tasks t ON t.space_id = root.space_id
@@ -205,12 +212,11 @@ export class ChatPullFix {
   }
 }
 
-/** 회차 하나의 끝과, 그 회차가 작업 폴더에 남긴 커밋 (첫 실행의 시작 · 마지막 실행의 끝) */
+/** 회차 하나의 끝과, 실행마다 작업 폴더에서 시작하고 끝낸 커밋 (차례대로) */
 interface RoundTurn {
   readonly status: string;
   readonly settled: boolean;
-  readonly start: string | null;
-  readonly to: string | null;
+  readonly runs: readonly { readonly start: string; readonly to: string | null }[];
 }
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ');

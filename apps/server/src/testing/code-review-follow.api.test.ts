@@ -376,6 +376,22 @@ describe('리뷰 의견 이어 고치기 (O6b)', () => {
     assert.equal((await items(id))[0]?.status, 'waiting');
   });
 
+  test('사람이 다른 곳에서 올린 커밋이 있으면 그 커밋에서 고치기 시작한다', async () => {
+    const { id, chatId, sha, branch, number } = await open([thread([word('이름을 바꿔 주세요')])]);
+    const theirs = newSha();
+    forge.branches.set(branch, theirs);
+    const pull = forge.pulls.get(number);
+    assert.equal(pull?.sha, sha);
+    if (pull) pull.sha = theirs;
+    await runJob('review');
+    assert.equal((await pullOf(id)).headSha, theirs);
+    const job = await turnOf(id, chatId);
+    const [item] = await items(id);
+    await finish(job, [{ id: item?.id, result: 'fixed', reply: '바꿨어요' }]);
+    const next = newSha();
+    assert.equal((await answerPush(id, shipped(branch, next))).since, theirs);
+  });
+
   test('테스트를 고쳤으면 사람을 기다리고, 닫히거나 읽지 못하면 멈춘다', async () => {
     const { id, chatId, sha, branch, number } = await open([
       thread([word('테스트도 고쳐 주세요')]),

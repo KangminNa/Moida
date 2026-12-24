@@ -15,7 +15,7 @@ type Json = Record<string, any>;
 interface FakeForge {
   url: string;
   runs: Map<string, Json[]>;
-  pulls: Map<number, { sha: string; merged: boolean }>;
+  pulls: Map<number, { sha: string; merged: boolean; base?: string }>;
   branches: Map<string, string>;
   opinions: Map<number, { threads: Json[]; reviews: Json[]; comments: Json[] }>;
   mergeable: Map<number, 'CONFLICTING' | 'UNKNOWN'>;
@@ -357,6 +357,10 @@ describe('머지 예약 (O6c)', () => {
     };
     await ends((p) => forge.mergeable.set(p.number, 'CONFLICTING'), 'conflict');
     await ends((p) => forge.closed.add(p.number), 'closed');
+    await ends((p) => {
+      const pull = forge.pulls.get(p.number);
+      if (pull) pull.base = 'develop';
+    }, 'other_base');
     await ends((p) => forge.opinions.delete(p.number), 'unreadable');
     await ends(() => null, 'expired', 8 * 24 * 60 * 60_000);
     await ends(async (p) => {

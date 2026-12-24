@@ -1095,6 +1095,15 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
       }),
     );
     await writeBack(running, 'swapped');
+
+    // 점유 시간이 끝나 같은 러너가 이번에는 Claude로 다시 빌렸어도, 앞 실행이 쥐고 있던 Codex 로그인은 받는다
+    await saveToken(newToken());
+    await db.sql`
+      UPDATE task.tasks SET lease_until = now() - interval '1 minute' WHERE id = ${String(running.id)}`;
+    await api.service(JobService).reclaim(new SystemActor());
+    const again = idsOf(await leaseAs({ ...NOTHING, tools: ['codex', 'claude'] }));
+    assert.deepEqual(again, [running.id]);
+    await writeBack(running, 'late');
   });
 
   test('ai_login_refresh: 임대가 끝나 대기열로 돌아간 일도 돌렸던 러너의 되돌려 쓰기는 받고, 돌린 적 없는 러너는 거절한다', async () => {

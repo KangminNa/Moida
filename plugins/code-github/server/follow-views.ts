@@ -77,6 +77,7 @@ export class ReviewQueueView {
       id: string;
       space_id: string;
       number: number;
+      head_sha: string;
       url: string;
       read: boolean;
       reply: boolean;
@@ -89,6 +90,7 @@ export class ReviewQueueView {
         id: r.id,
         spaceId: r.space_id,
         number: r.number,
+        headSha: r.head_sha,
         url: r.url,
         read: r.read,
         reply: r.reply,

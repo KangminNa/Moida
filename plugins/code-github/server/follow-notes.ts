@@ -27,6 +27,8 @@ const WHY: Readonly<Record<string, string>> = {
 const PLAN: Readonly<Record<MergePlanReason, string>> = {
   person: '',
   other_commit: '예약한 뒤 다른 커밋이 올라왔어요. 보고 다시 예약해 주세요',
+  other_base:
+    '합칠 브랜치가 저장소의 기준 브랜치가 아니에요. GitHub에서 바꾼 뒤 다시 예약해 주세요',
   held: '고친 커밋을 보고 다시 예약해 주세요',
   stopped: '이어 고치기가 멈췄어요',
   conflict: '기준 브랜치와 충돌해요. 충돌을 푼 뒤 다시 예약해 주세요',

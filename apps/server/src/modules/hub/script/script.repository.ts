@@ -27,15 +27,15 @@ export class ScriptRepository extends TableRepository<ScriptRow, Script> {
   }
 
   /**
-   * 그 일이 맡긴 끝나지 않은 스크립트를 잠근다 (일이 끝나거나 멈춰 함께 멈출 때). 답장을 지켜보는 일(V5b)의 로컬 스크립트는
-   * 뺀다: 사람이 누른 답은 회차가 끝난 뒤에도 끝까지 나가고, 그 밖의 것은 앱이 스스로 멈춘다 (LocalScripts.left)
+   * 그 일이 맡긴 끝나지 않은 스크립트를 잠근다 (일이 끝나거나 멈춰 함께 멈출 때). 답장을 지켜보는 일(V5b)에서
+   * 사람이 누른 답은 뺀다: 회차가 끝난 뒤에도 끝까지 나간다
    */
   async lockOpenOfTask(spaceId: string, taskId: string): Promise<Script[]> {
     const rows = await this.sql<ScriptRow[]>`
       SELECT s.* FROM hub.scripts s
       WHERE s.space_id = ${spaceId} AND s.task_id = ${taskId}
         AND s.status = ANY(${[...Script.OPEN]}::text[])
-        AND NOT (s.origin = 'local' AND EXISTS (
+        AND NOT (s.origin = 'local' AND starts_with(s.request_id, ${Script.ANSWER}) AND EXISTS (
           SELECT 1 FROM hub.reply_watches w
           WHERE w.hub_id = s.hub_id AND w.task_id = s.task_id AND w.state <> 'stopped'))
       ORDER BY s.id FOR UPDATE OF s`;

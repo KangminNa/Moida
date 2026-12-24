@@ -364,20 +364,18 @@ export class JobRun {
    * 새 실행에 자리를 내준 실행은 무엇으로 끝나든 알리지 않는다 (RunStop). 앱의 O.D도 새 실행이 이어 쓴다
    */
   private async conclude(given: RunEnding): Promise<void> {
-    const { replaced } = this.stop;
-    const ending = replaced ? this.stop.ending : given;
+    const ending = this.stop.replaced ? this.stop.ending : given;
     this.log.info(this.redactor.clean(`${this.job.taskId}: ${ending.note}`));
     const { releaseReason } = ending;
     const result = ending.result?.with(StageCheck.resultOf(this.checks)) ?? null;
     try {
       if (releaseReason !== null)
         await this.persist(() => this.server.release(this.job, releaseReason));
-      if (result !== null)
-        await this.persist(() => this.server.submit(this.job, result, this.commits.last));
+      await this.persist(() => this.commits.tell(this.server, this.job, result));
     } catch (error) {
       this.log.info(`${this.job.taskId}: 끝을 알리지 못했어요: ${(error as Error).message}`);
     }
-    if (!replaced) this.reporter.ended(ending);
+    if (!this.stop.replaced) this.reporter.ended(ending);
   }
 
   /** 닿지 못하면 임대가 살아 있는 동안 같은 요청을 다시 보낸다. 임대가 끝나면 서버가 어차피 거절한다 */

@@ -8,6 +8,7 @@ const C = 'c'.repeat(40);
 const seen = (over: Partial<PullFacts> = {}): PullFacts => ({
   open: true,
   headSha: A,
+  base: 'main',
   mergeable: true,
   blocking: 0,
   checks: 'success',
@@ -16,6 +17,7 @@ const seen = (over: Partial<PullFacts> = {}): PullFacts => ({
 const LATE = PlanPolicy.SETTLE_MS;
 const at = (over: Partial<PlanAt> = {}): PlanAt => ({
   head: A,
+  base: 'main',
   headMs: LATE,
   planMs: 1000,
   fixing: false,
@@ -53,6 +55,7 @@ describe('머지 예약 (O6c)', () => {
     });
     assert.deepEqual(next({ mergeable: false }), { cancel: 'conflict' });
     assert.deepEqual(next({ open: false }), { cancel: 'closed' });
+    assert.deepEqual(next({ base: 'develop' }), { cancel: 'other_base' });
     assert.deepEqual(next({}, { planMs: PlanPolicy.MAX_MS + 1 }), { cancel: 'expired' });
   });
 
@@ -65,16 +68,17 @@ describe('머지 예약 (O6c)', () => {
   });
 
   test('머지하기 바로 전에 바뀌었으면 돌아간다', () => {
-    assert.equal(PlanPolicy.still(seen(), A), true);
-    assert.equal(PlanPolicy.still(seen({ checks: 'none', mergeable: null }), A), true);
-    assert.equal(PlanPolicy.still(seen({ open: false, headSha: B }), A), true);
+    assert.equal(PlanPolicy.still(seen(), A, 'main'), true);
+    assert.equal(PlanPolicy.still(seen({ checks: 'none', mergeable: null }), A, 'main'), true);
+    assert.equal(PlanPolicy.still(seen({ open: false, headSha: B }), A, 'main'), true);
     for (const changed of [
       { headSha: B },
+      { base: 'develop' },
       { blocking: 1 },
       { mergeable: false },
       { checks: 'failure' as const },
       { checks: 'pending' as const },
     ])
-      assert.equal(PlanPolicy.still(seen(changed), A), false, JSON.stringify(changed));
+      assert.equal(PlanPolicy.still(seen(changed), A, 'main'), false, JSON.stringify(changed));
   });
 });

@@ -352,10 +352,10 @@ execFileSync('git', [...who, 'commit', '-qm', '고침', '--allow-empty']);
 say({ type: 'result', subtype: 'success', is_error: false, result: '고쳤어요' });
 `;
 
-  /** 작업 폴더의 일 하나를 끝까지: 서버에 알린 처음과 끝 커밋 */
-  async function commitsOf(folder: string, dir: string) {
+  /** 작업 폴더의 일 하나를 시작한다 */
+  async function begin(folder: string, dir: string, script = SCRIPT) {
     const cli = join(dir, 'claude.cjs');
-    await writeFile(cli, SCRIPT, { mode: 0o755 });
+    await writeFile(cli, script, { mode: 0o755 });
     const none = [null, null, null, null] as const;
     const bins = { claude: cli };
     const config = new RunnerConfig(url, 'device-token', {}, bins, '/없는', ...none, dir, 1, dir);
@@ -373,7 +373,12 @@ say({ type: 'result', subtype: 'success', is_error: false, result: '고쳤어요
         () => {},
       ),
     );
-    const running = loop.run();
+    return { loop, running: loop.run() };
+  }
+
+  /** 끝까지: 서버에 알린 처음과 끝 커밋 */
+  async function commitsOf(folder: string, dir: string) {
+    const { loop, running } = await begin(folder, dir);
     await until('결과를 보냄', () => count('submit_result') === 1);
     loop.stop();
     await running;
@@ -410,10 +415,53 @@ say({ type: 'result', subtype: 'success', is_error: false, result: '고쳤어요
       const after = git(folder, 'rev-parse', 'HEAD');
       assert.notEqual(after, before);
       assert.deepEqual(told, { from: [before], to: after });
+      const early = calls.some((c) => c.tool === 'report_progress' && c.args.work_to);
+      assert.equal(early, false, '제출하는 실행은 제출에만 싣는다');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  // 승인을 기다리는 사이 사람이 커밋하면 다음 실행의 시작이 앞 실행의 끝과 달라진다: 서버가 그것을 알려면 앞의 끝이 있어야 한다
+  for (const how of ['기다리게 됨', '돌려줌'] as const)
+    test(`제출하지 않고 끝난 실행(${how})은 끝의 커밋을 마지막 보고에 싣는다`, async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'runner-left-'));
+      try {
+        const folder = join(dir, 'app');
+        await mkdir(folder);
+        git(folder, 'init', '-q', '-b', 'main');
+        git(folder, 'commit', '-qm', '처음', '--allow-empty');
+        const before = git(folder, 'rev-parse', 'HEAD');
+        const head = () => git(folder, 'rev-parse', 'HEAD');
+        const ends =
+          "say({ type: 'result', subtype: 'success', is_error: false, result: '고쳤어요' });";
+        const { loop, running } = await begin(
+          folder,
+          dir,
+          SCRIPT.replace(ends, 'setInterval(() => {}, 1000);'),
+        );
+        answers.release_job = (res) => result(res, {});
+        answers.report_progress = (res) => {
+          const over = how === '기다리게 됨' && head() !== before;
+          result(res, { status: 'running', cancelled: false, over });
+        };
+        await until('AI가 커밋함', () => head() !== before);
+        if (how === '돌려줌') loop.stop();
+        const left = () => calls.findIndex((c) => c.tool === 'report_progress' && c.args.work_to);
+        await until('끝의 커밋을 알림', () => left() >= 0);
+        assert.deepEqual(
+          [calls[left()]?.args.run_id, calls[left()]?.args.work_to],
+          ['run-1', head()],
+        );
+        assert.equal(count('submit_result'), 0);
+        const released = calls.findIndex((c) => c.tool === 'release_job');
+        if (how === '돌려줌') assert.ok(released >= 0 && released < left(), '돌려준 뒤에');
+        loop.stop();
+        await running;
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
 });
 
 describe('서버에 닿을 때의 실패', () => {

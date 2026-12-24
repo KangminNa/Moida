@@ -185,6 +185,31 @@ describe('답장 지켜보기 (V5b)', () => {
     assert.equal((await notice('김민준에게 보낼 답장'))?.read, true, '누르면 알림도 읽음');
   });
 
+  test('지켜보는 일이어도 그 회차의 다른 로컬 스크립트는 대화를 멈추면 함께 멈춘다', async () => {
+    const { chatId, taskId } = await session('답장을 기다리며 다른 일도 해 줘');
+    hub.send('watch.state', watchOf(taskId));
+    await seen(chatId, 'watching');
+    const script = {
+      goal: '파일 정리',
+      scope: { hands: ['desktop'], sites: [], apps: ['kakaotalk'], folders: [] },
+      steps: [{ kind: 'exact', hand: 'desktop', verb: 'do', args: { goal: '정리한다' } }],
+      limits: { seconds: 30, retries: 0, l2_turns: 0 },
+    };
+    const id = randomUUID();
+    hub.send('script.local', { id, taskId, script });
+    const status = async () => {
+      const res = await api.get(`/api/hub-scripts/${id}`, owner);
+      return res.status === 200 ? ok(res).status : null;
+    };
+    for (let i = 0; i < 100 && (await status()) === null; i++)
+      await new Promise((r) => setTimeout(r, 20));
+    const { version } = ok(await api.get(`/api/chats/${chatId}`, owner)).chat;
+    ok(await api.request('POST', `/api/chats/${chatId}/pause`, owner, { version }));
+    for (let i = 0; i < 200 && (await api.service(OutboxWorker).tick()) > 0; i++);
+    assert.equal((await hub.next('stop')).data.id, id);
+    assert.equal(await status(), 'stopped');
+  });
+
   test('웹에서 멈추면 앱도 멈춘다. 꺼진 사이에 멈춘 것은 다시 붙을 때, 앱이 모르는 것은 끝난 것으로', async () => {
     const { chatId, taskId } = await session('서연이 답장 기다려 줘');
     const [one, two, three] = [watchOf(taskId), watchOf(taskId), watchOf(taskId)];

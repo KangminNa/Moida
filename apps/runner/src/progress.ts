@@ -114,7 +114,14 @@ export class ProgressBatch {
     readonly runUsage: object | null = null,
     /** 시작할 때 작업 폴더의 커밋 (work_from). 실행 기록에 한 번 남긴다 */
     readonly commit: string | null = null,
+    /** AI가 끝났을 때 작업 폴더의 커밋 (work_to). 제출하지 않고 끝난 실행만 여기에 싣는다 */
+    readonly left: string | null = null,
   ) {}
+
+  /** 제출하지 않고 끝난 실행이 남긴 커밋만 */
+  static leaving(commit: string): ProgressBatch {
+    return new ProgressBatch(null, [], [], null, null, null, null, commit);
+  }
 
   static of(
     events: readonly RunEvent[],

@@ -139,6 +139,7 @@ export class StepPlan extends Command<StepInput> {
         pullId: f.uuid('pullId'),
         open: f.boolean('open'),
         headSha: f.text('headSha', 40),
+        base: f.text('base', 255),
         mergeable: typeof mergeable === 'boolean' ? mergeable : null,
         blocking: f.integer('blocking', 0, 100_000),
         checks: CHECKS.find((c) => c === checks) ?? 'pending',
@@ -200,8 +201,10 @@ export class StepPlan extends Command<StepInput> {
 
   private async standing(work: Work, pull: PullRow, plan: MergePlanRow): Promise<PlanAt> {
     const repair = await liveRepair(work, pull.id);
+    const { base } = await repoOf(work, pull.space_id, pull.repo_id);
     return {
       head: plan.head_sha,
+      base,
       headMs: Date.now() - plan.head_at.getTime(),
       planMs: Date.now() - plan.created_at.getTime(),
       // CI가 막 떨어졌고 곧 맡길 것도 고치는 중으로 본다

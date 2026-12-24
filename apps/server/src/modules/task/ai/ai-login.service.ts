@@ -236,8 +236,8 @@ export class AiLoginService extends BaseService {
       const task = await new TaskRepository(tx).lock(spaceId, req.taskId);
       // 그 일이 쓴 도구의 로그인만 바꾼다: 다른 도구로 일한 작업의 id로 이 도구의 로그인을 덮지 못하게.
       // 에이전트의 지금 도구가 아니라 그 실행이 쓴 도구다 (엔진을 골라 맡긴 일, 도는 사이 바꾼 설정)
-      const used = await new TaskRunRepository(tx).toolOf(task, runnerId);
-      if (used !== req.tool) throw new RuleViolation(`이 작업은 ${req.tool}로 일하지 않았어요`);
+      if (!(await new TaskRunRepository(tx).usedTool(task, runnerId, req.tool)))
+        throw new RuleViolation(`이 작업은 ${req.tool}로 일하지 않았어요`);
       const logins = new AiLoginRepository(tx);
       const login = await logins.lockTool(spaceId, req.tool);
       if (!login) throw new NotFound(`${req.tool} 로그인이 없어요`);

@@ -14,7 +14,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { after, before, beforeEach, describe, mock, test } from 'node:test';
 import { ServerRunnerPolicy } from '../../server/src/modules/account/device/server-runner.policy';
 import { Database, OutboxWorker, PluginRegistry } from '../../server/src/modules/platform';
 import { ApiClient, type ApiResult, type TestUser } from '../../server/src/testing/api-client';
@@ -1315,11 +1315,21 @@ describe('코드 작업 (작업 공간)', () => {
     let repo: Json;
     let merger: Json;
     const worker = () => api.service(OutboxWorker);
-    /** 승인 = 머지 (Moida 2 S2): code-github의 반복 작업 merge를 30초 대신 지금 돌린다 */
+    /**
+     * 승인 = 머지 (Moida 2 S2): code-github의 반복 작업 merge를 30초 대신 지금 돌린다. 방금 올린 커밋은 검사가 뜰 때까지 2분을
+     * 기다리므로 시계를 3분 뒤로 둔다
+     */
     const merges = async () => {
       const registry = api.service(PluginRegistry as unknown as new () => PluginRegistry);
       const job = registry.jobs().find((j) => j.plugin === 'code-github' && j.job.name === 'merge');
-      if (job) await worker().runJob(job);
+      if (!job) return;
+      const now = Date.now;
+      const clock = mock.method(Date, 'now', () => now() + 3 * 60_000);
+      try {
+        await worker().runJob(job);
+      } finally {
+        clock.mock.restore();
+      }
     };
 
     /** 코드 메뉴로 일을 맡기고 생긴 작업을 찾는다 (에이전트가 없어 직접 돌린다) */

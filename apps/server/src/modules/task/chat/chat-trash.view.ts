@@ -1,6 +1,6 @@
 import type { ChatRow } from '../task.tables';
 
-// 대화 휴지통의 모양 (2026-11-19 휴지통 A, 관리자만)
+// 대화 휴지통의 모양 (2026-11-19 휴지통 A, 자기 대화만)
 
 /** 휴지통의 대화 한 줄: 되살릴 때 쓸 version과 휴지통에 넣은 때 */
 export class ChatTrashLineView {

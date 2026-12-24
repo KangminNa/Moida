@@ -147,6 +147,7 @@ export class MoidaServer {
         : { cli_session: batch.session.id, resumed: batch.session.resumed }),
       ...(batch.runUsage === null ? {} : { run_usage: batch.runUsage }),
       ...(batch.commit === null ? {} : { work_from: batch.commit }),
+      ...(batch.left === null ? {} : { work_to: batch.left }),
     });
     return ProgressState.from(body);
   }

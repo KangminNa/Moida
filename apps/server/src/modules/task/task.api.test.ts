@@ -852,6 +852,8 @@ describe('취소와 임대', () => {
     for (const bad of ['main', 'A'.repeat(40), 'a'.repeat(39), `${from}\n`, 7]) {
       const report = await tool(runner, 'report_progress', { ...run, events: [], work_from: bad });
       assert.deepEqual([report.ok, report.body.code], [false, 'invalid_request'], String(bad));
+      const left = await tool(runner, 'report_progress', { ...run, events: [], work_to: bad });
+      assert.deepEqual([left.ok, left.body.code], [false, 'invalid_request'], String(bad));
       const sent = await tool(runner, 'submit_result', { ...submit, work_to: bad });
       assert.deepEqual([sent.ok, sent.body.code], [false, 'invalid_request'], String(bad));
     }

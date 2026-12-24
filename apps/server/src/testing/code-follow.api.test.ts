@@ -334,6 +334,36 @@ describe('CI 실패 이어 고치기 (O6a)', () => {
     assert.deepEqual([asked.start, asked.sha], [first.from, last.to]);
   });
 
+  test('실행 사이에 사람이 커밋했으면 처음을 그 뒤로 옮긴다: 앱이 올리지 않은 커밋을 보고 사람에게 넘긴다', async () => {
+    const { id, chatId, sha } = await open();
+    forge.runs.set(sha, [run()]);
+    await until(id, (p) => p.follow.status === 'fixing', '세션에 넣기');
+    const first = (await lease(chatId)) as Json;
+    const [mine, person] = [newWork(sha), newSha()];
+    const at = { task_id: first.task.id, run_id: first.run_id };
+    const told = await call(api, pc.token, 'report_progress', {
+      ...at,
+      events: [],
+      work_from: mine.from,
+    });
+    assert.ok(!told.error, JSON.stringify(told));
+    await call(api, pc.token, 'release_job', { ...at, reason: '잠깐 멈춤' });
+    // 돌려준 뒤에도 끝의 커밋은 받는다
+    const left = await call(api, pc.token, 'report_progress', {
+      ...at,
+      events: [],
+      work_to: mine.to,
+    });
+    assert.ok(!left.error, JSON.stringify(left));
+    const second = (await lease(chatId)) as Json;
+    assert.equal(second.task.id, first.task.id, '같은 일의 다음 실행');
+    const rest = newWork(person);
+    await finish(second, rest);
+    const asked = await answerPush(id, null, 'unpushed');
+    assert.deepEqual([asked.since, asked.start, asked.sha], [sha, person, rest.to]);
+    await until(id, (p) => p.follow.status === 'held', '사람을 기다림');
+  });
+
   test('어느 커밋을 했는지 알리지 않는 옛 앱이면 부탁하지 않고 멈춘다', async () => {
     const { id, chatId, sha } = await open();
     forge.runs.set(sha, [run()]);

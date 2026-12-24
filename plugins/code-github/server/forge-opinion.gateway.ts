@@ -28,6 +28,7 @@ export type Opinion = {
 
 export type PullOpinions = {
   readonly open: boolean;
+  readonly headSha: string;
   readonly opinions: readonly Opinion[];
 };
 
@@ -43,7 +44,7 @@ const WORD = 'id body createdAt url authorAssociation author { login __typename 
 
 const READ = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    state
+    state headRefOid
     reviewThreads(last: 100) { nodes {
       id isResolved path line originalLine
       first: comments(first: 1) { nodes { ${WORD} state } }
@@ -56,7 +57,7 @@ const READ = `query($owner: String!, $name: String!, $number: Int!) {
 
 const STANDING = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    state headRefOid mergeable
+    state headRefOid baseRefName mergeable
     reviewThreads(first: 100, after: $after) {
       nodes { isResolved comments(first: 1) { nodes { state } } }
       pageInfo { hasNextPage endCursor }
@@ -137,6 +138,7 @@ export class ForgeOpinionGateway extends ForgeGateway {
     const talk = nodesOf(pull.comments).map((c) => whole(c, 'talk'));
     return {
       open: pull.state === 'OPEN',
+      headSha: String(pull.headRefOid ?? ''),
       opinions: [...threads, ...reviews, ...talk].filter((o) => o.words.some((w) => w.body !== '')),
     };
   }
@@ -162,6 +164,7 @@ export class ForgeOpinionGateway extends ForgeGateway {
       return {
         open: pull.state === 'OPEN',
         headSha: String(pull.headRefOid ?? ''),
+        base: String(pull.baseRefName ?? ''),
         mergeable: pull.mergeable === 'UNKNOWN' ? null : pull.mergeable !== 'CONFLICTING',
         blocking: unresolved + wanted,
       };

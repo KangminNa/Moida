@@ -12,6 +12,8 @@ type Waiting = {
   headAt: string;
   askedAt: string;
   url: string;
+  /** 저장소의 기준 브랜치 */
+  base: string;
   spaceId: string;
   /** 사람이 예약한 머지 (O6c). 승인으로 온 것이면 false */
   planned: boolean;
@@ -72,6 +74,6 @@ export class MergeJob extends BaseJob {
   /** 예약한 PR은 머지하기 바로 전에 의견과 커밋을 다시 읽는다 */
   private async still(pull: Waiting): Promise<boolean> {
     const facts = await pullFacts(this.forges, pull);
-    return !facts || PlanPolicy.still(facts, pull.headSha);
+    return !facts || PlanPolicy.still(facts, pull.headSha, pull.base);
   }
 }

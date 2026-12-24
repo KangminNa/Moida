@@ -53,13 +53,18 @@ async function githubToken(secret: string): Promise<string> {
 /** 가짜 저장소 서비스. 서버 코드는 src 밖을 가져오지 못해 실행 중에 불러온다 */
 interface FakeForge {
   url: string;
-  pulls: Map<number, { sha: string; merged: boolean; ref?: string; title?: string }>;
+  pulls: Map<number, { sha: string; merged: boolean; ref?: string; base?: string; title?: string }>;
   closed: Set<number>;
   statuses: Map<string, (string | { state: string; context: string; target_url?: string })[]>;
   runs: Map<string, { name: string; status: string; conclusion: string | null }[]>;
   suites: Map<
     string,
-    { status: string; latest_check_runs_count: number; app?: { slug: string } }[]
+    {
+      status: string;
+      latest_check_runs_count: number;
+      conclusion?: string;
+      app?: { slug: string };
+    }[]
   >;
   merged: [string, number, string][];
   repos: Json[];
@@ -454,6 +459,27 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     await runMerges();
     assert.equal((await old.pull()).status, 'open', '둘째 쪽의 떨어진 커밋 상태');
     assert.ok(!forge.merged.some(([, n]) => n === 35 || n === 36));
+  });
+
+  test('Actions가 검사를 하나도 만들지 못하고 끝난 것도 본다: 실행 승인을 기다리면 기다리고, 워크플로가 틀렸으면 떨어진 것', async () => {
+    const suite = (conclusion: string, slug = 'github-actions') => ({
+      status: 'completed',
+      conclusion,
+      latest_check_runs_count: 0,
+      app: { slug },
+    });
+    const waiting = await approvedPull(37, SHA(37));
+    forge.suites.set(SHA(37), [suite('action_required')]);
+    await runMerges();
+    assert.equal((await waiting.pull()).status, 'merging', '사람이 실행을 승인해야 돈다');
+    forge.suites.set(SHA(37), [suite('cancelled'), suite('failure', 'some-app')]);
+    await runMerges();
+    assert.equal((await waiting.pull()).status, 'merged');
+    const broken = await approvedPull(38, SHA(38));
+    forge.suites.set(SHA(38), [suite('startup_failure')]);
+    await runMerges();
+    assert.equal((await broken.pull()).status, 'open');
+    assert.ok(!forge.merged.some(([, n]) => n === 38));
   });
 
   test('CI가 떨어지면 머지하지 않고 작업이 실패로 끝난다. 판이 다르면 바로 실패', async () => {
@@ -1009,6 +1035,9 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     forge.closed.add(71);
     assert.equal((await take(71, SHA(71))).body.reason, 'closed', '닫힌 PR은 들이지 않는다');
     forge.closed.delete(71);
+    forge.pulls.set(71, { ...outside, sha: SHA(71), base: 'release' });
+    assert.equal((await take(71, SHA(71))).body.reason, 'other_base', '기준 브랜치에 합치는 PR만');
+    forge.pulls.set(71, { ...outside, sha: SHA(71) });
     assert.equal(
       (await take(71, SHA(70))).body.reason,
       'head_changed',

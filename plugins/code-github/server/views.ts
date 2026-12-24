@@ -136,6 +136,7 @@ export class MergeQueueView {
       merge_asked_at: Date;
       planned: boolean;
       url: string;
+      base: string;
       space_id: string;
     }[],
   ) {}
@@ -150,6 +151,7 @@ export class MergeQueueView {
         askedAt: r.merge_asked_at.toISOString(),
         planned: r.planned,
         url: r.url,
+        base: r.base,
         spaceId: r.space_id,
       })),
     };

@@ -245,6 +245,8 @@ export class ReportProgressInput extends BaseRequest {
     readonly runId: string | null,
     /** 시작할 때 작업 폴더의 커밋. git 저장소의 폴더에서 일할 때만, 이 실행의 기록에 한 번 남긴다 */
     readonly workFrom: string | null,
+    /** AI가 끝났을 때의 커밋. 제출하지 않고 끝난 실행이 마지막 보고에 싣는다 */
+    readonly workTo: string | null,
   ) {
     super();
   }
@@ -268,6 +270,7 @@ export class ReportProgressInput extends BaseRequest {
           ReportProgressInput.runUsageOf(raw, f),
           f.optionalUuid('run_id'),
           f.optionalCommit('work_from'),
+          f.optionalCommit('work_to'),
         ),
     );
   }
