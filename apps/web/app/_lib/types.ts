@@ -18,7 +18,7 @@ export const SCOPE_LABELS: Record<string, string> = {
   upload: '스크랩 담기',
   read_public: '공개 자료 읽기',
   read_all: '비공개까지 읽기',
-  write: '비공개 글 쓰기 · 앱 코드 올리기',
+  write: '비공개 글 쓰기',
   browse: '브라우저 쓰기',
   code: '코드 고치기',
   make: '파일 만들기',

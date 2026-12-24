@@ -186,11 +186,11 @@ describe('훅 · 상태 줄', () => {
     writeFileSync(join(moidaDir(), 'collect.json'), '{}');
     writeFileSync(
       join(moidaDir(), 'credentials.json'),
-      JSON.stringify({ collect: { device: '옛 기기' }, deploy: { device: '배포' } }),
+      JSON.stringify({ collect: { device: '옛 기기' }, other: { device: '다른 기기' } }),
     );
     await setup().run(at, false);
     assert.deepEqual(settings().hooks.SessionEnd, [{ hooks: [own] }]);
-    assert.deepEqual(credentials(), { deploy: { device: '배포' } });
+    assert.deepEqual(credentials(), { other: { device: '다른 기기' } });
     for (const gone of ['bin/moida-collect.mjs', 'bin/secrets.mjs', 'outbox', 'collect.json'])
       assert.equal(existsSync(join(moidaDir(), gone)), false, gone);
     assert.ok(existsSync(script()));

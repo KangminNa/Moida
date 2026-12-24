@@ -23,19 +23,16 @@ export class DeviceScopes {
    *   news: 소식 기기 (2차 1-3, moida connect의 훅 · 상태 줄). 다른 권한과 함께 두지 않아 관리자가 주거나 바꾸지 못한다
    *     (ALL_SCOPES에 없음, DB CHECK devices_news_only)
    *   extension: 브라우저 확장 (2차 4단계). 페이지 보관, 서버 팀에 맡기기, 기다리는 결재 · 질문 보기
-   *   deploy: 배포 기기 (앱 플랫폼, 스토어 12.5, moida app deploy). 쓰기만: 앱 코드의 새 버전을 올린다
-   *     (공개 앱의 새 버전은 관리자가 확인해야 보인다)
    *   sessions: 세션 올리기 기기 (moida session …, S1e, docs/세션.md). 세션 파일을 올리기만 한다
    *   memory: 지난 세션 읽기만 (F1, docs/세션.md 11장). 허브 앱이 Claude Code · Codex에 지난 세션을 붙일 때 쓰는 따로 된 기기
    *   hub: 허브 앱 (H1, docs/허브.md). 웹소켓 /api/hub로 Moda의 스크립트를 받고, 그 컴퓨터의 세션을 올리고(T6), 앱에서 Moda에게 맡긴다(T7).
    *     앱 안의 러너로 그 컴퓨터를 대상으로 한 대화의 일을 빌린다(run, M2 2026-12-20, lockNext의 runs_on).
    *     주인이 바꾸지 못한다 (Device.edit, DB CHECK devices_hub_only)
-   *   runner(내 컴퓨터 러너)는 2026-12-16에 지웠다: 내 컴퓨터는 허브 앱이 맡는다
+   *   runner(내 컴퓨터 러너)는 2026-12-16에 지웠다: 내 컴퓨터는 허브 앱이 맡는다. deploy(앱 배포 기기)는 2026-12-24에 지웠다: 앱 플랫폼이 없다
    */
   static readonly PROFILES: Readonly<Record<string, DeviceRow['scopes']>> = {
     news: [Actor.NEWS],
     extension: [Actor.UPLOAD, Actor.DELEGATE, Actor.INBOX],
-    deploy: [Actor.WRITE],
     sessions: [Actor.SESSIONS],
     memory: [Actor.MEMORY],
     hub: [Actor.HUB, Actor.SESSIONS, Actor.DELEGATE, Actor.RUN],

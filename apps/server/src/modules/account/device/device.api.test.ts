@@ -571,15 +571,15 @@ describe('소식 기기 (scope=news)', () => {
     }
   });
 
-  test('collect(2026-12-09에 없앰)는 모르는 이름이라 기본 권한, extension은 확장의 주소로만 올리기 · 맡기기 · 결재 보기를 받는다 (2차 4단계)', async () => {
+  test('collect(2026-12-09에 없앰) · deploy(2026-12-24에 없앰)는 모르는 이름이라 기본 권한, extension은 확장의 주소로만 올리기 · 맡기기 · 결재 보기를 받는다 (2차 4단계)', async () => {
     const shownFor = async (clientId: string, scope: string, redirect = REDIRECT) => {
       const request = requestOf(await ask(clientId, pkce().challenge, scope, redirect));
       return (await api.get(`/api/connect?request=${encodeURIComponent(request)}`, owner)).json();
     };
     const local = await register();
     assert.deepEqual((await shownFor(local, 'collect')).scopes, ['upload', 'read_public']);
-    // 배포 기기 (moida app deploy, 스토어 12.5): 쓰기만. 승인 화면에 그 권한이 보인다
-    assert.deepEqual((await shownFor(local, 'deploy')).scopes, ['write']);
+    // 쓰기 권한을 주지 않는다
+    assert.deepEqual((await shownFor(local, 'deploy')).scopes, ['upload', 'read_public']);
 
     const extension = `https://${'b'.repeat(32)}.chromiumapp.org/`;
     const ext = await register(extension);
@@ -604,8 +604,8 @@ describe('소식 기기 (scope=news)', () => {
     for (const [clientId, scope, redirect] of [
       [ext, '', extension],
       [ext, 'collect', extension],
-      [ext, 'deploy', extension],
-      [local, 'deploy read_all', REDIRECT],
+      [ext, 'sessions', extension],
+      [local, 'sessions read_all', REDIRECT],
       [local, 'extension', REDIRECT],
     ] as const) {
       const back = new URL((await ask(clientId, pkce().challenge, scope, redirect)).location ?? '');
