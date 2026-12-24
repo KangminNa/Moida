@@ -67,8 +67,9 @@ describe('허브 (api/hubs, /api/hub)', () => {
     );
     hub.close();
     await hub.closed();
-    await new Promise((wake) => setTimeout(wake, 100));
-    assert.equal(ok(await api.get(`/api/hubs/${row.id}`, owner)).online, false);
+    const online = async () => ok(await api.get(`/api/hubs/${row.id}`, owner)).online;
+    for (let i = 0; i < 100 && (await online()); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(await online(), false);
   });
 
   test('다시 붙어도 같은 허브. 이름은 웹에서 바꾼 것이 남는다', async () => {
