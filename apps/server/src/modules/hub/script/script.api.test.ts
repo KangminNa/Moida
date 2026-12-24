@@ -325,8 +325,8 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     assert.deepEqual([spot(old), old.outdated.includes('맡기는 노트북')], [undefined, true]);
 
     const app = 'OutcomeApp';
-    await work({ done: true, app, turns: 4, ms: 20_000 });
-    await work({ done: true, app, turns: 6, ms: 30_000 });
+    await work({ done: true, app, turns: 4, ms: 20_000, pressed: 6, named: 6, routine: 5 });
+    await work({ done: true, app, turns: 6, ms: 30_000, pressed: 4, named: 2, routine: 0 });
     const failed = await work({
       done: false,
       why: 'loop',
@@ -356,6 +356,8 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
       done: 2,
       turns: 5,
       ms: 25_000,
+      named: 0.8,
+      routine: { runs: 1, ms: 20_000, plainMs: 30_000 },
     });
     assert.deepEqual(
       new Map(why.map((w: Json) => [w.code, w.count])),

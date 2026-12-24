@@ -3,8 +3,10 @@ import { BookFile } from './book-file';
 import { type BookCommand, CommandBook } from './command-book';
 import { type AppFeature, type AppNote, NoteBook } from './note-book';
 import type { Envelope } from './protocol';
+import { RoutineBook } from './routine-book';
 
-// 서버가 내려보내 이 컴퓨터가 들고 있는 책 셋: 명령 책(T8c) · 앱별 사용법(V3b) · 기능 카드(V5c). 서버 · 기기마다 파일이 따로다
+// 서버가 내려보내 이 컴퓨터가 들고 있는 책 셋: 명령 책(T8c) · 앱별 사용법(V3b) · 기능 카드(V5c). 서버 · 기기마다 파일이 따로다.
+// 배운 순서(D1c-2)는 이 컴퓨터가 스스로 쌓는 것이라 서버로 보내지 않는다
 export class HubBooks {
   readonly commands: CommandBook;
   readonly notes: NoteBook;
@@ -16,6 +18,7 @@ export class HubBooks {
     this.notes = new NoteBook(
       new BookFile(join(home, `notes-${mark}.json`), 'notes'),
       new BookFile(join(home, `features-${mark}.json`), 'features'),
+      new RoutineBook(new BookFile(join(home, `routines-${mark}.json`), 'routines')),
     );
     changed(this.commands.commands);
   }

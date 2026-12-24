@@ -1,16 +1,13 @@
 import { HandError, type VerbContext } from '../hands';
-import type { DeskClient } from './desk-client';
 import type { Eyes } from './desk-eyes';
-import type { DeskNotes, FlightNotes } from './desk-notes';
+import type { FlightNotes } from './desk-notes';
 import { DeskOverview } from './desk-overview';
-import { DeskPolicy } from './desk-policy';
-import type { DeskShelf } from './desk-shelf';
 import { DeskSight, type Photo } from './desk-sight';
-import { DeskTouch } from './desk-touch';
-import type { DeskWindow } from './desk-watch';
+import { FlightActs, type FlightParts } from './flight-acts';
 import { FlightPace } from './flight-pace';
 import { FlightReport } from './flight-report';
-import type { Box, PilotAct, PilotAnswer } from './pilot-answer';
+import type { FlightRoutine } from './flight-routine';
+import type { PilotAct, PilotAnswer } from './pilot-answer';
 import { actLabel, NO_ANSWER, readPilot, TIME_UP, UNREADABLE } from './pilot-answer';
 import { PilotReading } from './pilot-reading';
 import { PilotSteps } from './pilot-steps';
@@ -21,38 +18,27 @@ import { type PilotTask, pilotBrief } from './pilot-task';
 const TURNS_MAX = 40;
 /** 생각하는 사이 이만큼(화면의 5%) 바뀌었으면 답이 낡은 것 */
 const STALE_CELLS = 288;
-/** 확인 창이 닫히고 하던 창이 돌아올 때까지 (ms) */
-const BACK_MS = 200;
 
-export interface FlightParts {
-  readonly desk: DeskClient;
-  readonly sight: DeskSight;
-  readonly touch: DeskTouch;
-  readonly overview: DeskOverview;
-  readonly shelf: DeskShelf;
-  readonly notes: DeskNotes;
-  readonly wait: (ms: number) => Promise<unknown>;
-  readonly attach: (w: DeskWindow) => void;
-  readonly now: () => number;
+/** 차례 하나에 한 것과 모델에게 할 말 */
+interface Performed {
+  readonly text: string;
+  readonly failed: string | null;
+  readonly acts: readonly PilotAct[];
 }
+const UNREAD: Performed = { ...UNREADABLE, acts: [] };
 
 /** 일 하나 */
 export class DeskFlight {
   private readonly out: FlightReport;
   private readonly ctx: VerbContext;
   private readonly notes: FlightNotes;
-  /** 하던 창: 글 · 키는 여기로 간다. 사람이 다른 창을 앞으로 가져와도 돌아온다 */
-  private home: DeskWindow | null = null;
+  private readonly acts: FlightActs;
+  /** 배운 순서 (D1c-2) */
+  private readonly routine: FlightRoutine;
   private monitor = 1;
-  /** 마지막으로 친 글 (확인 창에 보일 진짜 글, 검색 Enter인지) */
-  private typed = '';
-  /** 사람이 허락한 보내기. 보낸 뒤 화면이 바뀌면 지운다 */
-  private readonly approved = new Set<string>();
   private turns = 0;
   private readonly reading = new PilotReading();
   private readonly steps: PilotSteps;
-  /** 모델이 크게 보자고 한 부분. 다음 차례에 함께 보낸다 (V5a) */
-  private part: Box | null = null;
 
   constructor(
     private readonly p: FlightParts,
@@ -63,28 +49,35 @@ export class DeskFlight {
     this.out = new FlightReport(p.now);
     this.steps = new PilotSteps(task.steps);
     this.notes = p.notes.open(ctx, task.feature);
+    this.routine = p.notes.routine(task.feature);
     this.ctx = {
       ...ctx,
       ask: async (what) => {
         const ok = await this.out.timed('person', () => ctx.ask(what));
         // 확인 창이 앞을 가져갔다: 하던 창으로 돌아가 이어 한다
-        if (ok) await this.back();
+        if (ok) await this.acts.back();
         return ok;
       },
     };
+    this.acts = new FlightActs(p, this.ctx, this.reading);
   }
 
   async fly(): Promise<Record<string, unknown>> {
     const { ctx, task } = this;
     const first = await this.p.shelf.start(task, ctx);
-    if (first) this.settleOn(first);
+    if (first) this.acts.settleOn(first);
     let photo = await this.look();
     this.p.sight.passed();
     let stuck: string | null = null;
     for (const model of this.eyes.models) {
       const talk = this.eyes.open(model);
       try {
-        const around = [...(await this.p.shelf.lines(task.app, ctx)), ...this.notes.begin()];
+        const learned = this.routine.begin(this.notes.here, stuck !== null);
+        const around = [
+          ...(await this.p.shelf.lines(task.app, ctx)),
+          ...this.notes.begin(),
+          ...(learned ? [learned] : []),
+        ];
         let text = pilotBrief(task, around, this.out.log, stuck, this.steps.lines(stuck !== null));
         let close: string | null = null;
         const pace = this.out.paced(new FlightPace(model === this.eyes.models.at(-1)));
@@ -125,21 +118,22 @@ export class DeskFlight {
             text = owed;
             continue;
           }
-          const did = plan ? await this.out.timed('act', () => this.perform(plan)) : UNREADABLE;
+          const did = plan ? await this.out.timed('act', () => this.perform(plan)) : UNREAD;
           const next = await this.look();
           const moved = DeskSight.cells(photo.gray, next.gray) > 0;
-          if (moved) this.approved.clear();
-          else if (plan?.acts.some((a) => a.kind === 'send')) this.reading.still();
+          if (moved) this.acts.moved();
+          else if (did.acts.some((a) => a.kind === 'send')) this.reading.still();
           close = await this.closer();
           const seen = pace.step({
-            acts: plan?.acts ?? [],
+            acts: did.acts,
             failed: did.failed ? did.text : null,
             code: did.failed,
             change: FlightPace.change(moved, photo.photo.image === next.photo.image),
             closer: close !== null,
           });
           photo = next;
-          text = `${did.text}${seen} ${this.notes.more()}`.trim();
+          const more = [this.notes.more(), this.routine.more(this.notes.here)].join('\n').trim();
+          text = `${did.text}${seen} ${more}`.trim();
           if (pace.slipped) this.notes.slip();
           stuck = pace.stuck;
         }
@@ -157,8 +151,8 @@ export class DeskFlight {
 
   /** 크게 보자고 한 부분을 멈춘 화면에서 찍는다. 찍지 못해도 전체 사진으로 이어 간다 */
   private async closer(): Promise<string | null> {
-    const { part } = this;
-    this.part = null;
+    const { part } = this.acts;
+    this.acts.part = null;
     if (!part) return null;
     try {
       const shot = await this.p.sight.closeUp(part, this.monitor, this.ctx);
@@ -175,44 +169,36 @@ export class DeskFlight {
     return this.out.timed('look', async () => {
       let windows = await this.p.overview.all(this.ctx);
       let front = windows.find((w) => w.front) ?? null;
-      if (this.home && (!front || DeskOverview.hidden(front, this.ctx))) {
-        await this.back();
+      if (this.acts.home && (!front || DeskOverview.hidden(front, this.ctx))) {
+        await this.acts.back();
         windows = await this.p.overview.all(this.ctx);
         front = windows.find((w) => w.front) ?? null;
       }
-      if (front && !DeskOverview.hidden(front, this.ctx)) this.settleOn(front);
-      await this.notes.at(this.home);
+      if (front && !DeskOverview.hidden(front, this.ctx)) this.acts.settleOn(front);
+      await this.notes.at(this.acts.home);
       this.monitor = this.task.monitor ?? (await this.p.sight.monitorOf(front, this.ctx.signal));
       const gray = await this.p.sight.settled(this.monitor, this.ctx);
       return { photo: await this.p.sight.shoot(this.monitor, this.ctx), gray };
     });
   }
 
-  private settleOn(w: DeskWindow): void {
-    this.home = w;
-    this.p.attach(w);
-  }
-
-  /** 하던 창을 다시 앞으로 */
-  private async back(): Promise<void> {
-    if (!this.home) return;
-    await this.p.desk
-      .call('focus', { window: this.home.window }, this.ctx.signal)
-      .catch(() => null);
-    await this.p.wait(BACK_MS);
-  }
-
   /** 명령들을 차례로. 못 한 것이 있으면 거기서 멈추고 까닭을 모델에게 알린다 */
-  private async perform(plan: PilotAnswer): Promise<{ text: string; failed: string | null }> {
+  private async perform(plan: PilotAnswer): Promise<Performed> {
     const did: string[] = [];
     let failed: string | null = null;
-    if (plan.acts.length === 0) return { text: '할 일도 done도 없었습니다.', failed: 'unreadable' };
-    for (const act of plan.acts) {
+    const acts = this.routine.next(plan);
+    if (acts.length === 0)
+      return { text: '할 일도 done도 없었습니다.', failed: 'unreadable', acts };
+    for (const act of acts) {
       this.ctx.signal.throwIfAborted();
       try {
-        await this.one(act);
+        const name = await this.acts.one(act);
         did.push(actLabel(act));
-        if (act !== plan.acts.at(-1)) await this.p.sight.glance(this.monitor, this.ctx);
+        this.routine.did(act, name, this.notes.here);
+        // 이름으로 누를 때는 사진을 보지 않는다: 화면이 멈춘 뒤에 다음 이름을 찾는다
+        if (act === acts.at(-1)) break;
+        if (act.kind === 'press') await this.p.sight.settled(this.monitor, this.ctx);
+        else await this.p.sight.glance(this.monitor, this.ctx);
       } catch (error) {
         // 거절 · 비밀 칸 · OS 권한은 사람의 일이라 스크립트가 끝난다. 나머지는 모델이 다시 본다
         const code = error instanceof HandError ? error.code : null;
@@ -224,96 +210,8 @@ export class DeskFlight {
       }
     }
     this.out.add(`${plan.say || '…'} (${did.join(' · ')})`);
-    this.notes.did(plan.say, plan.acts.slice(0, did.length), failed);
-    return { text: `한 것: ${did.join(' · ')}.`, failed };
-  }
-
-  private async one(act: PilotAct): Promise<void> {
-    const { ctx, p } = this;
-    switch (act.kind) {
-      case 'click':
-      case 'double':
-      case 'scroll':
-        if (act.kind !== 'scroll') this.typed = '';
-        await p.touch.at(act, act.kind, ctx);
-        return;
-      case 'wait':
-        await p.wait(act.ms);
-        return;
-      case 'zoom':
-        this.part = p.sight.part(act.box);
-        return;
-      case 'tab':
-      case 'open':
-        this.typed = '';
-        return this.settleOn(await p.shelf.to(act, ctx));
-      case 'type': {
-        const w = await this.front();
-        await p.touch.site(w, ctx);
-        // 줄바꿈의 Enter는 보내기가 될 수 있다: 메신저 · 편집기가 함께 쓰는 Shift+Enter로 줄만 바꾼다
-        for (const [i, line] of act.text.replace(/\r\n/g, '\n').split('\n').entries()) {
-          if (i > 0) await p.desk.call('keys', { keys: 'shift+enter' }, ctx.signal);
-          if (line) await p.desk.call('text', { text: line }, ctx.signal);
-        }
-        this.typed += act.text;
-        return;
-      }
-      case 'key':
-        return this.key(act.key, act.why);
-      case 'send': {
-        // 확인 창에는 모델의 말이 아니라 방금 친 진짜 글을 보인다
-        const text = this.typed || act.text;
-        const key = `${act.to}\n${text}`;
-        if (!this.approved.has(key)) {
-          if (
-            !ctx.sends?.(act.to, text) &&
-            !(await ctx.ask(`${act.to || '지금 창'}에 보내기: ${text}`))
-          )
-            throw new HandError('declined', '보내기를 거절했어요');
-          this.approved.add(key);
-        }
-        if (act.at) await p.touch.at(act.at, 'click', ctx, true);
-        else await this.press('enter');
-        this.reading.sent(act.to, text);
-        this.typed = '';
-      }
-    }
-  }
-
-  private async key(raw: string, why: string): Promise<void> {
-    const key = DeskPolicy.key(raw);
-    if (!key) throw new HandError('not_found', `모르는 키예요: ${raw}`);
-    const w = await this.front();
-    const search = key === 'enter' && DeskTouch.searching(why, this.typed, w.app);
-    // 글을 치던 중이 아닌 Delete는 고른 파일 · 메일을 지운다 (무엇을 골랐는지 접근성으로 알 수 없다)
-    const wipes = /^(delete|del)$/.test(key) && !this.typed;
-    if (wipes || (DeskPolicy.riskyKey(key) && !search)) {
-      const what = key === 'enter' && this.typed ? `Enter 누르기: ${this.typed}` : `${key} 키`;
-      if (!(await this.ctx.ask(`${what} (보내기 · 지우기일 수 있어요)`)))
-        throw new HandError('declined', `${key}를 거절했어요`);
-    }
-    await this.press(key);
-    if (key === 'enter') this.typed = '';
-  }
-
-  private async press(key: string): Promise<void> {
-    await this.p.touch.site(await this.front(), this.ctx);
-    await this.p.desk.call('keys', { keys: key }, this.ctx.signal);
-  }
-
-  /** 글 · 키가 갈 창. 사람이 다른 앱을 앞으로 가져왔으면 하던 창으로 돌아온다 */
-  private async front(): Promise<DeskWindow> {
-    const read = async () =>
-      (await this.p.desk.call('front', {}, this.ctx.signal)) as DeskWindow | null;
-    let w = await read();
-    if (this.home && w?.app !== this.home.app) {
-      await this.back();
-      w = await read();
-    }
-    if (!w) throw new HandError('not_found', '앞에 있는 창이 없어요');
-    if (DeskPolicy.blocked(w.app, w.bundle) || !this.ctx.allows(w.app, 'write'))
-      throw new HandError('out_of_scope', `${w.app}은 다룰 수 없는 창이에요`);
-    return w;
+    this.notes.did(plan.say, acts.slice(0, did.length), failed);
+    return { text: `한 것: ${did.join(' · ')}.${this.routine.after(failed)}`, failed, acts };
   }
 
   private report(
@@ -323,11 +221,14 @@ export class DeskFlight {
     model: string,
   ): Record<string, unknown> {
     // 모델이 답하지 못한 것은 사용법의 탓이 아니다
-    if (stuck !== NO_ANSWER) this.notes.end(done, this.turns, this.out.used());
+    if (stuck !== NO_ANSWER) {
+      this.notes.end(done, this.turns, this.out.used());
+      this.routine.end(done);
+    }
     return this.out.view(photo, {
-      app: this.home?.app ?? null,
+      app: this.acts.home?.app ?? null,
       site: this.notes.site || null,
-      reading: { ...this.reading.view(), ...this.steps.view() },
+      reading: { ...this.reading.view(), ...this.steps.view(), ...this.routine.view() },
       done,
       stuck,
       turns: this.turns,

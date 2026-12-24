@@ -24,6 +24,10 @@ export interface ScriptDid {
   readonly turns: number;
   readonly ms: number;
   readonly model?: string;
+  /** 누른 수 · 접근성 이름이 있던 것 · 배운 순서로 누른 것 (D1c-2) */
+  readonly pressed?: number;
+  readonly named?: number;
+  readonly routine?: number;
   readonly steps?: { readonly done: number; readonly total: number };
 }
 
@@ -149,6 +153,13 @@ export interface OutcomeCount {
   readonly runs: number;
   readonly turns: number;
   readonly ms: number;
+  readonly pressed: number;
+  readonly named: number;
+  /** 배운 순서로 누른 일의 수와 그 평균 (D1c-2) */
+  readonly routine_runs: number;
+  readonly routine_ms: number | null;
+  /** 배운 순서 없이 한 일의 평균 */
+  readonly plain_ms: number | null;
 }
 
 /** 못 끝낸 일 하나 (앱 · 사이트마다 최근 것부터) */
@@ -192,6 +203,12 @@ export class AppOutcomeListView {
           /** 해낸 일의 평균 (없으면 null) */
           turns: done ? done.turns : null,
           ms: done ? done.ms : null,
+          /** 누른 곳에 이름이 있던 비율 0~1 (누른 적이 없으면 null). 낮으면 순서를 배울 수 없는 앱이다 (D1c-2) */
+          named: AppOutcomeListView.named(mine),
+          /** 배운 순서로 해낸 일 (없으면 null). plainMs는 순서 없이 해낸 일의 평균 */
+          routine: done?.routine_runs
+            ? { runs: done.routine_runs, ms: done.routine_ms, plainMs: done.plain_ms }
+            : null,
           why: mine
             .flatMap((c) => (c.why === null ? [] : [{ code: c.why, count: c.runs }]))
             .sort((a, b) => b.count - a.count),
@@ -207,5 +224,11 @@ export class AppOutcomeListView {
         };
       }),
     };
+  }
+
+  private static named(counts: readonly OutcomeCount[]): number | null {
+    const pressed = counts.reduce((sum, c) => sum + c.pressed, 0);
+    const named = counts.reduce((sum, c) => sum + c.named, 0);
+    return pressed > 0 ? Math.round((named / pressed) * 100) / 100 : null;
   }
 }

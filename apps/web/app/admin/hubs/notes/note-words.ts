@@ -70,6 +70,21 @@ export function outcomeText(o: AppOutcome): string {
   return `${o.runs}번 중 ${o.done}번 성공${mean}`;
 }
 
+/** 이름이 있는 단추가 이보다 적으면 순서를 배우기 어려운 앱 */
+const NAMED_LOW = 0.5;
+
+/** "배운 순서로 5번 · 평균 12초 (순서 없이 41초)" (D1c-2) */
+export function outcomeRoutine(o: AppOutcome): string {
+  if (!o.routine)
+    return o.named !== null && o.named < NAMED_LOW
+      ? '단추에 이름이 없는 화면이 많아 순서를 배우기 어려워요'
+      : '';
+  const sec = (ms: number) => `${Math.round(ms / 1000)}초`;
+  const { runs, ms, plainMs } = o.routine;
+  const plain = plainMs === null ? '' : ` (순서 없이 ${sec(plainMs)})`;
+  return `배운 순서로 ${runs}번${ms === null ? '' : ` · 평균 ${sec(ms)}${plain}`}`;
+}
+
 /** "눌러도 화면이 그대로 2 · 시간이 다 됨 1" */
 export function outcomeWhy(o: AppOutcome): string {
   return o.why.map((w) => `${DID_WHY[w.code]} ${w.count}`).join(' · ');

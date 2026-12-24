@@ -1,0 +1,168 @@
+import { HandError, type VerbContext } from '../hands';
+import type { DeskClient } from './desk-client';
+import type { DeskNames } from './desk-names';
+import type { DeskNotes } from './desk-notes';
+import type { DeskOverview } from './desk-overview';
+import { DeskPolicy } from './desk-policy';
+import type { DeskShelf } from './desk-shelf';
+import type { DeskSight } from './desk-sight';
+import { DeskTouch } from './desk-touch';
+import type { DeskWindow } from './desk-watch';
+import type { Box, PilotAct } from './pilot-answer';
+import type { PilotReading } from './pilot-reading';
+
+// desktop.do의 동작 하나하나 (V1, docs/허브.md 5m장): 누르기 · 글 · 키 · 보내기와, 그 앞에 사람에게 묻는 것. 차례는 desk-flight.ts
+
+/** 확인 창이 닫히고 하던 창이 돌아올 때까지 (ms) */
+const BACK_MS = 200;
+
+export interface FlightParts {
+  readonly desk: DeskClient;
+  readonly sight: DeskSight;
+  readonly touch: DeskTouch;
+  readonly names: DeskNames;
+  readonly overview: DeskOverview;
+  readonly shelf: DeskShelf;
+  readonly notes: DeskNotes;
+  readonly wait: (ms: number) => Promise<unknown>;
+  readonly attach: (w: DeskWindow) => void;
+  readonly now: () => number;
+}
+
+export class FlightActs {
+  /** 하던 창: 글 · 키는 여기로 간다. 사람이 다른 창을 앞으로 가져와도 돌아온다 */
+  home: DeskWindow | null = null;
+  /** 모델이 크게 보자고 한 부분. 다음 차례에 함께 보낸다 (V5a) */
+  part: Box | null = null;
+  /** 마지막으로 친 글 (확인 창에 보일 진짜 글, 검색 Enter인지) */
+  private typed = '';
+  /** 사람이 허락한 보내기. 보낸 뒤 화면이 바뀌면 지운다 */
+  private readonly approved = new Set<string>();
+
+  constructor(
+    private readonly p: FlightParts,
+    private readonly ctx: VerbContext,
+    private readonly reading: PilotReading,
+  ) {}
+
+  /** 화면이 바뀌었다: 앞의 허락은 다 썼다 */
+  moved(): void {
+    this.approved.clear();
+  }
+
+  /** 일하는 창이 정해졌다 */
+  settleOn(w: DeskWindow): void {
+    this.home = w;
+    this.p.attach(w);
+  }
+
+  /** 하던 창을 다시 앞으로 */
+  async back(): Promise<void> {
+    if (!this.home) return;
+    await this.p.desk
+      .call('focus', { window: this.home.window }, this.ctx.signal)
+      .catch(() => null);
+    await this.p.wait(BACK_MS);
+  }
+
+  /** 동작 하나. 돌려주는 것은 누른 자리의 접근성 이름 (누르기가 아니거나 이름이 없으면 빈 글자) */
+  async one(act: PilotAct): Promise<string> {
+    if (act.kind === 'click' || act.kind === 'press') this.typed = '';
+    if (act.kind === 'click') return (await this.p.touch.at(act, 'click', this.ctx)).name;
+    if (act.kind !== 'press') {
+      await this.other(act);
+      return '';
+    }
+    const w = await this.front();
+    const node = await this.p.names.find(w, act.on, act.row || null, this.ctx.signal);
+    await this.p.touch.named(node.ref, act.on, w, this.ctx);
+    return act.on;
+  }
+
+  private async other(act: Exclude<PilotAct, { kind: 'click' | 'press' }>): Promise<void> {
+    const { ctx, p } = this;
+    switch (act.kind) {
+      case 'double':
+      case 'scroll':
+        if (act.kind === 'double') this.typed = '';
+        await p.touch.at(act, act.kind, ctx);
+        return;
+      case 'wait':
+        await p.wait(act.ms);
+        return;
+      case 'zoom':
+        this.part = p.sight.part(act.box);
+        return;
+      case 'tab':
+      case 'open':
+        this.typed = '';
+        return this.settleOn(await p.shelf.to(act, ctx));
+      case 'type': {
+        const w = await this.front();
+        await p.touch.site(w, ctx);
+        // 줄바꿈의 Enter는 보내기가 될 수 있다: 메신저 · 편집기가 함께 쓰는 Shift+Enter로 줄만 바꾼다
+        for (const [i, line] of act.text.replace(/\r\n/g, '\n').split('\n').entries()) {
+          if (i > 0) await p.desk.call('keys', { keys: 'shift+enter' }, ctx.signal);
+          if (line) await p.desk.call('text', { text: line }, ctx.signal);
+        }
+        this.typed += act.text;
+        return;
+      }
+      case 'key':
+        return this.key(act.key, act.why);
+      case 'send': {
+        // 확인 창에는 모델의 말이 아니라 방금 친 진짜 글을 보인다
+        const text = this.typed || act.text;
+        const key = `${act.to}\n${text}`;
+        if (!this.approved.has(key)) {
+          if (
+            !ctx.sends?.(act.to, text) &&
+            !(await ctx.ask(`${act.to || '지금 창'}에 보내기: ${text}`))
+          )
+            throw new HandError('declined', '보내기를 거절했어요');
+          this.approved.add(key);
+        }
+        if (act.at) await p.touch.at(act.at, 'click', ctx, true);
+        else await this.press('enter');
+        this.reading.sent(act.to, text);
+        this.typed = '';
+      }
+    }
+  }
+
+  private async key(raw: string, why: string): Promise<void> {
+    const key = DeskPolicy.key(raw);
+    if (!key) throw new HandError('not_found', `모르는 키예요: ${raw}`);
+    const w = await this.front();
+    const search = key === 'enter' && DeskTouch.searching(why, this.typed, w.app);
+    // 글을 치던 중이 아닌 Delete는 고른 파일 · 메일을 지운다 (무엇을 골랐는지 접근성으로 알 수 없다)
+    const wipes = /^(delete|del)$/.test(key) && !this.typed;
+    if (wipes || (DeskPolicy.riskyKey(key) && !search)) {
+      const what = key === 'enter' && this.typed ? `Enter 누르기: ${this.typed}` : `${key} 키`;
+      if (!(await this.ctx.ask(`${what} (보내기 · 지우기일 수 있어요)`)))
+        throw new HandError('declined', `${key}를 거절했어요`);
+    }
+    await this.press(key);
+    if (key === 'enter') this.typed = '';
+  }
+
+  private async press(key: string): Promise<void> {
+    await this.p.touch.site(await this.front(), this.ctx);
+    await this.p.desk.call('keys', { keys: key }, this.ctx.signal);
+  }
+
+  /** 글 · 키가 갈 창. 사람이 다른 앱을 앞으로 가져왔으면 하던 창으로 돌아온다 */
+  private async front(): Promise<DeskWindow> {
+    const read = async () =>
+      (await this.p.desk.call('front', {}, this.ctx.signal)) as DeskWindow | null;
+    let w = await read();
+    if (this.home && w?.app !== this.home.app) {
+      await this.back();
+      w = await read();
+    }
+    if (!w) throw new HandError('not_found', '앞에 있는 창이 없어요');
+    if (DeskPolicy.blocked(w.app, w.bundle) || !this.ctx.allows(w.app, 'write'))
+      throw new HandError('out_of_scope', `${w.app}은 다룰 수 없는 창이에요`);
+    return w;
+  }
+}

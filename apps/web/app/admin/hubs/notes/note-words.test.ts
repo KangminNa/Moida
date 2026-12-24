@@ -6,6 +6,7 @@ import {
   noteLines,
   noteMarks,
   notePlaces,
+  outcomeRoutine,
   outcomeText,
   outcomeWhy,
 } from './note-words.ts';
@@ -81,7 +82,16 @@ test('해낸 횟수와 못 끝낸 까닭 (D1c-1). 사용법이 없는 앱도 해
       { code: 'timeout', count: 1 },
     ],
     fails: [],
+    named: 0.8,
+    routine: { runs: 5, ms: 12_300, plainMs: 41_000 },
   } as AppOutcome;
+  assert.equal(outcomeRoutine(one), '배운 순서로 5번 · 평균 12초 (순서 없이 41초)');
+  assert.equal(
+    outcomeRoutine({ ...one, routine: { runs: 1, ms: 9_000, plainMs: null } }),
+    '배운 순서로 1번 · 평균 9초',
+  );
+  assert.equal(outcomeRoutine({ ...one, routine: null }), '');
+  assert.match(outcomeRoutine({ ...one, routine: null, named: 0.1 }), /배우기 어려워요/);
   assert.equal(outcomeText(one), '12번 중 9번 성공 · 평균 6차례 · 31초');
   assert.equal(outcomeWhy(one), '눌러도 화면이 그대로 2 · 시간이 다 됨 1');
   assert.equal(outcomeText({ ...one, done: 0, turns: null, ms: null }), '12번 중 0번 성공');

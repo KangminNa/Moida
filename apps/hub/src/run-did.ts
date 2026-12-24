@@ -56,6 +56,7 @@ export class RunDid {
     );
     if (!out) return null;
     const { total = 0, person = 0 } = (out.ms ?? {}) as Partial<Record<string, number>>;
+    const presses = out.presses as Partial<Record<'all' | 'named' | 'routine', number>> | undefined;
     const steps = out.steps as { done: number; left: readonly string[] } | undefined;
     return {
       done: out.done,
@@ -65,6 +66,8 @@ export class RunDid {
       turns: out.turns,
       ms: Math.max(0, Math.round(total - person)),
       model: out.model,
+      // 누른 수 · 그 가운데 이름이 있던 것 · 배운 순서로 누른 것 (D1c-2)
+      ...(presses ? { pressed: presses.all, named: presses.named, routine: presses.routine } : {}),
       ...(steps ? { steps: { done: steps.done, total: steps.done + steps.left.length } } : {}),
     };
   }

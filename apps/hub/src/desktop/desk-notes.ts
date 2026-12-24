@@ -6,8 +6,9 @@ import { DeskPolicy } from './desk-policy';
 import type { DeskSight } from './desk-sight';
 import type { DeskTabs } from './desk-tabs';
 import type { DeskWindow } from './desk-watch';
+import { FlightRoutine } from './flight-routine';
 import type { PilotAct } from './pilot-answer';
-import { TrailMask } from './trail-mask';
+import { ACTS_MAX, TrailMask } from './trail-mask';
 
 // 앱별 사용법 (V3b 2026-12-22, docs/허브.md 5r장). 화면을 보며 일하는 모델에게 지금 앱이나 사이트의 사용법을 참고로 주고,
 // 일이 끝나면 무엇을 눌러 어떻게 됐는지의 자취를 서버로 보낸다. 자취에는 친 글과 받는 사람이 없다 (trail-mask.ts).
@@ -45,6 +46,11 @@ export class DeskNotes {
   open(ctx: VerbContext, feature: string | null): FlightNotes {
     const place = (w: DeskWindow, was: Seat | null) => this.place(w, ctx, was);
     return new FlightNotes(this.book, place, ctx.scriptId, feature, this.sight);
+  }
+
+  /** 이 일에서 쓰고 배우는 순서 (D1c-2) */
+  routine(feature: string | null): FlightRoutine {
+    return new FlightRoutine(this.book?.routines ?? null, feature);
   }
 
   /** hub_look의 app: 그 앱(브라우저면 보이는 창의 사이트)의 사용법과 기능 카드의 이름 */
@@ -121,6 +127,11 @@ export class FlightNotes {
     return this.seat?.site ?? '';
   }
 
+  /** 지금 자리 (시크릿 창 · 모르는 창이면 null) */
+  get here(): NotePlace | null {
+    return this.seat;
+  }
+
   /** 하던 창이 정해졌다 */
   async at(w: DeskWindowFull | null): Promise<void> {
     this.rect = w?.rect;
@@ -171,10 +182,16 @@ export class FlightNotes {
     ];
   }
 
+  /** 배운 순서로 한꺼번에 한 것은 차례 하나에 싣는 만큼씩 나눈다 */
   did(say: string, acts: readonly PilotAct[], failed: string | null): void {
     if (!this.seat) return;
-    const where = acts.map((a) => this.where(a));
-    this.turns.push({ key: FlightNotes.key(this.seat), say, acts, where, failed });
+    const key = FlightNotes.key(this.seat);
+    for (let i = 0; i === 0 || i < acts.length; i += ACTS_MAX) {
+      const some = acts.slice(i, i + ACTS_MAX);
+      const last = i + ACTS_MAX >= acts.length;
+      const where = some.map((a) => this.where(a));
+      this.turns.push({ key, say, acts: some, where, failed: last ? failed : null });
+    }
   }
 
   /** 누른 곳이 하던 창의 어디쯤인가 (아홉으로 나눈 하나). 창 밖이거나 창의 크기를 모르면 null */
