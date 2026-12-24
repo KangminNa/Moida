@@ -27,6 +27,7 @@ import type {
 } from '../../../server/src/modules/hub/script/script.view';
 import type { HubSessionsView } from '../../../server/src/modules/hub/sessions/hub-sessions.view';
 import type { ShareRequestListView } from '../../../server/src/modules/hub/share/share-request.view';
+import type { ReplyWatchListView } from '../../../server/src/modules/hub/watch/reply-watch.view';
 import type {
   RepoView,
   WorkspaceListView,
@@ -75,3 +76,6 @@ export type CodePair = ReturnType<CodePairView['toJSON']>;
 export type CodeShip = ReturnType<CodeShipView['toJSON']>;
 export type CodeTree = ReturnType<CodeTreeView['toJSON']>;
 export type CodeFile = ReturnType<CodeFileView['toJSON']>;
+/** 답장 지켜보기 (V5b) */
+export type ReplyWatchList = ReturnType<ReplyWatchListView['toJSON']>;
+export type ReplyWatch = ReplyWatchList['watches'][number];

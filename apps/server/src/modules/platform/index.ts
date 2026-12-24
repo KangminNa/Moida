@@ -98,6 +98,7 @@ export {
   type FollowPush,
   type FollowPushAsk,
   type FollowPushDesk,
+  type FollowReply,
   type FollowTurn,
   type FollowTurnDesk,
   type FollowTurnState,

@@ -368,7 +368,7 @@ fn on_line(app: &AppHandle, core: &Arc<Core>, line: &str) {
         return;
     };
     match v.get("type").and_then(|t| t.as_str()) {
-        Some("confirm") => show(app),
+        Some("confirm" | "answerReady") => show(app),
         Some("login") if v.get("state").and_then(|s| s.as_str()) == Some("needed") => show(app),
         Some("run") => acting(app, core, v.get("run").is_some_and(|r| r.is_object())),
         Some("mark") => mark(app, core, &v),

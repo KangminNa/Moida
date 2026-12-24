@@ -1,6 +1,9 @@
 import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
+import type { ReplyWatches } from '../watch/reply-watches';
 import { LocalRefusal, type LocalScripts } from './local-scripts';
+import { PC_TOOLS } from './pc-tool-list';
+import { PcWatchTools } from './pc-watch-tools';
 
 // 앱의 로컬 MCP 도구 pc_* (M3, docs/허브.md 5j). 모양은 서버의 hub_look · hub_act · hub_run · hub_status · hub_reply · hub_stop과
 // 같고 hub_id만 없다 (이 컴퓨터). 서버의 기본값 · 한도를 그대로 따른다 (ScriptPlanInput · HubActInput)
@@ -19,11 +22,25 @@ const BODY_MAX = 32 * 1024;
 const HANDS = ['files', 'shell', 'desktop'] as const;
 
 export class PcTools {
-  constructor(private readonly scripts: LocalScripts) {}
+  private readonly watch: PcWatchTools | null;
+
+  constructor(
+    private readonly scripts: LocalScripts,
+    watches?: ReplyWatches,
+  ) {
+    this.watch = watches ? new PcWatchTools(watches) : null;
+  }
+
+  /** tools/list. 손가락이 없는 컴퓨터에는 지켜보기 도구를 보이지 않는다 */
+  get list(): readonly { name: string }[] {
+    return this.watch ? PC_TOOLS : PC_TOOLS.filter((t) => !PcWatchTools.NAMES.has(t.name));
+  }
 
   /** tools/call 하나. 잘못된 입력 · 거절은 isError로 */
   async call(taskId: string, name: string, args: Args): Promise<ToolResult> {
     try {
+      if (this.watch && PcWatchTools.NAMES.has(name))
+        return PcTools.text(await this.watch.call(taskId, name, args));
       return await this.dispatch(taskId, name, args);
     } catch (error) {
       if (!(error instanceof LocalRefusal)) throw error;

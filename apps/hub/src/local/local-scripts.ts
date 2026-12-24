@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { HubRuns } from '../hub-runs';
+import type { HubRuns, StartOptions } from '../hub-runs';
 import type { Permits } from '../permits';
 import type { UpType } from '../protocol';
 import type { RunEventKind, ScriptSpec, StepSpec } from '../script';
@@ -19,6 +19,14 @@ export class LocalRefusal extends Error {
 }
 
 type Status = 'running' | 'escalated' | 'done' | 'failed' | 'stopped';
+
+/** 지켜보는 대화의 답을 보낼 때 (V5b) */
+export interface RunExtra {
+  /** 서버의 기록에 남길 모습 (답 글을 뺀 것) */
+  readonly logged: ScriptSpec;
+  readonly watchId: string;
+  readonly sends: StartOptions['sends'];
+}
 
 interface LocalRecord {
   readonly id: string;
@@ -53,7 +61,13 @@ export class LocalScripts {
   ) {}
 
   /** 돌린다. 같은 일의 같은 request_id면 처음 스크립트 id */
-  run(taskId: string, script: ScriptSpec, dryRun: boolean, requestId: string | null): string {
+  run(
+    taskId: string,
+    script: ScriptSpec,
+    dryRun: boolean,
+    requestId: string | null,
+    extra?: RunExtra,
+  ): string {
     const key = requestId === null ? null : `${taskId}:${requestId}`;
     const same = key === null ? undefined : this.requests.get(key);
     if (same && this.records.has(same)) return same;
@@ -84,12 +98,24 @@ export class LocalScripts {
     };
     this.keep(record);
     if (key !== null) this.requests.set(key, id);
-    this.runs.outbox.push('script.local', { id, taskId, script, ...(dryRun ? { dryRun } : {}) });
+    this.runs.outbox.push('script.local', {
+      id,
+      taskId,
+      script: extra?.logged ?? script,
+      ...(dryRun ? { dryRun } : {}),
+      ...(extra ? { watchId: extra.watchId } : {}),
+    });
     this.runs.start(id, script, dryRun, {
       local: { watch: (kind, data, result) => this.note(record, kind, data, result) },
       permits: () => this.permits() ?? permits,
+      sends: extra?.sends,
     });
     return id;
+  }
+
+  /** 마지막으로 받은 권한 */
+  get permitsNow(): Permits | null {
+    return this.permits();
   }
 
   /** 스크립트 하나 (그 일의 것만) */

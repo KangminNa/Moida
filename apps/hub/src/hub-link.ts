@@ -16,6 +16,7 @@ import type { ScriptSpec, StepSpec } from './script';
 import type { SessionsScreen } from './sessions/session-auto';
 import { type SessionOrders, SessionState } from './sessions/session-state';
 import type { ShellProcs } from './shell/shell-procs';
+import type { ReplyWatches } from './watch/reply-watches';
 import type { Workspaces } from './workspace/workspaces';
 
 // 서버와의 연결 하나 (docs/허브.md 4장). wss://<서버>/api/hub에 기기 토큰으로 붙어 hello를 보내고,
@@ -65,6 +66,8 @@ export interface HubLinkOptions {
   readonly sessions?: SessionOrders;
   /** 저장소의 사본 (O2, docs/허브.md 5n) */
   readonly workspaces?: Pick<Workspaces, 'copies' | 'take'>;
+  /** 답장을 기다리는 대화창 (V5b) */
+  readonly watches?: Pick<ReplyWatches, 'hello' | 'take'>;
 }
 
 /** Node 22+의 WebSocket은 headers를 받는다 (undici) */
@@ -148,6 +151,7 @@ export class HubLink {
         hands: this.options.hands.names,
         l2: { ready: this.options.l2.ready, model: this.options.l2.model },
         ...this.options.books?.versions,
+        ...this.options.watches?.hello,
       });
     });
     socket.addEventListener('message', (event) => this.receive(event.data));
@@ -264,6 +268,7 @@ export class HubLink {
   private handle(msg: Envelope): void {
     const d = msg.data as Record<string, unknown>;
     if (this.options.books?.take(msg)) return;
+    if (this.options.watches?.take(msg, (type, data) => this.send(type, data))) return;
     if (this.options.workspaces?.take(msg, (type, data) => this.send(type, data))) return;
     switch (msg.type) {
       case 'welcome':

@@ -1,5 +1,5 @@
 // 허브 core를 앱에 실을 꼴로 만든다 (H1b, docs/허브.md 8h장).
-// dist/ = 컴파일한 JS + l2-prompt.md · pilot-prompt.md + node_modules/@moida/transcript(세션 찾기 · 보내기, T6). 앱 껍데기가 dist/를 core/로 싣는다
+// dist/ = 컴파일한 JS + l2-prompt.md · pilot-prompt.md · watch-prompt.md + node_modules/@moida/transcript(세션 찾기 · 보내기, T6). 앱 껍데기가 dist/를 core/로 싣는다
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,6 +25,11 @@ cpSync(
 cpSync(
   join(root, '../../skills/moida-runner/references/prompts-hub-pilot.md'),
   join(dist, 'pilot-prompt.md'),
+);
+// 지켜보는 메신저 창을 읽는 지시문 (V5b, docs/허브.md 5z-3장)
+cpSync(
+  join(root, '../../skills/moida-runner/references/prompts-hub-watch.md'),
+  join(dist, 'watch-prompt.md'),
 );
 // 세션 찾기 · 이어 보내기 (T6): CLI와 같은 패키지. TS 소스 패키지라 JS로 빌드해 main을 dist로 (서버 이미지와 같은 방법)
 const transcript = join(root, '../../packages/transcript');

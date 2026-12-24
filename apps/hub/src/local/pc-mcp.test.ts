@@ -4,8 +4,11 @@ import { Hands, NO_CONFIRM } from '../hands';
 import { HubLink, type Socket } from '../hub-link';
 import { NO_L2 } from '../l2';
 import { Protocol } from '../protocol';
+import type { ReplyWatches } from '../watch/reply-watches';
+import type { LocalScripts } from './local-scripts';
 import { PcMcp } from './pc-mcp';
 import { PcTools } from './pc-tools';
+import { PcWatchTools } from './pc-watch-tools';
 
 // 앱의 로컬 MCP (M3): 루프백 · 비밀 · 일 id를 보고, 스크립트는 앱이 먼저 돌리며 기록은 서버에 (끊기면 쌓았다가)
 
@@ -135,6 +138,19 @@ test('비밀 · Origin · 일 id가 맞아야 부른다', async (t) => {
   );
   assert.equal(((noTask.body as { error: unknown }).error as { code: number }).code, -32602);
   assert.equal((await call('notifications/initialized', {})).status, 202);
+});
+
+test('지켜보기 도구(V5b)는 화면을 다룰 수 있는 컴퓨터에만 있다', () => {
+  const names = (watches?: ReplyWatches) =>
+    new PcTools({} as LocalScripts, watches).list.map((t) => t.name);
+  assert.equal(
+    names().some((n) => PcWatchTools.NAMES.has(n)),
+    false,
+  );
+  assert.deepEqual(
+    names({} as ReplyWatches).filter((n) => PcWatchTools.NAMES.has(n)),
+    [...PcWatchTools.NAMES],
+  );
 });
 
 test('pc_run은 앱이 먼저 돌리고 기록(script.local → 사건)을 서버에 올린다. 다른 일은 보지 못한다', async (t) => {

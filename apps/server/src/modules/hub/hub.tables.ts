@@ -296,6 +296,30 @@ export interface PushRow {
 }
 export type PushNew = Partial<PushRow> & Pick<PushRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'dir' | 'repo' | 'branch' | 'from_sha'>;
 
+/** hub.reply_watches.state (값 목록 CHECK) */
+export const REPLY_WATCH_STATE = ['watching', 'paused', 'heard', 'drafted', 'sending', 'stopped'] as const;
+export type ReplyWatchState = (typeof REPLY_WATCH_STATE)[number];
+/** hub.reply_watches */
+export interface ReplyWatchRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  chat_id: string;
+  task_id: string;
+  app: string;
+  partner: string;
+  state: ReplyWatchState;
+  reason: string | null;
+  turn: number;
+  replies: number;
+  replies_max: number;
+  until: Date;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type ReplyWatchNew = Partial<ReplyWatchRow> & Pick<ReplyWatchRow, 'id' | 'space_id' | 'hub_id' | 'chat_id' | 'task_id' | 'app' | 'partner' | 'state' | 'replies_max' | 'until'>;
+
 /** hub.script_events.kind (값 목록 CHECK) */
 export const SCRIPT_EVENT_KIND = ['step.start', 'step.done', 'step.fail', 'l2.turn', 'escalate', 'reply', 'stop', 'script.end', 'queued', 'confirm.wait', 'confirm.done'] as const;
 export type ScriptEventKind = (typeof SCRIPT_EVENT_KIND)[number];

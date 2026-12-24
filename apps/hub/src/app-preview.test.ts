@@ -41,6 +41,8 @@ const commands: AppCommands = {
   halt: (reason) => log.push(`halt:${reason}`),
   preview: (on) => log.push(`preview:${on}`),
   console: (chatId) => log.push(chatId ? `console:${chatId}` : 'console'),
+  answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
+  watchOff: (id) => log.push(`watchOff:${id}`),
   buddyHide: () => log.push('buddyHide'),
   buddyPrefs: (c) => log.push(`buddyPrefs:${JSON.stringify(c)}`),
 };
@@ -169,6 +171,34 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
     await page.getByRole('button', { name: '막기' }).click();
     assert.equal(await answer, false);
     await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+
+    // 답장 지켜보기 (V5b): 고치던 글은 다시 그려도 남고, 고친 글이 나간다
+    const watch = {
+      id: 'w1',
+      app: '카카오톡',
+      partner: '김민준',
+      state: 'drafted',
+      reason: null,
+      replies: 1,
+      max: 10,
+      until: new Date(Date.now() + 3_600_000).toISOString(),
+      draft: { id: 'd1', text: '내일 드릴게요', error: null, said: ['자료 언제 돼요?'] },
+    };
+    bridge.watches([watch]);
+    const input = page.getByLabel('보낼 답');
+    await input.waitFor();
+    assert.ok(await page.getByText('자료 언제 돼요?').isVisible());
+    await input.fill('내일 오전에 드릴게요');
+    bridge.watches([{ ...watch, draft: { ...watch.draft, error: '창이 최소화돼 있어요' } }]);
+    await page.getByRole('alert').waitFor();
+    assert.equal(await input.inputValue(), '내일 오전에 드릴게요');
+    if (process.env.HUB_SHOT) await page.screenshot({ path: process.env.HUB_SHOT });
+    await page.getByRole('button', { name: '보내기', exact: true }).click();
+    for (let i = 0; i < 20 && !log.some((l) => l.startsWith('answer:')); i++)
+      await page.waitForTimeout(50);
+    assert.ok(log.includes('answer:d1:true:내일 오전에 드릴게요'));
+    bridge.watches([]);
+    await input.waitFor({ state: 'detached' });
 
     await page.getByRole('tab', { name: '권한' }).click();
     await page.getByRole('switch').click();

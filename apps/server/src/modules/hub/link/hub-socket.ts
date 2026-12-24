@@ -21,6 +21,8 @@ import { HubSessionsStateInput } from '../sessions/hub-sessions.input';
 import type { HubSessionsService } from '../sessions/hub-sessions.service';
 import { ShareIdInput } from '../share/hub-share.input';
 import type { HubShareService } from '../share/hub-share.service';
+import { WatchStateInput } from '../watch/reply-watch.input';
+import type { ReplyWatchService } from '../watch/reply-watch.service';
 import { RepoStateInput, WorkspaceStateInput } from '../workspace/workspace.input';
 import type { WorkspaceService } from '../workspace/workspace.service';
 import { HubLinks } from './hub-links';
@@ -44,10 +46,11 @@ export interface HubSocketServices {
   readonly features: AppFeatureQuery;
   readonly checks: CheckService;
   readonly pushes: PushService;
+  readonly watches: ReplyWatchService;
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
-// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · share.off(허락 거두기, O5b) · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b) · check.state(후보의 테스트, O4c). 잘못된 메시지는 error로 답하고 연결은 둔다
+// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · share.off(허락 거두기, O5b) · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b) · check.state(후보의 테스트, O4c) · watch.state(답장 지켜보기, V5b). 잘못된 메시지는 error로 답하고 연결은 둔다
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
@@ -122,6 +125,8 @@ export class HubSocket implements SocketChannel {
       if (cards.version !== hello.featuresVersion) links.sendFeatures(hubId, cards.toJSON());
     }
     await scripts.resend(this.link.actor, hubId);
+    // 답장 지켜보기 (V5b): 앱이 들고 있지 않은 것은 끝난 것이다. 모르는 옛 앱이면 연 것도 없다
+    await this.services.watches.greet(this.link.actor, hubId, hello.watches);
     this.quiet = await this.services.relay.listen(hubId, () => {
       this.woken(hubId).catch((error: Error) => {
         this.log.warn(`앱에 보낼 것을 보내지 못했어요: ${error.message}`);
@@ -184,6 +189,8 @@ export class HubSocket implements SocketChannel {
         return this.services.notes.ended(actor, hubId, AppTrailInput.from(msg.data));
       case 'check.state':
         return this.services.checks.settled(actor, hubId, CheckStateInput.from(msg.data));
+      case 'watch.state':
+        return this.services.watches.report(actor, hubId, WatchStateInput.from(msg.data));
       case 'l2.ask':
         return this.services.l2.ask(actor, hubId, msg.id, HubL2AskInput.from(msg.data));
       case 'hello':

@@ -3,13 +3,13 @@ import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { PushedFiles } from '@moida/transcript';
 import pkg from '../package.json';
-import { AppBridge, type HubReady } from './app-bridge';
+import { AppBridge } from './app-bridge';
 import type { AppCommands } from './app-commands';
 import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
+import type { HubReady } from './app-shapes';
 import { HubTalk } from './ask/hub-talk';
 import { openBuddy } from './buddy/open-buddy';
-import { ConsoleEntry } from './console-entry';
 import { AsideDesk } from './desktop/desk-aside';
 import { ClaudeEyes } from './desktop/desk-eyes';
 import { DeskPermit } from './desktop/desk-permit';
@@ -30,6 +30,7 @@ import { openSessions } from './sessions/open-sessions';
 import { openTools } from './share/open-tools';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
+import { openWatch } from './watch/open-watch';
 import { Workspaces } from './workspace/workspaces';
 
 // 허브 core의 시작점. 허브 앱(Tauri, apps/hub/tauri)이 옆 프로세스로 띄운다 (H1b).
@@ -88,17 +89,12 @@ function run(preview: boolean): void {
   );
   const undo = new FileUndo();
   void undo.prune();
-  const transfers = new HubTransfers(
-    () => server,
-    () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
-  );
+  const key = () => (token ? token() : Promise.reject(new Error('로그인 전이에요')));
+  const transfers = new HubTransfers(() => server, key);
   // 명령 책 (T8c): 서버가 이 허브에 맞는 것만 내려보내고 commands-<서버 · 기기>.json에 둔다. 앱은 할 수 있는 일로 보인다
   // 세션 가져오기 (T6): 보낸 자리는 서버 · 허브 기기마다 따로 기억한다 (다른 서버 · 다시 로그인하면 처음부터)
   let pushed: PushedFiles | null = null;
-  const mcp = new HubMcp(
-    () => server,
-    () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
-  );
+  const mcp = new HubMcp(() => server, key);
   // 세션 탭은 앱 화면과 서버(웹의 컴퓨터 칸, L1) 둘에
   const tab = openSessions(hubHome, {
     pushed: () => pushed,
@@ -127,13 +123,7 @@ function run(preview: boolean): void {
     () => token !== null,
     (view) => bridge.talk(view),
   );
-  // 앱에서 웹 콘솔을 로그인한 채로 (5f): 입장권 주소를 만들어 앱 창에
   let hubId: string | null = null;
-  const entry = new ConsoleEntry(
-    () => server,
-    () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
-    () => hubId,
-  );
   const shell = new ShellHand();
   // 저장소의 사본 (O2, 5n): 새 사본이 준비되면 러너가 일할 폴더도 늘린다
   const workspaces = new Workspaces(hubHome, undo, () => {
@@ -161,7 +151,13 @@ function run(preview: boolean): void {
     web: (id) => `${(server ?? '').replace(/\/+$/, '')}/admin?pc=${id}`,
   });
   // 따라다니는 O.D (V2, 5p): 지금 하는 일 · 생각 · 답을 기다리는 세션
-  const od = openBuddy(hubHome, mcp, bridge);
+  const od = openBuddy(hubHome, mcp, bridge, {
+    server: () => server,
+    token: key,
+    hubId: () => hubId,
+  });
+  // 답장을 기다리는 대화창 (V5b, 5z-3): 이 컴퓨터의 claude가 있을 때만
+  const watch = openWatch({ desk, model, ready: () => eyes.ready, bridge, buddy: od.buddy });
   const previewMode = new PreviewMode((on, skipped) => bridge.preview(on, skipped));
   previewMode.set(false);
   bridge.skip(tab.skip.view());
@@ -238,6 +234,7 @@ function run(preview: boolean): void {
       onL2Answer: (re, body) => serverL2.answered(re, body),
       books,
       workspaces,
+      watches: watch.watches,
       preview: previewMode,
       sessions: {
         set: (on, from, tools) => auto.set(on, from, tools),
@@ -249,7 +246,7 @@ function run(preview: boolean): void {
     tools.attach(site, device);
     link.sessionsState(tab.screen());
     link.connect();
-    moda.start(site, token, link.local);
+    moda.start(site, token, link.local, watch.watches);
   };
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),
@@ -257,6 +254,7 @@ function run(preview: boolean): void {
     stop: (scriptId) => link?.stopRun(scriptId),
     watch: (open) => board.watch(open),
     quit: () => {
+      watch.watches?.stopAll('app_closed');
       tools.halt();
       moda.stop();
       permit?.stop();
@@ -280,6 +278,7 @@ function run(preview: boolean): void {
         });
     },
     logout: () => {
+      watch.watches?.stopAll('app_closed');
       tools.forget();
       moda.stop();
       link?.close();
@@ -311,17 +310,13 @@ function run(preview: boolean): void {
       link?.halt(reason);
       shell.procs.stopAll();
       workspaces.halt();
+      watch.watches?.stopAll('halted');
       od.buddy.halted();
     },
     preview: (on) => previewMode.set(on),
     askNew: () => talk.reset(),
     ...od.commands,
-    console: (chatId) => {
-      od.buddy.opened(chatId);
-      void entry.url(chatId).then((url) => {
-        if (url) bridge.consoleAt(url);
-      });
-    },
+    ...watch.commands,
   };
   if (preview) {
     const app = new AppPreview(bridge, commands);

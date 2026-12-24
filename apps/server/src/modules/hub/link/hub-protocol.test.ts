@@ -12,6 +12,7 @@ import { AppTrailInput } from '../note/app-note.input';
 import { ScriptEventInput, ScriptLocalInput } from '../script/script.input';
 import { HubSessionsStateInput } from '../sessions/hub-sessions.input';
 import { ShareIdInput } from '../share/hub-share.input';
+import { WatchStateInput } from '../watch/reply-watch.input';
 import { RepoStateInput, WorkspaceStateInput } from '../workspace/workspace.input';
 import { HubMessageInput } from './hub-message.input';
 
@@ -45,6 +46,7 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'repo.state') RepoStateInput.from(msg.data);
   if (msg.type === 'app.trail') AppTrailInput.from(msg.data);
   if (msg.type === 'code.state') CodeStateInput.from(msg.data);
+  if (msg.type === 'watch.state') WatchStateInput.from(msg.data);
   if (msg.type === 'check.state') CheckStateInput.from(msg.data);
   if (msg.type === 'workspace.state') WorkspaceStateInput.from(msg.data);
 }

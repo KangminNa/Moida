@@ -18,17 +18,16 @@ import { changeMessage, type Decision } from './ChatDecisions';
 import { ChatFolderPick } from './ChatFolderPick';
 import { ChatForm, type ChatMessageBody, type SlashItem } from './ChatForm';
 import { ChatPicks } from './ChatPicks';
-import { ChatShareAsks } from './ChatShareAsks';
 import { ChatTargetPick } from './ChatTargetPick';
 import { ChatTeamPanel } from './ChatTeamPanel';
 import { ChatTop } from './ChatTop';
 import { ChatTurns } from './ChatTurns';
+import { ChatWaits } from './ChatWaits';
 import { useFollowBottom } from './chat-scroll';
 import { useChatUpload } from './chat-upload';
 import { checkPlace, RivalPick, RivalToggle } from './RivalPick';
 import { type RivalWish, rivalProblem } from './rival-wish';
 import { TakeLines, TakeOver } from './TakeOver';
-import { WorkCopyWait } from './WorkCopy';
 
 /** 도는 상태 (멈추기가 보인다) */
 const RUNNING = ['working'];
@@ -282,13 +281,12 @@ export function ChatThreadPanel({
             ) : (
               settled && <CardSettled key={settled.card.id} settled={settled} />
             )}
-            <ChatShareAsks
-              chatId={id}
+            <ChatWaits
+              chat={d.chat}
               since={last?.createdAt ?? null}
               busy={sending.busy !== null}
               onContinue={(message) => send({ message })}
             />
-            <WorkCopyWait chat={d.chat} />
             {chips}
             <ChatForm
               above={

@@ -2,6 +2,7 @@ import {
   type FollowAsk,
   type FollowNotice,
   type FollowPlace,
+  type FollowReply,
   type FollowTurn,
   Idempotency,
   NoticeKind,
@@ -17,7 +18,7 @@ import { TaskRepository } from '../task/task.repository';
 import { TaskNotices } from '../task-notices';
 import { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
-import { ChatHistory } from './chat-history.policy';
+import { ChatHistory, type ChatTurnExtra } from './chat-history.policy';
 
 /**
  * PR의 CI가 떨어지거나(O6a 2026-12-23, docs/허브.md 5w) 리뷰 의견이 달리면(O6b 2026-12-24, 5x)
@@ -27,6 +28,7 @@ import { ChatHistory } from './chat-history.policy';
  */
 export class ChatPullFix {
   private static readonly ACTION = 'chat_ci_fix';
+  private static readonly REPLY = 'chat_reply_heard';
   /** 회차가 끝난 뒤 검토 루프가 다음 회차를 열 틈 */
   private static readonly SETTLE_MS = 3000;
 
@@ -49,19 +51,57 @@ export class ChatPullFix {
     ask: FollowAsk,
   ): Promise<FollowTurn> {
     if ((await this.placeOf(sql, spaceId, chatId)) === null) return { state: 'gone', taskId: null };
+    const once = new Idempotency(sql, spaceId, requestId, ChatPullFix.ACTION);
+    return this.open(sql, spaceId, chatId, requestId, once, ask.kind, (prompts) =>
+      ChatPullFix.said(prompts, ask),
+    );
+  }
+
+  /**
+   * 지켜보던 대화창에 상대의 새 말이 왔다 (V5b 2026-12-24, docs/허브.md 5z-3장). 세션이 그 컴퓨터를 대상으로 하면 팀 누구의 것이든.
+   * 상대의 말은 싣지 않는다: Moda가 그 컴퓨터의 앱에서 읽는다 (pc_watch_read)
+   */
+  async heard(
+    sql: Sql,
+    spaceId: string,
+    chatId: string,
+    requestId: string,
+    reply: FollowReply,
+  ): Promise<FollowTurn> {
+    const [here] = await sql`
+      SELECT 1 FROM task.chats WHERE space_id = ${spaceId} AND id = ${chatId}
+        AND deleted_at IS NULL AND target_hub_id = ${reply.hubId}`;
+    if (!here) return { state: 'gone', taskId: null };
+    const once = new Idempotency(sql, spaceId, requestId, ChatPullFix.REPLY);
+    const [partner, app] = [oneLine(reply.partner), oneLine(reply.app)];
+    return this.open(sql, spaceId, chatId, requestId, once, 'reply', (prompts) => ({
+      message: prompts.fill('reply-heard', { partner, app, watch: reply.watchId }),
+      note: `${partner}의 새 말 · ${app}`,
+    }));
+  }
+
+  /** 세션에 서버의 회차 하나를 넣는다. 이미 넣었으면 그 지금 모습 */
+  private async open(
+    sql: Sql,
+    spaceId: string,
+    chatId: string,
+    requestId: string,
+    once: Idempotency,
+    pull: ChatTurnExtra['pull'],
+    say: (prompts: PromptTemplates) => { message: string; note: string },
+  ): Promise<FollowTurn> {
     const chats = new ChatRepository(sql);
     const chat = await chats.lock(spaceId, chatId);
-    const once = new Idempotency(sql, spaceId, requestId, ChatPullFix.ACTION);
     const before = await once.peek();
     if (before) return this.stateOf(sql, chat, String(before.taskId));
     const previous = await chats.previousTurns(chat, spaceId);
     if (ChatHistory.waiting(previous.at(-1)) || (await chats.busy(chat)))
       return { state: 'busy', taskId: null };
     const prompts = await this.skills.prompts(new SystemActor(), spaceId);
-    const { message, note } = ChatPullFix.said(prompts, ask);
+    const { message, note } = say(prompts);
     const lead = await new AgentRepository(sql).load(spaceId, chat.partnerId);
     const turn = chat.send(lead, requestId, message, previous, new Date(), {
-      pull: ask.kind,
+      pull,
       note: note.slice(0, Chat.NOTE_MAX),
     });
     await once.previous();

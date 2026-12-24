@@ -11,6 +11,8 @@ export interface ChatTarget {
 export interface TaskHost {
   open: boolean;
   runsOn: string | null;
+  /** 그 일이 속한 대화 (나눈 일이면 맨 위 회차의 것). 대화의 일이 아니면 null */
+  chatId: string | null;
 }
 
 /** 이어받은 원본들 (O5c) */

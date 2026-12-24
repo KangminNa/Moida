@@ -16,6 +16,7 @@ import { HubQuery } from '../computer/hub.query';
 import { HubNotices } from '../hub-notices';
 import { HubL2Board } from '../l2/hub-l2-board';
 import { HubLinks } from '../link/hub-links';
+import { ReplyWatchQuery } from '../watch/reply-watch.query';
 import { Script } from './script';
 import type {
   HubRunInput,
@@ -43,6 +44,7 @@ export class ScriptService extends EntityService<Script> {
     private readonly l2: HubL2Board,
     private readonly targets: ChatTargets,
     private readonly commands: CommandQuery,
+    private readonly watches: ReplyWatchQuery,
   ) {
     super(db);
   }
@@ -183,7 +185,11 @@ export class ScriptService extends EntityService<Script> {
     Hub.deviceOf(actor);
     const spaceId = actor.requireSpace();
     const host = await this.targets.hostOf(spaceId, req.taskId);
-    if (!host?.open || host.runsOn !== hubId)
+    // 사람이 늦게 누른 답(V5b)은 그 회차가 끝난 뒤에 나간다: 살아 있는 지켜보기의 일이면 받는다
+    const open =
+      host?.open ||
+      (req.watchId !== null && (await this.watches.answers(hubId, req.watchId, req.taskId)));
+    if (!open || host?.runsOn !== hubId)
       throw new RuleViolation('이 앱의 러너가 쥔 일이 아니에요').because('not_my_task');
     await this.transaction(async (tx) => {
       const scripts = this.store(tx);

@@ -56,12 +56,13 @@ export class ChatReadQuery extends BaseQuery {
     return chat ? { chatId, hubId: chat.target_hub_id ?? null } : null;
   }
 
-  /** 일 하나가 도는 곳 (M3, platform ChatTargets.hostOf): 끝나지 않았는가 · 쥔 컴퓨터. 없는 일이면 null */
+  /** 일 하나가 도는 곳 (M3, platform ChatTargets.hostOf): 끝나지 않았는가 · 쥔 컴퓨터 · 대화. 없는 일이면 null */
   async hostOf(spaceId: string, taskId: string): Promise<TaskHost | null> {
     const [row] = await this.sql<{ status: string; runs_on: string | null }[]>`
       SELECT status, runs_on FROM task.tasks WHERE space_id = ${spaceId} AND id = ${taskId}`;
     if (!row) return null;
-    return { open: ['running', 'waiting'].includes(row.status), runsOn: row.runs_on };
+    const open = ['running', 'waiting'].includes(row.status);
+    return { open, runsOn: row.runs_on, chatId: await this.chatOfTask(spaceId, taskId) };
   }
 
   /** 그 대화의 일이 지금 도는가 (O2, platform ChatTargets.busy) */

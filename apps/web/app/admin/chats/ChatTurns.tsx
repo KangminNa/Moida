@@ -16,6 +16,9 @@ import { LinkCards } from './LinkCards';
 import { ModaHead } from './ModaHead';
 import { groupRounds, looping } from './review-rounds';
 
+/** 서버가 연 회차의 머리 (t.pull) */
+const PULL: Record<string, string> = { ci: 'CI', review: '리뷰', reply: '상대의 새 말' };
+
 /**
  * 맡기 전의 주고받음 (첫 메시지 바로 아래): O-2 전 배정의 질문 · 맡음, 그리고 회차 작업이 없는 덧붙인 말(질문에 글로 한 답).
  * 회차가 남긴 질문(목표 확인, 2026-11-20)은 회차의 과정에 둔다 (질문 자체는 패널의 카드가 보인다)
@@ -133,9 +136,7 @@ export function ChatTurns({
                     : t.fix
                       ? '검사'
                       : t.pull
-                        ? t.pull === 'review'
-                          ? '리뷰'
-                          : 'CI'
+                        ? (PULL[t.pull] ?? 'CI')
                         : t.fromDevice
                           ? '기기의 AI 도구'
                           : me

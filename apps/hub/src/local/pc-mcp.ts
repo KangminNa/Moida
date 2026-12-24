@@ -1,7 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { PC_TOOLS } from './pc-tool-list';
 import type { PcTools } from './pc-tools';
 
 // 앱의 로컬 MCP 서버 (M3, docs/허브.md 5j). 앱 안 러너의 Moda가 이 컴퓨터의 손을 서버를 거치지 않고 부른다.
@@ -77,7 +76,7 @@ export class PcMcp {
     }
     if (method === 'ping') return PcMcp.reply(res, 200, { jsonrpc: '2.0', id, result: {} });
     if (method === 'tools/list')
-      return PcMcp.reply(res, 200, { jsonrpc: '2.0', id, result: { tools: PC_TOOLS } });
+      return PcMcp.reply(res, 200, { jsonrpc: '2.0', id, result: { tools: this.tools.list } });
     if (method !== 'tools/call')
       return PcMcp.reply(res, 200, PcMcp.error(id, -32601, `모르는 메서드예요: ${method}`));
     const task = req.headers['x-moida-task'];

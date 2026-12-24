@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import type { Tool } from '@moida/transcript';
 import type { AppCommands } from './app-commands';
+import type { AppBridgeOptions, HubReady, LoginState } from './app-shapes';
 import type { TalkView } from './ask/hub-talk';
 import type { BuddyView } from './buddy/buddy';
 import type { BuddyChoice } from './buddy/buddy-prefs';
@@ -19,6 +20,7 @@ import type { SessionsScreen } from './sessions/session-auto';
 import type { SkipView } from './sessions/session-skip';
 import type { ShareView } from './share/session-share';
 import type { ProcInfo } from './shell/shell-procs';
+import type { WatchView } from './watch/reply-watches';
 
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
@@ -30,7 +32,8 @@ import type { ProcInfo } from './shell/shell-procs';
 //             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) ·
 //             skip{folders, seen}(모으지 않을 폴더) · claude{on, error}(내 Claude 로그인, O5a) ·
 //             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김) · buddyPrefs{show, thoughts} · aside{on, id}(누르기 전에 비키기, V2)
-//   앱 → core: confirm{id, ok, today?} · handoff{tools}(A2) · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
+//             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다)
+//   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
@@ -39,23 +42,6 @@ import type { ProcInfo } from './shell/shell-procs';
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
-
-/** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
-export interface HubReady {
-  readonly desktop: boolean;
-  readonly l2: 'local' | 'server' | 'none';
-}
-
-/** 로그인 상태: 열쇠 없음 · 브라우저에서 승인 기다림 · 붙음 */
-export type LoginState = 'needed' | 'waiting' | 'done';
-
-export interface AppBridgeOptions {
-  /** 확인 창에 실을 지금 화면 (Hands.thumb) */
-  readonly thumb?: () => Promise<string | null>;
-  /** 웹의 이 컴퓨터 화면 주소 (hubId가 있을 때) */
-  readonly web?: (hubId: string) => string;
-  readonly confirmMs?: number;
-}
 
 type Message = Readonly<Record<string, unknown>> & { readonly type: string };
 type Sink = (line: string) => void;
@@ -250,6 +236,19 @@ export class AppBridge implements Confirm {
     return ok === false ? 'no' : ok;
   }
 
+  /** 답장을 지켜봐도 되는지 (V5b) */
+  async askWatch(q: Pick<HandoffQuestion, 'title' | 'fields'>, ms: number): Promise<ConfirmAnswer> {
+    return (await this.raise({ ...q, shot: null }, ms)).ok;
+  }
+
+  watches(items: readonly WatchView[]): void {
+    this.post({ type: 'watches', items });
+  }
+
+  answerReady(): void {
+    this.send({ type: 'answerReady' });
+  }
+
   private raise(body: object, ms: number): Promise<{ ok: ConfirmAnswer; today: boolean }> {
     const id = randomUUID();
     const deadline = new Date(Date.now() + ms).toISOString();
@@ -287,6 +286,11 @@ export class AppBridge implements Confirm {
     const procId = str('procId');
     const on = bool('on');
     if (msg.type === 'confirm' && id) this.settle(id, msg.ok === true, msg.today === true);
+    const ok = bool('ok');
+    // 넘치는 글은 잘라 보내지 않는다
+    if (msg.type === 'answer' && id && ok !== null && (str('text') ?? '').length <= 1000)
+      commands.answer(id, ok, ok ? str('text') : null);
+    if (msg.type === 'watchOff' && id) commands.watchOff(id);
     if (msg.type === 'pause' && paused !== null) commands.pause(paused);
     if (msg.type === 'grantOff' && grantId) commands.grantOff(grantId);
     if (msg.type === 'stop' && scriptId) commands.stop(scriptId);

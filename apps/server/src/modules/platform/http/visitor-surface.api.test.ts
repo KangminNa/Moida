@@ -106,6 +106,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 허브 (H1): 관리자 · Moda만
   'GET /api/hubs': 403,
   'GET /api/share-requests': 400,
+  'GET /api/reply-watches': 400,
   'GET /api/hubs/:id': 403,
   'GET /api/hubs/:id/changes': 400,
   'GET /api/hubs/:id/changes/file': 400,

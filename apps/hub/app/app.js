@@ -34,6 +34,9 @@ const state = {
   grants: [],
   shares: [],
   asks: [],
+  /** 답장 지켜보기 (V5b): 지켜보는 대화들과 답마다의 입력 칸 */
+  watches: [],
+  answers: new Map(),
   run: null,
   today: [],
   /** 오래 도는 명령 · 되돌릴 사본 (H3b) */
@@ -163,6 +166,12 @@ function take(line) {
   if (msg.type === 'sessions') state.sessions = msg;
   if (msg.type === 'share') state.share = msg;
   if (msg.type === 'handoff') state.handoff = msg;
+  if (msg.type === 'watches') {
+    state.watches = Array.isArray(msg.items) ? msg.items : [];
+    const live = new Set(state.watches.map((w) => w.draft?.id));
+    for (const id of [...state.answers.keys()]) if (!live.has(id)) state.answers.delete(id);
+  }
+  if (msg.type === 'answerReady') state.tab = '지금';
   if (msg.type === 'skip') state.skip = msg;
   if (msg.type === 'claude') state.claude = msg;
   if (msg.type === 'buddyPrefs')
@@ -449,6 +458,7 @@ function nowView() {
     h(
       'div',
       { class: 'body' },
+      answerCards(),
       askCards(),
       top,
       h('div', { class: 'lab' }, '오늘'),

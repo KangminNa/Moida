@@ -29,7 +29,9 @@ export type DownType =
   | 'workspace.close'
   | 'workspace.check'
   | 'check.stop'
-  | 'code.ask';
+  | 'code.ask'
+  | 'watch.turn'
+  | 'watch.off';
 /** 허브 → 서버 메시지 종류 */
 export type UpType =
   | 'hello'
@@ -46,7 +48,8 @@ export type UpType =
   | 'workspace.state'
   | 'code.state'
   | 'app.trail'
-  | 'check.state';
+  | 'check.state'
+  | 'watch.state';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;

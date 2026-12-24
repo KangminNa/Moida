@@ -116,7 +116,7 @@ impl Desk for WinDesk {
             }
             "shot" => {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
-                capture::shot(window(args)?, max)
+                capture::shot(window(args)?, max, args)
             }
             "thumb" if args.get("monitor").is_some() => screen::thumb(args),
             "thumb" => capture::thumb(window(args)?),

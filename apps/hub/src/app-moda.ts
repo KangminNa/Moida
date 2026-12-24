@@ -4,6 +4,7 @@ import { PcTools } from './local/pc-tools';
 import { ModaRunner } from './moda-runner';
 import type { OwnClaude, OwnClaudeView } from './own-claude';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
+import type { ReplyWatches } from './watch/reply-watches';
 
 // 앱 안의 Moda 한 벌: 러너(M2)와 그 러너가 이 컴퓨터의 손을 부르는 로컬 MCP(M3). 로그인마다 새로 띄운다
 export class AppModa {
@@ -29,9 +30,15 @@ export class AppModa {
     return this.claude.view();
   }
 
-  start(site: string, token: () => Promise<string>, scripts: LocalScripts): void {
+  start(
+    site: string,
+    token: () => Promise<string>,
+    scripts: LocalScripts,
+    watches?: ReplyWatches,
+  ): void {
     this.stop();
-    this.again = () => this.start(site, token, scripts);
+    watches?.attach(scripts);
+    this.again = () => this.start(site, token, scripts, watches);
     const runner = new ModaRunner(
       this.files,
       site,
@@ -45,7 +52,7 @@ export class AppModa {
     runner.useFolders(this.folders);
     this.runner = runner;
     if (this.files) {
-      const pc = new PcMcp(new PcTools(scripts));
+      const pc = new PcMcp(new PcTools(scripts, watches));
       this.pc = pc;
       pc.start().then(
         (url) => runner.useLocal(url, pc.secret),

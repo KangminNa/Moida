@@ -267,7 +267,7 @@ impl Desk for MacDesk {
             "shot" => {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
                 let w = self.window(args)?;
-                capture::shot(w.number, w.bounds, max)
+                capture::shot(w.number, w.bounds, max, args)
             }
             "thumb" if args.get("monitor").is_some() => screen::thumb(args),
             "at" => {
