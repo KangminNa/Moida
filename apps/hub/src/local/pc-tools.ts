@@ -1,3 +1,4 @@
+import { STEPS_MAX } from '../desktop/pilot-steps';
 import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
 import type { ReplyWatches } from '../watch/reply-watches';
@@ -153,12 +154,26 @@ export class PcTools {
     if (a.tab !== undefined) args.tab = PcTools.text_(a, 'tab', 200);
     if (a.feature !== undefined) args.feature = PcTools.text_(a, 'feature', 40);
     if (a.aim !== undefined) args.aim = PcTools.text_(a, 'aim', 120);
+    if (a.steps !== undefined) args.steps = PcTools.stages(a.steps);
     const monitor = PcTools.int(a, 'monitor', 1, 8);
     if (monitor !== null) args.monitor = monitor;
     const apps = typeof args.app === 'string' ? [args.app] : [];
     const steps: StepSpec[] = [{ kind: 'exact', hand: 'desktop', verb: 'do', args }];
     const script = PcTools.desktop(goal.slice(0, 200), apps, steps, seconds + 300);
     return PcTools.script({ ...script, background: 'off' });
+  }
+
+  /** 나눠 할 단계 (D1b). HubDoInput과 같은 한도 */
+  private static stages(raw: unknown): Args[] {
+    const list = Array.isArray(raw) ? raw : [];
+    if (list.length < 2 || list.length > STEPS_MAX) PcTools.bad('steps', `2~${STEPS_MAX}개예요`);
+    return list.map((one) => {
+      const a = (one ?? {}) as Args;
+      const what = PcTools.text_(a, 'do', 500);
+      return a.until === undefined
+        ? { do: what }
+        : { do: what, until: PcTools.text_(a, 'until', 300) };
+    });
   }
 
   private static desktop(

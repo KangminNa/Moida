@@ -9,13 +9,14 @@ import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
 import type { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import { PilotSteps } from './pilot-steps';
 import type { PilotTask } from './pilot-task';
 
 // 화면을 보며 끝까지 하기 (desktop.do, V1 2026-12-22, docs/허브.md 5m장). Moda는 목표를 한 번 맡기고,
 // 이 앱 안의 빠른 모델이 "화면의 흐름 → 누르기 · 쓰기 → 바뀐 화면"을 되풀이한다. 앱은 동작하는 동안에도 생각하는 동안에도 화면을 지켜보고,
 // 생각하는 사이 화면이 크게 바뀌었으면 그 답은 버리고 새 화면으로 다시 묻는다. 큰 모델이 한두 단계마다 다시 생각하지 않는다.
 // 도는 동안 제어권은 Moda에 있다: 사람이 커서를 움직이거나 다른 창을 눌러도 하던 창으로 돌아가 이어 한다.
-// 멈추는 길은 멈춤 단추 · 단축키(ctx.signal)다. 두 번 막히면 다음 모델, 그래도 막히면 까닭과 화면을 Moda에게 돌려준다.
+// 멈추는 길은 멈춤 단추 · 단축키(ctx.signal)다. 막히면(FlightPace) 다음 모델, 그래도 막히면 까닭과 화면을 Moda에게 돌려준다.
 // 보내기는 받는 사람 · 글을 보여 주고 묻고, 화면이 바뀌면 그 허락은 다 쓴 것이다 (같은 글이 두 번 가지 않게)
 
 type Args = Readonly<Record<string, unknown>>;
@@ -82,6 +83,7 @@ export class DeskPilot {
       throw new HandError('out_of_scope', '앱 이름만 열어요 (글자 · 숫자 · 공백 · _ -)');
     return {
       goal,
+      steps: PilotSteps.read(args.steps),
       app: args.app === undefined ? null : DeskPolicy.app(args.app),
       url: args.url,
       tab: text(args.tab, 200),

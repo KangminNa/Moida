@@ -8,16 +8,17 @@ import type { DeskShelf } from './desk-shelf';
 import { DeskSight, type Photo } from './desk-sight';
 import { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import { FlightPace } from './flight-pace';
 import { FlightReport } from './flight-report';
-import { actLabel, type Box, type PilotAct, type PilotAnswer, readPilot } from './pilot-answer';
+import type { Box, PilotAct, PilotAnswer } from './pilot-answer';
+import { actLabel, NO_ANSWER, readPilot, UNREADABLE } from './pilot-answer';
 import { PilotReading } from './pilot-reading';
+import { PilotSteps } from './pilot-steps';
 import { type PilotTask, pilotBrief } from './pilot-task';
 
 // desktop.do의 일 하나 (V1, docs/허브.md 5m장): 화면의 흐름 → 모델 → 동작을 끝날 때까지. 규칙은 desk-pilot.ts의 머리
 
 const TURNS_MAX = 40;
-/** 이만큼 잇달아 나아가지 못하면 막힌 것 */
-const STUCK_TURNS = 2;
 const LOG_MAX = 40;
 /** 생각하는 사이 이만큼(화면의 5%) 바뀌었으면 답이 낡은 것 */
 const STALE_CELLS = 288;
@@ -50,6 +51,7 @@ export class DeskFlight {
   private readonly approved = new Set<string>();
   private turns = 0;
   private readonly reading = new PilotReading();
+  private readonly steps: PilotSteps;
   /** 모델이 크게 보자고 한 부분. 다음 차례에 함께 보낸다 (V5a) */
   private part: Box | null = null;
 
@@ -60,6 +62,7 @@ export class DeskFlight {
     ctx: VerbContext,
   ) {
     this.out = new FlightReport(p.now);
+    this.steps = new PilotSteps(task.steps);
     this.notes = p.notes.open(ctx, task.feature);
     this.ctx = {
       ...ctx,
@@ -83,10 +86,9 @@ export class DeskFlight {
       const talk = this.eyes.open(model);
       try {
         const around = [...(await this.p.shelf.lines(task.app, ctx)), ...this.notes.begin()];
-        let text = pilotBrief(task, around, this.out.log, stuck);
-        let last = '';
+        let text = pilotBrief(task, around, this.out.log, stuck, this.steps.lines(stuck !== null));
         let close: string | null = null;
-        let idle = 0;
+        const pace = new FlightPace(model === this.eyes.models.at(-1));
         let again = false;
         stuck = null;
         while (stuck === null) {
@@ -111,6 +113,7 @@ export class DeskFlight {
           }
           const plan = answer === null ? null : readPilot(answer);
           this.reading.add(plan);
+          this.steps.add(plan);
           if (answer === null) stuck = NO_ANSWER;
           else if (plan?.stuck) stuck = plan.stuck;
           if (stuck !== null) break;
@@ -129,14 +132,16 @@ export class DeskFlight {
           if (moved) this.approved.clear();
           else if (plan?.acts.some((a) => a.kind === 'send')) this.reading.still();
           close = await this.closer();
-          const same = JSON.stringify(plan?.acts) === last;
-          last = JSON.stringify(plan?.acts);
-          idle = did.failed || same || !(moved || close) ? idle + 1 : 0;
+          const seen = pace.step({
+            acts: plan?.acts ?? [],
+            failed: did.failed ? did.text : null,
+            change: FlightPace.change(moved, photo.photo.image === next.photo.image),
+            closer: close !== null,
+          });
           photo = next;
-          text =
-            `${did.text}${moved || close ? '' : ' 화면은 그대로입니다.'} ${this.notes.more()}`.trim();
-          if (idle > 0) this.notes.slip();
-          if (idle >= STUCK_TURNS) stuck = did.failed ? did.text : '눌러도 화면이 나아가지 않아요';
+          text = `${did.text}${seen} ${this.notes.more()}`.trim();
+          if (pace.slipped) this.notes.slip();
+          stuck = pace.stuck;
         }
         if (stuck !== NO_ANSWER) this.notes.slip(true);
       } finally {
@@ -322,7 +327,7 @@ export class DeskFlight {
     return this.out.view(photo, {
       app: this.home?.app ?? null,
       site: this.notes.site || null,
-      reading: this.reading.view(),
+      reading: { ...this.reading.view(), ...this.steps.view() },
       done,
       stuck,
       turns: this.turns,
@@ -330,9 +335,3 @@ export class DeskFlight {
     });
   }
 }
-
-const NO_ANSWER = '화면을 보는 모델이 답하지 못했어요';
-const UNREADABLE = {
-  text: '답의 모양이 틀렸습니다. 정한 JSON 하나로만 답하세요.',
-  failed: true,
-};

@@ -140,6 +140,13 @@ test('비밀 · Origin · 일 id가 맞아야 부른다', async (t) => {
   assert.equal((await call('notifications/initialized', {})).status, 202);
 });
 
+test('pc_do: 단계는 2~8개이고 단계마다 할 일이 있어야 한다 (D1b)', async (t) => {
+  const { mcp, tool } = await setup();
+  t.after(() => mcp.stop());
+  for (const steps of [[{ do: '하나' }], Array(9).fill({ do: '많음' }), [{ do: '하나' }, {}], '글'])
+    assert.equal((await tool('pc_do', { goal: 'g', steps })).isError, true);
+});
+
 test('지켜보기 도구(V5b)는 화면을 다룰 수 있는 컴퓨터에만 있다', () => {
   const names = (watches?: ReplyWatches) =>
     new PcTools({} as LocalScripts, watches).list.map((t) => t.name);

@@ -70,6 +70,18 @@ const plan = (more: Json = {}) => ({
 const run = (args: Json) =>
   tool(runToken, 'hub_run', { hub_id: hubId, request_id: randomUUID(), wait_seconds: 0, ...args });
 
+/** 허브가 보낸 사건이 적힐 때까지. 느린 컴퓨터에서도 되게 정한 시간만 기다리지 않는다. 안 오면 마지막 값을 준다 */
+async function until<T>(read: () => Promise<T>, want: (value: T) => boolean): Promise<T> {
+  const end = Date.now() + 5000;
+  for (;;) {
+    const value = await read();
+    if (want(value) || Date.now() > end) return value;
+    await new Promise((wake) => setTimeout(wake, 50));
+  }
+}
+
+const hubNow = async () => ok(await api.get(`/api/hubs/${hubId}`, owner));
+
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
@@ -168,8 +180,7 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
       data: { step: 0, label: 'mail.google.com 열기' },
     });
     hub.send('event', { scriptId: first.body.id, kind: 'l2.turn', data: { ms: 420 } });
-    await new Promise((wake) => setTimeout(wake, 100));
-    const working = ok(await api.get(`/api/hubs/${hubId}`, owner));
+    const working = await until(hubNow, (h) => h.now?.status === 'running');
     assert.deepEqual(
       [working.now?.scriptId, working.now?.status],
       [first.body.id, 'running'],
@@ -236,8 +247,10 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     await hub.next('script');
     const id = started.body.id;
     hub.send('event', { scriptId: id, kind: 'queued', data: { ahead: 1 } });
-    await new Promise((wake) => setTimeout(wake, 100));
-    const inLine = await tool(runToken, 'hub_status', { script_id: id });
+    const inLine = await until(
+      () => tool(runToken, 'hub_status', { script_id: id }),
+      (s) => Boolean(s.body.waiting),
+    );
     assert.ok(inLine.ok, inLine.body.text);
     assert.deepEqual(
       [inLine.body.status, inLine.body.waiting],
@@ -253,8 +266,7 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
       kind: 'confirm.wait',
       data: { step: 0, what: '"삭제" 누르기', until: '2026-12-17T10:00:00.000Z' },
     });
-    await new Promise((wake) => setTimeout(wake, 100));
-    const waiting = ok(await api.get(`/api/hubs/${hubId}`, owner));
+    const waiting = await until(hubNow, (h) => h.now?.waiting?.for === 'confirm');
     assert.deepEqual(waiting.now?.waiting, {
       for: 'confirm',
       step: 0,
@@ -265,13 +277,18 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
       (ok(await api.get('/api/notifications', owner)).notifications as Json[]).find(
         (n) => n.kind === 'hub.confirm' && n.link === `/admin/hubs?hub=${hubId}`,
       );
-    const posted = await notice();
+    const posted = await until(notice, (n) => n?.read === false);
     assert.deepEqual([posted?.title, posted?.read], ['맡기는 노트북에서 확인 기다려요', false]);
     hub.send('event', { scriptId: id, kind: 'confirm.done', data: { step: 0, result: 'yes' } });
-    await new Promise((wake) => setTimeout(wake, 100));
-    assert.equal(ok(await api.get(`/api/hub-scripts/${id}`, owner)).waiting, null);
-    assert.equal((await notice())?.read, true, '확인이 끝나면 알림은 읽음');
+    const script = async () => ok(await api.get(`/api/hub-scripts/${id}`, owner));
+    assert.equal((await until(script, (s) => s.waiting === null)).waiting, null);
+    assert.equal(
+      (await until(notice, (n) => n?.read === true))?.read,
+      true,
+      '확인이 끝나면 알림은 읽음',
+    );
     hub.send('event', { scriptId: id, kind: 'script.end', data: { status: 'done' } });
+    assert.equal((await until(script, (s) => s.status === 'done')).status, 'done');
   });
 
   test('끝나지 않은 스크립트가 5개면 busy, 미리 보기는 막지 않는다', async () => {
@@ -287,6 +304,8 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     assert.ok(dry.ok, dry.body.text);
     await hub.next('script');
     hub.send('event', { scriptId: dry.body.id, kind: 'script.end', data: { status: 'done' } });
+    const ended = { script_id: dry.body.id, wait_seconds: 5 };
+    assert.equal((await tool(runToken, 'hub_status', ended)).body.status, 'done');
     for (const id of opened) await tool(runToken, 'hub_stop', { script_id: id });
     for (const _ of opened) await hub.next('stop');
   });
@@ -298,14 +317,14 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     hub.send('pause', { paused: false });
     await hub.next('grants');
     hub.send('state', { l2: { ready: false, model: null } });
-    await new Promise((wake) => setTimeout(wake, 100));
+    await until(hubNow, (h) => h.l2Ready === false);
     const intent = plan({ steps: [{ kind: 'intent', text: '안 읽은 메일 열기' }] });
     assert.match((await run({ script: intent })).body.text, /l2_unavailable/);
     assert.ok((await run({ script: plan() })).ok);
     await hub.next('script');
     hub.close();
     await hub.closed();
-    await new Promise((wake) => setTimeout(wake, 100));
+    await until(hubNow, (h) => h.online === false);
     assert.match((await run({ script: plan() })).body.text, /offline/);
   });
 

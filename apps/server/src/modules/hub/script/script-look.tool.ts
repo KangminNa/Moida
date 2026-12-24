@@ -93,6 +93,19 @@ export class HubDoTool extends BaseTool {
       feature: { type: 'string', maxLength: 40 },
       aim: { type: 'string', maxLength: HubDoInput.AIM_MAX },
       until: { type: 'string', maxLength: 500 },
+      steps: {
+        type: 'array',
+        minItems: 2,
+        maxItems: HubDoInput.STEPS_MAX,
+        items: {
+          type: 'object',
+          properties: {
+            do: { type: 'string', maxLength: 500 },
+            until: { type: 'string', maxLength: 300 },
+          },
+          required: ['do'],
+        },
+      },
       seconds: { type: 'integer', minimum: 10, maximum: HubDoInput.SECONDS_MAX },
       monitor: MONITOR,
       wait_seconds: { type: 'integer', minimum: 0, maximum: 120 },
