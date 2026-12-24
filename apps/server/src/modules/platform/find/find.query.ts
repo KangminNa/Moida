@@ -12,7 +12,7 @@ class FindSource {
   ) {}
 }
 
-// 찾기 (2026-12-12, 사용자 "모든걸 모다에서 검색하고 정리"): 파일 · 대화 · 결과물 · 스크랩 · 작업 결과물을 한 번에.
+// 찾기 (2026-12-12, 사용자 "모든걸 모다에서 검색하고 정리"): 파일 · 대화 · 결과물 · 스크랩을 한 번에.
 // platform은 다른 모듈의 표를 모르므로 내용을 가진 모듈이 onModuleInit에서 자기 찾기를 등록한다 (LibraryQuery와 같은 방식).
 //
 //   find.register(['file'], (actor, input) => this.drive.found(actor, input));
