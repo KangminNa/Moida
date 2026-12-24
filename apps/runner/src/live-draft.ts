@@ -2,6 +2,7 @@ import type { AppLive } from './app-live';
 import { Json } from './json';
 import { RunEvent } from './progress';
 import type { Redactor } from './redactor';
+import { ToolLabel } from './tool-label';
 
 /** 서버로 보내는 지금 모습 (run_live): 늘 통째로 */
 export interface LiveSnapshot {
@@ -28,7 +29,6 @@ export class LiveDraft {
   private static readonly FAILURES = 3;
   private static readonly WRITING = '답을 쓰는 중';
   private static readonly THINKING = '생각하는 중';
-  private static readonly MCP_PREFIX = /^mcp__[^_]+__/;
 
   private text = '';
   private thinking = '';
@@ -116,15 +116,16 @@ export class LiveDraft {
       this.freshThinking = false;
       this.doing = LiveDraft.THINKING;
     } else if (type === 'tool_use') {
-      this.doing = block.text('name').replace(LiveDraft.MCP_PREFIX, '');
+      this.doing = ToolLabel.doing(block.text('name')) ?? ToolLabel.short(block.text('name'));
     }
   }
 
   /** 실행 기록의 읽기 · 쓰기를 하는 일 한 줄로. 오류 · 답은 하는 일이 아니다 */
   private note(event: RunEvent): void {
     if (!event.body) return;
-    if (event.kind === RunEvent.READ) this.doing = `보는 중 · ${event.body}`;
-    else if (event.kind === RunEvent.WRITE) this.doing = `하는 중 · ${event.body}`;
+    if (event.kind !== RunEvent.READ && event.kind !== RunEvent.WRITE) return;
+    const verb = event.kind === RunEvent.READ ? '보는 중' : '하는 중';
+    this.doing = ToolLabel.doing(event.body) ?? `${verb} · ${ToolLabel.short(event.body)}`;
   }
 
   private key(): string {

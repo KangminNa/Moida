@@ -22,6 +22,22 @@ describe('LoopWatch', () => {
     );
   });
 
+  test('기다리는 부름(wait_seconds)은 같은 결과를 30번까지 둔다. 오류는 똑같이 3번', () => {
+    const wait = (n: number, seconds: number, error = false) =>
+      watchOf(
+        Array.from({ length: n }, (): [string, unknown, unknown, boolean] => [
+          'pc_status',
+          { script_id: 's', wait_seconds: seconds },
+          'running',
+          error,
+        ]),
+      ).stuck;
+    assert.equal(wait(29, 120), null);
+    assert.match(wait(30, 120) ?? '', /같은 결과를 30번/);
+    assert.match(wait(4, 0) ?? '', /같은 결과를 4번/);
+    assert.match(wait(3, 120, true) ?? '', /오류를 3번/);
+  });
+
   test('결과가 바뀌거나 입력이 바뀌면 맴돈 것이 아니다', () => {
     const steps = [1, 2, 3, 4].map((n): [string, unknown, unknown, boolean] => [
       'Bash',
