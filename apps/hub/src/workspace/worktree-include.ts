@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { ObeyedPaths } from '../files/obeyed-paths';
 import type { Git } from './git';
 
 /** 가져온 파일 하나: 저장소 안의 경로(/로 나눔)와 가져온 때의 크기 · 고친 때 */
@@ -58,7 +59,7 @@ export class WorktreeInclude {
           .replace(/\/+$/, ''),
       )
       .filter((p) => p !== '' && !isAbsolute(p) && !/^[A-Za-z]:/.test(p))
-      .filter((p) => !p.split('/').some((part) => part === '..' || part === '.git'));
+      .filter((p) => !p.split('/').includes('..') && !ObeyedPaths.git(p));
   }
 
   static inside(root: string, path: string): boolean {
@@ -75,7 +76,7 @@ export class WorktreeInclude {
       );
     if (!info?.isDirectory()) return;
     for (const name of await readdir(join(this.source, path)))
-      if (name !== '.git') await this.walk(`${path}/${name}`, found);
+      if (!ObeyedPaths.git(name)) await this.walk(`${path}/${name}`, found);
   }
 
   private async ignored(paths: readonly string[]): Promise<string[]> {

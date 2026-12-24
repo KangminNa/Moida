@@ -47,6 +47,8 @@ export class FileTransfer {
     const part = `${real}.${randomBytes(4).toString('hex')}.part`;
     const size = await client.download(id, part, ctx.signal);
     try {
+      if (!(await FilePaths.same(real)))
+        throw new HandError('out_of_scope', `받는 사이 폴더가 다른 곳을 가리켜요: ${real}`);
       const undo = there ? await this.undo.keep(real) : undefined;
       await rename(part, real);
       return { path: real, bytes: size, ...(undo ? { undo } : {}) };

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   appendFile,
   copyFile,
+  lstat,
   mkdir,
   readdir,
   readFile,
@@ -69,12 +70,12 @@ export class FileUndo {
     return live;
   }
 
-  /** 사본을 원래 자리에 되돌린다. 지금 파일이 있으면 그것도 먼저 사본으로 */
+  /** 사본을 원래 자리에 되돌린다. 지금 파일이 있으면 그것도 먼저 사본으로. 그사이 폴더나 링크가 됐으면 그대로 둔다 */
   async restore(id: string, now = new Date()): Promise<boolean> {
     const line = (await this.lines()).find((l) => l.id === id);
     if (!line || !(await stat(line.copy).catch(() => null))) return false;
-    const there = await stat(line.path).catch(() => null);
-    if (there?.isDirectory()) return false;
+    const there = await lstat(line.path).catch(() => null);
+    if (there && !there.isFile()) return false;
     if (there) await this.keep(line.path, now);
     await copyFile(line.copy, line.path);
     this.listener?.();

@@ -1,7 +1,5 @@
 // 셸 손이 명령을 어떻게 다루는가 (H3, docs/허브.md 8f장). 명령은 argv 배열 하나이고 셸이 풀지 않는다.
 //   blocked: 비밀번호가 AI를 거치게 되는 것(sudo · su …)은 아예 막는다 (원칙 8)
-//   readOnly: 읽기 권한으로 되는 것. git의 읽기 명령 · rg · which/where · <프로그램> --version 하나.
-//     읽기라도 다른 명령을 부르게 하는 옵션(git -c · --output · --ext-diff, rg --pre)은 빼서 쓰기로 본다
 //   risky: 그 컴퓨터의 사람에게 먼저 묻는 것. 지우기 · 밀어 넣기 · 되돌리기 · 원격 · 프로세스 끄기 · 문자열을 받는 해석기,
 //     바깥으로 보내기(sends, H3c: curl -d · wget --post · nc …)
 //   blocked에는 원격 스크립트(H3c)도 든다: 해석기 한 줄 안에서 받아(curl · wget · iwr) 바로 돌리는 것(| sh · eval · iex · $()),
@@ -9,16 +7,6 @@
 // biome-ignore lint/complexity/noStaticOnlyClass: 명령 규칙 한 곳. ShellHand · StepLabel이 함께 쓴다
 export class ShellPolicy {
   private static readonly BLOCKED = new Set(['sudo', 'su', 'doas', 'runas', 'pkexec']);
-
-  private static readonly GIT_READ = new Set([
-    'status',
-    'log',
-    'diff',
-    'show',
-    'branch',
-    'rev-parse',
-    'ls-files',
-  ]);
 
   /** 그 자체로 지우거나 밖으로 보내거나 끄는 프로그램 */
   private static readonly RISKY = new Set([
@@ -138,21 +126,6 @@ export class ShellPolicy {
       if (m && odd(m[1])) return true;
     }
     return false;
-  }
-
-  static readOnly(argv: readonly string[]): boolean {
-    const first = argv[0] ?? '';
-    if (first.includes('/') || first.includes('\\')) return false; // PATH의 프로그램만
-    const program = ShellPolicy.program(argv);
-    const rest = argv.slice(1);
-    if (program === 'git')
-      return (
-        ShellPolicy.GIT_READ.has(rest[0] ?? '') &&
-        !rest.some((a) => /^--(output|ext-diff|exec)/.test(a))
-      );
-    if (program === 'rg') return !rest.some((a) => /^(--pre|-z$|--search-zip)/.test(a));
-    if (program === 'which' || program === 'where') return true;
-    return rest.length === 1 && rest[0] === '--version';
   }
 
   static risky(argv: readonly string[]): boolean {

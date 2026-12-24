@@ -13,6 +13,7 @@ import { SecretMask } from '../secret-mask';
 import { StepLabel } from '../step-label';
 import { ShellHand } from './shell-hand';
 import { ShellPolicy } from './shell-policy';
+import { ShellView } from './shell-view';
 
 // 셸 손: argv만 · 읽기 목록 · 위험한 명령의 확인 · 막는 명령 · 출력 가리기 · 종료 코드 · 시간 (H3).
 // 돌리는 프로그램은 이 시험을 돌리는 node 하나 (process.execPath)
@@ -56,7 +57,7 @@ const failOf = async (p: Promise<unknown>): Promise<HandError> =>
   );
 
 test('ShellPolicy: 읽기 목록 · 위험 · 막음', () => {
-  const read = (argv: string[]) => ShellPolicy.readOnly(argv);
+  const read = (argv: string[]) => ShellView.of(argv) !== null;
   assert.equal(read(['git', 'status']), true);
   assert.equal(read(['git', 'log', '--oneline']), true);
   assert.equal(

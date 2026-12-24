@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
+import { RunnerCli } from '../runner-cli';
 
 /** git이 실패했다. missing이면 git이 깔려 있지 않다 */
 export class GitError extends Error {
@@ -11,22 +12,34 @@ export class GitError extends Error {
   }
 }
 
-// 앱이 정해 둔 git 명령만 부른다 (O2, docs/허브.md 5n). 셸을 거치지 않고, 저장소의 훅 · fsmonitor는 돌리지 않으며,
-// 자격 · 편집기를 묻지 않는다. 사람의 환경에 남은 GIT_* (GIT_DIR 등)는 넘기지 않는다
+// 앱이 정해 둔 git 명령만 부른다 (O2, docs/허브.md 5n). 셸을 거치지 않고, 저장소의 훅 · fsmonitor · 서명 확인은 돌리지 않으며,
+// 이름이 .git이 아닌 git 폴더(bare 저장소)를 스스로 찾아 들어가지 않는다. 자격 · 편집기를 묻지 않는다.
+// 사람의 환경에 남은 GIT_* (GIT_DIR 등)는 넘기지 않는다.
+// 저장소 설정의 filter(git-lfs · git-crypt)는 끄지 않는다: 끄면 바뀐 파일이 틀리게 보이고 커밋이 깨진다.
+// 그래서 .git/config는 사람의 것으로 믿고, 파일 손이 거기에 쓰지 못하게 막는다 (files/obeyed-paths.ts)
 export class Git {
   /** 큰 저장소의 사본을 만들 때까지 기다리는 시간 */
   private static readonly TIMEOUT_MS = 10 * 60_000;
   private static readonly BUFFER = 64 * 1024 * 1024;
-  private readonly fixed: readonly string[];
-  private readonly env: NodeJS.ProcessEnv;
+  /** 실행할 git. Windows는 이름만 주면 지금 폴더(저장소)의 git.exe를 먼저 띄울 수 있어 찾아서 적는다 */
+  private readonly file: string;
+  /** 모든 명령의 앞에 붙는 설정 (셸의 보기 명령도 쓴다, ShellView) */
+  readonly fixed: readonly string[];
+  readonly env: NodeJS.ProcessEnv;
 
   constructor(home: string) {
+    const windows = process.platform === 'win32';
+    this.file = RunnerCli.find('git')?.bin ?? (windows ? join(home, 'no-git') : 'git');
     this.fixed = [
       '-c',
       `core.hooksPath=${join(home, 'no-hooks')}`,
       '-c',
       'core.fsmonitor=false',
-      ...(process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : []),
+      '-c',
+      'log.showSignature=false',
+      '-c',
+      'safe.bareRepository=explicit',
+      ...(windows ? ['-c', 'core.longpaths=true'] : []),
     ];
     const own = Object.entries(process.env).filter(([k]) => !k.toUpperCase().startsWith('GIT_'));
     this.env = {
@@ -46,7 +59,7 @@ export class Git {
   bytes(cwd: string, args: readonly string[], input?: string): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const child = execFile(
-        'git',
+        this.file,
         [...this.fixed, ...args],
         {
           cwd,

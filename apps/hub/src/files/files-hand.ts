@@ -1,4 +1,5 @@
-import { appendFile, cp, mkdir, open, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { cp, mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import { type Condition, type HandDriver, HandError, type Verb, type VerbContext } from '../hands';
 import type { Mode } from '../permits';
 import { SecretMask } from '../secret-mask';
@@ -11,7 +12,8 @@ import { FileWalk } from './file-walk';
 // 파일 손 (H3, docs/허브.md 8f장). 권한 준 폴더 안에서 읽기(list · stat · read · find · send) · 쓰기(write · receive · mkdir · move).
 // send · receive는 서버와 파일 하나를 주고받는다 (H3b, FileTransfer)
 // 지우기는 없다 (원칙 7). 덮어쓸 때는 원래 파일을 FileUndo에 남긴다. 비밀 파일은 손대지 않고(secure),
-// 읽은 글은 SecretMask로 가려서 돌려준다. 대상은 경로이고, 실행 전에 실제 경로(링크를 따라간)로 권한을 다시 본다
+// 읽은 글은 SecretMask로 가려서 돌려준다. 대상은 경로이고, 실행 전에 실제 경로(링크를 따라간)로 권한을 다시 본다.
+// .git · .claude처럼 git과 AI 도구가 그대로 따르는 설정에는 쓰지 않는다 (ObeyedPaths): 다음 git · 다음 일이 그 안의 명령을 돌린다
 
 type Args = Readonly<Record<string, unknown>>;
 
@@ -158,19 +160,19 @@ export class FilesHand implements HandDriver {
   private async write(real: string, args: Args): Promise<unknown> {
     if (typeof args.text !== 'string') throw new HandError('not_found', 'text가 없어요');
     const mode = args.mode ?? 'create';
-    if (mode === 'append') {
-      await appendFile(real, args.text);
-      return { path: real, bytes: Buffer.byteLength(args.text) };
-    }
-    if (mode === 'create') {
-      await writeFile(real, args.text, { flag: 'wx' });
-      return { path: real, bytes: Buffer.byteLength(args.text) };
-    }
-    if (mode !== 'replace') throw new HandError('not_found', `모르는 mode예요: ${String(mode)}`);
-    const there = await stat(real).catch(() => null);
+    if (mode !== 'append' && mode !== 'create' && mode !== 'replace')
+      throw new HandError('not_found', `모르는 mode예요: ${String(mode)}`);
+    const there = mode === 'replace' ? await stat(real).catch(() => null) : null;
     if (there?.isDirectory()) throw new HandError('exists', `폴더예요: ${real}`);
     const undo = there ? await this.undo.keep(real) : undefined;
-    await writeFile(real, args.text);
+    const how = { append: constants.O_APPEND, create: constants.O_EXCL, replace: 0 }[mode];
+    const file = await FilePaths.open(real, constants.O_CREAT | how);
+    try {
+      if (mode === 'replace') await file.truncate(0);
+      await file.writeFile(args.text);
+    } finally {
+      await file.close();
+    }
     return { path: real, bytes: Buffer.byteLength(args.text), ...(undo ? { undo } : {}) };
   }
 
@@ -196,6 +198,7 @@ export class FilesHand implements HandDriver {
     if (error.code === 'EEXIST') return new HandError('exists', `이미 있어요: ${path}`);
     if (error.code === 'EISDIR') return new HandError('not_text', `폴더예요: ${path}`);
     if (error.code === 'EFBIG') return new HandError('too_large', `너무 커요: ${path}`);
+    if (error.code === 'ELOOP') return new HandError('out_of_scope', `링크로 바뀌었어요: ${path}`);
     return error;
   }
 }
