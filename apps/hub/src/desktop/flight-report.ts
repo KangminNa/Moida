@@ -1,4 +1,7 @@
+import type { Why } from '../run-did';
 import type { Photo } from './desk-sight';
+import type { FlightPace } from './flight-pace';
+import { NO_ANSWER, TIME_UP } from './pilot-answer';
 
 // desktop.do의 걸린 시간 · 한 것 · 끝 결과 (V1, docs/허브.md 5m장)
 
@@ -16,7 +19,11 @@ export interface FlightEnd {
   readonly model: string;
 }
 
+/** log에 싣는 줄 수 */
+const LOG_MAX = 40;
+
 export class FlightReport {
+  private pace: FlightPace | null = null;
   readonly log: string[] = [];
   private readonly ms: Record<Phase, number> = { look: 0, think: 0, act: 0, person: 0 };
   private readonly started: number;
@@ -34,6 +41,22 @@ export class FlightReport {
     }
   }
 
+  /** 지금 모델의 걸음 (막힌 까닭을 여기서 읽는다) */
+  paced(pace: FlightPace): FlightPace {
+    this.pace = pace;
+    return pace;
+  }
+
+  private why(stuck: string | null): Why {
+    if (stuck === NO_ANSWER) return 'no_answer';
+    if (stuck === TIME_UP) return 'timeout';
+    return this.pace?.why ?? 'gave_up';
+  }
+
+  add(line: string): void {
+    if (this.log.length < LOG_MAX) this.log.push(line);
+  }
+
   /** 사람을 기다린 시간을 뺀 것 */
   used(): number {
     return this.now() - this.started - this.ms.person;
@@ -46,6 +69,7 @@ export class FlightReport {
       ...(end.site ? { site: end.site } : {}),
       ...end.reading,
       done: end.done,
+      ...(end.done ? {} : { why: this.why(end.stuck) }),
       ...(end.stuck ? { stuck: end.stuck } : {}),
       turns: end.turns,
       model: end.model,

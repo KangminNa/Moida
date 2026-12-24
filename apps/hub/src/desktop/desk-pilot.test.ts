@@ -226,7 +226,21 @@ test('do: 두 번 나아가지 못하면 다음 모델, 그래도 막히면 까�
   );
   assert.equal(out.done, false);
   assert.equal(out.stuck, '로그인이 필요해요');
+  assert.equal(out.why, 'gave_up', '모델이 스스로 못 한다고 했다');
   assert.equal(out.image, 's0');
+});
+
+test('do: 못 끝낸 까닭은 정한 값 하나로도 돌려준다 (D1c-1)', async () => {
+  const click = { say: '', do: [{ click: [1, 1] }] };
+  const still = setup(Array(6).fill(click));
+  still.desk.frozen = true;
+  assert.equal((await still.run('do', { goal: 'g' })).why, 'no_change');
+  const odd = setup(Array(6).fill('모양이 틀린 답'));
+  assert.equal((await odd.run('do', { goal: 'g' })).why, 'no_answer');
+  const barred = setup(Array(6).fill(click), { allows: () => false });
+  assert.equal((await barred.run('do', { goal: 'g' })).why, 'blocked');
+  assert.equal((await setup([DONE]).run('do', { goal: 'g' })).why, undefined);
+  assert.equal((await setup([click], {}).run('do', { goal: 'g', seconds: -1 })).why, 'timeout');
 });
 
 test('do: 단계로 나눈 일은 모델이 바뀌어도 끝난 단계를 알리고, 못 끝내면 남은 것만 돌려준다 (D1b)', async () => {

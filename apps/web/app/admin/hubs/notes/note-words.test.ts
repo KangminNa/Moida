@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { AppFeature, AppNote } from '../../../_hub/types';
-import { noteEffect, noteLines, noteMarks, notePlaces } from './note-words.ts';
+import type { AppFeature, AppNote, AppOutcome } from '../../../_hub/types';
+import {
+  noteEffect,
+  noteLines,
+  noteMarks,
+  notePlaces,
+  outcomeText,
+  outcomeWhy,
+} from './note-words.ts';
 
 const note = (over: object) =>
   ({
@@ -57,5 +64,29 @@ test('앱 · 사이트마다 묶고, 앱 전체의 글이 없어도 기능이 �
       ['kakaotalk', 'Windows', undefined, ['f3']],
       ['mail.example.com', '사이트', undefined, ['f1']],
     ],
+  );
+});
+
+test('해낸 횟수와 못 끝낸 까닭 (D1c-1). 사용법이 없는 앱도 해 본 일이 있으면 보인다', () => {
+  const one = {
+    os: 'macos',
+    app: 'slack',
+    site: null,
+    runs: 12,
+    done: 9,
+    turns: 6.2,
+    ms: 31_400,
+    why: [
+      { code: 'no_change', count: 2 },
+      { code: 'timeout', count: 1 },
+    ],
+    fails: [],
+  } as AppOutcome;
+  assert.equal(outcomeText(one), '12번 중 9번 성공 · 평균 6차례 · 31초');
+  assert.equal(outcomeWhy(one), '눌러도 화면이 그대로 2 · 시간이 다 됨 1');
+  assert.equal(outcomeText({ ...one, done: 0, turns: null, ms: null }), '12번 중 0번 성공');
+  assert.deepEqual(
+    notePlaces([], [], [one]).map((p) => [p.name, p.outcome?.runs]),
+    [['slack', 12]],
   );
 });

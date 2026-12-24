@@ -11,7 +11,7 @@ import type { DeskWindow } from './desk-watch';
 import { FlightPace } from './flight-pace';
 import { FlightReport } from './flight-report';
 import type { Box, PilotAct, PilotAnswer } from './pilot-answer';
-import { actLabel, NO_ANSWER, readPilot, UNREADABLE } from './pilot-answer';
+import { actLabel, NO_ANSWER, readPilot, TIME_UP, UNREADABLE } from './pilot-answer';
 import { PilotReading } from './pilot-reading';
 import { PilotSteps } from './pilot-steps';
 import { type PilotTask, pilotBrief } from './pilot-task';
@@ -19,7 +19,6 @@ import { type PilotTask, pilotBrief } from './pilot-task';
 // desktop.do의 일 하나 (V1, docs/허브.md 5m장): 화면의 흐름 → 모델 → 동작을 끝날 때까지. 규칙은 desk-pilot.ts의 머리
 
 const TURNS_MAX = 40;
-const LOG_MAX = 40;
 /** 생각하는 사이 이만큼(화면의 5%) 바뀌었으면 답이 낡은 것 */
 const STALE_CELLS = 288;
 /** 확인 창이 닫히고 하던 창이 돌아올 때까지 (ms) */
@@ -88,11 +87,11 @@ export class DeskFlight {
         const around = [...(await this.p.shelf.lines(task.app, ctx)), ...this.notes.begin()];
         let text = pilotBrief(task, around, this.out.log, stuck, this.steps.lines(stuck !== null));
         let close: string | null = null;
-        const pace = new FlightPace(model === this.eyes.models.at(-1));
+        const pace = this.out.paced(new FlightPace(model === this.eyes.models.at(-1)));
         let again = false;
         stuck = null;
         while (stuck === null) {
-          if (this.over()) return this.report(photo.photo, false, '시간이 다 됐어요', model);
+          if (this.over()) return this.report(photo.photo, false, TIME_UP, model);
           const scenes = this.p.sight.passed();
           const { answer, gray } = await this.out.timed('think', () =>
             this.p.sight.during(
@@ -135,6 +134,7 @@ export class DeskFlight {
           const seen = pace.step({
             acts: plan?.acts ?? [],
             failed: did.failed ? did.text : null,
+            code: did.failed,
             change: FlightPace.change(moved, photo.photo.image === next.photo.image),
             closer: close !== null,
           });
@@ -203,10 +203,10 @@ export class DeskFlight {
   }
 
   /** 명령들을 차례로. 못 한 것이 있으면 거기서 멈추고 까닭을 모델에게 알린다 */
-  private async perform(plan: PilotAnswer): Promise<{ text: string; failed: boolean }> {
+  private async perform(plan: PilotAnswer): Promise<{ text: string; failed: string | null }> {
     const did: string[] = [];
     let failed: string | null = null;
-    if (plan.acts.length === 0) return { text: '할 일도 done도 없었습니다.', failed: true };
+    if (plan.acts.length === 0) return { text: '할 일도 done도 없었습니다.', failed: 'unreadable' };
     for (const act of plan.acts) {
       this.ctx.signal.throwIfAborted();
       try {
@@ -223,9 +223,9 @@ export class DeskFlight {
         break;
       }
     }
-    if (this.out.log.length < LOG_MAX) this.out.log.push(`${plan.say || '…'} (${did.join(' · ')})`);
+    this.out.add(`${plan.say || '…'} (${did.join(' · ')})`);
     this.notes.did(plan.say, plan.acts.slice(0, did.length), failed);
-    return { text: `한 것: ${did.join(' · ')}.`, failed: failed !== null };
+    return { text: `한 것: ${did.join(' · ')}.`, failed };
   }
 
   private async one(act: PilotAct): Promise<void> {

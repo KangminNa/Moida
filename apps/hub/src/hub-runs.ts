@@ -6,6 +6,7 @@ import type { Permits } from './permits';
 import type { PreviewMode } from './preview-mode';
 import type { UpType } from './protocol';
 import type { RunObserver } from './run-board';
+import { RunDid } from './run-did';
 import type { Emit, ScriptSpec, StepSpec } from './script';
 import { type RunDeps, ScriptRun } from './script-run';
 
@@ -169,6 +170,7 @@ export class HubRuns {
     const { local = null, guest } = opts;
     if (local) this.locals.add(id);
     const deps = this.deps;
+    const did = new RunDid(script, dryRun);
     const run = new ScriptRun(id, script, dryRun, {
       hands: deps.hands,
       l2: guest ? NO_L2 : deps.l2,
@@ -179,7 +181,8 @@ export class HubRuns {
       guest: guest?.name,
       sends: opts.sends,
       preview: () => deps.preview?.on ?? false,
-      emit: (kind, data, result) => {
+      emit: (kind, plain, result) => {
+        const data = did.mark(kind, plain, result);
         const event = {
           scriptId: id,
           kind,

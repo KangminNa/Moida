@@ -45,6 +45,7 @@ import { AppFeatureService } from './note/app-feature.service';
 import { AppNoteController } from './note/app-note.api';
 import { AppNoteQuery } from './note/app-note.query';
 import { AppNoteService } from './note/app-note.service';
+import { AppOutcomeQuery } from './note/app-outcome.query';
 import { PushService } from './push/push.service';
 import { PushDesk } from './push/push-desk';
 import { ScriptController } from './script/script.api';
@@ -128,6 +129,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     CodeQuery,
     CodeService,
     AppNoteQuery,
+    AppOutcomeQuery,
     AppNoteService,
     AppFeatureQuery,
     AppFeatureService,

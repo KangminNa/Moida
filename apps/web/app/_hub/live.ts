@@ -7,6 +7,7 @@ import type {
   AppFeatureRevisions,
   AppNoteList,
   AppNoteRevisions,
+  AppOutcomeList,
   CheckCommand,
   CodeChanges,
   CodeFile,
@@ -83,6 +84,15 @@ const NOTE_TOPICS = ['hub.note'];
 /** 앱별 사용법 (관리자는 끈 것까지) */
 export function useAppNotes() {
   return useLiveValue('app-notes', () => api<AppNoteList>('GET', '/api/app-notes'), NOTE_TOPICS);
+}
+
+/** 앱 · 사이트마다 화면 일의 성공 (D1c-1). 스크립트가 끝날 때 바뀐다 */
+export function useAppOutcomes() {
+  return useLiveValue(
+    'app-outcomes',
+    () => api<AppOutcomeList>('GET', '/api/app-notes/outcomes'),
+    HUB_TOPICS,
+  );
 }
 
 /** 앱 · 사이트의 기능 카드 (V5c, 관리자는 끈 것까지) */

@@ -98,3 +98,22 @@ test('크게 볼 사진을 받은 것은 나아간 것', () => {
   assert.equal(step(pace, click(2), 'none', { closer: true }), '');
   assert.equal(pace.slipped, false);
 });
+
+test('막힌 까닭의 값: 못 누른 것 · 기다린 것 · 되풀이한 것 (D1c-1)', () => {
+  const missed = new FlightPace(false);
+  for (let i = 0; i < 2; i++)
+    missed.step({
+      acts: [click(i)],
+      failed: '없어요',
+      code: 'not_found',
+      change: 'none',
+      closer: false,
+    });
+  assert.equal(missed.why, 'not_found');
+  const slow = new FlightPace(false);
+  while (slow.stuck === null) step(slow, wait(10_000), 'none');
+  assert.equal(slow.why, 'loading');
+  const again = new FlightPace(false);
+  while (again.stuck === null) step(again, click(1), 'moved');
+  assert.equal(again.why, 'loop');
+});

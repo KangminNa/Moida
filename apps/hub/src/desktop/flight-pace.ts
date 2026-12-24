@@ -1,3 +1,4 @@
+import { type Why, whyOf } from '../run-did';
 import type { PilotAct } from './pilot-answer';
 
 // 화면을 보며 하는 일이 나아가고 있는가 (docs/허브.md 5m장). 나아가지 못하는 것만 막힌 것으로 센다:
@@ -18,8 +19,9 @@ export type Change = 'moved' | 'slight' | 'none';
 
 interface Turn {
   readonly acts: readonly PilotAct[];
-  /** 못 한 까닭 */
+  /** 못 한 까닭의 말과 그 code */
   readonly failed: string | null;
+  readonly code?: string | null;
   readonly change: Change;
   /** 크게 볼 사진을 새로 받았다 */
   readonly closer: boolean;
@@ -29,6 +31,8 @@ interface Turn {
 export class FlightPace {
   /** 막힌 까닭. 나아가고 있으면 null */
   stuck: string | null = null;
+  /** 막힌 까닭의 값 (결과에 싣는다, D1c-1). 여기서 막힌 것이 아니면 모델이 못 한다고 한 것 */
+  why: Why = 'gave_up';
   /** 이번 차례에 나아가지 못했다 */
   slipped = false;
   private idle = 0;
@@ -44,7 +48,7 @@ export class FlightPace {
   }
 
   /** 차례 하나를 세고, 화면이 어땠는지 모델에게 할 말을 돌려준다 */
-  step({ acts, failed, change, closer }: Turn): string {
+  step({ acts, failed, code, change, closer }: Turn): string {
     const now = JSON.stringify(acts);
     this.repeated = now === this.last ? this.repeated + 1 : 1;
     this.last = now;
@@ -54,11 +58,16 @@ export class FlightPace {
     this.idle = this.slipped ? this.idle + 1 : 0;
     this.waited = waits && change !== 'moved' ? this.waited + FlightPace.ms(acts) : 0;
     if (this.idle >= (this.final ? IDLE_LAST_MAX : IDLE_MAX))
-      this.stuck = failed ?? '눌러도 화면이 나아가지 않아요';
-    else if (this.waited >= WAIT_MAX) this.stuck = '기다려도 화면이 바뀌지 않아요';
+      this.stop(failed ?? '눌러도 화면이 나아가지 않아요', code ? whyOf(code) : 'no_change');
+    else if (this.waited >= WAIT_MAX) this.stop('기다려도 화면이 바뀌지 않아요', 'loading');
     else if (!waits && this.repeated >= REPEAT_MAX)
-      this.stuck = '같은 동작을 되풀이해도 끝나지 않아요';
+      this.stop('같은 동작을 되풀이해도 끝나지 않아요', 'loop');
     return this.words(change, closer, waits);
+  }
+
+  private stop(stuck: string, why: Why): void {
+    this.stuck = stuck;
+    this.why = why;
   }
 
   private words(change: Change, closer: boolean, waits: boolean): string {
