@@ -93,6 +93,13 @@ test('읽기로 보는 git: 적어 둔 명령과 옵션만', () => {
     'git log -p --textconv',
     'git log --show-signature',
     'git log --format=%G?',
+    'git log --format=%+G?',
+    'git log --pretty=format:%-GK',
+    // 비밀 파일을 뺄 수 없다
+    'git log --follow -- src/a.ts',
+    // 값이 없다
+    'git log -S',
+    'git log --grep',
     'git show --pretty=format:%GK',
     'git -c core.pager=x status',
     'git --exec-path=/tmp status',
@@ -199,6 +206,27 @@ test('읽기 권한뿐이면 저장소의 설정이 다른 프로그램을 부�
   assert.equal(existsSync(theirs.mark), true, '이 시험이 정말로 부르는 설정인지');
 });
 
+test('읽기 권한뿐이면 없는 파일을 원격에서 받으려고 저장소가 적은 ssh를 부르지 않는다', async () => {
+  const { base, repo, run } = setup('read');
+  const mark = join(base, 'ssh-ran');
+  const ssh = join(base, 'ssh.sh');
+  writeFileSync(ssh, `#!/bin/sh\ntouch '${mark}'\nexit 1\n`);
+  chmodSync(ssh, 0o755);
+  const id = git(repo, 'rev-parse', 'HEAD:src/a.txt').trim();
+  for (const [name, value] of [
+    ['core.repositoryformatversion', '1'],
+    ['extensions.partialClone', 'origin'],
+    ['remote.origin.url', 'ssh://h/x'],
+    ['remote.origin.promisor', 'true'],
+    ['core.sshCommand', ssh],
+  ] as const)
+    git(repo, 'config', name, value);
+  rmSync(join(repo, '.git/objects', id.slice(0, 2), id.slice(2)), { force: true });
+  await run(['git', 'show', 'HEAD:src/a.txt']);
+  await run(['git', 'show', id]);
+  assert.equal(existsSync(mark), false);
+});
+
 test('읽기 권한뿐이면 경로는 권한 안만, 비밀 파일은 보지 않는다', async () => {
   const { base, repo, run } = setup('read');
   symlinkSync(join(base, 'outside'), join(repo, 'link'));
@@ -224,6 +252,74 @@ test('읽기 권한뿐이면 경로는 권한 안만, 비밀 파일은 보지 �
   assert.equal(await run(['git', 'log']), 'out_of_scope');
 });
 
+test('읽기 권한뿐이면 커밋 · 고친 내용에서 비밀 파일이 빠진다. 커밋 목록은 그대로', async () => {
+  const { repo, run } = setup('read');
+  mkdirSync(join(repo, 'src/.ssh'));
+  writeFileSync(join(repo, 'src/.ssh/known'), 'KEY=deep\n');
+  writeFileSync(join(repo, '.env'), 'KEY=second\n');
+  git(repo, 'add', '-f', '.');
+  git(repo, 'commit', '-qm', '비밀만');
+  writeFileSync(join(repo, 'src/a.txt'), 'needle 둘\n');
+  writeFileSync(join(repo, '.env'), 'KEY=third\n');
+  for (const cwd of [repo, join(repo, 'src')]) {
+    assert.match(await run(['git', 'diff'], cwd), /\+needle 둘/);
+    for (const argv of [
+      ['git', 'diff'],
+      ['git', 'diff', '--', '*'],
+      ['git', 'diff', 'HEAD~1:src', 'HEAD:src'],
+      ['git', 'log', '-p'],
+      ['git', 'show', 'HEAD'],
+    ])
+      assert.doesNotMatch(await run(argv, cwd), /KEY/, argv.join(' '));
+  }
+  assert.match(await run(['git', 'log', '--format=%s']), /비밀만\n처음/);
+  assert.match(await run(['git', 'show', '--format=%s', 'HEAD']), /비밀만/);
+  assert.doesNotMatch(await run(['git', 'log', '--format=%s', '--', 'src/a.txt']), /비밀만/);
+  assert.match(await run(['git', 'show', 'HEAD:src/a.txt']), /하나/);
+  assert.match(await run(['git', 'diff', 'HEAD:src/a.txt', 'src/a.txt']), /\+needle 둘/);
+  const blob = git(repo, 'rev-parse', 'HEAD:.env').trim();
+  const tree = git(repo, 'rev-parse', 'HEAD:src/.ssh').trim();
+  const empty = git(repo, 'rev-parse', 'HEAD~1:src').trim();
+  for (const argv of [
+    ['git', 'show', blob],
+    ['git', 'show', blob.slice(0, 8)],
+    ['git', 'diff', `${git(repo, 'rev-parse', 'HEAD~1:.env').trim()}..${blob}`],
+    ['git', 'diff', empty, tree],
+    ['git', 'diff', 'HEAD~1:.env..HEAD:src/a.txt'],
+  ])
+    assert.equal(await run(argv), 'secure', argv.join(' '));
+});
+
+test('읽기 권한뿐이면 저장소 밖의 파일을 견주지 않는다', async () => {
+  const { base, repo } = setup('read');
+  const permits = new Permits(false, [
+    { id: 'g', hand: 'shell', target: base, mode: 'read', localOff: false },
+  ]);
+  const ctx = {
+    allows: (t: string, m: Mode = 'read') =>
+      permits.deny({ hands: ['shell'], folders: [base] }, 'shell', t, m) === null,
+    signal: new AbortController().signal,
+  } as never;
+  const hand = new ShellHand(new FilePaths(base));
+  const diff = (cwd: string, ...words: string[]) =>
+    Promise.resolve(hand.verbs.run?.run({ argv: ['git', 'diff', ...words], cwd }, ctx)).then(
+      () => 'ok',
+      (e: HandError) => e.code,
+    );
+  assert.equal(await diff(base, 'repo', 'outside'), 'out_of_scope');
+  assert.equal(await diff(repo, 'src', '../outside'), 'out_of_scope');
+  assert.equal(await diff(repo, 'src'), 'ok');
+});
+
+test('값을 따로 받는 옵션은 붙여서 적는다. 값이 경로처럼 생겨도 찾는다', async () => {
+  const args = (line: string) => ShellView.of(line.split(' '))?.args.join(' ');
+  assert.equal(args('git log -S /api/x -n 2 --since 2.weeks'), 'log -S/api/x -n2 --since=2.weeks');
+  assert.equal(args('git diff -G x -- a'), 'diff -Gx -- a');
+  const { run } = setup('read');
+  assert.match(await run(['git', 'log', '--format=%s', '-S', '하나', '--author', 't <t@']), /처음/);
+  assert.equal(await run(['git', 'log', '--grep', '/api/users']), '');
+});
+
 test('rg: 권한 밖 · 비밀 파일을 찾지 않고 사람의 rg 설정을 따르지 않는다', {
   skip: RunnerCli.find('rg') === null && 'rg가 없어요',
 }, async (t) => {
@@ -246,6 +342,13 @@ test('rg: 권한 밖 · 비밀 파일을 찾지 않고 사람의 rg 설정을 �
     assert.doesNotMatch(out, /KEY|밖/, argv.join(' '));
   }
   assert.equal(await run(['rg', 'needle', '.env']), 'secure');
+  const google = join(repo, 'Google');
+  mkdirSync(join(google, 'Chrome'), { recursive: true });
+  writeFileSync(join(google, 'Chrome/x.txt'), 'needle 프로필\n');
+  writeFileSync(join(google, 'a.txt'), 'needle 옆\n');
+  const beside = await run(['rg', '--no-ignore', 'needle'], google);
+  assert.match(beside, /옆/);
+  assert.doesNotMatch(beside, /프로필/);
   assert.equal(await run(['rg', 'needle', '../outside']), 'out_of_scope');
   assert.equal(await run(['rg', '--files', 'link']), 'out_of_scope');
 });

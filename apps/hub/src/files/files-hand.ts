@@ -96,10 +96,15 @@ export class FilesHand implements HandDriver {
         const to = await this.paths.check(args.to, ctx, 'write');
         const there = await stat(to).catch(() => null);
         if (there?.isDirectory()) throw new HandError('exists', `옮길 곳에 폴더가 있어요: ${to}`);
+        if ((await stat(real)).isDirectory())
+          for (const at of [real, to]) await this.paths.assertCarry(at);
         const undo = there ? await this.undo.keep(to) : undefined;
+        await FilesHand.still(real, to);
         await rename(real, to).catch(async (error: NodeJS.ErrnoException) => {
           if (error.code !== 'EXDEV') throw error;
+          await FilesHand.still(real, to);
           await cp(real, to, { recursive: true, errorOnExist: false });
+          await FilesHand.still(real);
           await rm(real, { recursive: true });
         });
         return { from: real, to, ...(undo ? { undo } : {}) };
@@ -174,6 +179,13 @@ export class FilesHand implements HandDriver {
       await file.close();
     }
     return { path: real, bytes: Buffer.byteLength(args.text), ...(undo ? { undo } : {}) };
+  }
+
+  /** 검사한 뒤로 폴더가 다른 곳을 가리키게 바뀌었으면 옮기지 않는다 */
+  private static async still(...paths: readonly string[]): Promise<void> {
+    for (const path of paths)
+      if (!(await FilePaths.same(path)))
+        throw new HandError('out_of_scope', `그사이 다른 곳을 가리켜요: ${path}`);
   }
 
   /** 글자 중간에서 자르지 않게: 잘린 UTF-8 글자의 앞에서 끝낸다 (뒤가 더 있을 때만) */

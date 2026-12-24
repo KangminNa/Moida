@@ -27,7 +27,11 @@ export class Git {
   readonly fixed: readonly string[];
   readonly env: NodeJS.ProcessEnv;
 
-  constructor(home: string) {
+  /**
+   * tight: 읽기 권한으로 돌리는 보기 (ShellView). 서명을 확인할 프로그램이 없고, 없는 것을 원격에서 받지 않으며,
+   * log의 모양은 저장소가 고르지 못한다
+   */
+  constructor(home: string, tight = false) {
     const windows = process.platform === 'win32';
     this.file = RunnerCli.find('git')?.bin ?? (windows ? join(home, 'no-git') : 'git');
     this.fixed = [
@@ -40,6 +44,11 @@ export class Git {
       '-c',
       'safe.bareRepository=explicit',
       ...(windows ? ['-c', 'core.longpaths=true'] : []),
+      ...(tight ? ['-c', 'format.pretty=medium'] : []),
+      ...(tight ? ['', 'openpgp.', 'ssh.', 'x509.'] : []).flatMap((kind) => [
+        '-c',
+        `gpg.${kind}program=${join(home, 'no-gpg')}`,
+      ]),
     ];
     const own = Object.entries(process.env).filter(([k]) => !k.toUpperCase().startsWith('GIT_'));
     this.env = {
@@ -47,6 +56,7 @@ export class Git {
       GIT_TERMINAL_PROMPT: '0',
       GIT_OPTIONAL_LOCKS: '0',
       LC_ALL: 'C',
+      ...(tight ? { GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none' } : {}),
     };
   }
 

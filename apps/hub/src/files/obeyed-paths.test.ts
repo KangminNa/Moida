@@ -28,6 +28,8 @@ test('git과 AI 도구의 설정은 파일 시스템이 같은 이름으로 여�
       '/w/app/.gemini/settings.json',
       '/w/app/.codex/config.toml',
       '/home/me/.gitconfig',
+      '/home/me/.gitconfig-work',
+      '/home/me/.gitconfig.local',
       '/home/me/.claude.json',
       '/home/me/.config/git/config',
     ],
@@ -62,6 +64,12 @@ test('집 폴더의 셸 시작 파일과 로그인할 때 도는 폴더. 저장�
       '/Users/me/.zshrc',
       '/Users/me/.ZSHRC',
       '/Users/me/.bash_profile',
+      '/Users/me/.bash_aliases',
+      '/Users/me/.xprofile',
+      '/Users/me/.oh-my-zsh/custom/a.zsh',
+      '/Users/me/.config/powershell/profile.ps1',
+      '/Users/me/.config/environment.d/a.conf',
+      '/Users/me/OneDrive - Work/Documents/PowerShell/profile.ps1',
       '/Users/me/.config/fish/config.fish',
       '/Users/me/.config/autostart/a.desktop',
       '/Users/me/Library/LaunchAgents/a.plist',
@@ -85,5 +93,38 @@ test('집 폴더의 셸 시작 파일과 로그인할 때 도는 폴더. 저장�
     [start, 'c:/users/ME/Documents/PowerShell/Microsoft.PowerShell_profile.ps1'],
     at('C:/Users/me'),
     true,
+  );
+});
+
+test('그대로 따르는 자리를 품은 폴더: 어디든 .config, 집 폴더의 Library · Documents · AppData, 집과 그 위', () => {
+  const at = (path: string) => ObeyedPaths.holds(path, '/Users/me');
+  each(
+    [
+      '/Users/me/.config',
+      '/w/app/.Config',
+      '/Users/me/library',
+      '/Users/me/Documents',
+      '/Users/me/OneDrive',
+      '/Users/me/OneDrive - Work/Documents',
+      '/Users/me/AppData/Roaming',
+      '/Users/me',
+      '/Users',
+      '/',
+    ],
+    at,
+    true,
+  );
+  each(
+    [
+      '/Users/me/.config/app',
+      '/Users/me/Documents/2026',
+      '/Users/me/OneDrive/사진',
+      '/Users/me/Library/Notes',
+      '/Users/me/code',
+      '/Users/me2',
+      '/w/Library',
+    ],
+    at,
+    false,
   );
 });

@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { type FileHandle, lstat, open, readlink, realpath } from 'node:fs/promises';
+import { type FileHandle, lstat, open, readdir, readlink, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { HandError, type VerbContext } from '../hands';
 import type { Hand, Mode } from '../permits';
@@ -37,10 +37,11 @@ const SECRET_PARTS = [
 const SECRET_FILE =
   /^(\.env(\.(?!example$|sample$|template$)[^/]*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|credentials(\.json)?|id_(rsa|dsa|ecdsa|ed25519)|.*\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk))$/i;
 
-/** SECRET_FILE과 같은 이름을 rg의 글롭으로. credentials는 폴더 이름으로도 흔해 뺐다 (글롭은 파일만 가리지 못한다) */
+/** SECRET_FILE과 같은 이름을 글롭으로 (rg · git). rg의 글롭은 파일만 가리지 못해 폴더 이름으로도 흔한 credentials는 뺐다 */
 const SECRET_NAMES = [
   ...['.env', '.env.*', '.netrc', '.npmrc', '.pypirc', '.git-credentials', 'credentials.json'],
-  ...['id_{rsa,dsa,ecdsa,ed25519}', '*.{pem,key,p12,pfx,jks,keystore,kdbx,ppk}'],
+  ...['id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', '*.pem', '*.key', '*.p12', '*.pfx'],
+  ...['*.jks', '*.keystore', '*.kdbx', '*.ppk'],
 ];
 
 /** 링크를 따라가는 횟수 (운영체제와 같은 40번) */
@@ -53,6 +54,13 @@ export class FilePaths {
     ...SECRET_PARTS.map((part) => `**${part.slice(0, -1)}`),
     ...SECRET_NAMES,
   ].map((glob) => `!${glob}`);
+
+  /** 비밀 파일을 빼는 git의 pathspec (커밋 · 고친 내용의 보기, ShellView) */
+  static readonly SECRET_PATHSPECS: readonly string[] = [
+    ...[...SECRET_DIRS].map((dir) => `**/${dir}/**`),
+    ...SECRET_PARTS.map((part) => `**${part}**`),
+    ...[...SECRET_NAMES, 'credentials'].map((name) => `**/${name}`),
+  ].map((glob) => `:(top,exclude,icase,glob)${glob}`);
 
   constructor(private readonly home: string = homedir()) {}
 
@@ -88,9 +96,21 @@ export class FilePaths {
     if (await FilePaths.obeyed(path, real))
       throw new HandError('secure', `git · AI 도구의 설정이라 파일 손으로는 쓰지 않아요: ${path}`);
     const home = this.home.replace(/\\/g, '/');
-    if (ObeyedPaths.startup(path, home) || ObeyedPaths.startup(real, await FilePaths.real(home)))
+    const own = await FilePaths.real(home);
+    if (
+      ObeyedPaths.startup(path, home) ||
+      ObeyedPaths.startup(real, own) ||
+      (await FilePaths.homeLinked(own, real))
+    )
       throw new HandError('secure', `저절로 도는 파일이라 파일 손으로는 쓰지 않아요: ${path}`);
     return real;
+  }
+
+  /** 폴더를 통째로 옮겨도 되는가. 검사한 실제 경로로 묻는다 (ObeyedPaths.holds) */
+  async assertCarry(real: string): Promise<void> {
+    const home = await FilePaths.real(this.home.replace(/\\/g, '/'));
+    if (ObeyedPaths.holds(real, home))
+      throw new HandError('secure', `설정을 담는 폴더라 통째로 옮기지 않아요: ${real}`);
   }
 
   /**
@@ -119,17 +139,38 @@ export class FilePaths {
 
   /** 이 폴더의 .claude 같은 링크가 가리키는 본체의 안(또는 본체를 품은 폴더)인가 */
   private static async linked(dir: string, real: string): Promise<boolean> {
-    const slash = (p: string) => `${p.toLowerCase()}/`;
-    for (const name of ObeyedPaths.LINKED) {
+    const names = [...ObeyedPaths.LINKED];
+    for (const shelf of ObeyedPaths.SHELVES)
+      for (const name of await readdir(`${dir}/${shelf}`).catch(() => []))
+        names.push(`${shelf}/${name}`);
+    for (const name of names) {
       const at = `${dir}/${name}`;
       const aim = readlink(at).then(() => FilePaths.real(at));
       const body = await aim.catch(() => null);
-      if (body === null) continue;
-      if (slash(body).startsWith(slash(real))) return true;
-      const inside = slash(real).startsWith(slash(body));
-      if (inside && ObeyedPaths.any(at + real.slice(body.length))) return true;
+      if (body !== null && FilePaths.touches(at, body, real, dir)) return true;
     }
     return false;
+  }
+
+  /** 집 폴더의 설정 · 시작 파일이 (또는 그 위 폴더가) 링크일 때 그 본체인가. 본체는 집 밖에도 있어 늘 본다 */
+  private static async homeLinked(home: string, real: string): Promise<boolean> {
+    if (await FilePaths.linked(home, real)) return true;
+    for (const name of ObeyedPaths.HOME) {
+      const at = `${home}/${name}`;
+      const body = await FilePaths.real(at).catch(() => at);
+      if (body.toLowerCase() !== at.toLowerCase() && FilePaths.touches(at, body, real, home))
+        return true;
+    }
+    return false;
+  }
+
+  /** at이 가리키는 본체를 품었거나, 본체의 안이고 at의 이름으로 읽으면 그대로 따르는 자리 */
+  private static touches(at: string, body: string, real: string, home: string): boolean {
+    const slash = (p: string) => `${p.toLowerCase()}/`;
+    if (slash(body).startsWith(slash(real))) return true;
+    if (!slash(real).startsWith(slash(body))) return false;
+    const named = at + real.slice(body.length);
+    return ObeyedPaths.any(named) || ObeyedPaths.startup(named, home);
   }
 
   /**
@@ -187,6 +228,14 @@ export class FilePaths {
     if (segments.some((s) => SECRET_DIRS.has(s.toLowerCase()))) return true;
     const name = segments.at(-1) ?? '';
     return SECRET_FILE.test(name);
+  }
+
+  /** 브라우저 프로필의 위 폴더(Google)에 서 있을 때 그 아래의 비밀 폴더 이름(chrome): 글롭은 지금 폴더부터의 경로로만 본다 */
+  static secretsBelow(folders: readonly string[]): string[] {
+    const names = folders.map((f) => FilePaths.baseName(f.replace(/\\/g, '/')).toLowerCase());
+    return SECRET_PARTS.map((part) => part.split('/').filter(Boolean))
+      .filter(([up = '', name]) => name !== undefined && names.includes(up))
+      .map(([, name = '']) => name);
   }
 
   static baseName(path: string): string {
