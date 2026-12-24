@@ -5,7 +5,7 @@ import { FindInput } from './find.input';
 import { FindQuery } from './find.query';
 import type { FindView } from './find.view';
 
-/** find { q, kind? }: 파일 · 대화 · 결과물 · 스크랩 · 작업 결과물에서 글자로 찾기 (작업 토큰만, 설명은 platform.tools.ko.json) */
+/** find { q, kind? }: 파일 · 대화 · 결과물 · 스크랩에서 글자로 찾기 (작업 토큰만, 설명은 platform.tools.ko.json) */
 @Injectable()
 export class FindTool extends BaseTool {
   readonly name = 'find';
@@ -14,7 +14,7 @@ export class FindTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       q: { type: 'string', minLength: 1, maxLength: FindInput.QUERY_MAX },
-      kind: { type: 'string', enum: ['file', 'chat', 'output', 'scrap', 'room_item'] },
+      kind: { type: 'string', enum: ['file', 'chat', 'output', 'scrap'] },
     },
     required: ['q'],
   };

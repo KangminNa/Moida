@@ -7,35 +7,6 @@
   color: var(--fg);
 }
 
-.blog-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  max-width: 720px;
-  min-height: 64px;
-  margin: 0 auto;
-  padding: 12px 20px;
-}
-
-.blog-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
-
-.blog-top nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-}
-
 .blog-main {
   max-width: 720px;
   margin: 0 auto;
@@ -45,12 +16,6 @@
 /* 메뉴 하나 (/m/<주소>, 2차 6단계): 제목, 페이지 하나 메뉴는 넓게 틀 하나 */
 .blog-main.wide {
   max-width: none;
-}
-
-.blog-empty {
-  padding: 48px 0;
-  color: var(--muted);
-  text-align: center;
 }
 
 .blog-more {
@@ -225,37 +190,12 @@
 }
 
 @media (max-width: 640px) {
-  .post-head h1 {
-    font-size: 27px;
-  }
-
   .prose {
     font-size: 16px;
   }
 }
 
-.post-foot a:hover {
-  color: var(--fg);
-}
-
 /* 더 구체적인 것(머리 메뉴·올려놓았을 때·큰 인용 안쪽)은 뒤에 둔다 */
-.blog-top nav a {
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.blog-top nav a:hover {
-  color: var(--fg);
-}
-
-.post-list a:hover h2 {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-}
 
 .prose blockquote.md-quote p {
   margin: 0.4em 0 0;

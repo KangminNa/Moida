@@ -247,10 +247,7 @@ for (const file of promptCode) {
 // --- GET은 읽기만 (GET 정리 G2) ---
 // 링크 · 그림 · 미리 읽기도 GET을 부른다. 바꾸는 일은 POST · PATCH · DELETE로 (docs/API설계.md 2장).
 // 핸들러가 부르는 필드(this.<필드>.<메서드>)의 타입이 Query로 끝나야 한다. 늘리지 않는 예외 목록:
-const GET_WRITES = {
-  // Penpot에서 파일 목록을 읽어 올 뿐 (바깥 호출, 쓰지 않음)
-  'apps/server/src/modules/workshop/item/item.api.ts:penpot.files': true,
-};
+const GET_WRITES = {};
 const READ_FIELD = /(Query|ChangeStream)$/;
 const apiFiles = walk(join(root, 'apps/server/src')).filter((f) => f.endsWith('.api.ts'));
 for (const file of apiFiles) {
