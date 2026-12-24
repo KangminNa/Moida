@@ -9,7 +9,11 @@ test('끝 결과: 화면 사진 하나는 그대로 가고, 넘치면 잘렸다�
   assert.equal((HubRuns.capped(big) as { truncated?: boolean }).truncated, true);
 });
 
-test('로컬 스크립트의 그림은 서버에 보내지 않는다', () => {
-  const kept = HubRuns.withoutImages({ outputs: [{ done: true, image: 'AAAA', width: 3 }] });
-  assert.deepEqual(kept, { outputs: [{ done: true, image: '[그림]', width: 3 }] });
+test('로컬 스크립트의 그림과 화면에서 읽은 글은 서버에 보내지 않는다', () => {
+  const kept = HubRuns.withoutScreen({
+    outputs: [{ done: true, with: '김민준', read: '김민준: 안녕', image: 'AAAA', width: 3 }],
+  });
+  assert.deepEqual(kept, {
+    outputs: [{ done: true, with: '김민준', read: '[읽은 글]', image: '[그림]', width: 3 }],
+  });
 });

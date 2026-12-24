@@ -36,11 +36,11 @@ export class SessionTarget {
     return new SessionTarget(kind as TurnTargetKind, key);
   }
 
-  /** 파일의 끝부분 맞추기 (앞에 /가 붙은 것) */
-  get suffix(): string | null {
-    return this.kind === 'file' && !this.key.startsWith('/')
-      ? `%/${this.key.replace(/[\\%_]/g, (c) => `\\${c}`)}`
-      : null;
+  /** 함께 맞는 열쇠 (LIKE): 파일은 끝부분, 앱은 그 앱의 상대까지 (`app:kakaotalk` → `kakaotalk/김민준`, V4) */
+  get near(): string | null {
+    const key = this.key.replace(/[\\%_]/g, (c) => `\\${c}`);
+    if (this.kind === 'app') return `${key}/%`;
+    return this.kind === 'file' && !this.key.startsWith('/') ? `%/${key}` : null;
   }
 }
 

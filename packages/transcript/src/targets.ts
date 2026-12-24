@@ -1,3 +1,4 @@
+import { DeskLine, type DeskPlace } from './desk-line';
 import type { Line, SessionMeta } from './line';
 
 // 세션의 행동 대상 뽑기 (context 계획 C0, docs/세션.md 10장). 정리본 줄에서 AI 없이 규칙으로
@@ -99,6 +100,8 @@ export class TargetExtractor {
       return TargetExtractor.mentions(line.text, cwd, 1);
     if (line.role !== 'tool' || !line.tool) return [];
     const tool = line.tool;
+    const places = DeskLine.places(tool, line.text);
+    if (places.length > 0 || DeskLine.isDo(tool)) return places.flatMap(TargetExtractor.desk);
     const target = TargetExtractor.targetOf(line.text, tool);
     if (!target) return [];
     if (tool === 'apply_patch')
@@ -210,6 +213,15 @@ export class TargetExtractor {
     return /^[\w .-]{2,40}$/.test(word) && !word.includes('/')
       ? { kind: 'app', key: word, weight: 2 }
       : null;
+  }
+
+  /** 화면을 보며 한 일: 상대가 있으면 `<앱이나 사이트>/<상대>` (V4) */
+  private static desk({ app, site, person }: DeskPlace): Found[] {
+    const place = site ?? app;
+    return [
+      { kind: 'app', key: person ? `${place}/${person}` : place, weight: 3 },
+      ...(site ? [{ kind: 'site' as const, key: site, weight: 3 }] : []),
+    ];
   }
 
   /** cwd 기준 상대 경로. 임시 · 빌드 경로는 뺀다 */

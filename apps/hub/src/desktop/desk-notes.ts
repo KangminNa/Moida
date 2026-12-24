@@ -89,6 +89,11 @@ export class FlightNotes {
     private readonly scriptId: string,
   ) {}
 
+  /** 지금 자리가 브라우저 안이면 그 사이트 */
+  get site(): string {
+    return this.seat?.site ?? '';
+  }
+
   /** 하던 창이 정해졌다 */
   async at(w: DeskWindow | null): Promise<void> {
     if (w && this.book) this.seat = await this.place(w, this.seat);

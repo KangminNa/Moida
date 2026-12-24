@@ -71,9 +71,19 @@ async function lease(token: string, chat: string): Promise<Json> {
 async function pushSession(
   file: string,
   word: string,
-  opts: { sid?: string; at?: string; extra?: Json } = {},
+  opts: {
+    sid?: string;
+    at?: string;
+    extra?: Json;
+    call?: { name: string; input: Json; result: string };
+  } = {},
 ): Promise<string> {
   const sid = opts.sid ?? randomUUID();
+  const call = opts.call ?? {
+    name: 'Edit',
+    input: { file_path: `/srv/plan/src/${file}` },
+    result: '고쳤어요',
+  };
   const rec = (uuid: string, type: 'user' | 'assistant', content: unknown) =>
     JSON.stringify({
       sessionId: sid,
@@ -86,10 +96,8 @@ async function pushSession(
     });
   const data = [
     rec('p1', 'user', `${word} 고쳐 줘`),
-    rec('p2', 'assistant', [
-      { type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: `/srv/plan/src/${file}` } },
-    ]),
-    rec('p3', 'user', [{ type: 'tool_result', tool_use_id: 'e1', content: '고쳤어요' }]),
+    rec('p2', 'assistant', [{ type: 'tool_use', id: 'e1', name: call.name, input: call.input }]),
+    rec('p3', 'user', [{ type: 'tool_result', tool_use_id: 'e1', content: call.result }]),
     rec('p4', 'assistant', [{ type: 'text', text: `${word}을 고쳤어요` }]),
     rec('p5', 'user', '진행'),
   ]
@@ -176,6 +184,34 @@ describe('context 계획 (C2)', () => {
 
     const none = await tool(reader, 'session_plan', { request: `없는말${u}` });
     assert.deepEqual([none.body.picks, none.body.text], [[], '']);
+  });
+
+  test('데스크톱 일: 앱 · 상대로 다시 찾고, 읽은 대화 글은 정리본에 없다 (V4)', async () => {
+    const [app, person, secret] = [`talk${u}`, `민준${u}`, `비밀${u}`];
+    const run = { app, with: person, read: `${person}: ${secret}`, done: true, turns: 2 };
+    const id = await pushSession(`desk${u}.ts`, '메신저', {
+      call: {
+        name: 'mcp__pc__pc_do',
+        input: { goal: '최근 대화를 읽는다' },
+        result: JSON.stringify({ status: 'done', result: { outputs: [run] } }),
+      },
+    });
+    const first = async (request: string, targets: string[] = []) => {
+      const plan = await tool(reader, 'session_plan', { request, targets });
+      assert.equal(plan.ok, true, plan.body.text);
+      return ((plan.body.picks as Json[])[0]?.sessionId as string | undefined) ?? null;
+    };
+    assert.equal(await first('메신저 답장', [`app:${app}/${person}`]), id, '그 상대');
+    assert.equal(await first('이어서', [`app:${app}`]), id, '그 앱의 누구든');
+    assert.equal(await first(`${person}한테 뭐라고 했지`), id, '말 속의 이름');
+    assert.equal(await first(secret), null, '읽은 글로는 찾을 수 없다');
+
+    const trail = await tool(reader, 'session_trail', { target: `app:${app}` });
+    assert.equal(trail.ok, true, trail.body.text);
+    assert.ok(JSON.stringify(trail.body).includes(id));
+    const lines = JSON.stringify(ok(await api.get(`/api/sessions/${id}/lines?from_seq=1`, owner)));
+    assert.ok(lines.includes(`[앱 ${app} · 상대 ${person}] 끝남`));
+    assert.ok(!lines.includes(secret));
   });
 
   test('작업 토큰: 계획 · 지시문 회차 · 읽은 구간을 기록, 화면 읽기는 기록하지 않음', async () => {

@@ -104,4 +104,6 @@ const TARGET_KEYS = [
   'description',
   'prompt',
   'skill',
+  'goal',
+  'app',
 ];
