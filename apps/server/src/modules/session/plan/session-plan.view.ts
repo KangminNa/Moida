@@ -192,7 +192,14 @@ export class SessionRelatedView {
 }
 
 /** 대화 하나에서 고른 계획 · 본 구간 (GET api/sessions/uses) */
-export type PlanLogRow = { id: string; created_at: Date; request: string; picks: unknown };
+export type PlanLogRow = {
+  id: string;
+  created_at: Date;
+  request: string;
+  reading: string | null;
+} & {
+  picks: unknown;
+};
 export type UseLogRow = {
   session_id: string;
   title: string | null;
@@ -219,6 +226,8 @@ export class SessionUsesView {
         id: p.id,
         at: p.created_at,
         request: p.request,
+        // 앞 대화로 푼 뜻 (Q1). 앞 대화가 없었거나 점수로 골랐으면 null
+        reading: p.reading,
         // 계획 때 SessionPlanView.toJSON의 picks를 그대로 남겼다 (session-plan.ts)
         picks: p.picks as ReturnType<SessionPlanView['toJSON']>['picks'],
       })),

@@ -78,6 +78,7 @@ export interface PlanRow {
   created_at: Date;
   device_id: string | null;
   client_session: string | null;
+  reading: string | null;
 }
 export type PlanNew = Partial<PlanRow> & Pick<PlanRow, 'id' | 'space_id' | 'request' | 'signals' | 'picks' | 'ms' | 'created_at'>;
 

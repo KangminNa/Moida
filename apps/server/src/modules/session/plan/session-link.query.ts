@@ -38,7 +38,7 @@ export class SessionLinkQuery extends BaseQuery {
   async uses(actor: Actor, req: SessionUsesInput): Promise<SessionUsesView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
     const plans = await this.sql<PlanLogRow[]>`
-      SELECT id, created_at, request, picks FROM session.plans
+      SELECT id, created_at, request, reading, picks FROM session.plans
        WHERE space_id = ${spaceId} AND chat_id = ${req.chatId}
        ORDER BY created_at DESC LIMIT 50`;
     const uses = await this.sql<UseLogRow[]>`

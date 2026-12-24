@@ -29,6 +29,7 @@ const LEVELS: Record<string, string> = {
 
 /**
  * 회차의 계획 칩 (C2 · C4a): 시작 전 계획이 고른 회차를 칸마다, 넣은 단계와 Moda가 읽었는지와 함께.
+ * 앞 대화로 푼 뜻이 있으면 맨 위에 보인다 (Q1, 본 세션이 있을 때만). 틀렸으면 사람이 다음 말로 바로잡는다.
  * 빠른 모델이 고른 회차는 까닭 한 줄을 함께 보인다 (C5a). 줄마다 ⋯에서 빼기 · 늘 넣기 · 되돌리기 (그 대화의 다음 말부터). 계획 밖에서 Moda가 읽은 구간은 아래 칩으로
  */
 export function ChatPlan({
@@ -53,6 +54,7 @@ export function ChatPlan({
   const plans = plan.plans.filter((p) => inside(p.at));
   const uses = plan.uses.filter((u) => inside(u.at));
   const picks = latest(plans);
+  const reading = plans.findLast((p) => p.reading)?.reading;
   const read = (p: { sessionId: string; from: number; to: number }) =>
     uses.some(
       (u) => u.via === 'read' && u.sessionId === p.sessionId && u.from <= p.to && u.to >= p.from,
@@ -97,6 +99,7 @@ export function ChatPlan({
         {placed.length > 0 && ` · 읽음 ${readCount}/${placed.length}`}
         {extra.length > 0 && ` · 더 읽음 ${extra.length}`}
       </summary>
+      {reading && <p className="plan-reading">이렇게 이해했어요: {reading}</p>}
       {SECTIONS.map(([section, name]) => {
         const rows = picks.filter((p) => p.section === section);
         if (rows.length === 0) return null;
