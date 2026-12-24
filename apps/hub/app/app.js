@@ -361,12 +361,13 @@ function confirmView(c) {
         image(c.shot, '지금 화면'),
       ),
     ),
-    c.today &&
-      h(
-        'button',
-        { class: 'btn soft small ask-today', type: 'button', onclick: answer(true, true) },
-        '진행하고 이 폴더에서는 오늘 묻지 않기',
-      ),
+    c.today
+      ? h(
+          'button',
+          { class: 'btn soft small ask-today', type: 'button', onclick: answer(true, true) },
+          '진행하고 이 폴더에서는 오늘 묻지 않기',
+        )
+      : null,
     h(
       'div',
       { class: 'ft' },

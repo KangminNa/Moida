@@ -267,6 +267,7 @@ export class ScriptRun {
         what,
         target,
         goal: this.script.goal,
+        aim: StepLabel.aim(step),
         by: guest,
       };
       const ok = await this.confirms.ask(this.current, q);
@@ -287,7 +288,8 @@ export class ScriptRun {
         allows: (to, mode = 'read', hand = step.hand) =>
           this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
         site: (url) => Permits.siteIn(this.script.scope, url),
-        ask: (what) => ask(what.slice(0, 200)),
+        // 보낼 글도 여기 든다: 사람이 다 보고 누르게 자르지 않는다
+        ask,
         sends: this.deps.sends,
         background: this.script.background ?? 'auto',
         turn: ({ say, steps }) =>

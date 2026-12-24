@@ -165,8 +165,15 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
       what: '"보내기" 누르기',
       target: 'mail.corp.com',
       goal: '경비 보고 보내기',
+      aim: '부탁받은 경비 보고를 내기',
     });
     await page.getByRole('alertdialog').waitFor();
+    assert.ok(await page.getByText('부탁받은 경비 보고를 내기').isVisible());
+    assert.equal(await page.getByText('undefined').count(), 0);
+    // 링과 글은 한 줄에 나란히 있다
+    const ring = await page.locator('.ask .ring').boundingBox();
+    const title = await page.locator('.ask .h2').boundingBox();
+    assert.ok(ring && title && title.x > ring.x + ring.width);
     assert.ok(await page.getByText('"보내기" 누르기').isVisible());
     await page.getByRole('button', { name: '막기' }).click();
     assert.equal(await answer, false);

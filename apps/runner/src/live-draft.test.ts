@@ -56,7 +56,11 @@ describe('LiveDraft', () => {
     draft.read(start('tool_use', { name: 'mcp__moida__drive_put' }), []);
     assert.equal(draft.snapshot().doing, 'drive_put');
     draft.read(null, [new RunEvent(RunEvent.READ, 'Read src/a.ts', 0)]);
-    assert.equal(draft.snapshot().doing, '보는 중 · Read src/a.ts');
+    assert.equal(draft.snapshot().doing, '파일 읽는 중 · src/a.ts');
+    draft.read(null, [new RunEvent(RunEvent.WRITE, 'mcp__x-pc__pc_status', 0)]);
+    assert.equal(draft.snapshot().doing, '컴퓨터 작업 기다리는 중');
+    draft.read(null, [new RunEvent(RunEvent.WRITE, 'mcp__x-notion__search', 0)]);
+    assert.equal(draft.snapshot().doing, '하는 중 · notion search');
     assert.equal(draft.snapshot().text, '먼저 볼게요');
     draft.read(
       line({ type: 'content_block_delta', delta: { type: 'text_delta', text: '!' } }, 'toolu_1'),
