@@ -11,7 +11,8 @@ import { FollowPolicy } from './follow.policy';
 import { tellHeld, tellPassed } from './follow-notes';
 import { FollowQueueView } from './follow-views';
 import type { FailedCheck, PullFailure } from './forge-check.gateway';
-import { keepPull } from './outside-pulls';
+import { keepPull, taken } from './outside-pulls';
+import { endPlan, livePlan } from './plan-rows';
 import { isOn, LIVE, liveRepair, mark, openPull, requestOf, stop } from './repairs';
 import { onlyAnswers, opinionsOf, settleReview } from './review';
 import { ReviewPolicy } from './review.policy';
@@ -154,7 +155,8 @@ export class StepFollow extends Command<{ pullId: string }> {
       await keepPull(work, pull.space_id, repo, { ...taken(pull), headSha: done.head });
     } else if (done.state === 'held') {
       await mark(work, repair, 'held');
-      await tellHeld(work, pull);
+      // 테스트 · CI 설정이 바뀐 것은 예약한 사람이 보지 않았다 (O6c)
+      await tellHeld(work, pull, await endPlan(work, pull.id, 'held'));
     } else if (done.state === 'refused') {
       await stop(work, pull, repair.kind, repair, done.reason ?? 'failed');
     }
@@ -238,15 +240,7 @@ export class PassFollow extends Command<{ pullId: string }> {
     if (pull?.ci !== 'success' || pull.follow_passed === pull.head_sha)
       return new MergeReportedView(false);
     await work.updateRows(pulls, { follow_passed: pull.head_sha }, { id: pull.id });
-    await tellPassed(work, pull);
+    if (!(await livePlan(work, pull.id))) await tellPassed(work, pull);
     return new MergeReportedView(true);
   }
 }
-
-const taken = (pull: PullRow) => ({
-  repo: '',
-  number: pull.number,
-  headSha: pull.head_sha,
-  branch: pull.branch,
-  title: pull.title,
-});

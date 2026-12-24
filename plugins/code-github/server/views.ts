@@ -1,4 +1,4 @@
-import { type LastRepairs, PullFollowView, PullReviewView } from './follow-views';
+import { MergePlanView, PullFollowView, PullReviewView, type PullSides } from './follow-views';
 import type { PullRepairRow, PullRow, RepoRow, TaskAskRow } from './tables';
 
 // 이 패키지가 내보내는 모양. 보는 사람마다 나눈다: 콘솔(주인)은 camelCase, 러너(MCP)는 snake_case.
@@ -36,8 +36,8 @@ export class PullView {
   constructor(
     private readonly row: Readonly<PullRow>,
     private readonly repoName: string,
-    /** 이어 고치기를 켠 뒤의 마지막 고치기 (O6a) */
-    private readonly last: LastRepairs = {},
+    /** 이어 고치기를 켠 뒤의 마지막 고치기 (O6a) · 머지 예약 (O6c) */
+    private readonly last: PullSides = {},
   ) {}
 
   toJSON() {
@@ -63,6 +63,7 @@ export class PullView {
       mergeError: r.merge_error,
       follow: new PullFollowView(r, this.last.ci ?? null).toJSON(),
       review: new PullReviewView(r, this.last.review ?? null).toJSON(),
+      mergePlan: this.last.plan ? new MergePlanView(this.last.plan).toJSON() : null,
       updatedAt: r.updated_at.toISOString(),
     };
   }
@@ -132,6 +133,7 @@ export class MergeQueueView {
       number: number;
       head_sha: string;
       merge_asked_at: Date;
+      planned: boolean;
       url: string;
       space_id: string;
     }[],
@@ -144,6 +146,7 @@ export class MergeQueueView {
         number: r.number,
         headSha: r.head_sha,
         askedAt: r.merge_asked_at.toISOString(),
+        planned: r.planned,
         url: r.url,
         spaceId: r.space_id,
       })),

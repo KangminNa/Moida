@@ -7,6 +7,7 @@ import { type Action, useAction } from '../_lib/use-action';
 import type { LiveValue } from '../_lib/use-live';
 import type { CodePull } from '../_task/types';
 import { CodeFollow } from './CodeFollow';
+import { CodeMergePlan } from './CodeMergePlan';
 import { CommitForm } from './CommitForm';
 import { PullForm } from './PullForm';
 import { useCodeDesk } from './use-desk';
@@ -65,7 +66,8 @@ export function CodeShip({
       })
       .then(async (reply) => {
         // 열려 있는 PR에 커밋이 더해졌다: 머지 승인이 새 커밋을 보게 서버의 줄도 맞춘다
-        if (reply?.ok && pull) await act.run('pull', () => open(pull.title || branch || '', ''));
+        if (reply?.ok && pull?.status === 'open')
+          await act.run('pull', () => open(pull.title || branch || '', ''));
         await found.reload();
       });
   }
@@ -105,14 +107,17 @@ export function CodeShip({
       )}
       {pull ? (
         <OpenPull pull={pull} chat={chat} act={act} onSent={onSent}>
-          <CodeFollow
-            pull={pull}
-            chatId={chat.id}
-            items={found.reviews.data?.items ?? []}
-            act={act}
-            reload={found.reload}
-            onReviews={onReviews}
-          />
+          {pull.status === 'open' && (
+            <CodeFollow
+              pull={pull}
+              chatId={chat.id}
+              items={found.reviews.data?.items ?? []}
+              act={act}
+              reload={found.reload}
+              onReviews={onReviews}
+            />
+          )}
+          <CodeMergePlan pull={pull} chatId={chat.id} act={act} reload={found.reload} />
         </OpenPull>
       ) : (
         now.pushed &&
@@ -160,28 +165,30 @@ function OpenPull({
         PR #{pull.number} {pull.title}
       </a>
       {children}
-      <button
-        type="button"
-        className="ghost small"
-        disabled={act.busy !== null}
-        title="Moda가 PR을 보고 승인 화면에 머지를 올려요"
-        onClick={() =>
-          void act
-            .run(
-              'ask',
-              () =>
-                api('POST', `/api/chats/${chat.id}/messages`, {
-                  requestId,
-                  version: chat.version,
-                  message,
-                }),
-              { done: 'Moda에게 맡겼어요', conflict: '그사이 바뀐 대화예요. 다시 눌러 주세요' },
-            )
-            .then((reply) => reply?.ok && onSent())
-        }
-      >
-        Moda에게 확인 맡기기
-      </button>
+      {pull.status === 'open' && !pull.mergePlan?.waiting && (
+        <button
+          type="button"
+          className="ghost small"
+          disabled={act.busy !== null}
+          title="Moda가 PR을 보고 승인 화면에 머지를 올려요"
+          onClick={() =>
+            void act
+              .run(
+                'ask',
+                () =>
+                  api('POST', `/api/chats/${chat.id}/messages`, {
+                    requestId,
+                    version: chat.version,
+                    message,
+                  }),
+                { done: 'Moda에게 맡겼어요', conflict: '그사이 바뀐 대화예요. 다시 눌러 주세요' },
+              )
+              .then((reply) => reply?.ok && onSent())
+          }
+        >
+          Moda에게 확인 맡기기
+        </button>
+      )}
     </div>
   );
 }

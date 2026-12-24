@@ -1,7 +1,45 @@
-import type { PullRepairKind, PullRepairRow, PullRow } from './tables';
+import type { MergePlanRow, PullRepairKind, PullRepairRow, PullRow } from './tables';
 
-/** 켠 뒤의 마지막 고치기, 종류마다 */
-export type LastRepairs = Partial<Record<PullRepairKind, PullRepairRow>>;
+/** 켠 뒤의 마지막 고치기, 종류마다. plan은 마지막 머지 예약 */
+export type PullSides = Partial<Record<PullRepairKind, PullRepairRow>> & { plan?: MergePlanRow };
+
+/** 머지를 예약한 PR (반복 작업에게, O6c) */
+export class PlanQueueView {
+  constructor(
+    private readonly rows: readonly {
+      id: string;
+      space_id: string;
+      number: number;
+      url: string;
+    }[],
+  ) {}
+
+  toJSON() {
+    return {
+      pulls: this.rows.map((r) => ({
+        id: r.id,
+        spaceId: r.space_id,
+        number: r.number,
+        url: r.url,
+      })),
+    };
+  }
+}
+
+/** PR 하나의 마지막 머지 예약 (콘솔, O6c) */
+export class MergePlanView {
+  constructor(private readonly plan: Readonly<MergePlanRow>) {}
+
+  toJSON() {
+    const { status, wait_for, wait_count, reason } = this.plan;
+    return {
+      status,
+      /** 무엇을 기다리나. count는 해결되지 않은 의견 수 */
+      waiting: status === 'waiting' ? { for: wait_for, count: wait_count } : null,
+      reason,
+    };
+  }
+}
 
 /** 이어 고칠 PR (반복 작업에게) */
 export class FollowQueueView {
