@@ -58,6 +58,8 @@
 // 0.39 (2026-12-16, R4): 메일 플러그인을 지우며 provideMail · BaseMailer(0.14) · uses의 mail · platform.notice.sent 이벤트(0.12)를 뺐다
 // 0.40 (2026-12-23, O6a, 허브.md 5w): work.follow (uses의 chat:follow) — 쓰기 동작에서 PR을 연 세션에 회차 하나를 넣고(turn),
 //     그 컴퓨터의 앱에 그 브랜치의 올리기를 부탁하고(push · drop), 관리자에게 알린다(tell). 같은 requestId로 다시 부르면 지금 상태
+// 0.41 (2026-12-24, O6b, 허브.md 5x): work.follow.turn이 떨어진 검사(kind ci) 말고 리뷰 의견(kind review)도 받고,
+//     상태와 함께 그 회차의 일 id를 준다 ({ state, taskId }). code-github의 code_review_answer가 그 일의 부름만 받는다
 export {
   ActionResult,
   Actor,
@@ -75,6 +77,7 @@ export {
   DomainEvent,
   EventStream,
   ExternalFailure,
+  type FollowAsk,
   type FollowPush,
   type How,
   InvalidRequest,

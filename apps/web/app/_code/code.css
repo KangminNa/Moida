@@ -346,6 +346,10 @@
   border-bottom: 1px solid var(--line);
 }
 
+.code-head .cta {
+  align-self: center;
+}
+
 .code-back {
   display: none;
 }
@@ -708,4 +712,162 @@
   .code-back {
     display: grid;
   }
+}
+
+/* 리뷰 의견 (O6b): 오른쪽 넓은 칸 */
+.code-reviews-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.code-reviews {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 20px 32px;
+  overflow-y: auto;
+  font-size: 0.875rem;
+}
+
+.code-reviews > section {
+  max-width: 720px;
+}
+
+.code-reviews h3 {
+  margin: 20px 0 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.code-reviews h3 span {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.code-reviews ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.code-reviews li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.code-review-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  font-size: 0.8125rem;
+}
+
+.code-review-head :is(button, span:first-child) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-review-head button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.code-review-head :is(button, a):hover {
+  text-decoration: underline;
+}
+
+.code-review-head a {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.code-review-state {
+  flex: none;
+  color: var(--muted);
+}
+
+.code-review-state::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.code-review-state[data-state="answered"]::before {
+  background: var(--ask);
+}
+
+.code-review-state:is([data-state="asked"], [data-state="waiting"])::before {
+  background: var(--run);
+}
+
+[aria-label="끝난 의견"] .code-review-state::before {
+  background: var(--ok);
+}
+
+.code-review-word b {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.code-review-word p,
+.code-review-said {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.code-review-said {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.code-review-at {
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.code-reviews textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}
+
+.code-reviews textarea:focus-visible {
+  outline: none;
+  border-color: var(--fg);
+}
+
+.code-reviews .error {
+  margin: 0;
 }

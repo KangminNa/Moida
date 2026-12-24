@@ -93,10 +93,12 @@ export {
   ChatFollows,
   type FollowAsk,
   type FollowNotice,
+  type FollowOpinion,
   type FollowPlace,
   type FollowPush,
   type FollowPushAsk,
   type FollowPushDesk,
+  type FollowTurn,
   type FollowTurnDesk,
   type FollowTurnState,
 } from './directory/chat-follows';

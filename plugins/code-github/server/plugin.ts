@@ -2,8 +2,9 @@ import { BasePlugin, type PluginContext } from '../../../apps/server/src/plugin-
 import { AnalyzeRepo, AskTask, DropAsked, GetAsk, ListAgentRepos, StartAsked } from './asks';
 import { ClaimChecks, ReportChecks } from './ci';
 import { CiJob } from './ci.job';
-import { ClaimFollows, FollowPull, PassFollow, StepFollow, TakeFailure } from './follow';
+import { ClaimFollows, PassFollow, StepFollow, TakeFailure } from './follow';
 import { FollowJob } from './follow.job';
+import { FollowPull } from './follow-switch';
 import { ForgeSource } from './forge.gateway';
 import { GithubRepos, LinkRepo, RepoLink } from './github-repos';
 import { Credential, PullOpened } from './leased-pulls';
@@ -26,6 +27,16 @@ import {
 } from './repo-asks';
 import { RepoCreateJob } from './repo-create.job';
 import { RepoFile, RepoSearch, RepoTree } from './repo-reads';
+import { AnswerReview, BlindReview, StartReview, TakeOpinions } from './review';
+import { ReviewJob } from './review.job';
+import {
+  ClaimReplies,
+  ClaimReviews,
+  KeepReply,
+  ListReviewItems,
+  PickReviewItems,
+  ReplyReviews,
+} from './review-replies';
 
 // 코드 작업을 GitHub와 잇는 기능 패키지 (코드 작업 4단계, docs/코드작업.md). Moida 2 S2의 Forgejo는 그만두고
 // 검색 S8 (f)(2026-12-05)에 GitHub REST로 되돌렸다: 칸이 GitHub에 가지를 올리고 PR을 열며, 승인 = 머지는 그대로다.
@@ -89,6 +100,21 @@ export default class CodeGithubPlugin extends BasePlugin {
     moida.addOperation(new TakeFailure());
     moida.addOperation(new PassFollow());
     moida.every('30s', new FollowJob(forges));
+    // 리뷰 의견이 달리면 이어 고치고 답글 초안을 남긴다 (O6b 2026-12-24)
+    for (const operation of [
+      new ClaimReviews(),
+      new TakeOpinions(),
+      new BlindReview(),
+      new StartReview(),
+      new AnswerReview(),
+      new ListReviewItems(),
+      new PickReviewItems(),
+      new ReplyReviews(),
+      new ClaimReplies(),
+      new KeepReply(),
+    ])
+      moida.addOperation(operation);
+    moida.every('30s', new ReviewJob(forges));
     moida.addOperation(new PullDiff(forges));
     for (const closed of ['rejected', 'revision_requested', 'cancelled']) {
       moida.onEvent(`task.approval.${closed}`, new DropAsked());

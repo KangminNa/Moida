@@ -224,8 +224,8 @@ export class ChatTurnView {
       fix: chat?.fix === true,
       /** 다시 맡긴 까닭: qa · review · accept(검토 루프의 기계 검사 · 검토 점수 · Moda 판단) · setting(승인 뒤 이어서) */
       fixBy: textOf(chat?.fixBy),
-      /** PR의 CI가 떨어져 서버가 연 회차인가 (O6a). 메시지는 지시문 틀 ci-fix */
-      ci: chat?.ci === true,
+      /** 서버가 PR을 고치라고 연 회차: ci(O6a) · review(O6b). 메시지는 지시문 틀. O6b 전의 회차는 ci 칸만 있다 */
+      pull: chat?.ci === true ? 'ci' : textOf(chat?.pull),
       /** 서버가 연 회차의 화면용 한 줄 (O-3). 관리자의 말이거나 O-3 전 회차면 null */
       note: textOf(chat?.note),
       /** 이번 회차의 받을 것 (대표가 set_deliver로 정함 · 레시피, O-3)과 까닭. 정하지 않았으면 null (대화의 받을 것을 본다) */

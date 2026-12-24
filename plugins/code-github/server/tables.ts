@@ -3,8 +3,11 @@
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
 /** code_github.pull_repairs.status (값 목록 CHECK) */
-export const PULL_REPAIR_STATUS = ['asked', 'fixing', 'pushing', 'held', 'pushed', 'stopped'] as const;
+export const PULL_REPAIR_STATUS = ['asked', 'fixing', 'pushing', 'held', 'pushed', 'answered', 'stopped'] as const;
 export type PullRepairStatus = (typeof PULL_REPAIR_STATUS)[number];
+/** code_github.pull_repairs.kind (값 목록 CHECK) */
+export const PULL_REPAIR_KIND = ['ci', 'review'] as const;
+export type PullRepairKind = (typeof PULL_REPAIR_KIND)[number];
 /** code_github.pull_repairs */
 export interface PullRepairRow {
   id: string;
@@ -18,6 +21,8 @@ export interface PullRepairRow {
   pushed_sha: string | null;
   created_at: Date;
   updated_at: Date;
+  kind: PullRepairKind;
+  task_id: string | null;
 }
 export type PullRepairNew = Partial<PullRepairRow> & Pick<PullRepairRow, 'id' | 'space_id' | 'pull_id' | 'attempt' | 'head_sha' | 'checks'>;
 
@@ -54,6 +59,9 @@ export interface PullRow {
   followed_at: Date | null;
   follow_stop: string | null;
   follow_passed: string | null;
+  review_followed_at: Date | null;
+  review_stop: string | null;
+  review_read_at: Date | null;
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 
@@ -100,6 +108,45 @@ export interface RepoRow {
   archived_at: Date | null;
 }
 export type RepoNew = Partial<RepoRow> & Pick<RepoRow, 'id' | 'space_id' | 'name' | 'url' | 'base'>;
+
+/** code_github.review_items.kind (값 목록 CHECK) */
+export const REVIEW_ITEM_KIND = ['line', 'review', 'talk'] as const;
+export type ReviewItemKind = (typeof REVIEW_ITEM_KIND)[number];
+/** code_github.review_items.status (값 목록 CHECK) */
+export const REVIEW_ITEM_STATUS = ['listed', 'waiting', 'asked', 'answered', 'resolved'] as const;
+export type ReviewItemStatus = (typeof REVIEW_ITEM_STATUS)[number];
+/** code_github.review_items.result (값 목록 CHECK) */
+export const REVIEW_ITEM_RESULT = ['fixed', 'declined', 'question'] as const;
+export type ReviewItemResult = (typeof REVIEW_ITEM_RESULT)[number];
+/** code_github.review_items.reply_status (값 목록 CHECK) */
+export const REVIEW_ITEM_REPLY_STATUS = ['asked', 'sent', 'failed'] as const;
+export type ReviewItemReplyStatus = (typeof REVIEW_ITEM_REPLY_STATUS)[number];
+/** code_github.review_items */
+export interface ReviewItemRow {
+  id: string;
+  space_id: string;
+  pull_id: string;
+  thread_id: string;
+  kind: ReviewItemKind;
+  path: string;
+  line: number | null;
+  url: string;
+  comments: unknown;
+  last_id: string;
+  said_at: Date;
+  status: ReviewItemStatus;
+  quiet_until: Date | null;
+  repair_id: string | null;
+  result: ReviewItemResult | null;
+  reply: string;
+  reply_status: ReviewItemReplyStatus | null;
+  reply_asked_at: Date | null;
+  reply_error: string | null;
+  posted_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+export type ReviewItemNew = Partial<ReviewItemRow> & Pick<ReviewItemRow, 'id' | 'space_id' | 'pull_id' | 'thread_id' | 'kind' | 'comments' | 'last_id' | 'said_at' | 'status'>;
 
 /** code_github.task_asks.status (값 목록 CHECK) */
 export const TASK_ASK_STATUS = ['asked', 'started', 'dropped'] as const;

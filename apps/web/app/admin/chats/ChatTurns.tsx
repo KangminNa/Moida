@@ -132,14 +132,16 @@ export function ChatTurns({
                     ? '승인 뒤 이어서'
                     : t.fix
                       ? '검사'
-                      : t.ci
-                        ? 'CI'
+                      : t.pull
+                        ? t.pull === 'review'
+                          ? '리뷰'
+                          : 'CI'
                         : t.fromDevice
                           ? '기기의 AI 도구'
                           : me
               }
               at={t.createdAt}
-              text={t.fix || t.ci ? (t.note ?? fixLine(t.message)) : t.message}
+              text={t.fix || t.pull ? (t.note ?? fixLine(t.message)) : t.message}
             />
             <RefChips refs={t.refs} />
             <ChatPlan

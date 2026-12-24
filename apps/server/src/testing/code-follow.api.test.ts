@@ -224,7 +224,10 @@ describe('CI 실패 이어 고치기 (O6a)', () => {
     assert.equal(job.task.payload.chat.via, 'service', '관리자의 말이 아니다');
     const { turns } = ok(await api.get(`/api/chats/${chatId}`, owner));
     const last = (turns as Json[]).at(-1);
-    assert.deepEqual([last?.ci, last?.fix, last?.note], [true, false, 'CI 실패 고치기 1/3 · test']);
+    assert.deepEqual(
+      [last?.pull, last?.fix, last?.note],
+      ['ci', false, 'CI 실패 고치기 1/3 · test'],
+    );
 
     const next = newSha();
     const asked = await answerPush(id, shipped(branch, next));

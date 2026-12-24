@@ -8,10 +8,12 @@ import { useAction } from '../_lib/use-action';
 import { Icon } from '../_ui/Icon';
 import { CodeFile } from './CodeFile';
 import type { CodePlace } from './CodePanel';
+import { CodeReviews, REVIEWS } from './CodeReviews';
 import { CodeShip } from './CodeShip';
 import { putDraft } from './code-notes';
 import { useCodeDesk } from './use-desk';
 import { useFresh } from './use-fresh';
+import { useBranchPull } from './use-pull';
 
 const KIND: Readonly<Record<CodeChange['kind'], string>> = {
   added: '새 파일',
@@ -40,6 +42,7 @@ export function CodeChanges({
   // 커밋 칸 (O3b): 보고 있는 목록과 따로 커밋 안 한 것을 읽는다
   const left = useCodeChanges(hubId, dir, null);
   const ship = useCodeShip(hubId, dir);
+  const pull = useBranchPull(ship.data);
   const reload = () => Promise.all([changes.reload(), left.reload(), ship.reload()]);
   useFresh(reload, working);
 
@@ -130,13 +133,17 @@ export function CodeChanges({
             dir={dir}
             ship={ship}
             changes={left}
+            found={pull}
             chat={chat}
             reload={reload}
+            onReviews={() => onFile(REVIEWS)}
             onSent={onSent}
           />
         )}
       </div>
-      {shown ? (
+      {shown === REVIEWS ? (
+        <CodeReviews found={pull} onFile={onFile} />
+      ) : shown ? (
         <CodeFile
           key={shown}
           {...place}

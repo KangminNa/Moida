@@ -4,15 +4,14 @@ import { type ReactNode, useState } from 'react';
 import type { CodeChanges, CodeShip as Ship } from '../_hub/types';
 import { api } from '../_lib/client-api';
 import { type Action, useAction } from '../_lib/use-action';
-import { type LiveValue, useLiveValue } from '../_lib/use-live';
-import type { CodePull, CodePullList } from '../_task/types';
+import type { LiveValue } from '../_lib/use-live';
+import type { CodePull } from '../_task/types';
 import { CodeFollow } from './CodeFollow';
 import { CommitForm } from './CommitForm';
 import { PullForm } from './PullForm';
 import { useCodeDesk } from './use-desk';
-import { useFresh } from './use-fresh';
+import { type BranchPull, PULLS } from './use-pull';
 
-const PULLS = '/api/p/code-github/pulls';
 const MAIN = ['main', 'master'];
 
 // 커밋 · 올리기 · PR (O3b 2026-12-22, docs/허브.md 5o): 변경 화면의 목록 아래. 지금 할 수 있는 것 하나만 앞에 보인다.
@@ -22,8 +21,10 @@ export function CodeShip({
   dir,
   ship,
   changes,
+  found,
   chat,
   reload,
+  onReviews,
   onSent,
 }: {
   hubId: string;
@@ -31,34 +32,24 @@ export function CodeShip({
   ship: LiveValue<Ship>;
   /** 커밋 안 한 것 */
   changes: LiveValue<CodeChanges>;
+  /** 이 브랜치의 PR */
+  found: BranchPull;
   chat: { id: string; version: number };
   reload: () => unknown;
+  /** 리뷰 의견을 연다 (O6b) */
+  onReviews: () => void;
   /** Moda에게 말을 보낸 뒤 (대화로 돌아간다) */
   onSent: () => void;
 }) {
-  const pulls = useLiveValue(
-    `${PULLS}?status=open`,
-    () => api<CodePullList>('GET', `${PULLS}?status=open`),
-    null,
-  );
   const { desk } = useCodeDesk(hubId, dir);
   const act = useAction();
-  // CI를 따라가는 PR은 사람이 누르지 않아도 상태가 바뀐다
-  useFresh(pulls.reload, pulls.data?.pulls.some((p) => p.follow.on && !p.follow.stop) ?? false);
-
   const now = ship.data;
   if (ship.error && !now) return <p className="code-ship error">{ship.error}</p>;
   if (!now || !changes.data) return null;
 
   const { branch, repo } = now;
   const files = changes.data.files.filter((f) => !f.secret);
-  const github = repo?.host.toLowerCase() === 'github.com' ? repo.name : null;
-  const pull = pulls.data?.pulls.find(
-    (p) =>
-      p.branch === branch &&
-      github !== null &&
-      p.url.toLowerCase().startsWith(`https://github.com/${github.toLowerCase()}/pull/`),
-  );
+  const { github, pull } = found;
   const onMain = branch !== null && (branch === now.base || MAIN.includes(branch));
   const waiting = changes.data.working ? 'Moda가 일하는 중이에요. 끝난 뒤에 할 수 있어요' : null;
   const canPush = branch !== null && repo !== null && !onMain && now.ahead > 0;
@@ -75,7 +66,7 @@ export function CodeShip({
       .then(async (reply) => {
         // 열려 있는 PR에 커밋이 더해졌다: 머지 승인이 새 커밋을 보게 서버의 줄도 맞춘다
         if (reply?.ok && pull) await act.run('pull', () => open(pull.title || branch || '', ''));
-        await pulls.reload();
+        await found.reload();
       });
   }
 
@@ -114,14 +105,21 @@ export function CodeShip({
       )}
       {pull ? (
         <OpenPull pull={pull} chat={chat} act={act} onSent={onSent}>
-          <CodeFollow pull={pull} chatId={chat.id} act={act} reload={pulls.reload} />
+          <CodeFollow
+            pull={pull}
+            chatId={chat.id}
+            items={found.reviews.data?.items ?? []}
+            act={act}
+            reload={found.reload}
+            onReviews={onReviews}
+          />
         </OpenPull>
       ) : (
         now.pushed &&
         now.ahead === 0 &&
         !onMain &&
         github &&
-        pulls.data && (
+        found.pulls && (
           <PullForm
             key={`pull:${now.head}`}
             title={now.subject ?? ''}
@@ -129,7 +127,7 @@ export function CodeShip({
             onOpen={(title, body, follow) =>
               void act.run('pull', () => open(title, body, follow), {
                 done: (made) => `PR #${made.number}을 만들었어요`,
-                reload: pulls.reload,
+                reload: found.reload,
               })
             }
           />
