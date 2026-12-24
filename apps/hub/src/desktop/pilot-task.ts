@@ -6,6 +6,8 @@ export interface PilotTask {
   readonly url?: unknown;
   /** 이미 열린 탭의 이름(일부). 있으면 주소 · 앱을 새로 열지 않고 그 탭으로 (V3a) */
   readonly tab: string | null;
+  /** 볼 기능 카드의 이름 (V5c). 없으면 그 자리의 카드를 되는 만큼 준다 */
+  readonly feature: string | null;
   /** 끝났다고 볼 모습 (글). 없으면 모델이 목표로 본다 */
   readonly until: string | null;
   readonly seconds: number;

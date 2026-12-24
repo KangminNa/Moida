@@ -60,7 +60,7 @@ export class DeskFlight {
     ctx: VerbContext,
   ) {
     this.out = new FlightReport(p.now);
-    this.notes = p.notes.open(ctx);
+    this.notes = p.notes.open(ctx, task.feature);
     this.ctx = {
       ...ctx,
       ask: async (what) => {

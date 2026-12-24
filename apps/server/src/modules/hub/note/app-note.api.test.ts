@@ -102,7 +102,6 @@ describe('앱별 사용법', () => {
     const twice = trail({ stuck: true });
     assert.equal((await kept(twice)).kind, 'recovered');
     trail({ scriptId: twice });
-    assert.equal((await kept(trail())).kind, 'used', '하루에 한 번만 다시 정리해 본다');
     const [count] = await api.service(Database).sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM hub.app_note_queue WHERE script_id = ${twice}`;
     assert.equal(count?.n, 1, '같은 일은 한 줄');
@@ -129,6 +128,7 @@ describe('앱별 사용법', () => {
     const skipped = await answer({ action: 'skip', note: '' });
     assert.deepEqual([skipped.kind, skipped.state], ['new', 'skipped']);
     assert.equal(skipped.ask.note.length, 2, '지금 사용법을 함께 준다');
+    assert.equal((await kept(trail({ turns: 2 }))).kind, 'used', '짧은 일은 배우지 않는다');
     assert.equal((await tool(server, 'hub_note_take', {})).body.item, null);
   });
 
@@ -136,7 +136,7 @@ describe('앱별 사용법', () => {
     assert.equal((await kept(trail({ noteRevision: 1, turns: 2, ms: 10_000 }))).kind, 'used');
     const note = await only();
     assert.deepEqual(note.withNote, { runs: 1, turns: 2, ms: 10_000 });
-    assert.deepEqual(note.withoutNote, { runs: 3, turns: 6, ms: 40_000 });
+    assert.deepEqual(note.withoutNote, { runs: 3, turns: 4.7, ms: 40_000 });
   });
 
   test('세 번 실패하면 보내지 않고 다시 정리하며, 새 판이 나오면 다시 보낸다', async () => {

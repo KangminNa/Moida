@@ -5,6 +5,8 @@ export interface TrailAct {
   readonly kind: string;
   readonly key?: string;
   readonly on?: string;
+  /** 창에서 그 자리 (왼쪽 위 …). 좌표는 보내지 않는다 (V5c) */
+  readonly where?: string;
   readonly failed?: string;
 }
 
@@ -40,10 +42,15 @@ export class TrailMask {
     return out.slice(0, TEXT_MAX);
   }
 
-  /** failed는 마지막 동작의 것 */
-  acts(acts: readonly PilotAct[], failed: string | null): TrailAct[] {
+  /** failed는 마지막 동작의 것, where는 동작마다의 자리 */
+  acts(
+    acts: readonly PilotAct[],
+    failed: string | null,
+    where: readonly (string | null)[] = [],
+  ): TrailAct[] {
     return acts.slice(0, ACTS_MAX).map((a, i, all) => ({
       ...this.act(a),
+      ...(where[i] ? { where: where[i] } : {}),
       ...(failed && i === all.length - 1 ? { failed } : {}),
     }));
   }

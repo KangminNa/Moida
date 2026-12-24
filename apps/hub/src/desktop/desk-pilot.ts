@@ -85,6 +85,7 @@ export class DeskPilot {
       app: args.app === undefined ? null : DeskPolicy.app(args.app),
       url: args.url,
       tab: text(args.tab, 200),
+      feature: text(args.feature, 40),
       until: text(args.until, 500),
       seconds: typeof args.seconds === 'number' ? args.seconds : SECONDS,
       monitor: Number.isInteger(args.monitor) ? Number(args.monitor) : null,

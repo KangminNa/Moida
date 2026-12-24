@@ -23,6 +23,7 @@
   - 정리 큐: `Script.end`가 이벤트 `hub.script.ended`를 남기고 `CommandEndHandler`가 `noteEnd`(셈 used · failed, 큐 recovered · new_success). 웹 신호 `hub.command`(명령 · 큐 저장소)
   - hello의 `commandsVersion`이 다르면 `HubSocket`이 책을 보낸다. 실행은 지금도 펼친 스크립트를 보낸다
 - 앱별 사용법 (`note/`, V3b 2026-12-22, docs/허브.md 5r): `AppPlacePolicy`(OS · 앱 또는 사이트) · `AppNote`(판은 추가만 · 사람이 고치면 고정 · 고정한 동안 쌓기만 · `shaky`면 내려보내지 않음) · `AppTrail`(자취이자 큐, 스크립트마다 하나) · `AppNoteService`(ended: up `app.trail`을 세고 큐에 · take · answer: 서버 러너만 · edit: 본 판이 다르면 409 `revision_changed` · setState), 바뀌면 트랜잭션 뒤 `notes`를 보낸다. hello에 `notesVersion`이 없는 옛 앱에는 보내지 않는다. `desktop.do`가 든 스크립트는 명령 책의 큐에 세우지 않는다(`CommandFeedbackRepository.byScreen`)
+- 기능 카드 (`note/`, V5c 2026-12-24, docs/허브.md 5z-2): `AppFeature`(기능 하나, 판 · 고정 · `shaky` 규칙은 `AppNote`와 같다) · `AppFeatureService`(사람의 고치기 · 끄기 · 고르기) · 배운 카드는 `AppNoteService.answer`가 조각마다 저장한다(하나가 걸려도 나머지는 남는다) · `AppWordsPolicy`(목표의 받는 사람 · 따옴표 글이 섞이면 거절). hello에 `featuresVersion`이 없는 옛 앱에는 `features`를 보내지 않는다
 - 웹 화면용 (H1d): `HubView.now`(열린 스크립트 마지막 하나) · `ScriptSteps` 정책(사건 → 단계 줄 · 계획 단계 수) · `HubService.pauseAll`(멈추지 않은 허브를 잠가 모두 멈춤)
 - 연결 (`link/`): `HubLinks`(허브마다 연결 하나 · 보내기 · 기다리기 · 결과 기억, 이 프로세스 메모리) · `HubSocket`(연결 하나: 첫 메시지는 hello, 그 뒤 event · pause · grant.off · state · sessions.state를 서비스 하나씩에) · `HubMessageInput`(봉투 `{type,id,ts,data}`, 모르는 칸 거절)
   - worker에서 앱으로 (`HubRelay`, 2026-12-23): 앱의 연결은 api 프로세스에만 있다. 이벤트 처리기(worker)가 앱에 시킬 일은 `HubRelay.call`로 Postgres 신호를 보내고 api가 `listen`으로 받아 보낸다. 처리기에서 `HubLinks`를 바로 부르면 아무에게도 가지 않는다

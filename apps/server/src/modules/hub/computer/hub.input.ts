@@ -20,6 +20,7 @@ export class HelloInput extends BaseRequest {
     'shares',
     'takes',
     'follows',
+    'featuresVersion',
   ];
 
   private constructor(
@@ -41,6 +42,8 @@ export class HelloInput extends BaseRequest {
     readonly takes: boolean = false,
     /** CI 실패를 고친 커밋을 올릴 줄 아는가 (O6a). 옛 앱은 false */
     readonly follows: boolean = false,
+    /** 든 기능 카드의 판 (V5c). 아직 없으면 none, 카드를 모르는 옛 앱은 null */
+    readonly featuresVersion: string | null = null,
   ) {
     super();
   }
@@ -66,6 +69,7 @@ export class HelloInput extends BaseRequest {
         (raw as { shares?: unknown }).shares === undefined ? false : f.boolean('shares'),
         (raw as { takes?: unknown }).takes === undefined ? false : f.boolean('takes'),
         (raw as { follows?: unknown }).follows === undefined ? false : f.boolean('follows'),
+        f.optionalText('featuresVersion', 64),
       );
     });
   }

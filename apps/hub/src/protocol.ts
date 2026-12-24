@@ -19,6 +19,7 @@ export type DownType =
   | 'l2.answer'
   | 'commands'
   | 'notes'
+  | 'features'
   | 'sessions.set'
   | 'sessions.import'
   | 'repo.look'

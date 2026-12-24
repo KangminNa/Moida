@@ -13,6 +13,9 @@ import {
 import { HubRepository } from '../computer/hub.repository';
 import type { AppNoteQueueKind } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
+import { AppFeature, type FeatureText } from './app-feature';
+import { AppFeatureQuery } from './app-feature.query';
+import { AppFeatureRepository } from './app-feature.repository';
 import { AppNote } from './app-note';
 import type {
   AppNoteAnswerInput,
@@ -26,14 +29,19 @@ import { AppNoteAnswerView, type AppNoteTakeView, type AppNoteView } from './app
 import { AppPlacePolicy } from './app-place.policy';
 import { AppTrail, type TrailEnd } from './app-trail';
 import { AppTrailRepository } from './app-trail.repository';
+import { AppWordsPolicy } from './app-words.policy';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // 앱별 사용법 쓰기 (V3b 2026-12-22, docs/허브.md 5r장).
-// 앱이 일의 자취를 보내면 세고 큐에 세운다. 서버 러너가 하나씩 꺼내 정리한 글을 새 판으로 남긴다. 사람은 웹에서 고친다
+// 앱이 일의 자취를 보내면 세고 큐에 세운다. 서버 러너가 하나씩 꺼내 정리한 글을 새 판으로 남긴다. 사람은 웹에서 고친다.
+// 기능 카드(V5c, 5z-2장)도 같은 큐의 같은 답에서 나와 여기서 함께 남긴다
 @Injectable()
 export class AppNoteService extends EntityService<AppNote> {
   constructor(
     db: Database,
     private readonly notes: AppNoteQuery,
+    private readonly features: AppFeatureQuery,
     private readonly links: HubLinks,
   ) {
     super(db);
@@ -57,14 +65,18 @@ export class AppNoteService extends EntityService<AppNote> {
       const store = this.store(tx);
       const now = new Date();
       const note = await store.lockPlace(spaceId, place);
-      const was = note?.live ?? false;
+      const { feature: name, featureRevision } = input.end;
+      const cards = new AppFeatureRepository(tx);
+      const card = featureRevision === null ? null : await cards.lockName(spaceId, place, name);
+      const was = [note?.live, card?.live];
       const shook = note?.count(input.end.ok, input.end.noteRevision, now) ?? false;
+      const cardShook = card?.count(input.end.ok, featureRevision ?? 0, now) ?? false;
       if (note) await store.save(note);
-      const since = new Date(now.getTime() - AppTrail.NEW_EVERY_MS);
-      const tried = await trails.triedNew(spaceId, place, since);
-      const kind = AppNoteService.kindOf(input.end, note, shook, tried);
+      if (card) await cards.save(card);
+      const tried = await trails.newSince(spaceId, place, new Date(now.getTime() - DAY_MS));
+      const kind = AppNoteService.kindOf(input.end, note, shook || cardShook, tried);
       await trails.save(AppTrail.note(spaceId, hubId, place, input.end, kind, now));
-      return was !== (note?.live ?? false);
+      return was[0] !== note?.live || was[1] !== card?.live;
     });
     if (changed) await this.push(spaceId);
   }
@@ -100,19 +112,40 @@ export class AppNoteService extends EntityService<AppNote> {
       const skip = async (note: string) => {
         item.skipped(note, now);
         await trails.save(item);
-        return new AppNoteAnswerView('skipped', note.slice(0, 500), null);
+        return new AppNoteAnswerView('skipped', note.slice(0, 500), null, []);
       };
       try {
-        const { lines, note } = input.decide();
-        if (lines === null) return await skip(note);
-        const revision = await this.keep(tx, spaceId, item, lines, note, now);
-        item.kept(revision, note, now);
+        const { lines, features, note } = input.decide();
+        if (lines === null && features.length === 0) return await skip(note);
+        const goal = await trails.goalOf(item.scriptId);
+        const barred: string[] = [];
+        // 하나가 규칙에 막혀도 나머지는 남긴다. 막힌 것은 저장하기 전에 멈춘다
+        const one = async <T>(texts: readonly string[], save: () => Promise<T>) => {
+          try {
+            AppWordsPolicy.assertClean(goal, item.labels, texts);
+            return await save();
+          } catch (error) {
+            if (!(error instanceof RuleViolation)) throw error;
+            barred.push(error.message);
+            return null;
+          }
+        };
+        const revision =
+          lines && (await one(lines, () => this.keep(tx, spaceId, item, lines, note, now)));
+        const kept: string[] = [];
+        for (const f of features) {
+          const texts = [f.name, f.when, f.done, ...f.steps];
+          const name = await one(texts, () => this.keepFeature(tx, spaceId, item, f, note, now));
+          if (name !== null) kept.push(name);
+        }
+        const why = barred.length > 0 ? `규칙에 막힘: ${barred.join(' / ')}` : '';
+        if (revision === null && kept.length === 0) return await skip(why);
+        const said = [note, why].filter(Boolean).join(' · ').slice(0, 500);
+        item.kept(revision, said, now);
         await trails.save(item);
-        return new AppNoteAnswerView('done', note, revision);
+        return new AppNoteAnswerView('done', said, revision, kept);
       } catch (error) {
         if (error instanceof InvalidRequest) return skip(`답의 모양이 틀림: ${error.message}`);
-        if (error instanceof RuleViolation && error.why !== 'not_working')
-          return skip(`규칙에 막힘: ${error.message}`);
         throw error;
       }
     });
@@ -178,31 +211,60 @@ export class AppNoteService extends EntityService<AppNote> {
       await store.save(AppNote.open(spaceId, item.place, lines, why, now));
       return 1;
     }
-    const day = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const day = new Date(now.getTime() - DAY_MS);
     const { last, today } = await store.revisionsOf(note.id, day);
     note.revise(lines, 'moda', why, last, today, now);
     await store.save(note);
     return last + 1;
   }
 
+  /** 정리한 기능 카드를 새 카드나 새 판으로. 이름을 돌려준다 */
+  private async keepFeature(
+    tx: Sql,
+    spaceId: string,
+    item: AppTrail,
+    text: { readonly name: string } & FeatureText,
+    note: string,
+    now: Date,
+  ): Promise<string> {
+    const cards = new AppFeatureRepository(tx);
+    const name = AppFeature.nameOf(text.name);
+    const from = { by: 'moda', note, scriptId: item.scriptId } as const;
+    const card = await cards.lockName(spaceId, item.place, name);
+    if (card) {
+      const { last, today } = await cards.revisionsOf(card.id, new Date(now.getTime() - DAY_MS));
+      card.revise(text, from, last, today, now);
+      await cards.save(card);
+      return name;
+    }
+    const { all, here } = await cards.countOf(spaceId, item.place);
+    if (all >= AppFeature.MAX || here >= AppFeature.PLACE_MAX)
+      throw new RuleViolation('기능 카드가 한도까지 찼어요').because('feature_limit');
+    await cards.save(AppFeature.open(spaceId, item.place, name, text, from, now));
+    return name;
+  }
+
   /** 바뀐 뒤 연결된 컴퓨터마다 다시 보낸다 (트랜잭션 밖, 이 서버 프로세스의 연결만) */
   private async push(spaceId: string): Promise<void> {
     for (const [hubId, view] of await this.notes.allHubNotes(spaceId))
       if (this.links.online(hubId)) this.links.send(hubId, 'notes', view.toJSON());
+    for (const [hubId, view] of await this.features.allHubFeatures(spaceId))
+      this.links.sendFeatures(hubId, view.toJSON());
   }
 
   private static kindOf(
     end: TrailEnd,
     note: AppNote | null,
     shook: boolean,
-    tried: boolean,
+    tried: number,
   ): AppNoteQueueKind {
     const learn = !note?.disabled && end.trail.length > 0;
     if (!end.ok) return shook && learn ? 'broken' : 'failed';
     if (!learn) return 'used';
     if (end.stuck) return 'recovered';
-    const missing = !note?.live;
-    return missing && !tried && end.turns >= AppTrail.TURNS_MIN ? 'new' : 'used';
+    // 카드를 고르지 않고 해낸 일은 새 기능일 수 있다 (V5c)
+    const fresh = end.featureRevision === null && tried < AppTrail.NEW_PER_DAY;
+    return fresh && end.turns >= AppTrail.TURNS_MIN ? 'new' : 'used';
   }
 
   private static assertServer(actor: Actor): void {

@@ -1,12 +1,14 @@
 import { BaseRequest, InvalidRequest } from '../../platform';
 import { CommandTidyAnswerInput } from '../command/command-tidy.input';
 import { HubMessageInput } from '../link/hub-message.input';
+import { AppFeature, type FeatureText } from './app-feature';
+import { featureText } from './app-feature.input';
 import { AppNote } from './app-note';
 import type { TrailEnd } from './app-trail';
 
 // 앱별 사용법의 입력 (V3b 2026-12-22, docs/허브.md 5r장). 자리와 글의 규칙은 AppPlacePolicy · AppNote가 본다
 
-/** 앱의 app.trail { scriptId, app?, site?, ok, stuck, noteRevision?, turns, ms, trail } */
+/** 앱의 app.trail { scriptId, app?, site?, ok, stuck, noteRevision?, feature?, featureRevision?, turns, ms, trail } */
 export class AppTrailInput extends BaseRequest {
   static readonly TURNS_MAX = 40;
   static readonly ACTS_MAX = 6;
@@ -17,11 +19,13 @@ export class AppTrailInput extends BaseRequest {
     'ok',
     'stuck',
     'noteRevision',
+    'feature',
+    'featureRevision',
     'turns',
     'ms',
     'trail',
   ];
-  private static readonly ACT_KEYS = ['kind', 'key', 'on', 'failed'];
+  private static readonly ACT_KEYS = ['kind', 'key', 'on', 'where', 'failed'];
 
   private constructor(
     readonly app: string,
@@ -41,11 +45,13 @@ export class AppTrailInput extends BaseRequest {
           HubMessageInput.only(a, AppTrailInput.actAt(raw, i, j), AppTrailInput.ACT_KEYS);
           const key = a.optionalText('key', 40);
           const on = a.optionalText('on', 80);
+          const where = a.optionalText('where', 20);
           const failed = a.optionalText('failed', 200);
           return {
             kind: a.text('kind', 20),
             ...(key ? { key } : {}),
             ...(on ? { on } : {}),
+            ...(where ? { where } : {}),
             ...(failed ? { failed } : {}),
           };
         }),
@@ -58,6 +64,8 @@ export class AppTrailInput extends BaseRequest {
           ok: f.boolean('ok'),
           stuck: f.boolean('stuck'),
           noteRevision: f.optionalInteger('noteRevision', 1, 1_000_000),
+          feature: f.optionalText('feature', AppFeature.NAME_MAX) ?? '',
+          featureRevision: f.optionalInteger('featureRevision', 1, 1_000_000),
           turns: f.integer('turns', 0, 1000),
           ms: f.integer('ms', 0, 24 * 60 * 60 * 1000),
           trail,
@@ -124,9 +132,18 @@ export class AppNoteIdInput extends BaseRequest {
   }
 }
 
+/** 정리한 답: 바뀐 것만 온다. 둘 다 null · 빈 목록이면 남기지 않는다 */
+export interface TidyDecision {
+  readonly lines: readonly string[] | null;
+  readonly features: readonly ({ readonly name: string } & FeatureText)[];
+  readonly note: string;
+}
+
 /** hub_note_answer { id, text?, error? }: 모델의 답 글 그대로 */
 export class AppNoteAnswerInput extends BaseRequest {
-  static readonly TEXT_MAX = 8000;
+  static readonly TEXT_MAX = 12_000;
+  /** 일 하나에서 나오는 카드 */
+  static readonly FEATURES_MAX = 2;
 
   private constructor(
     readonly id: string,
@@ -145,17 +162,25 @@ export class AppNoteAnswerInput extends BaseRequest {
     });
   }
 
-  /** {"action":"skip","note"} 또는 {"action":"save","lines":[…],"note"}. 모양이 틀리면 InvalidRequest */
-  decide(): { lines: readonly string[] | null; note: string } {
-    if (this.error !== null) return { lines: null, note: `풀지 못함: ${this.error}` };
+  /**
+   * {"action":"skip","note"} 또는 {"action":"save","lines"?:[…],"features"?:[{name, when, steps, done}],"note"}.
+   * 모양이 틀리면 InvalidRequest
+   */
+  decide(): TidyDecision {
+    const skip = (note: string): TidyDecision => ({ lines: null, features: [], note });
+    if (this.error !== null) return skip(`풀지 못함: ${this.error}`);
     const body = CommandTidyAnswerInput.jsonOf(this.text ?? '');
     const note = typeof body.note === 'string' ? body.note.slice(0, 500) : '';
-    if (body.action === 'skip') return { lines: null, note: note || '새로 안 것이 없음' };
+    if (body.action === 'skip') return skip(note || '새로 안 것이 없음');
     if (body.action !== 'save')
       throw new InvalidRequest(new Map([['action', 'save나 skip이에요']]));
-    const lines = BaseRequest.read(body, (f) =>
-      f.optionalTextList('lines', AppNote.LINES_MAX, AppNote.LINE_MAX),
-    );
-    return { lines: lines ?? [], note };
+    return BaseRequest.read(body, (f) => {
+      const lines = f.optionalTextList('lines', AppNote.LINES_MAX, AppNote.LINE_MAX);
+      const features = f
+        .optionalNestedList('features', AppNoteAnswerInput.FEATURES_MAX)
+        .map((one) => ({ name: one.text('name', AppFeature.NAME_MAX), ...featureText(one) }));
+      if (!lines?.length && features.length === 0) f.reject('lines', '남길 것이 없어요');
+      return { lines: lines?.length ? lines : null, features, note };
+    });
   }
 }

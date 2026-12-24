@@ -67,6 +67,12 @@
           "minLength": 1,
           "maxLength": 64
         },
+        "featuresVersion": {
+          "$comment": "기능 카드를 아는 앱 (V5c). 이것을 보낸 앱에만 features가 간다",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
         "parts": {
           "type": "boolean"
         },
@@ -695,6 +701,17 @@
           "minimum": 1,
           "maximum": 1000000
         },
+        "feature": {
+          "$comment": "Moda가 고른 기능 카드 (V5c). featureRevision과 함께 온다",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "featureRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
         "turns": {
           "type": "integer",
           "minimum": 0,
@@ -738,6 +755,12 @@
                     "on": {
                       "type": "string",
                       "maxLength": 80
+                    },
+                    "where": {
+                      "$comment": "창에서 그 자리 (왼쪽 위 …, V5c)",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20
                     },
                     "failed": {
                       "type": "string",
@@ -1228,6 +1251,37 @@
         "text": {
           "type": ["string", "null"],
           "maxLength": 300000
+        }
+      }
+    },
+    "features": {
+      "$comment": "앱 · 사이트의 기능 카드 (V5c, docs/허브.md 5z-2장)",
+      "type": "object",
+      "required": ["version", "features"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "type": "string", "maxLength": 64, "minLength": 1 },
+        "features": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": ["app", "site", "name", "revision", "when", "steps", "done"],
+            "additionalProperties": false,
+            "properties": {
+              "app": { "type": "string", "maxLength": 100 },
+              "site": { "type": "string", "maxLength": 253 },
+              "name": { "type": "string", "maxLength": 40, "minLength": 1 },
+              "revision": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+              "when": { "type": "string", "maxLength": 200, "minLength": 1 },
+              "steps": {
+                "type": "array",
+                "maxItems": 8,
+                "items": { "type": "string", "maxLength": 200, "minLength": 1 }
+              },
+              "done": { "type": "string", "maxLength": 200, "minLength": 1 }
+            }
+          }
         }
       }
     },
@@ -2607,12 +2661,19 @@
           "ok": true,
           "stuck": true,
           "noteRevision": 2,
+          "feature": "쪽지 보내기",
+          "featureRevision": 1,
           "turns": 6,
           "ms": 42000,
           "trail": [
             {
               "say": "친구를 찾는다",
               "acts": [
+                {
+                  "kind": "click",
+                  "on": "쪽지",
+                  "where": "오른쪽 위"
+                },
                 {
                   "kind": "key",
                   "key": "ctrl+f"
@@ -2621,6 +2682,28 @@
                   "kind": "type"
                 }
               ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "features",
+        "id": "0193e000-0000-7000-8000-000000000093",
+        "ts": "2026-12-24T09:00:00.000Z",
+        "data": {
+          "version": "5b1c9c0d11b2e4a7",
+          "features": [
+            {
+              "app": "messenger",
+              "site": "",
+              "name": "쪽지 보내기",
+              "revision": 2,
+              "when": "채팅과 달리 한 번 보내고 끝낼 때",
+              "steps": ["오른쪽 위 봉투 아이콘을 누른다", "새 쪽지를 누른다"],
+              "done": "보낸 쪽지함에 새 줄이 보인다"
             }
           ]
         }

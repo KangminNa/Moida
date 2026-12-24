@@ -2,9 +2,41 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CheckState, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, PushState, ScriptEventKind, ScriptOrigin, ScriptStatus, ShareHand, ShareMode, ShareRequestHand, ShareRequestMode, ShareRequestStatus, ShareRequestTerm, TransferDirection, WorkspaceMerge, WorkspaceState } from './hub.tables';
+import type { AppFeatureOs, AppFeatureRevisionBy, AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CheckState, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, PushState, ScriptEventKind, ScriptOrigin, ScriptStatus, ShareHand, ShareMode, ShareRequestHand, ShareRequestMode, ShareRequestStatus, ShareRequestTerm, TransferDirection, WorkspaceMerge, WorkspaceState } from './hub.tables';
 
 const hubSchema = pgSchema('hub');
+
+/** hub.app_feature_revisions */
+export const appFeatureRevisions = hubSchema.table('app_feature_revisions', {
+  feature_id: uuid('feature_id').notNull(),
+  revision: integer('revision').notNull(),
+  use_when: text('use_when').notNull(),
+  steps: text('steps').array().notNull(),
+  done_when: text('done_when').notNull(),
+  by: text('by').$type<AppFeatureRevisionBy>().notNull(),
+  note: text('note').notNull(),
+  from_script_id: uuid('from_script_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** hub.app_features */
+export const appFeatures = hubSchema.table('app_features', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  os: text('os').$type<AppFeatureOs>().notNull(),
+  app: text('app').notNull(),
+  site: text('site').notNull(),
+  name: text('name').notNull(),
+  revision: integer('revision').notNull(),
+  disabled: boolean('disabled').notNull(),
+  pinned: boolean('pinned').notNull(),
+  uses: integer('uses').notNull(),
+  fails: integer('fails').notNull(),
+  recent: text('recent').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
+});
 
 /** hub.app_note_queue */
 export const appNoteQueue = hubSchema.table('app_note_queue', {
@@ -27,6 +59,8 @@ export const appNoteQueue = hubSchema.table('app_note_queue', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   settled_at: timestamp('settled_at', { withTimezone: true }),
   version: integer('version').notNull(),
+  feature: text('feature').notNull(),
+  feature_revision: integer('feature_revision'),
 });
 
 /** hub.app_note_revisions */

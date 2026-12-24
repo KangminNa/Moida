@@ -10,6 +10,7 @@ import { GrantIdInput } from '../grant/hub-grant.input';
 import type { HubGrantService } from '../grant/hub-grant.service';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import type { HubL2Service } from '../l2/hub-l2.service';
+import type { AppFeatureQuery } from '../note/app-feature.query';
 import { AppTrailInput } from '../note/app-note.input';
 import type { AppNoteQuery } from '../note/app-note.query';
 import type { AppNoteService } from '../note/app-note.service';
@@ -40,6 +41,7 @@ export interface HubSocketServices {
   readonly workspaces: WorkspaceService;
   readonly notes: AppNoteService;
   readonly noteQuery: AppNoteQuery;
+  readonly features: AppFeatureQuery;
   readonly checks: CheckService;
   readonly pushes: PushService;
 }
@@ -103,6 +105,7 @@ export class HubSocket implements SocketChannel {
     links.noteShares(hubId, hello.shares);
     links.noteTakes(hubId, hello.takes);
     links.noteFollows(hubId, hello.follows);
+    links.noteFeatures(hubId, hello.featuresVersion !== null);
     links.send(hubId, 'welcome', { hubId });
     await hubs.pushState(this.link.actor, hubId);
     // 명령 책 (T8c): 허브가 든 판과 다를 때만
@@ -112,6 +115,11 @@ export class HubSocket implements SocketChannel {
     if (hello.notesVersion !== null) {
       const notes = await this.services.noteQuery.hubNotes(this.link.actor, hubId);
       if (notes.version !== hello.notesVersion) links.send(hubId, 'notes', notes.toJSON());
+    }
+    // 기능 카드 (V5c)
+    if (hello.featuresVersion !== null) {
+      const cards = await this.services.features.hubFeatures(this.link.actor, hubId);
+      if (cards.version !== hello.featuresVersion) links.sendFeatures(hubId, cards.toJSON());
     }
     await scripts.resend(this.link.actor, hubId);
     this.quiet = await this.services.relay.listen(hubId, () => {
