@@ -35,12 +35,18 @@ export class ConnectorRelayService extends BaseService {
     if (!(await this.tasks.isLive(actor))) throw new Unauthenticated('도는 일의 토큰이 필요해요');
     const row = await this.tools.relayed(AgentActor.require(actor), ask.name);
     const closed = new Set(ToolCatalog.blocked(row.catalog));
-    for (const tool of ask.calls)
+    for (const tool of ask.calls) {
       if (closed.has(tool))
         throw new Forbidden(
           'tool',
           `${tool}은 지우는 도구라 AI가 쓰지 못해요. 사람이 직접 해 주세요`,
         );
+      if (ToolCatalog.unseen(row.catalog, tool))
+        throw new Forbidden(
+          'tool',
+          `${tool}은 확인한 도구 목록에 없어요. 관리자가 MCP 화면에서 연결 확인을 해야 해요`,
+        );
+    }
     const headers = { ...ask.headers, ...ToolSecrets.headers(row, this.box) };
     return this.gateway.send(row.url, { method: ask.method, headers, body: ask.body }, gone);
   }

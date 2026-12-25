@@ -354,6 +354,11 @@ export class AgentActor extends Actor {
     return this.tools === null || this.tools.has(name);
   }
 
+  /** 쓸 도구를 좁힌 일(코드 일)인가. 그런 일은 맡긴 대화 밖을 읽지 못한다 */
+  get narrowed(): boolean {
+    return this.tools !== null;
+  }
+
   override runTask(): string {
     return this.taskId;
   }

@@ -16,8 +16,9 @@ export class McpProbe {
   static readonly TIMEOUT_MS = 15_000;
   static readonly PROTOCOL = '2025-06-18';
   private static readonly BODY_MAX = 1024 * 1024;
-  private static readonly PAGES_MAX = 5;
-  private static readonly TOOLS_MAX = 100;
+  static readonly PAGES_MAX = 20;
+  /** 서버 ToolCatalog.MAX와 같다 */
+  static readonly TOOLS_MAX = 500;
   private nextId = 1;
 
   constructor(private readonly fetcher: typeof fetch = fetch) {}
@@ -42,7 +43,7 @@ export class McpProbe {
     await this.notify(tool, session, deadline);
     const found: ProbedTool[] = [];
     let cursor: string | null = null;
-    for (let page = 0; page < McpProbe.PAGES_MAX && found.length < McpProbe.TOOLS_MAX; page++) {
+    for (let page = 0; ; page++) {
       const listed = await this.send(
         tool,
         session,
@@ -54,9 +55,15 @@ export class McpProbe {
       found.push(...McpProbe.toolsOf(result.tools));
       cursor =
         typeof result.nextCursor === 'string' && result.nextCursor ? result.nextCursor : null;
-      if (cursor === null) break;
+      if (McpProbe.last(cursor, page, found.length)) return found;
     }
-    return found.slice(0, McpProbe.TOOLS_MAX);
+  }
+
+  /** 끝 쪽인가. 다 받을 수 없으면 실패: 받지 못한 도구 가운데 지우는 도구가 있어도 모른다 */
+  static last(cursor: string | null, page: number, found: number): boolean {
+    if (found > McpProbe.TOOLS_MAX || (cursor !== null && page + 1 >= McpProbe.PAGES_MAX))
+      throw new ProbeFailed(`도구가 ${McpProbe.TOOLS_MAX}개를 넘어 모두 확인할 수 없어요`);
+    return cursor === null;
   }
 
   private async send(

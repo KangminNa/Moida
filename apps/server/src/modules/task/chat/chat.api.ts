@@ -7,10 +7,18 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   Res,
-  StreamableFile,
+  type StreamableFile,
 } from '@nestjs/common';
-import { type Actor, CurrentActor, type HttpResponse, VersionInput } from '../../platform';
+import {
+  type Actor,
+  CurrentActor,
+  type HttpRequest,
+  type HttpResponse,
+  openStream,
+  VersionInput,
+} from '../../platform';
 import {
   ArrangeChatInput,
   ChatIdInput,
@@ -54,19 +62,16 @@ export class ChatController {
 
   /**
    * 실시간 보기 (SSE, 2026-12-10): 대화에서 도는 일마다 쓰는 중인 답 · 생각 · 하는 일 (사건 live).
-   * 압축 · 앞단 버퍼가 모아 두지 않게 no-transform (API설계 6장). 끊기면 흘려보내기를 멈춘다
+   * 끊기거나 로그인이 끝나면 멈춘다 (openStream)
    */
   @Get(':id/live')
   async live(
     @CurrentActor() actor: Actor,
     @Param('id') id: string,
+    @Req() request: HttpRequest,
     @Res({ passthrough: true }) res: HttpResponse,
   ): Promise<StreamableFile> {
-    const events = (await this.lives.stream(actor, ChatIdInput.from(id))).readable();
-    res.setHeader('Cache-Control', 'no-store, no-transform');
-    res.setHeader('X-Accel-Buffering', 'no');
-    res.on('close', () => events.destroy());
-    return new StreamableFile(events, { type: 'text/event-stream; charset=utf-8' });
+    return openStream(await this.lives.stream(actor, ChatIdInput.from(id)), request, res);
   }
 
   @Get(':id')

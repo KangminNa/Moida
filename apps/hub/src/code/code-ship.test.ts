@@ -242,6 +242,10 @@ describe('올리기 (code.ask push)', () => {
     pc.git('reset', '-q', '--hard', more);
     const config = commit('.github/workflows/ci.yml', 'on: push\n');
     assert.equal(await pc.no('push_fix', fix(more, config)), 'needs_person');
+    // 검사가 돌리는 명령을 비우면 검사는 통과한다
+    pc.git('reset', '-q', '--hard', more);
+    const emptied = commit('package.json', '{"scripts":{"test":"true"}}\n');
+    assert.equal(await pc.no('push_fix', fix(more, emptied)), 'needs_person');
     assert.equal(onRemote(), more);
   });
 

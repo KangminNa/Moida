@@ -199,6 +199,8 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
       ['step.start', 'l2.turn', 'script.end'],
     );
     assert.deepEqual(detail.steps, [{ label: 'mail.google.com 열기', state: 'done' }]);
+    // 쓴 글자가 든 원문과 화면 · 파일이 든 끝 결과는 웹에 보내지 않는다 (Moda의 도구만)
+    assert.deepEqual(['script' in detail, 'result' in detail], [false, false]);
     assert.equal(ok(await api.get(`/api/hubs/${hubId}`, owner)).now, null);
     const { scripts } = ok(await api.get(`/api/hubs/${hubId}/scripts`, owner));
     assert.ok((scripts as Json[]).some((s) => s.id === first.body.id));

@@ -1,10 +1,11 @@
-import { All, Body, Controller, Param, Query, Req, Res, StreamableFile } from '@nestjs/common';
+import { All, Body, Controller, Param, Query, Req, Res, type StreamableFile } from '@nestjs/common';
 import type { Actor } from '../base/actor';
 import { AttemptLimiter } from '../base/attempt-limiter';
 import type { ToolAnswer } from '../base/base-tool';
 import { EventStream } from '../base/event-stream';
 import { CurrentActor } from '../http/current-actor';
 import type { HttpRequest, HttpResponse } from '../http/http-types';
+import { openStream } from '../http/open-stream';
 import { PackageService } from './package.service';
 
 // 기능 패키지의 API 입구: /api/p/<패키지>/<경로>. 경로와 동작은 패키지의 목록 파일 api가 정한다
@@ -37,12 +38,6 @@ export class PackageController {
       { ...query, ...fromBody },
       place,
     );
-    if (!(answer instanceof EventStream)) return answer;
-    // 압축 · 앞단 버퍼가 모아 두지 않게 (API설계 6장). 끊기면 흘려보내기를 멈춘다
-    res.setHeader('Cache-Control', 'no-store, no-transform');
-    res.setHeader('X-Accel-Buffering', 'no');
-    const events = answer.readable();
-    res.on('close', () => events.destroy());
-    return new StreamableFile(events, { type: 'text/event-stream; charset=utf-8' });
+    return answer instanceof EventStream ? openStream(answer, request, res) : answer;
   }
 }

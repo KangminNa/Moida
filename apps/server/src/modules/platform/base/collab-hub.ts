@@ -11,6 +11,7 @@ import * as Y from 'yjs';
 import type { Actor } from './actor';
 import { DomainError } from './errors';
 import { SocketGate } from './socket-gate';
+import { type StillAllowed, watchAccess } from './still-allowed';
 
 /** 문서 하나를 연 사람에게 허락된 것 (문서를 가진 모듈이 정한다) */
 export interface CollabDoor {
@@ -33,7 +34,7 @@ interface CollabContext {
 // Hocuspocus · ws · yjs를 가져오는 유일한 파일이다 (외부 라이브러리는 platform/base 안에서만, 객체설계 10장).
 // 문서 이름은 "<종류>:<id>"이고 종류마다 그 모듈이 열기(registerDocs)를 등록한다. 요청자는 업그레이드 때 쿠키로 한 번 정하고
 // (웹소켓 입구 SocketGate의 cookie 길, H1부터),
-// 문서를 열 때마다 등록한 열기가 권한을 본다. 쓰는 중 상태는 2초 묶음(늦어도 10초)으로 저장한다 (판이 아니다).
+// 20초마다 다시 확인해 로그인이 끝났으면 4003으로 닫는다 (2026-12-25). 문서를 열 때마다 등록한 열기가 권한을 본다. 쓰는 중 상태는 2초 묶음(늦어도 10초)으로 저장한다 (판이 아니다).
 // 한 서버 프로세스 안에서만 이어진다: 서버를 여럿 띄우면 그때 이 파일만 떼어 낸다 (13.6)
 @Injectable()
 export class CollabHub implements OnModuleInit, OnApplicationShutdown {
@@ -63,8 +64,10 @@ export class CollabHub implements OnModuleInit, OnApplicationShutdown {
 
   /** 웹소켓 입구에 길을 붙인다 (요청자는 쿠키로, 출처 확인은 account가) */
   onModuleInit(): void {
-    this.gate.route(CollabHub.PATH, 'cookie', (request, socket, head, actor) =>
-      this.wss.handleUpgrade(request, socket, head, (ws) => this.connect(ws, request, actor)),
+    this.gate.route(CollabHub.PATH, 'cookie', (request, socket, head, actor, still) =>
+      this.wss.handleUpgrade(request, socket, head, (ws) =>
+        this.connect(ws, request, actor, still),
+      ),
     );
   }
 
@@ -75,16 +78,23 @@ export class CollabHub implements OnModuleInit, OnApplicationShutdown {
     await new Promise<void>((done) => this.wss.close(() => done()));
   }
 
-  private connect(ws: WebSocket, request: IncomingMessage, actor: Actor): void {
+  private connect(
+    ws: WebSocket,
+    request: IncomingMessage,
+    actor: Actor,
+    still: StillAllowed,
+  ): void {
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers))
       if (typeof value === 'string') headers.set(name, value);
     const web = new Request(`http://local${request.url ?? CollabHub.PATH}`, { headers });
     const client = this.hocuspocus.handleConnection(ws, web, { actor });
     ws.on('message', (data: Buffer) => client.handleMessage(new Uint8Array(data)));
-    ws.on('close', (code: number, reason: Buffer) =>
-      client.handleClose({ code, reason: reason.toString() }),
-    );
+    const stop = watchAccess(still, () => ws.close(4003, 'revoked'));
+    ws.on('close', (code: number, reason: Buffer) => {
+      stop();
+      client.handleClose({ code, reason: reason.toString() });
+    });
     ws.on('error', (error) => this.logger.warn(`연결 오류: ${error.message}`));
   }
 

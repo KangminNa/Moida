@@ -6,6 +6,11 @@ import type { ApiCallRow, ApiConnectorRow } from '../task.tables';
 
 type Spec = { base?: string; operations?: Record<string, unknown>[] };
 
+/** 부를 때의 성격 (ApiOperation과 같다): GET이 아닌 조회는 부를 때마다 승인받는다 */
+function effectOf(o: Readonly<Record<string, unknown>>): string {
+  return o.effect === 'read' && o.method !== 'GET' ? 'write' : String(o.effect ?? '');
+}
+
 /** 정의서의 동작 요약 (화면 · 결재 카드) */
 function operationsOf(spec: unknown) {
   const ops = (spec as Spec | null)?.operations ?? [];
@@ -13,7 +18,7 @@ function operationsOf(spec: unknown) {
     name: String(o.name ?? ''),
     title: String(o.title ?? ''),
     /** read(조회) · spend(크레딧을 씀, 하루 한도) · write(바깥에 남김, 부를 때마다 승인) */
-    effect: String(o.effect ?? ''),
+    effect: effectOf(o),
     method: String(o.method ?? ''),
     path: String(o.path ?? ''),
     /** 입력 칸 이름 (시험의 입력 틀) */
@@ -126,7 +131,7 @@ export class ApiToolView {
       operations: this.operations.map((o) => ({
         name: o.name,
         title: o.title,
-        effect: o.effect,
+        effect: effectOf(o),
         input: o.input,
         /** 오래 걸려 상태를 다시 묻는다 (api_call로 기다린다) */
         slow: o.poll !== undefined,

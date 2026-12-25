@@ -149,6 +149,10 @@ export class ActorGuard implements CanActivate {
     const owner = await this.owners.actorFor(token);
     const open = owner?.kind !== 'member' || MemberRoutes.open(request.method, request.path ?? '');
     request.actor = open ? (owner ?? undefined) : undefined;
+    request.still = async () => {
+      const now = await this.owners.actorFor(token);
+      return now !== null && now.id === owner?.id && now.kind === owner.kind;
+    };
     if (owner) await this.note(this.ownerSessions.seen(token, request.ip ?? '', new Date()));
   }
 

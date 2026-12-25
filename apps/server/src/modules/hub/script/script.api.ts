@@ -25,7 +25,10 @@ export class ScriptController {
 
   @Post('hub-scripts/:id/stop')
   @HttpCode(200)
-  stop(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<ScriptView> {
-    return this.service.stop(actor, ScriptIdInput.from(id));
+  async stop(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+  ): Promise<ReturnType<ScriptView['summary']>> {
+    return (await this.service.stop(actor, ScriptIdInput.from(id))).summary();
   }
 }

@@ -207,6 +207,10 @@ async function fakeAuth(req: IncomingMessage, res: ServerResponse): Promise<void
   json(res, 404, { error: 'not_found' });
 }
 
+/** 연결 확인이 끝났다: 도구 목록을 받기 전에는 일에 붙지 않는다 */
+const checked = (id: string) =>
+  db.sql`UPDATE task.external_tools SET checked_at = now(), check_error = NULL WHERE id = ${id}`;
+
 before(async () => {
   process.env[LOOPBACK] = '1';
   fake = createServer((req, res) => void fakeAuth(req, res));
@@ -344,6 +348,7 @@ describe('OAuth 커넥터 (/api/external-tools/:id/oauth, C1)', () => {
       }),
       201,
     );
+    await checked(tool.id);
     const job = await take(agent.id);
     const handed = (job.tools as Json[]).find((t) => t.name === 'oauth-notion');
     assert.deepEqual(handed?.headers, { Authorization: 'Bearer at-1' });
@@ -469,6 +474,7 @@ describe('OAuth 커넥터 (/api/external-tools/:id/oauth, C1)', () => {
       versionBefore,
       '갱신은 버전을 올리지 않는다 (관리자의 고치기와 겨루지 않게)',
     );
+    await checked(tool.id);
     const handed = ((await take(agent.id)).tools as Json[]).find((t) => t.name === 'oauth-refresh');
     assert.deepEqual(handed?.headers, { Authorization: `Bearer at-${generation}` });
 

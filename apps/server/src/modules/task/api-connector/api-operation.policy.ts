@@ -3,7 +3,10 @@ import { JsonPick } from './json-pick.policy';
 import { type ApiField, type ApiPoll, SpecReader } from './spec-reader.policy';
 
 type Raw = Record<string, unknown>;
-/** 동작의 성격: read(조회, 무료) · spend(크레딧을 씀, 하루 한도) · write(바깥에 남김, 부를 때마다 승인) */
+/**
+ * 동작의 성격: read(조회, 무료) · spend(크레딧을 씀, 하루 한도) · write(바깥에 남김, 부를 때마다 승인).
+ * read는 GET만이다. AI가 GET 아닌 요청을 read로 적으면 write로 읽는다 (저장된 옛 정의서도, 2026-12-25)
+ */
 export type ApiEffect = 'read' | 'spend' | 'write';
 const EFFECTS: readonly ApiEffect[] = ['read', 'spend', 'write'];
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
@@ -55,6 +58,7 @@ export class ApiOperation {
       throw new RuleViolation(
         `${at}.method: 지우기(DELETE)는 붙이지 않아요. 관리자가 그 서비스에서 직접 해요`,
       );
+    const kept = effect === 'read' && method !== 'GET' ? 'write' : effect;
     const path = SpecReader.pathOf(op.path, `${at}.path`);
     const fields = SpecReader.fieldsOf(op.input ?? {}, `${at}.input`);
     const names = new Set(fields.map((f) => f.name));
@@ -77,7 +81,7 @@ export class ApiOperation {
     return new ApiOperation(
       name,
       title,
-      effect,
+      kept,
       method,
       path,
       fields,

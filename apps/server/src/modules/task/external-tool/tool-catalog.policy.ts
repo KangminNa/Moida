@@ -15,10 +15,11 @@ export type ToolDrift = {
 // 커넥터의 도구 목록과 사용 기록 (2026-11-15 MCP 1단계, docs/MCP.md). 러너가 보낸 값이라 믿지 않는 입력으로 거른다:
 // 모양이 틀린 줄은 버리고, 개수 · 길이를 자른다. 비밀값은 러너가 지운 뒤 보낸다 (오류 글에 토큰이 남지 않게)
 export class ToolCatalog {
-  /** 저장하는 도구 수 (DB CHECK와 같다) */
-  static readonly MAX = 100;
+  /** 받아들이는 도구 수 (DB CHECK · 러너의 McpProbe.TOOLS_MAX와 같다). 넘으면 앞만 두지 않고 확인을 실패로 한다 */
+  static readonly MAX = 500;
   /** 일을 빌려 줄 때 지시문에 싣는 줄 수 (AI CLI는 MCP로 설명을 따로 받는다: 순서를 정할 만큼만) */
   static readonly JOB_LINES = 30;
+  static readonly TOO_MANY = `도구가 ${ToolCatalog.MAX}개를 넘어 모두 확인할 수 없어요`;
   private static readonly NAME = /^[A-Za-z0-9_.-]{1,100}$/;
   private static readonly SERVER = /^[a-z][a-z0-9-]{1,29}$/;
   private static readonly DESCRIPTION_MAX = 300;
@@ -51,6 +52,8 @@ export class ToolCatalog {
     result: unknown,
   ): { catalog: ToolLine[] | null; error: string | null } {
     const body = (result ?? {}) as { tools?: unknown; error?: unknown };
+    if (done && Array.isArray(body.tools) && body.tools.length > ToolCatalog.MAX)
+      return { catalog: null, error: ToolCatalog.TOO_MANY };
     if (done && Array.isArray(body.tools)) return { catalog: ToolCatalog.of(result), error: null };
     if (done)
       return { catalog: null, error: '도구 목록이 오지 않았어요. 러너를 새 버전으로 바꿔요' };
@@ -126,6 +129,22 @@ export class ToolCatalog {
     return ToolCatalog.of({ tools: catalog })
       .filter((t) => t.destructive)
       .map((t) => t.name);
+  }
+
+  /** 이 연결의 도구 목록을 받았는가 (빈 목록도 받은 것이다). 받기 전에는 어느 것이 지우는 도구인지 모른다 */
+  static received(row: {
+    catalog: unknown;
+    checked_at: Date | null;
+    check_error: string | null;
+  }): boolean {
+    if (ToolCatalog.of({ tools: row.catalog }).length > 0) return true;
+    return !!row.checked_at && !row.check_error;
+  }
+
+  /** 목록을 받았는데 거기 없는 도구인가. 지우는 도구인지 확인한 적이 없다 */
+  static unseen(catalog: unknown, name: string): boolean {
+    const lines = ToolCatalog.of({ tools: catalog });
+    return lines.length > 0 && !lines.some((t) => t.name === name);
   }
 
   /** 저장할 실패 까닭: 첫 줄, 500자까지. 비면 기본 문구 */

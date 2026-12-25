@@ -166,5 +166,6 @@ export interface WebSessionRow {
   revoked_at: Date | null;
   last_seen_at: Date | null;
   last_ip: string | null;
+  device_id: string | null;
 }
 export type WebSessionNew = Partial<WebSessionRow> & Pick<WebSessionRow, 'id' | 'user_id' | 'token_hash' | 'expires_at'>;

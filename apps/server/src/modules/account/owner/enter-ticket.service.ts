@@ -8,7 +8,7 @@ import { OwnerRepository } from './owner.repository';
 
 // 허브 앱의 콘솔 바로 들어가기 (2026-12-18, docs/허브.md 5f장).
 // 허브 기기(기기 토큰)가 60초짜리 1회용 입장권을 받고, 앱 창이 그 입장권으로 GET api/auth/enter를 열면
-// 그 기기를 승인한 관리자의 보통 로그인(30일, 방법 hub)이 생긴다. 입장권은 한 번 · 60초 · 기기마다 1분에 6장.
+// 그 기기를 승인한 관리자의 보통 로그인(30일, 방법 hub)이 생긴다. 그 기기를 끊으면 이 로그인도 끝난다 (2026-12-25). 입장권은 한 번 · 60초 · 기기마다 1분에 6장.
 @Injectable()
 export class EnterTicketService extends BaseService {
   /** 허브 기기만. 끊긴 기기 · 주인 없는 서버면 403 */
@@ -60,6 +60,7 @@ export class EnterTicketService extends BaseService {
         now,
         'hub',
         await owners.recentIps(owner.id, since),
+        found.deviceId,
       );
       await owners.save(owner);
       return session;

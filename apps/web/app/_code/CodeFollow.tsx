@@ -25,7 +25,7 @@ const STOPPED: Readonly<Record<string, string>> = {
 };
 /** 고친 커밋을 사람이 보고 올려야 하는 까닭 */
 const HELD: Readonly<Record<string, string>> = {
-  needs_person: '테스트나 CI 설정이 바뀌었어요. 변경을 보고 올리면 이어서 해요',
+  needs_person: '테스트나 검사 설정이 바뀌었어요. 변경을 보고 올리면 이어서 해요',
   unpushed: '올리지 않은 다른 커밋이 함께 있어요. 변경을 보고 올리면 이어서 해요',
 };
 const CI: Readonly<Record<string, string>> = {

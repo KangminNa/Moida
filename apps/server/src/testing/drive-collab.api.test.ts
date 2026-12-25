@@ -101,6 +101,30 @@ describe('문서 같이 쓰기 (drive:<파일 id>)', () => {
     assert.equal((await join(owner, `drive:${doc.id}`)).result, 'denied:not_found');
   });
 
+  test('로그아웃하면 열어 둔 문서도 닫힌다', async () => {
+    const doc = await newDoc(`나갈 문서 ${mark}`);
+    const token = await api.connectDevice(owner, `collab 노트북 ${mark}`, 'hub');
+    const { ticket } = ok(
+      await api.request('POST', '/api/auth/enter-tickets', TestUser.visitor, undefined, {
+        authorization: `Bearer ${token}`,
+      }),
+    );
+    const signed = new TestUser((await api.get(`/api/auth/enter?ticket=${ticket}`)).cookies());
+    process.env.MOIDA_SOCKET_PING_MS = '100';
+    try {
+      const { provider, result } = await join(signed, `drive:${doc.id}`);
+      assert.equal(result, 'read-write');
+      let closed = false;
+      provider.on('close', () => {
+        closed = true;
+      });
+      assert.ok((await api.request('POST', '/api/auth/logout', signed)).status < 300);
+      await until(() => closed);
+    } finally {
+      delete process.env.MOIDA_SOCKET_PING_MS;
+    }
+  });
+
   test('모두 나가면 쓰는 중 상태가 남고, 다시 열면 그대로다 (판은 늘지 않는다)', async () => {
     const doc = await newDoc(`같이 쓰는 문서 ${mark}`);
     const name = `drive:${doc.id}`;

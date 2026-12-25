@@ -41,7 +41,13 @@ export class ScriptView {
     private readonly result: unknown,
   ) {}
 
+  /** Moda가 도구로 받는 모양: 끝 결과까지 */
   toJSON() {
+    return { ...this.summary(), result: ScriptView.pictures(this.result).text };
+  }
+
+  /** 웹이 받는 모양. 끝 결과(화면 글 · 파일 내용 · 명령의 출력일 수 있다)는 싣지 않는다 */
+  summary() {
     const r = this.row;
     return {
       id: r.id,
@@ -69,7 +75,6 @@ export class ScriptView {
       createdAt: r.created_at.toISOString(),
       startedAt: r.started_at?.toISOString() ?? null,
       endedAt: r.ended_at?.toISOString() ?? null,
-      result: ScriptView.pictures(this.result).text,
     };
   }
 
@@ -97,11 +102,10 @@ export class ScriptView {
   }
 }
 
-/** 스크립트 하나와 그 계획 · 사건 (관리자 화면) */
+/** 스크립트 하나와 그 사건 (관리자 화면). 쓴 글자가 든 스크립트 원문은 싣지 않는다 */
 export class ScriptDetailView {
   constructor(
     private readonly script: ScriptView,
-    private readonly row: Readonly<ScriptRow>,
     private readonly events: readonly Readonly<ScriptEventRow>[],
     /** 사람이 읽는 단계 줄과 처음 쓴 단계 수 (ScriptSteps가 사건에서 만든다) */
     private readonly steps: {
@@ -112,8 +116,7 @@ export class ScriptDetailView {
 
   toJSON() {
     return {
-      ...this.script.toJSON(),
-      script: this.row.script,
+      ...this.script.summary(),
       /** 사람이 읽는 단계 (허브의 StepLabel, H1d). 쓴 글자 · 고른 값은 처음부터 싣지 않는다 */
       steps: this.steps.lines,
       /** Moda가 처음 쓴 단계 수 (남은 단계 셈) */
@@ -138,7 +141,7 @@ export class ScriptListView {
   constructor(private readonly scripts: readonly ScriptView[]) {}
 
   toJSON() {
-    return { scripts: this.scripts.map((s) => s.toJSON()) };
+    return { scripts: this.scripts.map((s) => s.summary()) };
   }
 }
 

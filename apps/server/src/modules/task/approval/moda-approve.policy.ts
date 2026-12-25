@@ -58,13 +58,15 @@ export class ModaApprove {
       return toolUrl !== null && ConnectorPresets.ALL.some((p) => p.url === toolUrl);
     if (action !== 'task.api.plug') return false;
     const p = (payload ?? {}) as { keys?: unknown; oauth?: unknown; operations?: unknown };
-    const ops = Array.isArray(p.operations) ? (p.operations as { effect?: unknown }[]) : [];
+    const ops = Array.isArray(p.operations)
+      ? (p.operations as { effect?: unknown; method?: unknown }[])
+      : [];
     return (
       Array.isArray(p.keys) &&
       p.keys.length === 0 &&
       (p.oauth === null || p.oauth === undefined) &&
       ops.length > 0 &&
-      ops.every((op) => op.effect === 'read')
+      ops.every((op) => op.effect === 'read' && op.method === 'GET')
     );
   }
 
