@@ -40,7 +40,7 @@ export class ScriptQuery extends BaseQuery {
     const row = await this.rowOf(actor, req.scriptId);
     const events = await this.sql<ScriptEventRow[]>`
       SELECT * FROM hub.script_events WHERE script_id = ${row.id} ORDER BY seq`;
-    return new ScriptDetailView(this.viewOf(row), row, events, new ScriptSteps(row, events));
+    return new ScriptDetailView(this.viewOf(row), events, new ScriptSteps(row, events));
   }
 
   /** 허브의 최근 스크립트 */

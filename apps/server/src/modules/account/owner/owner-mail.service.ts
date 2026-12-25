@@ -43,11 +43,10 @@ export class OwnerMailService extends BaseService {
     const email = EmailAddress.clean(req.email);
     if (!email) throw new InvalidRequest(new Map([['email', '메일 주소 모양이 아니에요']]));
     const place = AttemptLimiter.place(ip);
-    this.wrong.check(place);
-    if (!(await this.hasher.verify(req.password, found.passwordHash))) {
-      this.wrong.fail(place);
+    const forgive = this.wrong.hit(place);
+    if (!(await this.hasher.verify(req.password, found.passwordHash)))
       throw new InvalidRequest(new Map([['password', '지금 비밀번호를 다시 확인해 주세요']]));
-    }
+    forgive();
     return this.transaction(async (tx) => {
       const owners = new OwnerRepository(tx);
       const current = await owners.findBySession(tokenHash);

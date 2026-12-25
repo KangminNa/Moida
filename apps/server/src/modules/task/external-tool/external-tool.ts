@@ -197,11 +197,12 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
   }
 
   /**
-   * 에이전트의 일에 붙일 수 있는가: ready이고 도구가 바뀌어 승인을 기다리지 않는다 (C3, 2026-11-25).
+   * 에이전트의 일에 붙일 수 있는가: ready이고, 도구 목록을 한 번은 받았고(받기 전에는 지우는 도구를 끌 수 없다, 2026-12-25),
+   * 도구가 바뀌어 승인을 기다리지 않는다 (C3, 2026-11-25).
    * 연결 확인은 기다리는 동안에도 한다 (ready): 바뀐 것이 되돌아오면 확인이 기다림을 푼다
    */
   usable(now: Date): boolean {
-    return this.ready(now) && (this.row.catalog_pending ?? null) === null;
+    return this.ready(now) && ToolCatalog.received(this.row) && !this.row.catalog_pending;
   }
 
   /**
@@ -238,6 +239,8 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
       this.put('catalog', []);
       this.put('catalog_pending', null);
       this.put('catalog_changed_at', null);
+      this.put('checked_at', null);
+      this.put('check_error', null);
     }
     this.put('updated_at', now);
   }

@@ -67,6 +67,10 @@ const patchAgent = async (id: unknown, body: Json) =>
     ...body,
   });
 
+/** 연결 확인이 끝났다 (러너의 tool_check 대신): 도구 목록을 받기 전에는 일에 붙지 않는다 */
+const checked = (id: unknown) =>
+  db.sql`UPDATE task.external_tools SET checked_at = now() WHERE id = ${String(id)}`;
+
 /** 이 에이전트에게 일을 맡기고 러너가 빌린다 */
 async function take(agentId: unknown): Promise<Json> {
   const task = ok(
@@ -204,6 +208,8 @@ describe('외부 도구 (/api/external-tools)', () => {
       }),
     );
     assert.equal(sealed.hasSecret, true);
+    assert.deepEqual((await take(a.id)).tools, [], '지우는 도구를 알기 전에는 붙이지 않는다');
+    await checked(tool.id);
     const job = await take(a.id);
     assert.deepEqual(job.tools, [
       {
@@ -641,7 +647,7 @@ describe('로컬(npm) MCP 커넥터 (검색 S8 (a))', () => {
   });
 
   test('local_mcp를 알린 러너에게만 패키지 · 환경 변수가 간다', async () => {
-    ok(await local('local-job'), 201);
+    await checked(ok(await local('local-job'), 201).id);
     const a = await agent({ externalTools: ['local-job'] });
     const task = ok(
       await api.request('POST', '/api/tasks', owner, {

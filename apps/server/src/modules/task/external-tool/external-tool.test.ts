@@ -140,7 +140,11 @@ describe('에이전트의 외부 도구 칸', () => {
   });
 
   test('도구가 바뀌어 승인을 기다리면 (C3) 확인은 하지만 일에는 붙이지 않는다', () => {
-    const row = ExternalTool.open('space', 'held', fields, NOW).unsaved as ExternalToolRow;
+    const fresh = ExternalTool.open('space', 'held', fields, NOW).unsaved as ExternalToolRow;
+    assert.equal(ExternalTool.restore(fresh).usable(NOW), false, '목록을 받기 전');
+    const failed = { ...fresh, checked_at: NOW, check_error: '연결하지 못했어요' };
+    assert.equal(ExternalTool.restore(failed).usable(NOW), false, '받지 못했다');
+    const row = { ...fresh, checked_at: NOW };
     const held = ExternalTool.restore({
       ...row,
       catalog_pending: [{ name: 'search', description: '바뀜' }],

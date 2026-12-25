@@ -18,7 +18,8 @@ import { ChatReadView } from './chat-read.view';
 import { ChatRequest } from './chat-request.policy';
 
 // 대화의 앞 회차 당겨 읽기 (S1c 2026-12-16, docs/세션.md 7장). 회차 작업에 싣는 앞 대화(ChatHistory)는 마지막 4회차만
-// 다 싣고 그 앞은 제목 줄이라, Moda(작업 토큰)가 필요한 회차를 여기서 읽는다. 같은 공간의 대화는 어느 것이든 (Moda는 비공개도 읽는다)
+// 다 싣고 그 앞은 제목 줄이라, Moda(작업 토큰)가 필요한 회차를 여기서 읽는다. 같은 공간의 대화는 어느 것이든 (Moda는 비공개도 읽는다).
+// 도구를 좁힌 일(코드 일)은 맡긴 대화만
 @Injectable()
 export class ChatReadQuery extends BaseQuery {
   /** 말 · 답 하나의 길이 */
@@ -33,7 +34,13 @@ export class ChatReadQuery extends BaseQuery {
 
   async read(actor: Actor, req: ChatReadInput): Promise<ChatReadView> {
     const agent = AgentActor.require(actor);
-    const chatId = req.chatId ?? (await this.chatOfTask(agent.spaceId, agent.taskId));
+    const own =
+      req.chatId === null || agent.narrowed
+        ? await this.chatOfTask(agent.spaceId, agent.taskId)
+        : null;
+    if (agent.narrowed && req.chatId !== null && req.chatId !== own)
+      throw new NotFound('대화를 찾을 수 없어요');
+    const chatId = req.chatId ?? own;
     if (chatId === null) throw new RuleViolation('대화의 일이 아니에요. chat_id를 적어 주세요');
     const chat = await this.row(chats, { space_id: agent.spaceId, id: chatId });
     if (!chat) throw new NotFound('대화를 찾을 수 없어요');

@@ -184,6 +184,7 @@ test('이어 주기: 토큰은 서버가 붙이고 답은 그대로 흘려 보�
     403,
     '묶음도',
   );
+  assert.equal((await relay(token, calls('later'))).status, 403, '확인한 목록에 없는 도구');
   assert.equal((await relay(token, calls('search'), 'relay-none')).status, 404);
   assert.equal((await relay(null, calls('search'))).status, 401);
   assert.equal(

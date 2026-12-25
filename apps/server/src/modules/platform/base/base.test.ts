@@ -987,12 +987,17 @@ describe('AttemptLimiter (M1)', () => {
     limiter.hit('1.2.3.4', 61_000);
   });
 
-  test('틀린 시도만 세면, 맞는 시도는 몇 번이든 막지 않는다', () => {
+  test('맞은 시도를 되돌리면 몇 번이든 막지 않고, 확인을 기다리는 시도는 세어 둔다', () => {
     const limiter = new AttemptLimiter(2, 60_000);
-    for (let i = 0; i < 10; i++) limiter.check('owner', i);
-    limiter.fail('owner', 10);
-    limiter.fail('owner', 11);
-    assert.throws(() => limiter.check('owner', 12), TooManyRequests);
+    for (let i = 0; i < 10; i++) limiter.hit('owner', i)();
+    // 답을 기다리는 사이에 한꺼번에 보내도 max번까지만
+    const first = limiter.hit('owner', 10);
+    limiter.hit('owner', 10);
+    assert.throws(() => limiter.hit('owner', 10), TooManyRequests);
+    first();
+    first();
+    limiter.hit('owner', 11);
+    assert.throws(() => limiter.hit('owner', 12), TooManyRequests, '되돌리기는 한 번만');
   });
 
   test('IP는 한 곳으로 묶어 센다: IPv6는 /64, IPv4를 담은 IPv6는 IPv4', () => {

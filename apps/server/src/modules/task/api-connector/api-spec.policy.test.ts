@@ -57,6 +57,16 @@ describe('ApiSpec', () => {
     assert.deepEqual(ApiSpec.from(spec.json()).json(), spec.json());
   });
 
+  test('GET이 아닌 동작을 조회로 적으면 부를 때마다 승인받는 동작으로 읽는다', () => {
+    const op = { name: 'close', title: '닫기', effect: 'read', method: 'POST', path: '/close' };
+    const effect = (more: object) =>
+      ApiSpec.stored({ ...SPEC, operations: [{ ...op, ...more }] }).operation('close').effect;
+    assert.equal(effect({}), 'write');
+    assert.equal(effect({ method: 'put' }), 'write');
+    assert.equal(effect({ effect: 'spend' }), 'spend');
+    assert.equal(effect({ method: 'GET' }), 'read');
+  });
+
   test('요청: 주소 틀 · 쿼리 · 본문 틀을 입력으로 채운다 (빠진 칸은 뺀다)', () => {
     const op = ApiSpec.from(SPEC).operation('make_image');
     const input = op.inputOf({ model: 'fast', prompt: '고양이', seed: 7 });

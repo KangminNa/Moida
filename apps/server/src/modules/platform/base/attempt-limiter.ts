@@ -4,7 +4,8 @@ import { TooManyRequests } from './errors';
 // 한 곳(IP)이나 한 아이디에서 짧은 시간에 너무 많이 시도하는 것을 막는다 (설치 코드·비밀번호 찔러보기).
 // 서버 메모리에만 두므로 서버를 다시 켜면 비워진다. 서버가 하나인 지금은 이것으로 충분하다.
 //   hit: 시도마다 센다 (설치 코드)
-//   check + fail: 틀린 시도만 센다 (로그인: 맞게 여러 번 로그인하는 건 막지 않는다)
+//   hit + forgive: 틀린 시도만 센다 (로그인: 맞게 여러 번 로그인하는 건 막지 않는다). 확인하기 전에 먼저 세고
+//   맞으면 되돌린다: 확인을 기다리는 사이에 한꺼번에 보낸 시도가 모두 지나가지 않게 (2026-12-25)
 // IP로 셀 때는 place(ip)로 센다: IPv6는 한 집이 /64를 통째로 받아 주소를 바꿔 가며 셀 수를 피할 수 있다.
 export class AttemptLimiter {
   /** IPv6에서 한 곳으로 보는 앞부분 (16비트 묶음 4개 = /64) */
@@ -38,23 +39,31 @@ export class AttemptLimiter {
     private readonly windowMs: number,
   ) {}
 
-  /** 시도 하나를 센다. 창 안에서 max번을 넘으면 TooManyRequests */
-  hit(key: string, now: number = Date.now()): void {
+  /** 시도 하나를 센다. 창 안에서 max번을 넘으면 세지 않고 TooManyRequests. 돌려준 것을 부르면 그 시도를 되돌린다 */
+  hit(key: string, now: number = Date.now()): () => void {
     this.check(key, now);
-    this.fail(key, now);
+    this.attempts.set(key, [...this.recent(key, now), now]);
+    let counted = true;
+    return () => {
+      if (counted) this.forgive(key, now);
+      counted = false;
+    };
   }
 
   /** 지금 시도해도 되는가. 창 안에서 이미 max번 셌으면 TooManyRequests */
-  check(key: string, now: number = Date.now()): void {
+  private check(key: string, now: number): void {
     const recent = this.recent(key, now);
     if (recent.length < this.max) return;
     const waitSeconds = Math.ceil((this.windowMs - (now - (recent[0] ?? now))) / 1000);
     throw new TooManyRequests(`너무 많이 시도했어요. ${waitSeconds}초 뒤에 다시 해 주세요`);
   }
 
-  /** 틀린 시도 하나를 센다 */
-  fail(key: string, now: number = Date.now()): void {
-    this.attempts.set(key, [...this.recent(key, now), now]);
+  private forgive(key: string, at: number): void {
+    const left = [...(this.attempts.get(key) ?? [])];
+    const found = left.indexOf(at);
+    if (found >= 0) left.splice(found, 1);
+    if (left.length > 0) this.attempts.set(key, left);
+    else this.attempts.delete(key);
   }
 
   private recent(key: string, now: number): number[] {

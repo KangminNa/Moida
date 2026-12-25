@@ -135,6 +135,7 @@ export { CurrentActor } from './http/current-actor';
 export { HostGate } from './http/host-gate';
 export { HttpSetup } from './http/http-setup';
 export type { HttpRequest, HttpResponse, HttpUpload } from './http/http-types';
+export { openStream } from './http/open-stream';
 export { type RequestLogSink, RequestTrace } from './http/request-trace';
 export { SameSiteGuard } from './http/same-site.guard';
 export { LibraryInput } from './library/library.input';

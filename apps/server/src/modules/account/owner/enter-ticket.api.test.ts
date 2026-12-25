@@ -79,6 +79,46 @@ describe('콘솔 입장권', () => {
     assert.equal(evil.cookies().moida_session, undefined);
   });
 
+  test('기기를 끊으면 그 입장권으로 연 로그인도 끝나고, 열어 둔 흘려보내기도 닫힌다', async () => {
+    const name = `enter 끊기 ${run}`;
+    const token = await api.connectDevice(owner, name, 'hub');
+    const entered = await api.get(`/api/auth/enter?ticket=${await ticketOf(token)}`);
+    const signed = new TestUser(entered.cookies());
+    assert.equal((await api.get('/api/auth/me', signed)).status, 200);
+    process.env.MOIDA_SOCKET_PING_MS = '100';
+    try {
+      const [mine, others] = await Promise.all(
+        [signed, owner].map((who) =>
+          fetch(`${api.baseUrl}/api/stream`, { headers: { cookie: who.header } }),
+        ),
+      );
+      assert.deepEqual([mine?.status, others?.status], [200, 200]);
+      const { devices } = (await api.get('/api/devices', owner)).json() as {
+        devices: { id: string; name: string }[];
+      };
+      const device = devices.find((d) => d.name === name);
+      const cut = await api.request('POST', `/api/devices/${device?.id}/revoke`, owner);
+      assert.ok(cut.status < 300, cut.text);
+      assert.equal((await api.get('/api/auth/me', signed)).status, 401);
+      // 끝까지 읽힌다 = 서버가 닫았다. 관리자의 것은 그대로 열려 있다
+      await Promise.race([
+        mine?.text().catch(() => ''),
+        new Promise((_, no) => setTimeout(() => no(new Error('닫히지 않았다')), 5000).unref()),
+      ]);
+      const reader = others?.body?.getReader();
+      const ended = await Promise.race([
+        (async () => {
+          for (;;) if ((await reader?.read())?.done) return true;
+        })(),
+        new Promise((yes) => setTimeout(() => yes(false), 400)),
+      ]);
+      assert.equal(ended, false);
+      await reader?.cancel();
+    } finally {
+      delete process.env.MOIDA_SOCKET_PING_MS;
+    }
+  });
+
   test('한 기기는 1분에 6장까지 (429)', async () => {
     const other = await api.connectDevice(owner, `enter 많이 ${run}`, 'hub');
     for (let i = 0; i < 6; i += 1) await ticketOf(other);

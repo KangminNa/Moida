@@ -89,7 +89,7 @@ export class StdioProbe {
       );
       const found: ProbedTool[] = [];
       let cursor: string | null = null;
-      for (let page = 0; page < 5 && found.length < 100; page++) {
+      for (let page = 0; ; page++) {
         const result = (await send('tools/list', cursor ? { cursor } : {})) as {
           tools?: unknown;
           nextCursor?: unknown;
@@ -97,9 +97,8 @@ export class StdioProbe {
         found.push(...McpProbe.toolsOf(result.tools));
         cursor =
           typeof result.nextCursor === 'string' && result.nextCursor ? result.nextCursor : null;
-        if (cursor === null) break;
+        if (McpProbe.last(cursor, page, found.length)) return found;
       }
-      return found.slice(0, 100);
     } finally {
       child.kill();
     }

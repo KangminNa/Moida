@@ -16,7 +16,8 @@ interface JobAgent
 //   agentless  에이전트 · 작업 토큰 없이 러너가 바로 돈다 (연결 확인 · 로그인 · 커넥터 확인)
 //   plugin     이 일에 꼭 있어야 하는 플러그인과 그 도구 (러너가 일을 시작하며 부른다). 동작하지 않으면 만들지 않는다 (assertReady)
 //   tools      작업 토큰이 보고 부를 수 있는 MCP 도구 (없으면 권한대로 모두). 바깥에서 온 글을 읽는 일에서 비공개 · 바깥 도구를
-//              닫는다 (2026-11-24 스토어 3-3 커뮤니티 신고 검토, Actor.mayUseTool)
+//              닫는다 (Actor.mayUseTool). code: 저장소의 글에 속아도 다른 세션 · 파일 · 연결에 닿지 않게 (2026-12-25).
+//              이런 일은 자기 대화만 읽는다 (AgentActor.narrowed, ChatReadQuery)
 //   settings   이 일에서 propose_setting으로 제안할 수 있는 설정 (있으면 그것만, 대표 · 승인 동작과 상관없이. 신고 검토는 moderation)
 //   agent      "lead"면 담당을 비워 맡겨도 공간의 대표(Moda)가 맡는다 (만들 때 정함, 2026-12-04 검색 S3에 처음 썼다. 지금 쓰는 종류는 없다)
 //   billing    "api_key"면 API 키로 로그인한 엔진에서만 빌려 준다 (구독 자격은 남에게 여는 쓰임에 쓰지 않는다, 원칙 9)
@@ -130,7 +131,7 @@ export class TaskKinds {
     depth: number,
     agent: A | null,
   ): JobAgent | null {
-    if (!agent?.lead || (TaskKinds.toolsOf(kind) === null && depth === 0)) return agent;
+    if (!agent?.lead || (TaskKinds.maySplit(kind) && depth === 0)) return agent;
     const { id, name, role, tool, model, effort } = agent;
     return { id, name, role, tool, model, effort, lead: false };
   }
@@ -152,6 +153,12 @@ export class TaskKinds {
     const tools = (TaskKinds.ALL as Record<string, { tools?: readonly string[] }>)[kind]?.tools;
     return tools ? new Set(tools) : null;
   }
+
+  /** 도구를 좁힌 종류라도 나누기(split)를 가졌으면 나눌 수 있다. 좁히지 않은 종류는 늘 */
+  static maySplit(kind: string): boolean {
+    return TaskKinds.toolsOf(kind)?.has('split') ?? true;
+  }
+
   /** 종류 → 필요한 권한 (권한이 있어야 하는 종류만) */
   static readonly SCOPES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
     TaskKinds.NAMES.flatMap((k) => {

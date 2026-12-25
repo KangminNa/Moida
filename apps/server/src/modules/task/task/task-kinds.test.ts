@@ -41,9 +41,21 @@ describe('작업 종류 목록', () => {
     assert.throws(() => TaskKinds.assertKnown(['general', 'make']), /없는 일 종류예요: make/);
   });
 
-  test('도구를 좁힌 종류 · 설정 · Moda 전용 · API 키 전용 종류는 없다', () => {
+  test('도구를 좁힌 종류는 코드뿐: 다른 세션 · 파일 · 연결을 읽는 도구가 없고 나누기는 그대로', () => {
+    const narrowed = TaskKinds.NAMES.filter((kind) => TaskKinds.toolsOf(kind) !== null);
+    assert.deepEqual(narrowed, ['code']);
+    const tools = [...(TaskKinds.toolsOf('code') ?? [])];
+    const closed =
+      /^(session_|drive|find|list_outputs|get_output|hub_|api_|repo_(tree|read|search)|browser_|site_|screen_)/;
+    assert.deepEqual(
+      tools.filter((name) => closed.test(name)),
+      [],
+    );
+    for (const kind of TaskKinds.NAMES) assert.equal(TaskKinds.maySplit(kind), true, kind);
+  });
+
+  test('설정 · Moda 전용 · API 키 전용 종류는 없다', () => {
     for (const kind of TaskKinds.NAMES) {
-      assert.equal(TaskKinds.toolsOf(kind), null, kind);
       assert.equal(TaskKinds.settingsOf(kind), null, kind);
       assert.equal(TaskKinds.forLead(kind), false, kind);
       assert.equal(TaskKinds.apiKeyOnly(kind), false, kind);

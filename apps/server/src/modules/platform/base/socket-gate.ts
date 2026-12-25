@@ -4,6 +4,7 @@ import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { type RawData, type WebSocket, WebSocketServer } from 'ws';
 import type { Actor } from './actor';
 import { DomainError } from './errors';
+import { recheckMs, type StillAllowed } from './still-allowed';
 
 /** 업그레이드 요청의 요청자를 정하는 길 둘 (account가 정한다). 없으면 null, 막으면 DomainError */
 export interface UpgradeActors {
@@ -14,7 +15,13 @@ export interface UpgradeActors {
 }
 
 /** 길 하나가 받은 업그레이드: 요청자를 정한 뒤 넘긴다 */
-type UpgradeRoute = (request: IncomingMessage, socket: Duplex, head: Buffer, actor: Actor) => void;
+type UpgradeRoute = (
+  request: IncomingMessage,
+  socket: Duplex,
+  head: Buffer,
+  actor: Actor,
+  still: StillAllowed,
+) => void;
 
 /** JSON 연결 하나 (허브 하나). 보내기는 열려 있을 때만 */
 export interface SocketLink {
@@ -38,10 +45,6 @@ type ChannelOpen = (link: SocketLink) => Promise<SocketChannel>;
 // JSON 길(channel)은 20초마다 ping을 보내며 요청자를 다시 확인하고(끊은 기기면 4003), 40초 동안 pong이 없으면 끊는다. 메시지는 연결마다 차례로 처리한다
 @Injectable()
 export class SocketGate implements OnApplicationShutdown {
-  /** 시험은 짧게 (MOIDA_SOCKET_PING_MS) */
-  static get PING_MS(): number {
-    return Number(process.env.MOIDA_SOCKET_PING_MS) || 20_000;
-  }
   /** JSON 메시지 하나의 한도 (코드 화면의 앞뒤 내용이 가장 크다: 256KB씩 둘, O3) */
   static readonly MESSAGE_MAX = 2 * 1024 * 1024;
   private readonly logger = new Logger('웹소켓');
@@ -59,9 +62,8 @@ export class SocketGate implements OnApplicationShutdown {
   channel(path: string, via: keyof UpgradeActors, open: ChannelOpen): void {
     const wss = new WebSocketServer({ noServer: true, maxPayload: SocketGate.MESSAGE_MAX });
     this.servers.push(wss);
-    this.route(path, via, (request, socket, head, actor) =>
+    this.route(path, via, (request, socket, head, actor, still) =>
       wss.handleUpgrade(request, socket, head, (ws) => {
-        const still = async () => (await this.actors?.[via](request)) != null;
         void this.connect(ws, actor, open, still);
       }),
     );
@@ -101,14 +103,15 @@ export class SocketGate implements OnApplicationShutdown {
       SocketGate.refuse(socket, 401);
       return;
     }
-    found.route(request, socket, head, actor);
+    const still = async () => (await this.actors?.[found.via](request)) != null;
+    found.route(request, socket, head, actor, still);
   }
 
   private async connect(
     ws: WebSocket,
     actor: Actor,
     open: ChannelOpen,
-    still: () => Promise<boolean>,
+    still: StillAllowed,
   ): Promise<void> {
     const link: SocketLink = {
       actor,
@@ -136,7 +139,7 @@ export class SocketGate implements OnApplicationShutdown {
         },
         (error: unknown) => this.logger.warn(`연결을 다시 확인하지 못했어요: ${String(error)}`),
       );
-    }, SocketGate.PING_MS);
+    }, recheckMs());
     ws.on('pong', () => {
       alive = true;
     });

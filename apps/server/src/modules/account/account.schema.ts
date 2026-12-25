@@ -149,4 +149,5 @@ export const webSessions = accountSchema.table('web_sessions', {
   revoked_at: timestamp('revoked_at', { withTimezone: true }),
   last_seen_at: timestamp('last_seen_at', { withTimezone: true }),
   last_ip: inet('last_ip'),
+  device_id: uuid('device_id'),
 });

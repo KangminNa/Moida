@@ -259,6 +259,9 @@ describe('API 커넥터', () => {
       [before?.status, before?.keys, before?.operations.length],
       ['proposed', [{ name: 'x-key', set: false }], 3],
     );
+    // 카드에는 AI가 붙인 이름만이 아니라 실제로 보낼 요청이 보인다
+    const card = ok(await api.get(`/api/approvals/${proposed.approval_id}`, owner));
+    assert.match(card.note, /그림 만들기 \(돈이 듦 · 하루 한도\) POST \/images/);
     // request_approval로는 올리지 못한다 (서버가 올린다)
     const raised = await tool(token, 'request_approval', {
       note: '시험의 까닭',

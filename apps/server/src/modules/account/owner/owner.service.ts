@@ -86,10 +86,16 @@ export class OwnerService extends BaseService {
   }
 
   async login(req: LoginInput, ip: string, userAgent: string): Promise<WebSession> {
+    // 비밀번호를 확인하기 전에 센다. 맞으면 되돌린다
+    const counted: (() => void)[] = [];
+    const forgive = () => {
+      for (const undo of counted.splice(0)) undo();
+    };
     try {
-      this.byPlace.check(AttemptLimiter.place(ip));
-      this.byLogin.check(req.login);
+      counted.push(this.byPlace.hit(AttemptLimiter.place(ip)));
+      counted.push(this.byLogin.hit(req.login));
     } catch (error) {
+      forgive();
       if (!(error instanceof TooManyRequests)) throw error;
       const owner = await new OwnerRepository(this.db.sql).findByLogin(req.login);
       await this.refused('login.blocked', owner, ip, userAgent, 'password');
@@ -99,11 +105,10 @@ export class OwnerService extends BaseService {
     // 아이디가 없어도 같은 계산을 해서, 응답 시간으로 아이디가 있는지 알 수 없게 한다
     const ok = await this.hasher.verify(req.password, found?.passwordHash ?? null);
     if (!found || !ok) {
-      this.byPlace.fail(AttemptLimiter.place(ip));
-      this.byLogin.fail(req.login);
       await this.refused('login.failed', found, ip, userAgent, 'password');
       throw new Unauthenticated(OwnerService.WRONG).markRecorded();
     }
+    forgive();
     const rehash =
       found.passwordHash && this.hasher.needsRehash(found.passwordHash)
         ? await this.hasher.hash(req.password)
@@ -187,11 +192,10 @@ export class OwnerService extends BaseService {
     const tokenHash = WebSession.hash(token);
     const found = await new OwnerRepository(this.db.sql).findBySession(tokenHash);
     if (!found) throw new Unauthenticated('로그인해 주세요');
-    this.byLogin.check(found.login);
-    if (!(await this.hasher.verify(req.current, found.passwordHash))) {
-      this.byLogin.fail(found.login);
+    const forgive = this.byLogin.hit(found.login);
+    if (!(await this.hasher.verify(req.current, found.passwordHash)))
       throw new Unauthenticated('지금 비밀번호를 다시 확인해 주세요');
-    }
+    forgive();
     this.passwords.check(found.login, req.next, 'next');
     const hash = await this.hasher.hash(req.next);
     await this.transaction(async (tx) => {

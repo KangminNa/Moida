@@ -47,6 +47,8 @@ export class ApiApproval {
           name: o.name,
           title: o.title,
           effect: o.effect,
+          method: o.method,
+          path: o.path,
         })),
       },
     );
@@ -73,7 +75,7 @@ export class ApiApproval {
         target_kind: 'api_call',
         target_id: call.id,
         target_version: 1,
-        note: `${connector.name} · ${op.title} (${reason})\n입력: ${ApiApproval.clip(JSON.stringify(call.input))}`,
+        note: `${connector.name} · ${op.title} (${reason})\n요청: ${op.method} ${op.path}\n입력: ${ApiApproval.clip(JSON.stringify(call.input))}`,
       },
       now,
       chatId,
@@ -82,6 +84,8 @@ export class ApiApproval {
         operation: op.name,
         title: op.title,
         effect: op.effect,
+        method: op.method,
+        path: op.path,
         reason: call.heldReason,
         input: ApiApproval.clip(JSON.stringify(call.input)),
       },
@@ -98,7 +102,8 @@ export class ApiApproval {
     return [
       `${connector.proposed ? 'API 붙이기' : 'API 새 버전'}: ${connector.name}${note ? ` (${note})` : ''}`,
       `주소: ${spec.base}`,
-      `동작: ${spec.operations.map((o) => `${o.title}(${effect[o.effect]})`).join(' · ')}`,
+      '동작:',
+      ...spec.operations.map((o) => `- ${o.title} (${effect[o.effect]}) ${o.method} ${o.path}`),
       spec.headers.length
         ? `키를 넣을 머리글: ${spec.headers.map((h) => h.name).join(' · ')} (승인 뒤 MCP 화면에서)`
         : spec.oauth

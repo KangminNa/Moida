@@ -48,6 +48,10 @@ export class EnterTicket extends BaseEntity {
     return this.row;
   }
 
+  get deviceId(): string {
+    return this.row.device_id;
+  }
+
   get userId(): string {
     return this.row.user_id;
   }

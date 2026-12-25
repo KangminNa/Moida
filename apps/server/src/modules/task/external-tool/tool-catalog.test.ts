@@ -30,11 +30,16 @@ describe('도구 목록 (ToolCatalog.of)', () => {
     assert.equal(lines[1]?.description.length, 300);
   });
 
-  test('모양이 틀리면 빈 목록, 100개까지', () => {
+  test('모양이 틀리면 빈 목록, 500개까지. 넘으면 앞만 두지 않고 확인이 실패한다', () => {
     assert.deepEqual(ToolCatalog.of(null), []);
     assert.deepEqual(ToolCatalog.of({ tools: 'x' }), []);
-    const many = Array.from({ length: 150 }, (_, i) => ({ name: `t${i}`, description: '' }));
-    assert.equal(ToolCatalog.of({ tools: many }).length, 100);
+    const many = (length: number) =>
+      Array.from({ length }, (_, i) => ({ name: `t${i}`, description: '', destructive: i > 100 }));
+    assert.equal(ToolCatalog.blocked(ToolCatalog.of({ tools: many(500) })).length, 399);
+    assert.equal(ToolCatalog.checked(true, { tools: many(500) }).catalog?.length, 500);
+    const over = ToolCatalog.checked(true, { tools: many(501) });
+    assert.equal(over.catalog, null);
+    assert.match(over.error ?? '', /500개를 넘어/);
   });
 
   test('지시문 줄은 "이름 — 설명" 120자, 30줄까지', () => {

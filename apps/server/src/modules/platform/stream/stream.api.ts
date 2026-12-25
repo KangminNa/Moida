@@ -1,7 +1,9 @@
 import type { ServerResponse } from 'node:http';
-import { Controller, Get, Res } from '@nestjs/common';
+import { Controller, Get, Req, Res } from '@nestjs/common';
 import type { Actor } from '../base/actor';
+import { watchAccess } from '../base/still-allowed';
 import { CurrentActor } from '../http/current-actor';
+import type { HttpRequest } from '../http/http-types';
 import { ChangeStream } from './change-stream';
 
 // 콘솔의 변경 알림 (SSE). 신호({ topic, id })만 보내고, 화면은 REST로 다시 읽는다. 관리자와 팀원만:
@@ -15,14 +17,20 @@ export class StreamController {
   constructor(private readonly changes: ChangeStream) {}
 
   @Get()
-  async open(@CurrentActor() actor: Actor, @Res() res: ServerResponse): Promise<void> {
+  async open(
+    @CurrentActor() actor: Actor,
+    @Req() request: HttpRequest,
+    @Res() res: ServerResponse,
+  ): Promise<void> {
     actor.assertPerson();
     let closed = false;
     let stop = (): void => {};
     let keepAlive: NodeJS.Timeout | undefined;
+    let unwatch = (): void => {};
     const leave = (): void => {
       closed = true;
       clearInterval(keepAlive);
+      unwatch();
       stop();
     };
     // 연결이 끊긴 것은 응답의 close로 안다 (요청의 close는 요청을 다 읽었을 때도 난다).
@@ -43,6 +51,8 @@ export class StreamController {
       stop();
       return;
     }
+    // 끊은 기기로 연 로그인처럼 신호 없이 끝난 것도 (2026-12-25)
+    if (request.still) unwatch = watchAccess(request.still, end);
     keepAlive = setInterval(() => res.write(': 연결 유지\n\n'), StreamController.KEEP_ALIVE_MS);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',

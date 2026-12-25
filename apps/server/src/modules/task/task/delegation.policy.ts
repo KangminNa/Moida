@@ -38,7 +38,7 @@ export class DelegationPolicy {
     return (
       task.depth < DelegationPolicy.DEPTH_MAX &&
       (task.depth === 0 || task.kind === 'code') &&
-      TaskKinds.toolsOf(task.kind) === null &&
+      TaskKinds.maySplit(task.kind) &&
       p.verifyOf === undefined &&
       p.chat?.review !== true
     );

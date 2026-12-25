@@ -17,7 +17,26 @@
     "skill": "moida-code",
     "scopes": ["code"],
     "delegable": true,
-    "sandboxed": true
+    "sandboxed": true,
+    "tools": [
+      "set_plan",
+      "split",
+      "wait_subtasks",
+      "ask_lead",
+      "reply_worker",
+      "note_progress",
+      "post_update",
+      "decision_note",
+      "turn_stop",
+      "chat_read",
+      "read_url",
+      "use_skill",
+      "propose_skill",
+      "propose_lesson",
+      "project_map_save",
+      "repo_hooks_save",
+      "request_approval"
+    ]
   },
   "ai_test": {
     "agentless": true

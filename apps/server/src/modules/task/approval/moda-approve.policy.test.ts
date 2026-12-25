@@ -16,7 +16,7 @@ describe('ModaApprove.autoCovers', () => {
   });
 
   test('API 붙이기: 모든 동작이 읽기이고 키 · OAuth가 없을 때만', () => {
-    const read = { keys: [], oauth: null, operations: [{ effect: 'read' }] };
+    const read = { keys: [], oauth: null, operations: [{ effect: 'read', method: 'GET' }] };
     assert.equal(ModaApprove.autoCovers('task.api.plug', read, null), true);
     assert.equal(
       ModaApprove.autoCovers('task.api.plug', { ...read, keys: ['x-key'] }, null),
@@ -30,7 +30,15 @@ describe('ModaApprove.autoCovers', () => {
       ),
       false,
     );
-    const write = { ...read, operations: [{ effect: 'read' }, { effect: 'write' }] };
+    const post = { ...read, operations: [{ effect: 'read', method: 'POST' }] };
+    assert.equal(ModaApprove.autoCovers('task.api.plug', post, null), false);
+    const write = {
+      ...read,
+      operations: [
+        { effect: 'read', method: 'GET' },
+        { effect: 'write', method: 'POST' },
+      ],
+    };
     assert.equal(ModaApprove.autoCovers('task.api.plug', write, null), false);
     assert.equal(ModaApprove.autoCovers('task.api.plug', { ...read, operations: [] }, null), false);
   });

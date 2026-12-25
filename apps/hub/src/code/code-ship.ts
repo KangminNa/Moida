@@ -1,3 +1,4 @@
+import { isCheckConfig } from '../workspace/check-config';
 import { CheckTree } from '../workspace/check-tree';
 import { type Git, GitError } from '../workspace/git';
 import { type RemoteAddress, RepoRemote } from '../workspace/repo-remote';
@@ -34,8 +35,6 @@ interface FixRange {
 export class CodeShip {
   private static readonly SUBJECT = 200;
   private static readonly MAIN = ['main', 'master'];
-  private static readonly CI_CONFIG =
-    /^\.(github|circleci|buildkite)\/|(^|\/)(\.gitlab-ci|\.travis|azure-pipelines|bitbucket-pipelines)\.ya?ml$|(^|\/)Jenkinsfile$/i;
   private static readonly BEHIND = /\[rejected\]|non-fast-forward|fetch first/i;
   private static readonly COMMIT = /^[0-9a-f]{40,64}$/;
   private static readonly WHO =
@@ -134,7 +133,7 @@ export class CodeShip {
   /**
    * CI 실패를 고친 회차의 커밋만 (O6a 2026-12-23, docs/허브.md 5w): 사람이 PR에서 켜 둔 동안 서버가 부른다.
    * from 위에 쌓은 것이고 그 PR의 브랜치 · 저장소일 때, to까지만 올린다 (2026-12-24). 그 뒤에 사람이 더한 커밋은 올리지 않는다.
-   * 회차를 시작할 때 이미 PR에 없는 커밋이 있었거나, 테스트를 고치거나 지웠거나 CI 설정이 바뀌었으면 사람이 보고 올린다
+   * 회차를 시작할 때 이미 PR에 없는 커밋이 있었거나, 테스트를 고치거나 지웠거나 검사 설정(isCheckConfig)이 바뀌었으면 사람이 보고 올린다
    */
   async pushFix(
     branch: string,
@@ -148,7 +147,7 @@ export class CodeShip {
       throw new CodeError('moved');
     if (!(await this.within(start, from))) throw new CodeError('unpushed');
     const tests = (await this.changed(from, to, 'MDT')).some((path) => CheckTree.isTest(path));
-    const config = (await this.changed(from, to, 'AMDT')).some((p) => CodeShip.CI_CONFIG.test(p));
+    const config = (await this.changed(from, to, 'AMDT')).some((p) => isCheckConfig(p));
     if (tests || config) throw new CodeError('needs_person');
     return { ...(await this.send(branch, to, from)), head: to };
   }

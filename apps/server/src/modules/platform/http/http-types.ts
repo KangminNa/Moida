@@ -1,3 +1,5 @@
+import type { StillAllowed } from '../base/still-allowed';
+
 // Express 요청·응답 중 Controller·Guard가 쓰는 부분. 외부(Express) 객체의 모양을 가리키는 타입이라
 // 여기 한 곳에만 두고, 진입 계층은 이것만 쓴다.
 
@@ -11,6 +13,8 @@ export type HttpRequest = {
   ip?: string;
   protocol: string;
   actor?: unknown;
+  /** 로그인으로 온 요청이면 그 로그인이 아직 살아 있는지 다시 묻는 길 (열어 두는 연결이 쓴다) */
+  still?: StillAllowed;
   /** 요청 번호 (RequestTrace가 맨 앞에서 붙인다) */
   requestId?: string;
   /** 요청 로그에 덧붙일, 이 요청이 한 일 (MCP 도구 이름) */
