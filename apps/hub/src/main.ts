@@ -22,6 +22,7 @@ import { HubBooks } from './hub-books';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
+import { loginCommand } from './login-command';
 import { OwnClaude } from './own-claude';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
@@ -57,23 +58,7 @@ const hubHome = process.env.MOIDA_HUB_HOME ?? join(homedir(), '.moida');
 const login = new HubLogin(join(hubHome, 'hub.json'));
 
 if (process.argv[2] === 'login') {
-  const site = process.argv[3];
-  if (!site) {
-    console.error('서버 주소를 적어 주세요: login https://…');
-    process.exit(2);
-  }
-  login
-    .login(site, name, (line) => console.error(line))
-    .then(
-      (c) => {
-        console.error(`${c.site}에 허브 "${c.device}"로 연결했어요`);
-        process.exit(0);
-      },
-      (error: Error) => {
-        console.error(error.message);
-        process.exit(1);
-      },
-    );
+  loginCommand(login, name, process.argv[3]);
 } else {
   run(process.argv[2] === 'preview');
 }
@@ -137,7 +122,15 @@ function run(preview: boolean): void {
   // 화면의 흐름을 보고 다루는 모델 (V1): 빠른 모델이 두 번 막히면 sonnet. 이 컴퓨터의 claude가 있을 때만
   const eyes = new ClaudeEyes([model, 'sonnet'], () => local?.ready === true);
   const marks = new MarkLinger((m) => bridge.mark(m));
-  const desktop = desk ? new DesktopHand(desk, undefined, (m) => marks.mark(m), eyes) : null;
+  const desktop = desk
+    ? new DesktopHand(
+        desk,
+        undefined,
+        (m) => marks.mark(m),
+        eyes,
+        () => server,
+      )
+    : null;
   const hands = new Hands([
     new FilesHand(undefined, undo, undefined, transfers),
     shell,
@@ -225,6 +218,7 @@ function run(preview: boolean): void {
       hands,
       l2,
       confirm: bridge,
+      asksGrants: true,
       onStatus: (status) => {
         hubId = status.hubId;
         // 앞 로그인의 연결이 늦게 알린 것에는 띄우지 않는다: 지금 연결이 welcome을 받았을 때만
@@ -255,6 +249,7 @@ function run(preview: boolean): void {
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),
     grantOff: (grantId) => link?.grantOff(grantId),
+    grantAnswer: (grantId, ok) => link?.grantAnswer(grantId, ok),
     stop: (scriptId) => link?.stopRun(scriptId),
     watch: (open) => board.watch(open),
     quit: () => {

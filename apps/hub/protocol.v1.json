@@ -91,6 +91,10 @@
           "$comment": "CI 실패를 고친 커밋을 올릴 줄 아는 앱 (O6a). 이것을 보낸 앱에만 code.ask의 push_fix가 간다",
           "type": "boolean"
         },
+        "confirms": {
+          "$comment": "새 권한을 그 컴퓨터의 사람에게 한 번 더 묻는 앱 (5z-4). 이것을 보낸 앱에만 grants의 waits가 가고, 권한은 grant.answer로 허용해야 켜진다",
+          "type": "boolean"
+        },
         "watches": {
           "$comment": "앱이 들고 있는 답장 지켜보기의 id (V5b). 여기 없는 것은 서버가 끝난 것으로 적는다",
           "type": "array",
@@ -150,6 +154,16 @@
         "reason": {
           "enum": ["hotkey", "tray"]
         }
+      }
+    },
+    "grant.answer": {
+      "$comment": "그 컴퓨터의 사람이 새 권한을 허용하거나 거절했다 (5z-4)",
+      "type": "object",
+      "required": ["grantId", "ok"],
+      "additionalProperties": false,
+      "properties": {
+        "grantId": { "type": "string", "format": "uuid" },
+        "ok": { "type": "boolean" }
       }
     },
     "share.off": {
@@ -901,6 +915,13 @@
           "items": {
             "$ref": "#/$defs/ask"
           }
+        },
+        "waits": {
+          "$comment": "그 컴퓨터에서 허용하기를 기다리는 권한 (5z-4). 허용할 때까지 꺼져 있다",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wait"
+          }
         }
       }
     },
@@ -1466,6 +1487,29 @@
         }
       }
     },
+    "wait": {
+      "type": "object",
+      "required": ["id", "hand", "target", "mode"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "hand": {
+          "$ref": "#/$defs/hand"
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "mode": {
+          "enum": ["read", "write"]
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      }
+    },
     "ask": {
       "type": "object",
       "required": ["id", "name", "hand", "target", "mode", "term", "reason"],
@@ -1990,6 +2034,38 @@
         "id": "0193e000-0000-7000-8000-000000000004",
         "data": {
           "reason": "hotkey"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "grant.answer",
+        "id": "0193e000-0000-7000-8000-0000000000f1",
+        "data": {
+          "grantId": "0193e000-0000-7000-8000-0000000000f2",
+          "ok": true
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "grants",
+        "id": "0193e000-0000-7000-8000-0000000000f3",
+        "ts": "2026-12-25T09:00:00.000Z",
+        "data": {
+          "paused": false,
+          "grants": [],
+          "waits": [
+            {
+              "id": "0193e000-0000-7000-8000-0000000000f2",
+              "hand": "files",
+              "target": "/Users/me/code",
+              "mode": "write",
+              "createdAt": "2026-12-25T09:00:00.000Z"
+            }
+          ]
         }
       }
     },

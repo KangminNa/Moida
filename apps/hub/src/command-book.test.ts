@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { CommandBook } from './command-book';
 import { Hands, NO_CONFIRM } from './hands';
 import { HubBooks } from './hub-books';
-import { HubLink, type Socket } from './hub-link';
+import { HubLink } from './hub-link';
+import type { Socket } from './hub-link-options';
 import { NO_L2 } from './l2';
 import { Protocol } from './protocol';
 

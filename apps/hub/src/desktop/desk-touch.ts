@@ -108,9 +108,9 @@ export class DeskTouch {
     return !hit.name || hit.name.includes(want.name) || want.name.includes(hit.name);
   }
 
-  /** 브라우저 창이면 지금 사이트가 스크립트의 sites 안인가. sites가 비었으면 주소를 읽지 않는다 */
-  async site(w: DeskWindow, ctx: VerbContext): Promise<void> {
-    if (w.window && !ctx.site(null)) await this.browser.guard(w, ctx);
+  /** 브라우저 창이면 지금 사이트가 스크립트의 sites 안이고 Moida의 화면이 아닌가 */
+  site(w: DeskWindow, ctx: VerbContext): Promise<void> {
+    return this.browser.guard(w, ctx);
   }
 
   /**

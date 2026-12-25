@@ -27,6 +27,8 @@ export class HubLinks {
   private readonly checkers = new Set<string>();
   /** 허락(O5b)을 동작마다 볼 줄 아는 앱 (hello의 shares). 모르는 앱에는 남이 시킨 일을 보내지 않는다 */
   private readonly sharers = new Set<string>();
+  /** 새 권한을 앱에서 한 번 더 묻는 허브 (5z-4장) */
+  private readonly askers = new Set<string>();
   /** 원격 브랜치에서 사본을 만들고 저장소를 견줄 줄 아는 앱 (hello의 takes, O5c) */
   private readonly takers = new Set<string>();
   /** CI 실패를 고친 커밋을 올릴 줄 아는 앱 (hello의 follows, O6a) */
@@ -60,6 +62,7 @@ export class HubLinks {
     this.parts.delete(hubId);
     this.checkers.delete(hubId);
     this.sharers.delete(hubId);
+    this.askers.delete(hubId);
     this.takers.delete(hubId);
     this.followers.delete(hubId);
     this.carded.delete(hubId);
@@ -91,6 +94,11 @@ export class HubLinks {
 
   shares(hubId: string): boolean {
     return this.links.has(hubId) && this.sharers.has(hubId);
+  }
+
+  noteConfirms(hubId: string, able: boolean): void {
+    if (able) this.askers.add(hubId);
+    else this.askers.delete(hubId);
   }
 
   noteTakes(hubId: string, able: boolean): void {
@@ -189,14 +197,20 @@ export class HubLinks {
       toJSON(): {
         paused: boolean;
         grants: readonly object[];
+        waits: readonly object[];
         shares: readonly object[];
         asks: readonly object[];
       };
     },
   ): void {
-    const { paused, grants, shares, asks } = view.toJSON();
-    // 옛 앱은 모르는 칸이 있는 메시지를 버린다: 권한까지 못 받지 않게 허락은 아는 앱에만
-    this.send(hubId, 'grants', { paused, grants, ...(this.shares(hubId) ? { shares, asks } : {}) });
+    const { paused, grants, waits, shares, asks } = view.toJSON();
+    // 옛 앱은 모르는 칸이 있는 메시지를 버린다: 권한까지 못 받지 않게 허락 · 기다리는 권한은 아는 앱에만
+    this.send(hubId, 'grants', {
+      paused,
+      grants,
+      ...(this.shares(hubId) ? { shares, asks } : {}),
+      ...(this.askers.has(hubId) ? { waits } : {}),
+    });
   }
 
   /** 스크립트가 멈추거나(물음 · 끝) ms가 지날 때까지 기다린다 */

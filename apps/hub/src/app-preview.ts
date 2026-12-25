@@ -23,6 +23,7 @@ const FILES: Readonly<Record<string, string>> = {
   '/own.js': 'own.js',
   '/od.js': 'od.js',
   '/people.js': 'people.js',
+  '/waits.js': 'waits.js',
 };
 const TYPES: Readonly<Record<string, string>> = {
   html: 'text/html; charset=utf-8',

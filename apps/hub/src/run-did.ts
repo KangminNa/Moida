@@ -22,7 +22,7 @@ export function whyOf(code: string): Why {
   if (['not_found', 'ambiguous', 'stale_target'].includes(code)) return 'not_found';
   if (code === 'timeout') return 'loading';
   if (code === 'unreadable') return 'no_answer';
-  const blocked = ['out_of_scope', 'no_grant', 'not_shared', 'owner_only'];
+  const blocked = ['out_of_scope', 'own_console', 'no_grant', 'not_shared', 'owner_only'];
   return [...blocked, 'secure', 'login_needed', 'os_permission', 'needs_front'].includes(code)
     ? 'blocked'
     : 'no_change';

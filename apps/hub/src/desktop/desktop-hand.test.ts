@@ -30,6 +30,8 @@ class FakeDesk implements DeskClient {
   cut = false;
   /** 브라우저 창의 지금 주소 (H4f) */
   url: string | null = 'https://login.ecount.com/ECERP';
+  /** 새 탭처럼 사이트가 아닌 브라우저 자신의 화면 */
+  inner = false;
   /** 탭을 고르면 그 창이 앞으로 나온다 (V3a) */
   tabFronts = false;
   /** 브라우저 창의 탭 (V3a) */
@@ -139,7 +141,7 @@ class FakeDesk implements DeskClient {
         this.windows.push({ window: '22', app: String(args.app), title: '새 창' });
         return {};
       case 'url':
-        return { url: this.url };
+        return { url: this.url, inner: this.inner };
       case 'tabs':
         return { tabs: this.tabs };
       case 'tab':
@@ -761,7 +763,12 @@ test('브라우저도 데스크톱 손으로: open{url} · 쓰기 전 지금 사
     await run('press', { role: 'button', name: '저장' }, sites).catch(code),
     'out_of_scope',
   );
-  // sites가 비면 브라우저 전체
+  // sites가 비면 브라우저 전체. 새 탭은 누르고, 읽지 못한 창은 누르지 않는다
+  assert.equal(
+    await run('press', { role: 'button', name: '저장' }, ctx(true, [], ['chrome'])).catch(code),
+    'out_of_scope',
+  );
+  desk.inner = true;
   const pressed = await run('press', { role: 'button', name: '저장' }, ctx(true, [], ['chrome']));
   assert.equal((pressed as { pressed?: string }).pressed, '저장');
 });

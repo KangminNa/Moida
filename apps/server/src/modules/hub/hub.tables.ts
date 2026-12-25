@@ -243,6 +243,7 @@ export interface GrantRow {
   revoked_at: Date | null;
   local_off_at: Date | null;
   version: number;
+  confirmed_at: Date | null;
 }
 export type GrantNew = Partial<GrantRow> & Pick<GrantRow, 'id' | 'space_id' | 'hub_id' | 'hand' | 'mode'>;
 
@@ -272,6 +273,7 @@ export interface HubRow {
   procs: unknown;
   owner_id: string | null;
   parts: boolean | null;
+  confirms: boolean | null;
 }
 export type HubNew = Partial<HubRow> & Pick<HubRow, 'id' | 'space_id' | 'device_id' | 'name' | 'os' | 'arch' | 'app_version'>;
 

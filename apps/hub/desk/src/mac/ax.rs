@@ -73,7 +73,8 @@ impl Ax {
             std::thread::sleep(std::time::Duration::from_millis(350));
             found = web_url(&window);
         }
-        Ok(json!({ "url": found.filter(|u| proto::web_url(u)) }))
+        let url = found.as_ref().filter(|u| proto::web_url(u));
+        Ok(json!({ "url": url, "inner": url.is_none() && found.is_some() }))
     }
 
     /** 창의 나무. menus면(앞에 있는 앱) 메뉴 막대도 뒤에 붙인다 */
@@ -227,23 +228,30 @@ pub(super) fn fail(error: AXError) -> DeskError {
 
 /** 창 아래 첫 웹 영역의 주소 (너비 우선, 깊이 12 · 요소 400개까지) */
 fn web_url(window: &CFType) -> Option<String> {
+    let mut inner = None;
     let mut queue = std::collections::VecDeque::from([(window.clone(), 0)]);
     let mut seen = 0;
     while let Some((el, depth)) = queue.pop_front() {
         seen += 1;
         if seen > 400 {
-            return None;
+            return inner;
         }
         let role = attr(&el, "AXRole")
             .ok()
             .flatten()
             .and_then(|v| ffi::text(&v));
         if role.as_deref() == Some("AXWebArea") {
-            return attr(&el, "AXURL")
+            let url = attr(&el, "AXURL")
                 .ok()
                 .flatten()
                 .and_then(|v| v.downcast::<CFURL>())
                 .map(|u| u.get_string().to_string());
+            if url.as_deref().is_some_and(proto::web_url) {
+                return url;
+            }
+            // 앞의 웹 영역이 개발자 도구 · 옆 칸일 수 있다: 사이트를 더 찾는다
+            inner = inner.or(url);
+            continue;
         }
         if depth < 12 {
             let children = attr(&el, "AXChildren").ok().flatten();
@@ -256,7 +264,7 @@ fn web_url(window: &CFType) -> Option<String> {
             );
         }
     }
-    None
+    inner
 }
 
 /** 창 요소 찾기: 앱의 창들(다른 Space면 비어 오므로 주 창 · 초점 창도)에서 창 번호가 같은 것.

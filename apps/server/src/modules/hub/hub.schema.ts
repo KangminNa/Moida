@@ -189,6 +189,7 @@ export const grants = hubSchema.table('grants', {
   revoked_at: timestamp('revoked_at', { withTimezone: true }),
   local_off_at: timestamp('local_off_at', { withTimezone: true }),
   version: integer('version').notNull(),
+  confirmed_at: timestamp('confirmed_at', { withTimezone: true }),
 });
 
 /** hub.hubs */
@@ -211,6 +212,7 @@ export const hubs = hubSchema.table('hubs', {
   procs: jsonb('procs').notNull(),
   owner_id: uuid('owner_id'),
   parts: boolean('parts'),
+  confirms: boolean('confirms'),
 });
 
 /** hub.pushes */

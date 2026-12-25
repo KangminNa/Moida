@@ -6,6 +6,8 @@ import type { ShareMark } from './share/share-book';
 export interface AppCommands {
   pause(paused: boolean): void;
   grantOff(grantId: string): void;
+  /** 웹에서 준 새 권한에 답하기 (5z-4장) */
+  grantAnswer(grantId: string, ok: boolean): void;
   stop(scriptId: string): void;
   watch(open: boolean): void;
   quit(): void;

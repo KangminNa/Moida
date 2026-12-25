@@ -128,7 +128,13 @@ export class HubQuery extends BaseQuery {
     return row;
   }
 
-  private liveGrants(hubIds: readonly string[]): Promise<GrantRow[]> {
+  /** 켜진 권한: 그 컴퓨터에서 허용한 것만 (끈 것은 local_off_at으로 가른다) */
+  private async liveGrants(hubIds: readonly string[]): Promise<GrantRow[]> {
+    return (await this.givenGrants(hubIds)).filter((g) => g.confirmed_at !== null);
+  }
+
+  /** 거두지 않은 권한. 그 컴퓨터의 답을 기다리는 것도 */
+  private givenGrants(hubIds: readonly string[]): Promise<GrantRow[]> {
     if (hubIds.length === 0) return Promise.resolve([]);
     return this.sql<GrantRow[]>`
       SELECT * FROM hub.grants WHERE hub_id = ANY(${[...hubIds]}::uuid[]) AND revoked_at IS NULL
@@ -164,7 +170,7 @@ export class HubQuery extends BaseQuery {
   private async viewsOf(actor: Actor, rows: readonly HubRow[]): Promise<HubView[]> {
     const ids = rows.map((r) => r.id);
     const [grants, shares, asks, now, names] = await Promise.all([
-      this.liveGrants(ids),
+      this.givenGrants(ids),
       this.liveShares(ids),
       this.openAsks(ids),
       this.nowOf(ids),

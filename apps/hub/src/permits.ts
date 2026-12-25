@@ -27,6 +27,9 @@ export interface CopyFolder {
 }
 
 /** 막힌 까닭 (사건 step.fail의 code) */
+/** 그 컴퓨터에서 허용하기를 기다리는 권한 (5z-4장). 꺼져 있어서 Permits에는 넣지 않는다 */
+export type GrantWait = Omit<Grant, 'localOff'>;
+
 export type Denial = 'paused' | 'out_of_scope' | 'no_grant' | 'not_shared';
 
 export class Permits {

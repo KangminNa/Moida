@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type HandDriver, Hands, NO_CONFIRM, type VerbContext } from './hands';
-import { HubLink, type Socket } from './hub-link';
+import { HubLink } from './hub-link';
+import type { Socket } from './hub-link-options';
 import { LoginError } from './hub-login';
 import { NO_L2 } from './l2';
 import { Protocol } from './protocol';
@@ -47,10 +48,11 @@ class FakeSocket implements Socket {
 const HUB = '0193e000-0000-7000-8000-0000000000cc';
 const SCRIPT = '0193e000-0000-7000-8000-0000000000aa';
 
-function setup(sessions?: SessionOrders, hands = new Hands()) {
+function setup(sessions?: SessionOrders, hands = new Hands(), asksGrants?: boolean) {
   const sockets: FakeSocket[] = [];
   const link = new HubLink({
     sessions,
+    asksGrants,
     server: 'https://moida.example.com/',
     token: 'tok',
     identity: { name: '노트북', os: 'linux', arch: 'x64', appVersion: '0.1.0' },
@@ -92,6 +94,7 @@ test('wss 주소에 토큰으로 붙고 hello부터 보낸다', () => {
     name: '노트북',
     hands: [],
     grants: [],
+    waits: [],
     shares: [],
     asks: [],
     connected: true,
@@ -371,4 +374,27 @@ test('도는 중에 거두거나 기한이 지나면 멈춘다. 주인의 일은
   assert.equal(own.link.status.running, 1);
   own.socket.deliver('stop', { id: SCRIPT });
   await rest();
+});
+
+test('새 권한은 허용하기 전까지 꺼져 있고, 기다리는 것에만 답을 보낸다 (5z-4)', () => {
+  assert.equal(setup().socket.sent[0]?.data.confirms, undefined);
+  const { link, socket } = setup(undefined, undefined, true);
+  assert.equal(socket.sent[0]?.data.confirms, true);
+  socket.deliver('welcome', { hubId: HUB });
+  const wait = { id: SHARE, hand: 'files', target: '/home', mode: 'write' };
+  socket.deliver('grants', grants([], { waits: [wait] }));
+  assert.deepEqual(link.status.waits, [wait]);
+  assert.deepEqual(
+    link.status.grants.map((g) => g.target),
+    ['/work'],
+  );
+  link.grantAnswer(SCRIPT, true);
+  link.grantAnswer(SHARE, true);
+  assert.deepEqual(
+    socket.sent.filter((m) => m.type === 'grant.answer').map((m) => m.data),
+    [{ grantId: SHARE, ok: true }],
+  );
+  // 서버가 켠 권한으로 다시 보낸다
+  socket.deliver('grants', grants([]));
+  assert.deepEqual(link.status.waits, []);
 });

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hands, NO_CONFIRM } from '../hands';
-import { HubLink, type Socket } from '../hub-link';
+import { HubLink } from '../hub-link';
+import type { Socket } from '../hub-link-options';
 import { NO_L2 } from '../l2';
 import { Protocol } from '../protocol';
 import type { ScriptSpec } from '../script';
