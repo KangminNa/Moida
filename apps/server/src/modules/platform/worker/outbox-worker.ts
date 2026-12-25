@@ -27,7 +27,8 @@ import { WorkScheduler } from './work-scheduler';
 //   마감 작업  때가 된 일을 하고 돌려준 시각에 다시 돈다. 그 작업의 주제 이벤트를 처리하거나 `due:<이름>` 신호가 오면 바로
 //   다시 듣기  처음 들을 때와 끊겼다 다시 들을 때마다 outbox와 모든 마감 작업을 한 번씩 돈다 (놓친 신호를 메운다)
 //   빌리기     한 문장으로 최대 50개를 고르며 다음 시도 시각을 2분 뒤로 미뤄 둔다 (다른 에이전트와 겹치지 않음)
-//   넘기기     트랜잭션 밖에서 Handler를 차례로 부른다 (외부 호출이 있어도 잠금을 잡고 있지 않음)
+//   넘기기     트랜잭션 밖에서 Handler를 차례로 부른다 (외부 호출이 있어도 잠금을 잡고 있지 않음). 하나가 실패해도 나머지를
+//              모두 부르고, 끝난 받는 쪽을 done_by에 적어 다시 시도할 때는 실패한 것만 부른다
 //   결과       모두 성공 → processed_at / 실패 → 점점 늦게 다시 / 8번 실패 → failed_at (지우지 않음) + 관리자에게 알림 + 오류 모으기
 //              (같은 트랜잭션, FailedEvent.notice). 관리자가 설정 › 일 › 처리 실패 · 명령줄에서 다시 시도한다 (리팩토링 R1)
 //   추적 번호  이벤트를 남긴 요청의 번호(trace_id) 안에서 받는 쪽을 부른다: 로그 · 거기서 남긴 이벤트가 같은 번호를 잇는다.
@@ -116,7 +117,10 @@ export class OutboxWorker implements OnApplicationShutdown {
   /** 한 번 돌린다. 처리한 이벤트 수를 돌려준다 (테스트에서 직접 부른다) */
   async tick(): Promise<number> {
     const rows = await this.db.sql<
-      Pick<OutboxRow, 'id' | 'space_id' | 'topic' | 'payload' | 'attempts' | 'trace_id'>[]
+      Pick<
+        OutboxRow,
+        'id' | 'space_id' | 'topic' | 'payload' | 'attempts' | 'trace_id' | 'done_by'
+      >[]
     >`
       UPDATE platform.outbox o
          SET attempts = o.attempts + 1, next_attempt_at = now() + interval '2 minutes'
@@ -126,7 +130,7 @@ export class OutboxWorker implements OnApplicationShutdown {
             AND (next_attempt_at IS NULL OR next_attempt_at <= now())
           ORDER BY id LIMIT ${OutboxWorker.BATCH}
           FOR UPDATE SKIP LOCKED)
-      RETURNING o.id, o.space_id, o.topic, o.payload, o.attempts, o.trace_id`;
+      RETURNING o.id, o.space_id, o.topic, o.payload, o.attempts, o.trace_id, o.done_by`;
     for (const row of rows)
       await Trace.run(row.trace_id ?? BaseEntity.newId(), () => this.deliver(row));
     return rows.length;
@@ -134,7 +138,7 @@ export class OutboxWorker implements OnApplicationShutdown {
 
   /** 이벤트 하나를 받는 쪽에 넘긴다 (그 이벤트의 추적 번호 안에서) */
   private async deliver(
-    row: Pick<OutboxRow, 'id' | 'space_id' | 'topic' | 'payload' | 'attempts'>,
+    row: Pick<OutboxRow, 'id' | 'space_id' | 'topic' | 'payload' | 'attempts' | 'done_by'>,
   ): Promise<void> {
     try {
       // Outbox.publish가 적은 객체 ({ v, ...data })
@@ -147,18 +151,51 @@ export class OutboxWorker implements OnApplicationShutdown {
         await this.registry.reload();
         if (this.listener !== null && !this.closing) this.scheduleJobs();
       }
-      for (const handler of this.core.handlersFor(event)) await handler.handle(event);
-      for (const sub of this.registry.handlersFor(event)) await sub.handler.handle(event);
-      for (const reaction of this.registry.reactionsFor(event))
-        await this.packages.run(new SystemActor(), reaction.found, {
-          ...event.data,
-          spaceId: event.spaceId,
-        });
+      await this.handOver(row, event);
       await this.db
         .sql`UPDATE platform.outbox SET processed_at = now(), last_error = NULL WHERE id = ${row.id}`;
     } catch (error) {
       await this.fail(row, error);
     }
+  }
+
+  /** 아직 끝내지 못한 받는 쪽을 모두 부른다. 실패가 있으면 끝난 것을 적어 두고 까닭들을 던진다 */
+  private async handOver(row: Pick<OutboxRow, 'id' | 'done_by'>, event: DomainEvent) {
+    const done = new Set(row.done_by);
+    const failures: string[] = [];
+    for (const [name, run] of this.receivers(event)) {
+      if (done.has(name)) continue;
+      try {
+        await run();
+        done.add(name);
+      } catch (error) {
+        failures.push(error instanceof Error ? error.message : String(error));
+      }
+    }
+    if (failures.length === 0) return;
+    await this.db
+      .sql`UPDATE platform.outbox SET done_by = ${[...done]}::text[] WHERE id = ${row.id}`;
+    throw new Error(failures.join(' · '));
+  }
+
+  /** 이벤트를 받는 쪽: 이름(주인/클래스, 같은 것이 여럿이면 번호)과 부르는 법. 코어 → 플러그인 → 패키지 동작 차례 */
+  private receivers(event: DomainEvent): Map<string, () => Promise<unknown>> {
+    const out = new Map<string, () => Promise<unknown>>();
+    const add = (name: string, run: () => Promise<unknown>) => {
+      let key = name;
+      for (let i = 2; out.has(key); i += 1) key = `${name}#${i}`;
+      out.set(key, run);
+    };
+    for (const handler of this.core.handlersFor(event))
+      add(`core/${handler.constructor.name}`, () => handler.handle(event));
+    for (const { plugin, handler } of this.registry.handlersFor(event))
+      add(`${plugin}/${handler.constructor.name}`, () => handler.handle(event));
+    const input = { ...event.data, spaceId: event.spaceId };
+    for (const { found } of this.registry.reactionsFor(event))
+      add(`${found.manifest.name}/${found.operation.name}`, () =>
+        this.packages.run(new SystemActor(), found, input),
+      );
+    return out;
   }
 
   async runJob(scheduled: ScheduledJob): Promise<void> {

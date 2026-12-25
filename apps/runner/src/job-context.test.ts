@@ -142,7 +142,7 @@ describe('JobContext', () => {
     assert.equal(await JobContext.before(given, 'http://127.0.0.1:1/mcp', stop), given);
   });
 
-  test('2초 안에 답이 없으면 기다리지 않고 그대로', async () => {
+  test('정한 시간 안에 답이 없으면 기다리지 않고 그대로', async () => {
     answer = () => null;
     const given = job({ chat: { chatId: 'c1', turn: 1 } });
     const started = Date.now();

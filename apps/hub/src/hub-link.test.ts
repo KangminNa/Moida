@@ -179,6 +179,35 @@ test('그 컴퓨터의 멈춤 · 권한 끄기를 서버에 알린다', () => {
   assert.deepEqual(socket.sent.at(-1)?.data, { reason: 'hotkey' });
 });
 
+test('끊긴 사이에 누른 멈춤은 다시 붙자마자 보내고, 서버가 받을 때까지 풀리지 않는다', async () => {
+  const { socket, sockets, link } = setup();
+  const grants = (to: FakeSocket, paused: boolean) => to.deliver('grants', { paused, grants: [] });
+  socket.deliver('welcome', { hubId: HUB });
+  grants(socket, false);
+  assert.equal(link.status.paused, false);
+  socket.close();
+  link.pause(true);
+  link.halt('hotkey');
+  assert.equal(link.status.paused, true, '끊겨 있어도 화면은 바로 멈춤');
+  await new Promise((r) => setTimeout(r, 1100));
+  const again = sockets[1] as FakeSocket;
+  again.open();
+  again.deliver('welcome', { hubId: HUB });
+  assert.deepEqual(
+    again.sent.slice(1, 3).map((m) => [m.type, m.data]),
+    [
+      ['pause', { paused: true }],
+      ['halt', { reason: 'hotkey' }],
+    ],
+  );
+  grants(again, false);
+  assert.equal(link.status.paused, true, '서버의 옛 값으로 풀리지 않는다');
+  grants(again, true);
+  grants(again, false);
+  assert.equal(link.status.paused, false, '서버가 받은 뒤에는 웹에서 다시 켤 수 있다');
+  link.close();
+});
+
 test('토큰 함수는 연결할 때마다 묻고, 로그인이 거절되면 다시 붙지 않는다', async () => {
   const sockets: FakeSocket[] = [];
   const asked: string[] = [];

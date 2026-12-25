@@ -52,8 +52,35 @@ jobs:
       - run: cargo test --locked
         working-directory: apps/hub/tauri
 
+  changes:
+    name: 바뀐 곳
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      desk: ${{ steps.look.outputs.desk }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      # main은 이번에 들어온 것, 작업 가지와 PR은 main에서 갈라진 뒤의 것 모두. 견줄 커밋을 모르면 돌린다
+      - id: look
+        env:
+          BEFORE: ${{ github.event.before }}
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          if [ "$ON_MAIN" = true ]; then base="$BEFORE"; else base=$(git merge-base origin/main HEAD || true); fi
+          desk=true
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            if git diff --quiet "$base" HEAD -- apps/hub/desk apps/hub/src/desktop .github/workflows/ci.yml; then desk=false; fi
+          fi
+          echo "desk=$desk" >> "$GITHUB_OUTPUT"
+
+  # macOS 실행 서버는 자리가 없어 15분씩 기다리곤 한다: 데스크톱 손가락이 바뀔 때만 돌린다
   hub-desk:
     name: 허브 데스크톱 손가락 (${{ matrix.name }}, cargo test · clippy)
+    needs: changes
+    if: needs.changes.outputs.desk == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -92,15 +119,13 @@ jobs:
           MOIDA_HUB_DESK: ${{ github.workspace }}/apps/hub/desk/target/debug/moida-desk${{ runner.os == 'Windows' && '.exe' || '' }}
 
   migrations:
-    name: DB · 테스트 (마이그레이션 왕복, 모듈 경계, 서버 테스트)
+    name: DB (마이그레이션 왕복, 모듈 경계)
     runs-on: ubuntu-latest
-    # 평소 16~18분. 느린 실행 서버에서는 20분을 넘는다
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       MIGRATE: docker compose run --rm migrate
     steps:
       - uses: actions/checkout@v5
-      # 연결 명령과 러너 단위 테스트는 컨테이너 밖에서 돈다
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -115,5 +140,26 @@ jobs:
       - run: $MIGRATE up
       - name: 모듈 경계 (DB), 표 인터페이스
         run: pnpm db:check
-      - name: 서버 테스트 (테스트 전용 DB에서 단위 + API)
-        run: node scripts/test.mjs
+
+  # 한 번에 돌리면 18분이라 나눠서 나란히. 몫마다 자기 DB를 새로 만든다
+  tests:
+    name: 테스트 (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 서버 1/3, args: --only=server --shard=1/3 }
+          - { name: 서버 2/3, args: --only=server --shard=2/3 }
+          - { name: 서버 3/3, args: --only=server --shard=3/3 }
+          - { name: 앱 · 웹 · 러너, args: --only=rest }
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/test.mjs ${{ matrix.args }}

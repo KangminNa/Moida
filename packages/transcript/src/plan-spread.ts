@@ -114,7 +114,12 @@ export class PlanSpread {
    * (적은 세션에서는 "파일" · "고쳐" 같은 흔한 말이 모두 드물어 보이지 않게)
    */
   static rareWord(df: number, sessions: number): boolean {
-    return df >= 2 && df <= Math.min(PlanSpread.DF_MAX, Math.max(2, Math.floor(sessions / 5)));
+    return df >= 2 && df <= PlanSpread.rareMax(sessions);
+  }
+
+  /** 드문 낱말을 가질 수 있는 세션 수의 위 */
+  static rareMax(sessions: number): number {
+    return Math.min(PlanSpread.DF_MAX, Math.max(2, Math.floor(sessions / 5)));
   }
 
   /** 점수의 까닭 한 줄: "같은 대화 +1.2", "같은 대상 file:a.ts +0.9" */

@@ -76,23 +76,33 @@ export class ClaudeTalk {
     this.child?.kill();
   }
 
-  /** 한 턴씩 차례로 (모델 하나에 두 물음을 겹치지 않는다). 꺼졌거나 멈췄거나 오류면 null */
+  /**
+   * 한 턴씩 차례로 (모델 하나에 두 물음을 겹치지 않는다). 꺼졌거나 멈췄거나 오류면 null.
+   * 물은 쪽이 멈춰도 CLI는 그 답을 끝까지 쓴다: 그 답이 나온 뒤에 다음 물음을 보내야 답이 하나씩 밀리지 않는다
+   */
   ask(content: TalkContent, signal: AbortSignal): Promise<string | null> {
-    const turn = this.queue.then(() => this.turn(content, signal));
-    this.queue = turn;
-    return turn;
-  }
-
-  private turn(content: TalkContent, signal: AbortSignal): Promise<string | null> {
-    const child = this.child;
-    if (!child || signal.aborted) return Promise.resolve(null);
     return new Promise((resolve) => {
-      const stop = () => this.answer(null);
-      this.waiting = (text) => {
+      let told = false;
+      const tell = (text: string | null) => {
+        told = true;
         signal.removeEventListener('abort', stop);
         resolve(text);
       };
+      const stop = () => tell(null);
+      if (signal.aborted) return stop();
       signal.addEventListener('abort', stop, { once: true });
+      this.queue = this.queue.then(async () => {
+        if (!told) tell(await this.turn(content));
+      });
+    });
+  }
+
+  /** 이 물음의 답이 나오거나 CLI가 꺼질 때까지 */
+  private turn(content: TalkContent): Promise<string | null> {
+    const child = this.child;
+    if (!child) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      this.waiting = resolve;
       child.stdin.write(
         `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`,
       );
@@ -100,8 +110,9 @@ export class ClaudeTalk {
   }
 
   private answer(text: string | null): void {
-    this.waiting?.(text);
+    const told = this.waiting;
     this.waiting = null;
+    told?.(text);
   }
 
   /** stream-json의 한 줄: 턴 끝(result)의 글만 쓴다 */

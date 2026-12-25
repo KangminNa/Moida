@@ -7,6 +7,11 @@ import { MarkdownText } from '../../_task/MarkdownText';
 import type { ChatNews, ChatTurn, ChatTurnUsage } from '../../_task/types';
 import type { TurnGroup } from './review-rounds';
 
+/** 시작하지 못하고 기다리는 까닭 */
+const NO_RUNNER = {
+  server: '서버 러너가 연결되지 않았어요 · 연결되면 바로 시작해요',
+  computer: '컴퓨터의 Moida 앱이 꺼져 있어요 · 앱을 켜면 바로 시작해요',
+};
 /** 일하는 중인 회차의 상태 */
 const OPEN = ['queued', 'running', 'waiting'];
 
@@ -138,7 +143,9 @@ export function Reply({ turn: t, fold }: { turn: ChatTurn; fold: boolean }) {
   if (t.waitReason === 'pick') return null;
   const doing =
     t.status === 'queued'
-      ? '곧 시작해요'
+      ? t.noRunner
+        ? NO_RUNNER[t.noRunner]
+        : '곧 시작해요'
       : t.waitReason === 'approval'
         ? '승인을 기다려요 · 아래 결과 카드에서 정하면 이어서 해요'
         : '일하는 중…';

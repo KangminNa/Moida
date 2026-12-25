@@ -192,6 +192,27 @@ describe('Schedule', () => {
     daily({ mode: 'once', at_minute: null, run_at: at('2026-11-01T00:00:00Z'), enabled: false });
   });
 
+  test('시작하지 못하면 5분씩 미루고 본래 시각의 일로 돈다. 한 시간이 지나면 알릴 시각을 돌려준다', () => {
+    const runAt = at('2026-11-10T05:00:00Z');
+    const once = daily({ mode: 'once', at_minute: null, run_at: runAt });
+    assert.equal(once.postpone(at('2026-11-10T05:00:30Z')), null);
+    assert.equal(once.unsaved.enabled, true);
+    assert.equal(once.unsaved.next_run_at?.toISOString(), '2026-11-10T05:05:30.000Z');
+    assert.equal(
+      once.postpone(at('2026-11-10T06:00:00Z'))?.toISOString(),
+      runAt.toISOString(),
+      '한 시간',
+    );
+    assert.equal(once.fire(at('2026-11-10T06:06:00Z')).toISOString(), runAt.toISOString());
+    assert.deepEqual([once.unsaved.enabled, once.unsaved.late_from], [false, null]);
+    // 되풀이하는 스케줄은 다음 차례가 먼저 오면 그 차례로
+    const often = daily({ mode: 'minutely', at_minute: null, every_minutes: 5 });
+    const first = often.unsaved.next_run_at as Date;
+    assert.equal(often.postpone(first), null);
+    assert.equal(often.unsaved.late_from, null);
+    assert.equal(often.unsaved.next_run_at?.getTime(), first.getTime() + 5 * 60_000);
+  });
+
   test('캘린더 펼치기: 기간 안의 시각만, max개까지', () => {
     const next = (after: Date) => SchedulePolicy.nextDaily(9 * 60, ALL, SEOUL, after);
     const days = SchedulePolicy.occurrences(

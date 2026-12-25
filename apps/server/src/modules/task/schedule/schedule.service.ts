@@ -42,6 +42,7 @@ export class ScheduleService extends EntityService<Schedule> {
   private static readonly BATCH = 50;
   private static readonly CREATE = 'schedule.create';
   private static readonly FOLLOW = 'schedule.follow';
+  private static readonly LATE = 'schedule.late';
 
   constructor(
     db: Database,
@@ -142,9 +143,9 @@ export class ScheduleService extends EntityService<Schedule> {
   }
 
   /**
-   * 때가 된 스케줄을 돌린다 (에이전트가 1분마다). 다음 시각으로 넘기고, 일을 만들 수 있을 때만 만든다.
-   * 만들지 않는 때: 담당이 멈췄거나 한도로 쉼, 앞 일(작업 · 대화 회차)이 아직 끝나지 않음, 가리키는 페이지를 고치는
-   * 다른 일이 돎, 하루 한도에 닿음. 만든 작업 수를 돌려준다
+   * 때가 된 스케줄을 돌린다 (에이전트가 1분마다). 다음 시각으로 넘기고 일을 만든다. 담당이 멈췄거나 한도로 쉬거나
+   * 앞 일(작업 · 대화 회차)이 아직 끝나지 않았으면 5분 뒤로 미루고(한 시간 넘게 늦으면 한 번 알린다), 하루 한도에
+   * 닿았으면 건너뛴다. 만든 작업 수를 돌려준다
    */
   async runDue(actor: Actor): Promise<number> {
     actor.assertOwnerOrSystem();
@@ -156,11 +157,13 @@ export class ScheduleService extends EntityService<Schedule> {
       const prompts = new Map<string, PromptTemplates>();
       let made = 0;
       for (const schedule of due) {
-        const slot = schedule.fire(now);
         if (!(await this.ready(tx, schedule, usage, now)) || (await this.busy(tx, schedule))) {
+          const late = schedule.postpone(now);
           await schedules.save(schedule);
+          if (late) await this.warnLate(tx, schedule, late);
           continue;
         }
+        const slot = schedule.fire(now);
         const allowed = schedule.claimRun(now);
         await schedules.save(schedule);
         if (!allowed) {
@@ -316,6 +319,24 @@ export class ScheduleService extends EntityService<Schedule> {
       group_key: `schedule-stopped:${schedule.id}`,
       data: { scheduleId: schedule.id },
     };
+  }
+
+  /** 한 시간 넘게 시작하지 못한 차례를 한 번 알린다 */
+  private async warnLate(tx: Sql, schedule: Schedule, slot: Date): Promise<void> {
+    const { spaceId } = schedule;
+    const once = new Idempotency(tx, spaceId, schedule.requestIdFor(slot), ScheduleService.LATE);
+    if (await once.previous()) return;
+    await new Notices(tx).post({
+      space_id: spaceId,
+      kind: TaskNotices.SCHEDULE_LATE,
+      severity: NoticeKind.IMMEDIATE,
+      title: `${schedule.title}: 한 시간 넘게 시작하지 못했어요`,
+      body: '앞 일이 끝나지 않았거나 Moda 에이전트가 쉬는 중이에요. 시작할 수 있으면 바로 돌려요',
+      link: '/admin/schedules',
+      group_key: `schedule-late:${schedule.id}`,
+      data: { scheduleId: schedule.id },
+    });
+    await once.remember({ late: slot.toISOString() });
   }
 
   /** 하루 한도로 건너뛴 기록 (기록만). 스케줄마다 한 줄이라 읽기 전까지 쌓이지 않는다 */

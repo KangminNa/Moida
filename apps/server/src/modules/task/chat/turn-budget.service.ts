@@ -85,7 +85,7 @@ export class TurnBudgetService extends BaseService {
     });
   }
 
-  /** 맡을 러너가 없는 일을 취소하고 까닭을 일 · 대화에 남긴다. 이미 끝났으면 건너뛴다 */
+  /** 맡을 러너가 없는 일을 실패로 끝내고 까닭을 일 · 대화에 남긴다 (회차의 답 자리에 까닭이 보인다). 이미 끝났으면 건너뛴다 */
   async dropStuck(actor: Actor, rows: readonly StuckRow[], now: Date): Promise<void> {
     actor.assertOwnerOrSystem();
     for (const row of rows) {
@@ -97,8 +97,7 @@ export class TurnBudgetService extends BaseService {
         const task = await tasks.lockQueued(row.id);
         if (!task) return;
         const line = TurnBudget.stuckLine(row.kind);
-        task.cancel(now);
-        task.log(Task.LOG_ERROR, line, 0, now);
+        task.fail(line, now);
         await tasks.save(task);
         if (!chat) return;
         chat.note(ChatUpdates.REVIEW, `${row.title}: ${line}`, task.id, chat.partnerId, now);

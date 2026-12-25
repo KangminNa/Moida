@@ -31,6 +31,8 @@ export class SessionEdgeQuery extends BaseQuery {
   /** 질문 윤곽을 견줄 씨앗 세션 수 */
   private static readonly ASK_SEEDS = 20;
   private static readonly ROWS = 5000;
+  /** 질문 윤곽에서 견주는 회차 */
+  private static readonly TURNS = 20_000;
 
   /** 세션들에서 나가는 관계: 부모·자식 · 같은 대화 · 함께 읽힘 · 드문 대상 · 질문 윤곽 */
   static async bySession(
@@ -198,11 +200,11 @@ export class SessionEdgeQuery extends BaseQuery {
            GROUP BY tt.session_id, tt.kind, tt.key) x
          WHERE r <= 100),
       df AS (
-        SELECT m.kind, m.key, count(DISTINCT tt.session_id)::int AS df
-          FROM (SELECT DISTINCT kind, key FROM mine) m
-          JOIN session.turn_targets tt ON tt.kind = m.kind AND tt.key = m.key
-          JOIN session.sessions s ON s.id = tt.session_id AND s.space_id = ${spaceId}
-         GROUP BY m.kind, m.key HAVING count(DISTINCT tt.session_id) <= ${PlanSpread.DF_MAX})
+        SELECT kind, key, count(*)::int AS df FROM (
+          SELECT DISTINCT m.kind, m.key, tt.session_id FROM (SELECT DISTINCT kind, key FROM mine) m
+            JOIN session.turn_targets tt ON tt.kind = m.kind AND tt.key = m.key
+            JOIN session.sessions s ON s.id = tt.session_id AND s.space_id = ${spaceId}) d
+         GROUP BY kind, key HAVING count(*) <= ${PlanSpread.DF_MAX})
       SELECT DISTINCT m.sid AS a, tt.session_id AS b, tt.turn_id, d.kind, d.key, d.df
         FROM mine m
         JOIN df d ON d.kind = m.kind AND d.key = m.key
@@ -242,53 +244,57 @@ export class SessionEdgeQuery extends BaseQuery {
        WHERE t.session_id = ANY(${ids}::uuid[])`;
     const words = [...new Set(mine.map((m) => m.w))];
     if (words.length === 0) return [];
-    const df = await sql<{ w: string; df: number }[]>`
-      SELECT w, count(DISTINCT t.session_id)::int AS df
-        FROM session.turns t JOIN session.sessions s ON s.id = t.session_id, unnest(t.terms) AS w
-       WHERE s.space_id = ${spaceId} AND t.terms && ${words}::text[] AND w = ANY(${words}::text[])
-       GROUP BY w`;
+    // 낱말이 수천 개라 배열 견주기(&& · = ANY)로 거르면 회차마다 다 훑고, count(DISTINCT)는 수십만 줄을 디스크에서 정렬한다.
+    // 한 번 풀어서 낱말로 잇고, 겹치지 않게 만든 뒤 센다
+    const hits = await sql<
+      { b: string; turn_id: string; n: number; words: string[]; dfs: number[] }[]
+    >`
+      WITH found AS MATERIALIZED (
+        SELECT t.session_id, t.id, t.n, w FROM session.turns t
+          JOIN session.sessions s ON s.id = t.session_id CROSS JOIN LATERAL unnest(t.terms) AS x(w)
+         WHERE s.space_id = ${spaceId} AND w IN (SELECT unnest(${words}::text[]))),
+      rare AS (
+        SELECT w, count(*)::int AS df FROM (SELECT DISTINCT session_id, w FROM found) d
+         GROUP BY w HAVING count(*) BETWEEN 2 AND ${PlanSpread.rareMax(sessions)})
+      SELECT f.session_id AS b, f.id AS turn_id, f.n, array_agg(w) AS words, array_agg(r.df) AS dfs
+        FROM found f JOIN rare r USING (w) GROUP BY f.session_id, f.id, f.n
+       LIMIT ${SessionEdgeQuery.TURNS}`;
     const rare = new Map(
-      df
-        .filter((d) => PlanSpread.rareWord(d.df, sessions))
-        .map((d) => [d.w, PlanScore.idf(sessions, d.df)] as const),
+      hits.flatMap((h) =>
+        h.words.map((w, i) => [w, PlanScore.idf(sessions, h.dfs[i] ?? 1)] as const),
+      ),
     );
-    if (rare.size === 0) return [];
-    const hits = await sql<{ b: string; turn_id: string; n: number; words: string[] }[]>`
-      SELECT t.session_id AS b, t.id AS turn_id, t.n,
-             ARRAY(SELECT unnest(t.terms) INTERSECT SELECT unnest(${[...rare.keys()]}::text[])) AS words
-        FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
-       WHERE s.space_id = ${spaceId} AND t.terms && ${[...rare.keys()]}::text[]
-       LIMIT ${SessionEdgeQuery.ROWS}`;
-    const out: SessionEdge[] = [];
-    for (const a of ids) {
-      const idf = new Map(
-        mine.filter((m) => m.sid === a && rare.has(m.w)).map((m) => [m.w, rare.get(m.w) ?? 0]),
-      );
-      const per = new Map<string, { words: Set<string>; turn: string; most: number; n: number }>();
-      for (const h of hits) {
-        if (h.b === a) continue;
-        const mineWords = h.words.filter((w) => idf.has(w));
-        if (mineWords.length === 0) continue;
-        const p = per.get(h.b) ?? { words: new Set(), turn: h.turn_id, most: 0, n: 0 };
-        for (const w of mineWords) p.words.add(w);
-        if (mineWords.length > p.most || (mineWords.length === p.most && h.n > p.n))
-          Object.assign(p, { turn: h.turn_id, most: mineWords.length, n: h.n });
-        per.set(h.b, p);
-      }
-      for (const [b, p] of per) {
-        const strength = PlanSpread.overlap(idf, [...p.words]);
-        if (strength > 0)
-          out.push({
-            a,
-            b,
-            turn: p.turn,
-            kind: 'ask',
-            strength,
-            keys: [...p.words].sort((x, y) => (idf.get(y) ?? 0) - (idf.get(x) ?? 0)),
-          });
+    // 낱말마다 그 낱말을 가진 씨앗: 씨앗마다 회차를 모두 훑지 않는다
+    const seeds = new Map(ids.map((a) => [a, new Map<string, number>()] as const));
+    const owners = new Map<string, string[]>();
+    for (const { sid, w } of mine) {
+      const idf = rare.get(w);
+      if (idf === undefined) continue;
+      seeds.get(sid)?.set(w, idf);
+      owners.set(w, [...(owners.get(w) ?? []), sid]);
+    }
+    const pairs = new Map<string, { words: Set<string>; turn: string; most: number; n: number }>();
+    for (const h of hits) {
+      const shared = new Map<string, string[]>();
+      for (const w of h.words)
+        for (const a of owners.get(w) ?? [])
+          if (a !== h.b) shared.set(a, [...(shared.get(a) ?? []), w]);
+      for (const [a, words] of shared) {
+        const p = pairs.get(`${a} ${h.b}`) ?? { words: new Set(), turn: h.turn_id, most: 0, n: 0 };
+        for (const w of words) p.words.add(w);
+        if (words.length > p.most || (words.length === p.most && h.n > p.n))
+          Object.assign(p, { turn: h.turn_id, most: words.length, n: h.n });
+        pairs.set(`${a} ${h.b}`, p);
       }
     }
-    return out;
+    return [...pairs].flatMap(([id, p]): SessionEdge[] => {
+      const [a = '', b = ''] = id.split(' ');
+      const idf = seeds.get(a) ?? new Map<string, number>();
+      const strength = PlanSpread.overlap(idf, [...p.words]);
+      if (strength <= 0) return [];
+      const keys = [...p.words].sort((x, y) => (idf.get(y) ?? 0) - (idf.get(x) ?? 0));
+      return [{ a, b, turn: p.turn, kind: 'ask', strength, keys }];
+    });
   }
 
   /** 씨앗 회차가 쓴 드문 파일 · 저장소 · PR을 나중에 다시 쓴 가장 늦은 회차 */

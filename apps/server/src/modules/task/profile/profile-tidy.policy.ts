@@ -15,6 +15,11 @@ export class ProfileTidy {
   static readonly MIN_MESSAGES = 5;
   static readonly MESSAGES_MAX = 30;
   private static readonly MESSAGE_TEXT = 500;
+  /** 일의 지시 한도 (CreateTaskInput) */
+  static readonly INSTRUCTION_MAX = 20_000;
+  /** 지시문 틀의 글을 뺀, 메시지와 기록이 함께 쓰는 몫과 그 가운데 기록의 몫 */
+  private static readonly TEXT_MAX = 17_000;
+  private static readonly NOTES_MAX = 8_000;
   static readonly PREFIX = 'profile-tidy:';
   static readonly TITLE = '나에 대한 기록 정리';
   /** 배우기(-5) · 스킬 점검(-6)보다 뒤 */
@@ -31,26 +36,34 @@ export class ProfileTidy {
     return `${ProfileTidy.PREFIX}${spaceId}:${now.toISOString().slice(0, 10)}`;
   }
 
-  /** 지시문 틀 profile-tidy의 자리: 관리자의 메시지(오래된 것부터)와 지금 기록 (id · 블록 · 확정/추정 · 쓴 쪽) */
+  /** 지시문 틀 profile-tidy의 자리: 관리자의 메시지(오래된 것부터)와 지금 기록 (id · 블록 · 확정/추정 · 쓴 쪽). 많으면 메시지마다 짧게, 기록은 앞에서부터 */
   static fields(
     messages: readonly OwnerMessage[],
     notes: readonly ProfileNoteRow[],
   ): Record<string, string | number | null> {
+    const lines = ProfileTidy.noteLines(notes);
+    const each = Math.floor((ProfileTidy.TEXT_MAX - lines.length) / Math.max(1, messages.length));
+    const long = Math.min(ProfileTidy.MESSAGE_TEXT, each - 16);
     return {
       count: messages.length,
       messages: [...messages]
         .reverse()
         .map((m) => {
-          const text = m.instruction.replace(/\s+/g, ' ').trim().slice(0, ProfileTidy.MESSAGE_TEXT);
+          const text = m.instruction.replace(/\s+/g, ' ').trim().slice(0, long);
           return `- [${m.created_at.toISOString().slice(0, 10)}] ${text}`;
         })
         .join('\n'),
-      notes:
-        notes.length === 0
-          ? null
-          : notes
-              .map((n) => `- (id ${n.id}, ${n.block}, ${n.certainty}, ${n.written_by}) ${n.body}`)
-              .join('\n'),
+      notes: lines || null,
     };
+  }
+
+  private static noteLines(notes: readonly ProfileNoteRow[]): string {
+    let text = '';
+    for (const n of notes) {
+      const line = `- (id ${n.id}, ${n.block}, ${n.certainty}, ${n.written_by}) ${n.body}`;
+      if (text.length + line.length > ProfileTidy.NOTES_MAX) break;
+      text += text ? `\n${line}` : line;
+    }
+    return text;
   }
 }

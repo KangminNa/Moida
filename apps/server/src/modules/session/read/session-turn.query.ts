@@ -52,8 +52,7 @@ export class SessionTurnQuery extends BaseQuery {
       this.sql,
       rows.flatMap((r) => [[r.session_id, r.n] as const, [r.session_id, r.n + 1] as const]),
     );
-    const at = (id: string, n: number) =>
-      facts.find((f) => f.session_id === id && f.n === n) ?? null;
+    const at = SessionTurnQuery.finder(facts);
     const names = await this.people.of(actor);
     return new SessionTrailView(
       `${req.target.kind}:${req.target.key}`,
@@ -101,8 +100,7 @@ export class SessionTurnQuery extends BaseQuery {
       sql,
       keys.flatMap(([id, n]) => [[id, n] as const, [id, n + 1] as const]),
     );
-    const at = (id: string, n: number) =>
-      facts.find((f) => f.session_id === id && f.n === n) ?? null;
+    const at = SessionTurnQuery.finder(facts);
     const out = new Map<string, TurnStateKind>();
     for (const [id, n] of keys) {
       const self = at(id, n);
@@ -111,11 +109,18 @@ export class SessionTurnQuery extends BaseQuery {
     return out;
   }
 
+  /** 회차로 바로 찾기: 후보가 수천 개일 때 목록을 매번 훑지 않는다 */
+  private static finder(facts: readonly Facts[]) {
+    const all = new Map(facts.map((f) => [`${f.session_id}:${f.n}`, f]));
+    return (id: string, n: number): Facts | null => all.get(`${id}:${n}`) ?? null;
+  }
+
   private static async factsOf(
     sql: BaseQuery['sql'],
-    keys: readonly (readonly [string, number])[],
+    asked: readonly (readonly [string, number])[],
   ): Promise<Facts[]> {
-    if (keys.length === 0) return [];
+    if (asked.length === 0) return [];
+    const keys = [...new Map(asked.map((k) => [k.join(':'), k])).values()];
     return sql<Facts[]>`
       SELECT t.session_id, t.n, t.ask, t.ended_failed, t.interrupted,
              coalesce((SELECT jsonb_agg(jsonb_build_object('kind', x.kind, 'key', x.key)) FROM (

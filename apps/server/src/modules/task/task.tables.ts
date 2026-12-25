@@ -608,6 +608,7 @@ export interface ScheduleRow {
   every_minutes: number | null;
   run_at: Date | null;
   project_id: string | null;
+  late_from: Date | null;
 }
 export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space_id' | 'title' | 'mode' | 'time_zone'>;
 

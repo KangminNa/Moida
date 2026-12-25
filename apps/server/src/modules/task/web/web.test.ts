@@ -49,6 +49,29 @@ describe('HtmlText', () => {
   });
 });
 
+describe('HtmlText: 망가진 페이지', () => {
+  test('닫히지 않은 태그가 이어져도 한 번만 훑는다 (200만 자)', () => {
+    const size = 2_000_000;
+    const pages = ['<', '<!--', '<script>', '<title', '<meta ', '<p', '</script ', '<svg><'];
+    for (const part of pages) {
+      const html = part.repeat(size / part.length);
+      const started = performance.now();
+      HtmlText.body(html);
+      HtmlText.title(html);
+      HtmlText.meta(html, ['og:title', 'og:image']);
+      const took = performance.now() - started;
+      assert.ok(took < 2_000, `${part}: ${Math.round(took)}ms`);
+    }
+  });
+
+  test('닫히지 않은 주석 · 스크립트 뒤의 글은 남고, 대문자 태그 · 빈칸이 든 닫는 태그도 버린다', () => {
+    assert.equal(HtmlText.body('앞<!-- 닫지 않음 <b>뒤</b>'), '앞뒤');
+    assert.equal(HtmlText.body('앞<SCRIPT>x < 1</Script  >뒤'), '앞뒤');
+    assert.equal(HtmlText.body('<header>머리</header><p>글 1 < 2'), '머리\n\n글 1 < 2');
+    assert.equal(HtmlText.meta('<META name="a" content="x"><meta name=b', ['a']), 'x');
+  });
+});
+
 describe('WebPageGateway: 받기와 내부망 막기', () => {
   let server: Server;
   let base: string;
