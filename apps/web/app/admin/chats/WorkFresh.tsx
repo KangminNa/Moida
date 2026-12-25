@@ -7,6 +7,8 @@ import { useHubRepo } from '../../_hub/live';
 import type { Hub } from '../../_hub/types';
 import { useLead } from '../../_task/live';
 import { ModaFace } from '../../_ui/ModaFace';
+import { NewTabLink } from '../../_ui/NewTabLink';
+import { APP_URL } from '../../_ui/source';
 import { HUBS_HREF } from '../menu';
 import type { ChatMessageBody } from './ChatForm';
 import { ChatNewPanel } from './ChatNewPanel';
@@ -70,6 +72,9 @@ export function WorkFresh({
           <p>
             내 컴퓨터에 Moida 앱을 설치하고 이 주소로 로그인하면 여기서 바로 일을 맡길 수 있어요
           </p>
+          <NewTabLink className="cta small fit" href={APP_URL}>
+            앱 내려받기
+          </NewTabLink>
           <p>
             팀의 세션은 왼쪽 목록에서, 팀의 컴퓨터는 <Link href={HUBS_HREF}>컴퓨터</Link>에서 볼 수
             있어요

@@ -27,7 +27,12 @@ export function ProfileForm({
         if (body.trim()) onSubmit({ block, body: body.trim() });
       }}
     >
-      <select aria-label="블록" value={block} onChange={(e) => setBlock(e.target.value)}>
+      <select
+        className="input"
+        aria-label="블록"
+        value={block}
+        onChange={(e) => setBlock(e.target.value)}
+      >
         {PROFILE_BLOCKS.map((b) => (
           <option key={b.key} value={b.key}>
             {b.name}
@@ -35,6 +40,7 @@ export function ProfileForm({
         ))}
       </select>
       <input
+        className="input"
         aria-label="기록 한 줄"
         maxLength={300}
         placeholder="예: 결론부터 짧게 듣고 싶다"

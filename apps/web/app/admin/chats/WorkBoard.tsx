@@ -29,6 +29,7 @@ export function WorkBoard({
   if (!chats) return <p className="label-mono loading">불러오는 중…</p>;
   return (
     <div className="work-board">
+      <h1 className="sr">진행판</h1>
       {WORK_COLUMNS.map((col) => {
         const rows = chats.filter((c) => col.states.includes(workState(c)));
         const shown = all ? rows : railShown(rows, null, ENDED);

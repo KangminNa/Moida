@@ -12,6 +12,7 @@ const originsOf = (text: string): string[] =>
 
 export function Sites({ call, notify }: Props) {
   const [sites, setSites] = useState<Site[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [startUrl, setStartUrl] = useState('');
   const [origins, setOrigins] = useState('');
@@ -20,8 +21,8 @@ export function Sites({ call, notify }: Props) {
   const load = useCallback(async () => {
     const reply = await call('GET', 'sites');
     if (reply.ok) setSites((reply.data as { sites: Site[] }).sites);
-    else notify(reply.message);
-  }, [call, notify]);
+    setProblem(reply.ok ? null : reply.message);
+  }, [call]);
 
   useEffect(() => {
     load();
@@ -59,11 +60,18 @@ export function Sites({ call, notify }: Props) {
         <b>사이트 등록</b>
         <label className="field">
           <span>이름</span>
-          <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input"
+            required
+            maxLength={60}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <label className="field">
           <span>시작 주소</span>
           <input
+            className="input"
             type="url"
             required
             value={startUrl}
@@ -74,6 +82,7 @@ export function Sites({ call, notify }: Props) {
         <label className="field">
           <span>허용 출처 (여럿이면 띄어 쓰기)</span>
           <input
+            className="input"
             required
             value={origins}
             placeholder="https://blog.example"
@@ -87,8 +96,9 @@ export function Sites({ call, notify }: Props) {
           등록
         </button>
       </form>
+      {problem && <p className="error">{problem}</p>}
       {sites === null ? (
-        <p className="note">불러오는 중</p>
+        !problem && <p className="label-mono loading">불러오는 중…</p>
       ) : sites.length === 0 ? (
         <p className="note">아직 등록한 사이트 없음</p>
       ) : (
@@ -157,6 +167,7 @@ function SiteItem({
         <label className="field">
           <span>맡길 일</span>
           <textarea
+            className="input"
             required
             rows={8}
             value={instruction}

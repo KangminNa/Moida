@@ -18,6 +18,7 @@ const STATUS: Record<string, string> = {
 
 export function Integrations({ call, notify }: Props) {
   const [items, setItems] = useState<Integration[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [seed, setSeed] = useState<BuildSeed | null>(null);
@@ -25,8 +26,8 @@ export function Integrations({ call, notify }: Props) {
   const load = useCallback(async () => {
     const reply = await call('GET', 'integrations');
     if (reply.ok) setItems((reply.data as { integrations: Integration[] }).integrations);
-    else notify(reply.message);
-  }, [call, notify]);
+    setProblem(reply.ok ? null : reply.message);
+  }, [call]);
 
   useEffect(() => {
     load();
@@ -70,8 +71,9 @@ export function Integrations({ call, notify }: Props) {
           load();
         }}
       />
+      {problem && <p className="error">{problem}</p>}
       {items === null ? (
-        <p className="note">불러오는 중</p>
+        !problem && <p className="label-mono loading">불러오는 중…</p>
       ) : items.length === 0 ? (
         <p className="note">아직 도구 없음</p>
       ) : (

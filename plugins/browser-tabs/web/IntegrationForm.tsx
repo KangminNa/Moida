@@ -94,7 +94,12 @@ export function IntegrationForm({
       <b>도구 만들기</b>
       <label className="field">
         <span>사이트</span>
-        <select required value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+        <select
+          className="input"
+          required
+          value={siteId}
+          onChange={(e) => setSiteId(e.target.value)}
+        >
           <option value="">고르기</option>
           {sites.map((s) => (
             <option key={s.id} value={s.id}>
@@ -106,7 +111,7 @@ export function IntegrationForm({
       {fromSite.length > 0 && (
         <label className="field">
           <span>앞선 브라우저 일에서 힌트 가져오기</span>
-          <select defaultValue="" onChange={(e) => fill(e.target.value)}>
+          <select className="input" defaultValue="" onChange={(e) => fill(e.target.value)}>
             <option value="">고르기</option>
             {fromSite.map((t) => (
               <option key={t.id} value={t.id}>
@@ -126,7 +131,12 @@ export function IntegrationForm({
       {mode === 'write' && (
         <label className="field">
           <span>검토자 (코드를 읽고 판정할 에이전트, 다른 AI 도구 권장)</span>
-          <select required value={reviewerId} onChange={(e) => setReviewerId(e.target.value)}>
+          <select
+            className="input"
+            required
+            value={reviewerId}
+            onChange={(e) => setReviewerId(e.target.value)}
+          >
             <option value="">고르기</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
@@ -139,6 +149,7 @@ export function IntegrationForm({
       <label className="field">
         <span>이름 (에이전트가 부르는 이름: 소문자 · 숫자 · _)</span>
         <input
+          className="input"
           required
           maxLength={40}
           value={name}
@@ -148,11 +159,18 @@ export function IntegrationForm({
       </label>
       <label className="field">
         <span>제목</span>
-        <input required maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="input"
+          required
+          maxLength={60}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <label className="field">
         <span>설명 (에이전트가 고를 때 읽어요)</span>
         <input
+          className="input"
           required
           maxLength={300}
           value={description}
@@ -163,6 +181,7 @@ export function IntegrationForm({
       <label className="field">
         <span>힌트 (앞선 일의 지시 · 답, 읽을 화면)</span>
         <textarea
+          className="input"
           rows={4}
           maxLength={4000}
           value={hint}

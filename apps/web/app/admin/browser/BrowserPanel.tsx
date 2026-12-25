@@ -133,6 +133,7 @@ export function BrowserPanel({
 
   return (
     <div className={folded ? 'browser-window folded' : 'browser-window'}>
+      <h1 className="sr">브라우저</h1>
       <div className="browser-main">
         <BrowserAgentLine job={job} onChanged={live.take} />
         {pointing && (

@@ -18,14 +18,15 @@ const STATUS: Record<string, string> = { requested: '기다림', done: '읽음',
 
 export function Reads({ call, notify }: Props) {
   const [reads, setReads] = useState<TabRead[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const reply = await call('GET', 'reads');
     if (reply.ok) setReads((reply.data as { reads: TabRead[] }).reads);
-    else notify(reply.message);
-  }, [call, notify]);
+    setProblem(reply.ok ? null : reply.message);
+  }, [call]);
 
   useEffect(() => {
     load();
@@ -49,6 +50,7 @@ export function Reads({ call, notify }: Props) {
         <label className="field">
           <span>읽을 주소</span>
           <input
+            className="input"
             type="url"
             required
             value={url}
@@ -68,8 +70,9 @@ export function Reads({ call, notify }: Props) {
           </button>
         </div>
       </form>
+      {problem && <p className="error">{problem}</p>}
       {reads === null ? (
-        <p className="note">불러오는 중</p>
+        !problem && <p className="label-mono loading">불러오는 중…</p>
       ) : reads.length === 0 ? (
         <p className="note">아직 읽은 탭 없음</p>
       ) : (

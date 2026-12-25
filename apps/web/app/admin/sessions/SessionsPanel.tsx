@@ -54,6 +54,7 @@ export function SessionsPanel({
     <>
       <form className="row" action={HREF}>
         <input
+          className="input"
           type="search"
           name="q"
           defaultValue={q}
