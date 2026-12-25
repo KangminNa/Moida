@@ -94,6 +94,20 @@ async function leased(mark: string, token = runner): Promise<Json> {
   throw new Error(`빌린 일이 없다: ${mark}`);
 }
 
+/** 대표 (O-2). 없으면 첫 대화를 열어 만든다 */
+async function leadId(): Promise<string> {
+  const found = ok(await api.get('/api/agents/lead', owner)).lead as Json | null;
+  if (found) return String(found.id);
+  ok(
+    await api.request('POST', '/api/chats', owner, {
+      requestId: randomUUID(),
+      message: '대표를 만드는 첫 대화',
+    }),
+    201,
+  );
+  return String((ok(await api.get('/api/agents/lead', owner)).lead as Json).id);
+}
+
 /** 사이트에 일을 맡기고 러너가 빌린다 */
 async function siteJob(site: Json): Promise<{ job: Json; taskId: string; run: string }> {
   const mark = randomUUID().slice(0, 8);
@@ -1523,6 +1537,7 @@ describe('API 기록 → API 사이트 도구 (B2 · B3, 2026-11-19)', () => {
   });
 
   test('사이트 일의 요청 모양을 남기고(허용 출처만), 처음 읽을 만한 API가 생기면 API 도구를 한 번 굳히기 시작한다', async () => {
+    await leadId(); // 굳히는 일은 담당이 없어 Moda가 맡는다 (이 파일만 돌려도 있게)
     const site = await newSite();
     const { taskId } = await siteJob(site);
     const saved = await tool(runner, 'browser_requests_save', {
@@ -1586,19 +1601,6 @@ describe('API 기록 → API 사이트 도구 (B2 · B3, 2026-11-19)', () => {
 });
 
 describe('브라우저 일의 위임', () => {
-  /** 대표 (O-2). 없으면 첫 대화를 열어 만든다 */
-  async function leadId(): Promise<string> {
-    const found = ok(await api.get('/api/agents/lead', owner)).lead as Json | null;
-    if (found) return String(found.id);
-    ok(
-      await api.request('POST', '/api/chats', owner, {
-        requestId: randomUUID(),
-        message: '대표를 만드는 첫 대화',
-      }),
-      201,
-    );
-    return String((ok(await api.get('/api/agents/lead', owner)).lead as Json).id);
-  }
   /** 맡기는 쪽(agent)의 일을 러너가 빌린 작업 토큰, 맡을 에이전트, 사이트 */
   async function jobOf(agent: string): Promise<{ run: string; member: string; site: Json }> {
     const member = await newAgent('브라우저 에이전트');

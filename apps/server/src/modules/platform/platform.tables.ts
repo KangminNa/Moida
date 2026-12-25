@@ -82,6 +82,7 @@ export interface OutboxRow {
   last_error: string | null;
   failed_at: Date | null;
   trace_id: string | null;
+  done_by: readonly string[];
 }
 export type OutboxNew = Partial<OutboxRow> & Pick<OutboxRow, 'id' | 'space_id' | 'topic'>;
 

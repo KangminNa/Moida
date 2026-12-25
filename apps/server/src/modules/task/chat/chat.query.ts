@@ -281,7 +281,11 @@ export class ChatQuery extends BaseQuery {
           WHERE c.parent_id = t.id AND c.status = ANY(${ChatQuery.OPEN}::text[])) AS open_subtasks,
         EXISTS (SELECT 1 FROM task.tasks r
           WHERE r.space_id = t.space_id AND r.status = ANY(${ChatQuery.OPEN}::text[])
-            AND r.request_id IN (t.request_id || ':review', t.request_id || ':accept')) AS checking
+            AND r.request_id IN (t.request_id || ':review', t.request_id || ':accept')) AS checking,
+        CASE WHEN t.status = 'queued' AND NOT EXISTS (SELECT 1 FROM task.runners r
+          WHERE r.space_id = t.space_id AND r.accepting AND r.hub_id IS NOT DISTINCT FROM t.runs_on
+            AND r.last_seen_at > now() - interval '2 minutes')
+          THEN CASE WHEN t.runs_on IS NULL THEN 'server' ELSE 'computer' END END AS no_runner
       FROM task.tasks t
       WHERE t.space_id = ${spaceId} AND t.request_id = ANY(${ids as string[]}::text[])
       ORDER BY t.created_at, t.id`;

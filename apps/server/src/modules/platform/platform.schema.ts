@@ -76,6 +76,7 @@ export const outbox = platformSchema.table('outbox', {
   last_error: text('last_error'),
   failed_at: timestamp('failed_at', { withTimezone: true }),
   trace_id: uuid('trace_id'),
+  done_by: text('done_by').array().notNull(),
 });
 
 /** platform.plugin_settings */

@@ -40,7 +40,7 @@ export class ProfileTidyHandler extends BaseHandler {
         requestId: ProfileTidy.requestId(spaceId, new Date()),
         agentId,
         title: ProfileTidy.TITLE,
-        instruction,
+        instruction: instruction.slice(0, ProfileTidy.INSTRUCTION_MAX),
         priority: ProfileTidy.PRIORITY,
       }),
     );

@@ -78,6 +78,8 @@ before(async () => {
   hubs.owner = await computer(owner, `관리자 PC ${randomUUID().slice(0, 4)}`);
   hubs.member = await computer(member, `민지 PC ${randomUUID().slice(0, 4)}`);
   server = (await api.runnerDevice(owner, 'team 서버 러너', ['run', 'server'])).token;
+  // 같은 DB에서 먼저 돈 파일이 남긴 일은 비우고 센다
+  while ((await lease(server, true)) > 0);
 });
 after(() => {
   hubs.owner.link.close();

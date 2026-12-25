@@ -25,8 +25,6 @@ export type StuckRow = Pick<TaskRow, 'id' | 'space_id' | 'kind' | 'title'>;
 export class TurnBudgetQuery extends BaseQuery {
   /** 이만큼 맡을 러너 없이 대기열에 있으면 멈춘다 */
   static readonly STUCK_MINUTES = 10;
-  /** 러너가 살아 있다고 보는 마지막 연락 */
-  private static readonly SEEN_MINUTES = 2;
 
   /** 일하는 중인 요청 모두와 쓴 것 (서버 작업만) */
   async openRequests(actor: Actor, now: Date): Promise<readonly OpenRequestRow[]> {
@@ -102,20 +100,20 @@ export class TurnBudgetQuery extends BaseQuery {
 
   /**
    * 맡을 러너가 없는 대화의 일: STUCK_MINUTES 넘게 대기열에 있고, 그 공간에 그 일을 받을 수 있는 살아 있는 러너
-   * (받는 중 · 최근 연락)가 없다. 코드 · 만들기 일은 칸(sandbox), 브라우저 일은 브라우저가 있는 러너여야 한다
+   * (받는 중 · STUCK_MINUTES 안에 연락)가 없다. 코드 · 만들기 일은 칸(sandbox), 브라우저 일은 브라우저가 있는 러너여야 한다.
+   * 컴퓨터에서 하는 일(runs_on)은 앱이 켜질 때까지 기다리는 것이 규칙이라 보지 않는다
    */
   async stuck(actor: Actor, now: Date): Promise<readonly StuckRow[]> {
     actor.assertOwnerOrSystem();
     const before = new Date(now.getTime() - TurnBudgetQuery.STUCK_MINUTES * 60_000);
-    const seen = new Date(now.getTime() - TurnBudgetQuery.SEEN_MINUTES * 60_000);
     // 대화의 일(맨 위가 회차)만 본다: 러너에 묶인 에이전트 · 스케줄의 일은 러너가 돌아올 때까지 기다리는 것이 규칙이다
     return this.sql<StuckRow[]>`
       WITH RECURSIVE cand AS (
         SELECT t.id, t.space_id, t.kind, t.title FROM task.tasks t
-        WHERE t.status = ${Task.QUEUED} AND t.created_at <= ${before}
+        WHERE t.status = ${Task.QUEUED} AND t.created_at <= ${before} AND t.runs_on IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM task.runners r
-            WHERE r.space_id = t.space_id AND r.accepting AND r.last_seen_at >= ${seen}
+            WHERE r.space_id = t.space_id AND r.hub_id IS NULL AND r.accepting AND r.last_seen_at >= ${before}
               AND (t.kind NOT IN ('code', 'make') OR r.sandbox)
               AND (t.kind <> 'browse' OR r.browser))
         ORDER BY t.created_at LIMIT 50

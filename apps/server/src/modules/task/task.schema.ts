@@ -469,6 +469,7 @@ export const schedules = taskSchema.table('schedules', {
   every_minutes: integer('every_minutes'),
   run_at: timestamp('run_at', { withTimezone: true }),
   project_id: uuid('project_id'),
+  late_from: timestamp('late_from', { withTimezone: true }),
 });
 
 /** task.skill_drafts */

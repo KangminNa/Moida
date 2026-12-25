@@ -17,8 +17,9 @@ import type {
 export type ChatPartnerRow = Pick<AgentRow, 'name' | 'status' | 'deleted_at'>;
 /** 회차 작업 한 줄 + 마지막 진행 기록과 끝나지 않은 하위 작업 수 */
 /** checking: 이 회차의 검토 루프(검토 · Moda 확인)가 아직 도는가 (2026-12-08) */
-type TurnTaskExtra = { last_event: string | null; open_subtasks: number; checking?: boolean };
-export type ChatTurnTaskRow = TaskRow & TurnTaskExtra;
+export type ChatTurnTaskRow = TaskRow & Waits & { last_event: string | null; checking?: boolean };
+/** no_runner: 대기열의 회차를 맡을 러너가 2분 안에 닿지 않았으면 어느 쪽인지 (서버 러너 · 그 컴퓨터의 앱). 아니면 null */
+type Waits = { open_subtasks: number; no_runner?: 'server' | 'computer' | null };
 /** 회차(맨 위 작업 root)와 그 아래에서 만든 결과물 */
 export type ChatOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind' | 'shot'> & { root: string };
 /** 결과 카드에 실린 결과물 (2차 2단계). task_id: 만든 작업 (그 작업의 하네스 검사를 옆에 보인다) */
@@ -79,22 +80,6 @@ export type ChatTeamRow = Pick<ChatTurnTaskRow, 'id' | 'agent_id' | 'title' | 's
      */
     stage: 'lease' | 'prepare' | 'run' | 'check' | 'upload' | 'approve';
   };
-
-/** 참조의 칸 (payload.refs · chats.pending_refs). 서버가 적은 값이지만 내보낼 칸은 여기서 고른다 */
-function refsOf(raw: unknown) {
-  return (Array.isArray(raw) ? (raw as Record<string, unknown>[]) : []).map((r) => ({
-    kind: String(r.kind ?? ''),
-    id: typeof r.id === 'string' ? r.id : null,
-    title: String(r.title ?? ''),
-    private: r.private === true,
-    url: typeof r.url === 'string' ? r.url : null,
-    browser: r.browser === true,
-    /** 사진인 결과물 (화면이 작은 사진으로 그린다) */
-    image: r.image === true,
-    /** 지난 세션(C4a)의 회차. 없으면 세션 전체 */
-    ...(typeof r.n === 'number' ? { n: r.n } : {}),
-  }));
-}
 
 /**
  * 대화의 토큰 한 묶음 (O-1): 회차(배정은 null) · 일한 에이전트(에이전트 없는 일은 null)마다의 합.
@@ -216,6 +201,8 @@ export class ChatTurnView {
       /** 검토 루프가 이 회차를 보는 중: 웹은 답을 마지막 결과로 보이지 않는다 (2026-12-08, 사람에게는 마지막 회차만) */
       checking: this.t.checking === true,
       openSubtasks: this.t.open_subtasks,
+      /** 아직 시작하지 못한 까닭: 서버 러너(server)나 컴퓨터의 Moida 앱(computer)이 연결되지 않음. 아니면 null */
+      noRunner: this.t.no_runner ?? null,
       /** 이 회차에 넣은 참조 (2026-11-15 B) */
       refs: refsOf((this.t.payload as { refs?: unknown } | null)?.refs),
       /** 후보 여럿에게 맡긴 회차인가 (O4b): 견주기는 GET api/chats/:id/rivals/:turn */
@@ -275,6 +262,21 @@ const listOf = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : null);
 const listIn = <T>(v: unknown, k: string) => listOf<T>((v as Record<string, unknown>)?.[k]);
 /** 글자면 그대로, 아니면 null */
 const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
+
+/** 참조의 칸 (payload.refs · chats.pending_refs). 서버가 적은 값이지만 내보낼 칸은 여기서 고른다 */
+const refsOf = (raw: unknown) =>
+  (listOf<Record<string, unknown>>(raw) ?? []).map((r) => ({
+    kind: String(r.kind ?? ''),
+    id: textOf(r.id),
+    title: String(r.title ?? ''),
+    private: r.private === true,
+    url: textOf(r.url),
+    browser: r.browser === true,
+    /** 사진인 결과물 (화면이 작은 사진으로 그린다) */
+    image: r.image === true,
+    /** 지난 세션(C4a)의 회차. 없으면 세션 전체 */
+    ...(typeof r.n === 'number' ? { n: r.n } : {}),
+  }));
 
 /** 작업 결과의 하네스 검사 (러너가 submit_result의 result.checks로 보냈고 서버가 모양을 봤다). 없으면 null */
 const checksOf = (result: unknown) => listIn<Check>(result, 'checks')?.map(checkOf) ?? null;

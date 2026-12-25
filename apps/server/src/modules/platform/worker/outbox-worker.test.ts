@@ -135,6 +135,45 @@ describe('에이전트', () => {
     await db.sql`DELETE FROM platform.outbox WHERE space_id = ${SPACE}`;
   });
 
+  test('받는 쪽 하나가 실패해도 나머지는 부르고, 다시 시도할 때는 실패한 것만 부른다', async () => {
+    const calls: string[] = [];
+    let broken = true;
+    class First extends BaseHandler {
+      async handle(): Promise<void> {
+        calls.push('first');
+        if (broken) throw new Error('첫째 실패');
+      }
+    }
+    class Second extends BaseHandler {
+      async handle(): Promise<void> {
+        calls.push('second');
+      }
+    }
+    const core = new CoreWorkers();
+    core.on('vault.testpart.saved', new First());
+    core.on('vault.testpart.saved', new Second());
+    const worker = new OutboxWorker(db, await emptyRegistry(), core);
+    await db.sql`UPDATE platform.outbox SET processed_at = now() WHERE processed_at IS NULL`;
+    const [row] = await db.sql`
+      INSERT INTO platform.outbox (space_id, topic, payload)
+      VALUES (${SPACE}, 'vault.testpart.saved', '{"v":1}') RETURNING id`;
+    const again = () =>
+      db.sql`UPDATE platform.outbox SET next_attempt_at = now() WHERE id = ${row?.id}`;
+    await worker.tick();
+    assert.deepEqual(calls, ['first', 'second']);
+    const [kept] =
+      await db.sql`SELECT done_by, last_error FROM platform.outbox WHERE id = ${row?.id}`;
+    assert.deepEqual([kept?.done_by, kept?.last_error], [['core/Second'], '첫째 실패']);
+    broken = false;
+    await again();
+    await worker.tick();
+    assert.deepEqual(calls, ['first', 'second', 'first']);
+    const [end] = await db.sql`
+      SELECT processed_at IS NOT NULL AS done FROM platform.outbox WHERE id = ${row?.id}`;
+    assert.equal(end?.done, true);
+    await db.sql`DELETE FROM platform.outbox WHERE space_id = ${SPACE}`;
+  });
+
   test('반복 작업은 앞 실행이 안 끝났으면 건너뛴다', async () => {
     const root = makePlugin(['event:vault.testprobe.*', 'job:tick', 'action:hello']);
     const registry = await bootWith(root, ['event:vault.testprobe.*', 'job:tick', 'action:hello']);

@@ -287,6 +287,47 @@ describe('스케줄 (/api/schedules)', () => {
     assert.equal(after?.nextRunAt, null);
   });
 
+  test('한 번 실행의 때에 앞 일이 안 끝났으면 사라지지 않고 미뤄지며, 한 시간 늦으면 한 번 알린다', async () => {
+    const runAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const once = {
+      ...DAILY,
+      title: '늦는 보고',
+      mode: 'once',
+      atTime: undefined,
+      weekdays: undefined,
+    };
+    const made = ok(await create({ ...once, runAt }), 201);
+    // 지금 한 번으로 만든 일이 아직 돌고 있다
+    const task = ok(
+      await api.request('POST', `/api/schedules/${made.id}/run`, owner, { version: made.version }),
+    );
+    const now = async () => (await list()).find((s) => s.id === made.id) as Json;
+    const notices = async () => {
+      const { notifications } = ok(await api.get('/api/notifications', owner)) as {
+        notifications: Json[];
+      };
+      return notifications.filter((n) => String(n.title).startsWith('늦는 보고: 한 시간 넘게'))
+        .length;
+    };
+    await makeDue(made);
+    await job.run();
+    assert.equal((await now()).enabled, true, '꺼지지 않는다');
+    assert.ok(new Date(String((await now()).nextRunAt)).getTime() > Date.now());
+    assert.equal(await notices(), 0);
+    for (const _ of [1, 2]) {
+      await db.sql`UPDATE task.schedules SET next_run_at = now() - interval '1 minute',
+        late_from = date_trunc('day', now()) - interval '2 hours' WHERE id = ${String(made.id)}`;
+      await job.run();
+    }
+    assert.equal(await notices(), 1, '한 번만 알린다');
+    const { version } = ok(await api.get(`/api/tasks/${task.id}`, owner));
+    ok(await api.request('POST', `/api/tasks/${task.id}/cancel`, owner, { version }));
+    await db.sql`UPDATE task.schedules SET next_run_at = now() - interval '1 minute' WHERE id = ${String(made.id)}`;
+    await job.run();
+    assert.equal((await tasksOf(made)).length, 2, '앞 일이 끝나면 돈다');
+    assert.equal((await now()).enabled, false);
+  });
+
   describe('자동화 레시피 (2차 5단계)', () => {
     /** 대화 레시피가 만든 회차 작업들 (회차를 보낸 요청이 schedule:<레시피>:) */
     const turnsOf = (schedule: Json) =>

@@ -46,6 +46,10 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   /** 스케줄이 만든 작업의 request_id 앞부분 */
   static readonly REQUEST_PREFIX = 'schedule:';
   private static readonly MINUTES_PER_DAY = 1440;
+  /** 앞 일이 끝나지 않으면 이만큼 뒤에 다시 본다 */
+  private static readonly POSTPONE_MS = 5 * 60_000;
+  /** 이만큼 늦으면 알린다 */
+  private static readonly LATE_MS = 60 * 60_000;
   private static readonly ALL_DAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 
   /** 새 스케줄. 설정은 configure로 정한다 (만들 때도 같은 규칙) */
@@ -210,6 +214,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     this.put('daily_max', dailyMax);
     this.put('project_id', projectId);
     this.put('enabled', enabled);
+    this.put('late_from', null);
     this.put('next_run_at', enabled && recipe.trigger === Schedule.TIME ? this.after(now) : null);
   }
 
@@ -224,15 +229,31 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
    * 지금 뒤의 첫 시각으로 간다 (놓친 만큼 몰아서 일하지 않는다). 작업을 만들지는 claimRun이 정한다
    */
   fire(now: Date): Date {
-    const slot = this.row.next_run_at;
+    const slot = this.row.late_from ?? this.row.next_run_at;
     if (!this.dueAt(now) || slot === null) throw new RuleViolation('아직 돌 때가 아니에요');
     this.put('last_run_at', now);
+    this.put('late_from', null);
     if (this.row.mode === Schedule.ONCE) {
       // 한 번 실행은 돈 뒤 꺼진다: 다음 시각이 없다 (DB CHECK, 켜져 있으면 다음 시각이 있어야 한다)
       this.put('enabled', false);
       this.put('next_run_at', null);
     } else this.put('next_run_at', this.after(now));
     return slot;
+  }
+
+  /**
+   * 담당이 쉬거나 앞 일이 끝나지 않아 이번 차례를 5분 뒤로 미룬다. 본래 시각은 late_from에 남아 그 차례의 일로 돈다.
+   * 되풀이하는 스케줄은 그 전에 다음 차례가 오면 그 차례로 넘어간다. 한 시간 넘게 늦었으면 본래 시각을 돌려준다 (알릴 것)
+   */
+  postpone(now: Date): Date | null {
+    const slot = this.row.late_from ?? this.row.next_run_at;
+    if (!this.dueAt(now) || slot === null) throw new RuleViolation('아직 돌 때가 아니에요');
+    const later = new Date(now.getTime() + Schedule.POSTPONE_MS);
+    const next = this.row.mode === Schedule.ONCE ? null : this.after(now);
+    const skips = next !== null && next <= later;
+    this.put('late_from', skips ? null : slot);
+    this.put('next_run_at', skips ? next : later);
+    return !skips && now.getTime() - slot.getTime() >= Schedule.LATE_MS ? slot : null;
   }
 
   /**
@@ -269,6 +290,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   /** 자동화 건강 검사 (2026-11-20): 잇달아 실패한 레시피를 끈다. 관리자가 고쳐서 다시 켠다 */
   stopFailing(): void {
     this.put('enabled', false);
+    this.put('late_from', null);
     this.put('next_run_at', null);
   }
 
