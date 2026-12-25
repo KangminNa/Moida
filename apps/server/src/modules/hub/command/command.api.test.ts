@@ -16,6 +16,7 @@ let owner: TestUser;
 let runToken: string;
 let hub: TestHub;
 let hubId: string;
+let hubToken: string;
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -84,7 +85,7 @@ before(async () => {
     201,
   );
   runToken = String((await lease(runner, String(chat.id))).run_token);
-  const hubToken = await TestHub.device(api, owner, 'command 노트북');
+  hubToken = await TestHub.device(api, owner, 'command 노트북');
   hub = await TestHub.ready(api, hubToken, { name: '명령 노트북' });
   const { hubs } = ok(await api.get('/api/hubs', owner));
   hubId = (hubs as Json[]).find((h) => h.name === '명령 노트북')?.id;
@@ -105,6 +106,29 @@ after(() => {
 });
 
 describe('명령 책 (hub_commands · hub_command_run · hub_command_save)', () => {
+  test('대화가 컴퓨터를 골랐으면 그 OS를 함께 준다, 고르지 않았으면 null', async () => {
+    assert.equal((await tool(runToken, 'hub_commands', {})).body.os, null);
+    const { id } = ok(
+      await api.request('POST', '/api/chats', owner, {
+        requestId: randomUUID(),
+        message: '크롬 열어줘',
+        target: hubId,
+      }),
+      201,
+    );
+    const app = await api.mcp(hubToken, 'tools/call', {
+      name: 'next_jobs',
+      arguments: { wait_seconds: 0, limit: 10, tools: ['claude'] },
+    });
+    const jobs = (app.json().result as { structuredContent: { jobs: Json[] } }).structuredContent
+      .jobs;
+    const mine = jobs.find((j) => j.task.payload?.chat?.chatId === id);
+    const { hubs } = ok(await api.get('/api/hubs', owner));
+    const os = (hubs as Json[]).find((h) => h.id === hubId)?.os;
+    assert.ok(os && mine);
+    assert.equal((await tool(String(mine.run_token), 'hub_commands', {})).body.os, os);
+  });
+
   test('첫 책이 보이고 손 · 말로 거르며, name이면 틀까지', async () => {
     const all = await tool(runToken, 'hub_commands', {});
     assert.ok(all.ok, all.body.text);
