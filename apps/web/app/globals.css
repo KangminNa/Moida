@@ -16,13 +16,14 @@
   --line-strong: #c9ccdb;
   --fg: #1a1a1f;
   --muted: #4a4a58;
-  --faint: #6e6e76;
+  --faint: #66666e;
   --accent: #4f5bd5;
   --accent-hover: #4350c4;
   --accent-soft: #eef0fc;
   --accent-ink: #3a45b8;
   --on-accent: #ffffff;
-  --danger: #e5484d;
+  --danger: #c9282d;
+  --on-danger: #ffffff;
   /* 같이 쓰기의 다른 사람 커서 (작업장 W2a). 사람을 가르는 색이라 강조색 규칙 밖, 두 테마에서 함께 읽힌다 */
   --caret-1: #2563eb;
   --caret-2: #16a34a;
@@ -68,12 +69,13 @@
     --fg: #f4f4f5;
     --muted: #b4b4bb;
     --faint: #8e8e96;
-    --accent: #6670e8;
+    --accent: #5f69e2;
     --accent-hover: #7880ec;
     --accent-soft: rgba(102, 112, 232, 0.18);
     --accent-ink: #a9b0f6;
     --on-accent: #ffffff;
-    --danger: #f2555a;
+    --danger: #ff6b70;
+    --on-danger: #1a0506;
     --shadow: rgba(0, 0, 0, 0.6);
     --canvas: #0f1020;
     --float-1: 0 0 0 1px var(--line);
@@ -93,12 +95,13 @@
   --fg: #f4f4f5;
   --muted: #b4b4bb;
   --faint: #8e8e96;
-  --accent: #6670e8;
+  --accent: #5f69e2;
   --accent-hover: #7880ec;
   --accent-soft: rgba(102, 112, 232, 0.18);
   --accent-ink: #a9b0f6;
   --on-accent: #ffffff;
-  --danger: #f2555a;
+  --danger: #ff6b70;
+  --on-danger: #1a0506;
   --shadow: rgba(0, 0, 0, 0.6);
   --canvas: #0f1020;
   --float-1: 0 0 0 1px var(--line);
@@ -128,7 +131,7 @@ body:has(.console) {
   --moda-soft: #eef0fc;
   --moda-ink: #3a45b8;
   --ask: #c2410c;
-  --run: #b07d00;
+  --run: #8a6100;
   --ok: #16803c;
   --radius: 8px;
   --radius-card: 12px;
@@ -433,7 +436,7 @@ a {
   box-sizing: border-box;
   border-radius: 9px;
   background: var(--danger);
-  color: #ffffff;
+  color: var(--on-danger);
   font-size: 0.6875rem;
   font-weight: 700;
   line-height: 18px;
@@ -1368,7 +1371,8 @@ html:active-view-transition-type(flip-down)::view-transition-new(console-card) {
   gap: 14px;
 }
 
-.panel-card h1 {
+.panel-card h1,
+.panel > h1 {
   margin: 0;
   font-size: 1.375rem;
   font-weight: 600;

@@ -20,13 +20,14 @@ const OPEN_TO_MANUAL = ['approved', 'changed', 'unknown'];
 
 export function Clicks({ call, notify }: Props) {
   const [clicks, setClicks] = useState<Click[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const reply = await call('GET', 'clicks');
     if (reply.ok) setClicks((reply.data as { clicks: Click[] }).clicks);
-    else notify(reply.message);
-  }, [call, notify]);
+    setProblem(reply.ok ? null : reply.message);
+  }, [call]);
 
   useEffect(() => {
     load();
@@ -48,8 +49,9 @@ export function Clicks({ call, notify }: Props) {
           새로고침
         </button>
       </div>
+      {problem && <p className="error">{problem}</p>}
       {clicks === null ? (
-        <p className="note">불러오는 중</p>
+        !problem && <p className="label-mono loading">불러오는 중…</p>
       ) : clicks.length === 0 ? (
         <p className="note">아직 멈춘 버튼 없음</p>
       ) : (

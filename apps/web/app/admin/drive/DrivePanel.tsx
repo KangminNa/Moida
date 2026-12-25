@@ -52,6 +52,7 @@ export function DrivePanel({
   const picker = useRef<HTMLInputElement>(null);
   const folders = tree.data?.folders ?? [];
   const here = list.data;
+  const trail = here?.path ?? [];
   const folderHref = folderId ? `${DRIVE_HREF}?folder=${folderId}` : DRIVE_HREF;
 
   function edit(next: DriveEditing | Adding) {
@@ -167,15 +168,20 @@ export function DrivePanel({
           onDrop={drop}
         >
           <header className="page-head">
-            <nav className="drive-path" aria-label="경로">
-              <Link href={DRIVE_HREF}>내 파일</Link>
-              {here?.path.map((p) => (
-                <span key={p.id}>
-                  {' / '}
-                  <Link href={`${DRIVE_HREF}?folder=${p.id}`}>{p.name}</Link>
-                </span>
-              ))}
-            </nav>
+            <div className="page-title">
+              {trail.length > 0 && (
+                <nav className="drive-path" aria-label="경로">
+                  <Link href={DRIVE_HREF}>내 파일</Link>
+                  {trail.slice(0, -1).map((p) => (
+                    <span key={p.id}>
+                      {' / '}
+                      <Link href={`${DRIVE_HREF}?folder=${p.id}`}>{p.name}</Link>
+                    </span>
+                  ))}
+                </nav>
+              )}
+              <h1>{trail.at(-1)?.name ?? '내 파일'}</h1>
+            </div>
             <div className="row">
               <button type="button" className="ghost small" onClick={() => edit(NEW)}>
                 새 폴더

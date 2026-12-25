@@ -51,14 +51,14 @@ const lines = (text: string): string[] =>
 export default function CodePage({ call, notify }: Props) {
   const [repos, setRepos] = useState<Repo[] | null>(null);
   const [pulls, setPulls] = useState<Pull[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [r, p] = await Promise.all([call('GET', 'repos'), call('GET', 'pulls')]);
     if (r.ok) setRepos((r.data as { repos: Repo[] }).repos);
-    else notify(r.message);
     if (p.ok) setPulls((p.data as { pulls: Pull[] }).pulls);
-    else notify(p.message);
-  }, [call, notify]);
+    setProblem(!r.ok ? r.message : !p.ok ? p.message : null);
+  }, [call]);
 
   useEffect(() => {
     load();
@@ -68,11 +68,13 @@ export default function CodePage({ call, notify }: Props) {
     <div className="stack">
       <p className="note">
         저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고 승인을 올려요. 승인하면 CI가
-        통과한 뒤 서버가 머지해요. GitHub 토큰은 설정 › 플러그인 › code-github에 넣어요
+        통과한 뒤 서버가 머지해요. GitHub 토큰은{' '}
+        <a href="/admin/external-tools">설정 › 연결 › MCP</a>에 넣어요
       </p>
       <AddRepo call={call} notify={notify} onAdded={load} />
+      {problem && <p className="error">{problem}</p>}
       {repos === null ? (
-        <p className="note">불러오는 중</p>
+        !problem && <p className="label-mono loading">불러오는 중…</p>
       ) : repos.length === 0 ? (
         <p className="note">아직 등록한 저장소 없음</p>
       ) : (
@@ -82,7 +84,7 @@ export default function CodePage({ call, notify }: Props) {
           ))}
         </ul>
       )}
-      <Pulls pulls={pulls} />
+      {(pulls !== null || !problem) && <Pulls pulls={pulls} />}
     </div>
   );
 }
@@ -114,11 +116,18 @@ function AddRepo({ call, notify, onAdded }: Props & { onAdded: () => void }) {
       <b>저장소 등록</b>
       <label className="field">
         <span>이름</span>
-        <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          className="input"
+          required
+          maxLength={60}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       </label>
       <label className="field">
         <span>주소</span>
         <input
+          className="input"
           type="url"
           required
           value={url}
@@ -128,11 +137,18 @@ function AddRepo({ call, notify, onAdded }: Props & { onAdded: () => void }) {
       </label>
       <label className="field">
         <span>기준 브랜치</span>
-        <input required maxLength={100} value={base} onChange={(e) => setBase(e.target.value)} />
+        <input
+          className="input"
+          required
+          maxLength={100}
+          value={base}
+          onChange={(e) => setBase(e.target.value)}
+        />
       </label>
       <label className="field">
         <span>준비 명령 (setup, 선택)</span>
         <input
+          className="input"
           maxLength={2000}
           value={setup}
           placeholder="pnpm install --frozen-lockfile"
@@ -142,6 +158,7 @@ function AddRepo({ call, notify, onAdded }: Props & { onAdded: () => void }) {
       <label className="field">
         <span>검사 명령 (checks, 한 줄에 하나)</span>
         <textarea
+          className="input"
           rows={3}
           value={checks}
           placeholder={'pnpm check\npnpm test'}
@@ -206,7 +223,7 @@ function Pulls({ pulls }: { pulls: Pull[] | null }) {
     <section className="panel" aria-label="PR">
       <b>PR</b>
       {pulls === null ? (
-        <p className="note">불러오는 중</p>
+        <p className="label-mono loading">불러오는 중…</p>
       ) : pulls.length === 0 ? (
         <p className="note">아직 연 PR 없음</p>
       ) : (

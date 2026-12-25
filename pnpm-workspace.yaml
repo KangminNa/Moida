@@ -18,6 +18,8 @@ overrides:
   fast-uri: ^3.1.9
   ip-address: ^10.7.4
   multer: ^2.5.0
+  # semver 정규식 지연 (GHSA-rfgr-cjwv-66j6, moderate, 2026-12-25): next의 sharp가 7.8.5를 쓴다. 7.8.6에서 고쳐졌다
+  "semver@7": 7.8.6
 
 # pnpm audit(CI의 --audit-level high)에서 빼는 보안 권고. 항목마다 까닭과 지우는 때를 적는다 (사용자 결정 2026-11-18)
 auditConfig:

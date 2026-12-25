@@ -102,6 +102,7 @@ export function HelpDecide({
       <label>
         전할 말 (고른 것 · 바꾼 것)
         <textarea
+          className="input"
           value={said}
           maxLength={2000}
           rows={2}

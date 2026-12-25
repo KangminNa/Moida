@@ -12,23 +12,6 @@
   gap: 10px;
 }
 
-.home-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.home-section-head h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.home-section-head a {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
 .home-chats {
   list-style: none;
   margin: 0;

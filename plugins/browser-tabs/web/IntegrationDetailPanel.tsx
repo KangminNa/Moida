@@ -55,7 +55,7 @@ export function IntegrationDetailPanel({
   }
 
   if (problem) return <p className="error">{problem}</p>;
-  if (!detail) return <p className="note">불러오는 중</p>;
+  if (!detail) return <p className="label-mono loading">불러오는 중…</p>;
   const [latest] = detail.revisions;
   return (
     <div className="stack">

@@ -50,7 +50,12 @@ export function SiteOrigins({
         <form className="stack" onSubmit={save}>
           <label className="field">
             <span>허용 출처 (여럿이면 띄어 쓰기, 10개까지)</span>
-            <input required value={text} onChange={(e) => setText(e.target.value)} />
+            <input
+              className="input"
+              required
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
           </label>
           <p className="note">
             화면이 비면 그 사이트가 파일을 받는 출처(예: CDN)를 더해요. 하위 도메인이 많으면

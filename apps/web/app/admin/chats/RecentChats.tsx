@@ -5,24 +5,23 @@ import { ago } from '../../_lib/time-ago';
 import { CHAT_NEEDS_ME, CHAT_STATE } from '../../_task/labels';
 import { useChats, useProjects } from '../../_task/live';
 import { CHATS_HREF } from '../menu';
+import './console-home.css';
 
 // 최근 대화 (2026-12-09 첫 화면): 제목 · 상태 한 줄 · 프로젝트로 열었으면 "프로젝트" 표 · 지난 시간.
-// limit이 있으면 첫 화면의 몇 줄과 "모두 보기", 없으면 대화 목록 화면(/admin/chats)
-export function RecentChats({ limit }: { limit?: number }) {
+// 대화 목록 화면(/admin/chats)의 본문
+export function RecentChats() {
   const chats = useChats();
   const projects = useProjects();
   const names = new Map((projects.data?.items ?? []).map((p) => [p.id, p.name]));
-  const all = chats.data?.chats ?? null;
-  const rows = all && limit ? all.slice(0, limit) : all;
+  const rows = chats.data?.chats ?? null;
 
   return (
     <section className="home-section" aria-labelledby="recent-title">
-      <header className="home-section-head">
-        <h2 id="recent-title">{limit ? '최근 대화' : '대화'}</h2>
-        <span className="row">
-          {limit && all && all.length > limit && <Link href={CHATS_HREF}>모두 보기</Link>}
-          <Link href={`${CHATS_HREF}/trash`}>휴지통</Link>
-        </span>
+      <header className="page-head">
+        <h1 id="recent-title">대화</h1>
+        <Link className="ghost small" href={`${CHATS_HREF}/trash`}>
+          휴지통
+        </Link>
       </header>
       {chats.error && <p className="error">{chats.error}</p>}
       {rows === null ? (

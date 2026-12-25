@@ -6,6 +6,8 @@ import { useHubs } from '../../_hub/live';
 import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
+import { NewTabLink } from '../../_ui/NewTabLink';
+import { APP_URL } from '../../_ui/source';
 import { HUBS_HREF } from '../menu';
 import { HubDetail } from './HubDetail';
 import { HubRow } from './HubRow';
@@ -48,11 +50,14 @@ export function HubsPanel({ picked }: { picked: string | null }) {
   if (list.length === 0)
     return (
       <div className="panel">
-        <b>연결된 컴퓨터 없음</b>
+        <h1>연결된 컴퓨터 없음</h1>
         <p className="note">
           컴퓨터에 Moida 앱을 깔고 이 서버 주소로 로그인하면 여기 보여요. 권한은 여기서 컴퓨터마다
           줘요
         </p>
+        <NewTabLink className="cta small fit" href={APP_URL}>
+          앱 내려받기
+        </NewTabLink>
       </div>
     );
   return (
@@ -80,6 +85,10 @@ export function HubsPanel({ picked }: { picked: string | null }) {
         <p className="note">
           Moda는 준 권한 안에서만 그 컴퓨터의 브라우저 · 파일 · 셸 · 앱을 써요. 보내기 · 지우기 ·
           결제는 그 컴퓨터 화면에서 사람이 확인해요
+        </p>
+        <p className="note">
+          <NewTabLink href={APP_URL}>앱 내려받기</NewTabLink> · 새 버전에 문제가 있으면 같은 곳에서
+          이전 버전을 받아 다시 설치해요
         </p>
       </div>
       <div className="split-detail">
