@@ -34,8 +34,34 @@ test('이름이 똑같은 것만, 읽는 글보다 누르는 것을', () => {
 test('여럿이면 줄의 글로 가린다. 가릴 수 없으면 여럿 그대로', () => {
   assert.deepEqual(refs(LIST, '수정'), ['d5', 'd8']);
   assert.deepEqual(refs(LIST, '수정', '거치대 블랙'), ['d8']);
-  assert.deepEqual(refs(LIST, '수정', '거치대'), ['d5', 'd8']);
-  assert.deepEqual(refs(LIST, '수정', '없는 품목'), ['d5', 'd8']);
+  assert.deepEqual(refs(LIST, '수정', '거치대'), [], '일부만 같은 줄은 아니다');
+  assert.deepEqual(refs(LIST, '수정', '없는 품목'), []);
+  assert.deepEqual(refs(LIST, '수정', '거치대 블랙 7'), ['d8'], '줄 전체의 글');
+});
+
+test('비슷한 이름의 줄 · 검색 칸에 친 글 · 다른 줄의 글로는 누르지 않는다', () => {
+  const black = [node(2, 'group', ''), node(3, 'text', '블랙'), node(3, 'button', '수정')];
+  const xl = [node(2, 'group', ''), node(3, 'text', '블랙 XL'), node(3, 'button', '수정')];
+  const top = [node(0, 'window', '재고'), node(1, 'textbox', '검색', { value: '블랙' })];
+  const list = node(1, 'list', '');
+  assert.deepEqual(refs(tree(...top, list, ...xl), '수정', '블랙'), []);
+  assert.deepEqual(refs(tree(...top, list, ...xl, ...black), '수정', '블랙'), ['d9']);
+  assert.deepEqual(refs(tree(...top, list, ...black, ...xl), '수정', '블랙 XL'), ['d9']);
+  // 단추가 화면 밖으로 잘린 줄의 글이 다른 줄의 단추를 고르지 않는다
+  assert.deepEqual(
+    refs(
+      tree(
+        list,
+        node(2, 'group', ''),
+        node(3, 'text', '화이트'),
+        node(3, 'button', '수정'),
+        ...black.slice(0, 2),
+      ),
+      '수정',
+      '블랙',
+    ),
+    [],
+  );
 });
 
 test('떠 있는 메뉴의 것이 먼저', () => {
