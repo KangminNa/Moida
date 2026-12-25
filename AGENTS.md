@@ -62,6 +62,7 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 세�
 | `pnpm moida session plan-survey [질문.json] [--turns 5] [--self 50] [--json]` | context 계획 C0: 이 컴퓨터의 세션 파일로 질문마다 볼 회차를 AI 없이 골라 보고 정답과 견준다. 어디로도 보내지 않는다 (docs/세션.md 10장) |
 | `pnpm runner start` | 개발용으로 이 컴퓨터에서 러너 실행 (서버 러너의 연결 값 파일, `apps/runner/.env.example`). 서버 러너 · 코드 러너 칸은 compose에 함께 뜨고 스스로 연결한다. 내 컴퓨터 러너는 2026-12-16에 없앴다 |
 | `pnpm run restore` | 표준 입력의 백업 zip을 빈 Moida에 복원. 기본은 미리 보기, `--apply`로 반영 (`docs/보관형식.md`) |
+| `sh scripts/backup.sh <폴더>` · `sh scripts/restore.sh <백업>` | 서버 전체(DB · 올린 파일) 백업 · 빈 서버에 되돌리기. 서버 키는 넣지 않는다 (`docs/설치.md` 7장) |
 | `pnpm run events failed` · `retry <번호\|--all>` | 8번 실패해 멈춘 이벤트 보기 · 다시 시도 (웹은 설정 › 일 › 처리 실패) |
 | `pnpm secret:new` | 서버 키(`MOIDA_SECRET_KEY`) 만들기. 비밀값 암호화에 씀 |
 | `pnpm secret:rotate` | 서버 키를 바꾼 뒤 저장된 비밀값을 새 키로 다시 암호화 (순서는 `.env.example`) |

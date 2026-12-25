@@ -2,6 +2,14 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** platform.backups */
+export interface BackupRow {
+  id: string;
+  finished_at: Date;
+  bytes: number;
+}
+export type BackupNew = Partial<BackupRow> & Pick<BackupRow, 'id' | 'bytes'>;
+
 /** platform.blobs */
 export interface BlobRow {
   hash: string;

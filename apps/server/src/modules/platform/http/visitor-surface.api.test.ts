@@ -60,6 +60,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 휴지통 (2026-11-19 휴지통 A): 관리자만
   'GET /api/chats/trash': 403,
   'GET /api/archive.zip': 403,
+  'GET /api/backups/last': 403,
   'GET /api/auth/links': 403,
   'GET /api/auth/sessions': 403,
   'GET /api/basket/items': 403,
