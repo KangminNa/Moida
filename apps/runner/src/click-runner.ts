@@ -89,7 +89,10 @@ export class ClickRunner {
     let result: PressResult;
     try {
       if (click.files) result = await this.upload(click, click.files, stop);
-      else result = await this.pages.press(click, stop);
+      else {
+        await this.jobTabs?.pressing(click.tabId).catch(() => undefined);
+        result = await this.pages.press(click, stop);
+      }
       // 결과 화면까지 끝났으면 탭을 닫는다. 결제 · 본인 인증 화면이거나 바뀌어 누르지 않았으면 사람이 그 탭에서 이어서 한다.
       // 파일을 넣었으면 탭을 남긴다: 같은 작업이 이어서 그 탭에서 다음 단계를 한다
       const finished =

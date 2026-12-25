@@ -116,7 +116,9 @@ export class Runner {
     this.logins = new AiLogins(this.server, config.ownLogins, EngineAdapters.ownMethodOf);
     this.ability = RunnerAbility.detect(config);
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;
-    this.host = config.browserUrl ? new BrowserHost(config.browserUrl) : null;
+    this.host = config.browserUrl
+      ? new BrowserHost(config.browserUrl, config.browserDownloads)
+      : null;
     this.jobTabs = this.host ? new JobTabs(this.host) : null;
     // 일마다 관문(CdpGate)을 둘 브라우저 호스트가 있어야 다른 사이트를 함께 한다
     this.slot = new BrowserSlot(3, this.host !== null);
@@ -151,6 +153,8 @@ export class Runner {
     };
     // 자주 묻는 것은 탭 읽기 하나이고, 그 답이 다른 고리를 깨운다 (BrowserDoorbell, 2026-11-28 정리 B14)
     const { browserUrl } = this.config;
+    // 앞 러너가 남긴 탭(승인 대기)의 나가는 길을 잇는다
+    await this.host?.wake();
     const bell = new BrowserDoorbell();
     const tabs = browserUrl
       ? new TabReader(this.server, new BrowserTabs(browserUrl), this.log, bell, this.slot)
@@ -166,8 +170,8 @@ export class Runner {
         : null;
     // 로그인 카드 (2026-11-19): 관리자가 카드의 칸에 넣은 값을 AI 없이 로그인 화면에 넣는다. 결재된 클릭과 같은 러너만
     const logins =
-      this.pages && this.ability.browser
-        ? new LoginRunner(this.server.logins, this.pages, this.slot, this.log, bell, this.host)
+      this.pages && this.host && this.ability.browser
+        ? new LoginRunner(this.server.logins, this.pages, this.slot, this.log, this.host, bell)
             .run(stop)
             .catch(aside)
         : null;
@@ -337,8 +341,7 @@ export class Runner {
         this.server,
         this.slot,
         this.pages as BrowserPages,
-        this.jobTabs,
-        this.host,
+        this.jobTabs as JobTabs,
       );
     }
     const login = await this.logins.forJob(job);

@@ -17,7 +17,20 @@ export class HomeContext {
     'Browser.setDownloadBehavior',
   ]);
 
-  constructor(readonly id: string) {}
+  constructor(
+    readonly id: string,
+    /** 그 컨텍스트의 나가는 길 (SiteRoute). AI가 더 만드는 컨텍스트도 이리로만 나간다 */
+    private readonly proxy: string | null = null,
+  ) {}
+
+  /** 새 컨텍스트 만들기: AI 쪽이 적은 프록시는 버리고 이 일의 것을 넣는다 */
+  fenced(message: Message): string {
+    const { proxyServer: _s, proxyBypassList: _b, ...rest } = message.params ?? {};
+    const params = this.proxy
+      ? { ...rest, proxyServer: this.proxy, proxyBypassList: '<-loopback>' }
+      : rest;
+    return JSON.stringify({ ...message, params });
+  }
 
   /** 컨텍스트 없이 온 명령이면 일의 컨텍스트를 넣은 글 (아니면 그대로) */
   rewrite(raw: string, message: Message): string {

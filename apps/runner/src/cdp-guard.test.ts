@@ -4,9 +4,10 @@ import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { pause } from './backoff';
 import { BrowserHost } from './browser-host';
-import { CdpFilter, GateScope, PageFilter } from './cdp-filter';
+import { CdpFilter, GateScope } from './cdp-filter';
 import { CdpGate } from './cdp-gate';
 import { FetchGuard } from './cdp-guard';
+import { PageFilter } from './cdp-page-filter';
 import { TestChromium } from './testing/test-chromium';
 
 // 관문의 바깥 가로채기 (2026-11-30, 브라우저 설계 1번 B단계): AI 쪽의 Fetch 명령은 막고, 탭이 붙으면 관문이 먼저 가로채기를 건다.

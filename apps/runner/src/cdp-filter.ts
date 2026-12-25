@@ -3,7 +3,7 @@ import { FetchGuard } from './cdp-guard';
 import type { HomeContext } from './cdp-home';
 import { HeaderScrub } from './cdp-scrub';
 
-type Message = {
+export type Message = {
   id?: number;
   method?: string;
   params?: Record<string, unknown>;
@@ -11,7 +11,7 @@ type Message = {
   error?: unknown;
   sessionId?: string;
 };
-type TargetInfo = {
+export type TargetInfo = {
   targetId?: string;
   type?: string;
   openerId?: string;
@@ -82,6 +82,11 @@ export class CdpFilter {
     'CacheStorage.requestCachedResponse',
     'Storage.getSharedStorageEntries',
   ]);
+  /** 브라우저 쪽 디스크의 파일을 페이지에 넣는 명령: 프로필(쿠키)까지 읽을 수 있다. Playwright의 올리기는 내용을 보내므로 쓰지 않는다 */
+  static readonly FILES: ReadonlySet<string> = new Set([
+    'DOM.setFileInputFiles',
+    'Page.setFileInputFiles',
+  ]);
   /** targetId를 받는 명령: 허락한 탭에만 */
   private static readonly BY_TARGET: ReadonlySet<string> = new Set([
     'Target.attachToTarget',
@@ -124,6 +129,8 @@ export class CdpFilter {
       return refuse('모양이 틀렸어요');
     if (CdpFilter.SECRETS.has(message.method))
       return refuse(`${message.method} (쿠키 · 저장소를 통째로 읽지 않아요)`);
+    if (CdpFilter.FILES.has(message.method))
+      return refuse(`${message.method} (브라우저 쪽 파일은 넣지 않아요)`);
     if (this.guard?.refuses(message.method))
       return refuse(`${message.method} (요청 가로채기는 러너가 해요)`);
     if (message.sessionId !== undefined) {
@@ -135,7 +142,12 @@ export class CdpFilter {
     if (CdpFilter.DENIED.has(method)) return refuse(method);
     const home = this.scope.home;
     if (home?.disposes(message)) return refuse('이 일의 컨텍스트는 러너가 치워요');
-    const sent = home ? home.rewrite(raw, message) : raw;
+    const sent =
+      method === 'Target.createBrowserContext' && home
+        ? home.fenced(message)
+        : home
+          ? home.rewrite(raw, message)
+          : raw;
     if (method === 'Browser.setDownloadBehavior' && this.downloads)
       return new Relay([this.downloads.rewrite(JSON.parse(sent) as Message)]);
     const targetId = typeof params.targetId === 'string' ? params.targetId : undefined;
@@ -305,58 +317,5 @@ export class CdpFilter {
         params: { sessionId },
       }),
     );
-  }
-}
-
-// 탭 단위 연결(/devtools/page/<id>, 허락한 탭만): 그 탭 하나와만 이야기하므로 거를 탭은 없다.
-// 다만 탭 세션에서도 쓸 수 있는 브라우저 · 탭 다루기 명령은 막는다 (다른 탭을 만들거나 붙거나 브라우저를 끄지 못하게).
-// 가로채기가 있으면 연결이 열리자마자 그 탭에 걸고, 탭 안에서 붙은 iframe · worker에도 건다
-export class PageFilter {
-  private static readonly TARGET_ALLOWED: ReadonlySet<string> = new Set([
-    'Target.setAutoAttach',
-    'Target.detachFromTarget',
-  ]);
-
-  constructor(private readonly guard: FetchGuard | null = null) {}
-
-  opened(): string[] {
-    return this.guard?.enable('') ?? [];
-  }
-
-  fromClient(raw: string): Relay {
-    const message = JSON.parse(raw) as Message;
-    const method = String(message.method ?? '');
-    const blocked =
-      method.startsWith('Browser.') ||
-      !!this.guard?.refuses(method) ||
-      (method.startsWith('Target.') && !PageFilter.TARGET_ALLOWED.has(method));
-    if (!blocked) return new Relay([raw]);
-    return new Relay(
-      [],
-      [
-        JSON.stringify({
-          id: message.id,
-          error: { code: -32000, message: `관문이 막았어요: ${method}` },
-        }),
-      ],
-    );
-  }
-
-  fromUpstream(raw: string): Relay {
-    if (this.guard === null) return new Relay([], [raw]);
-    const message = JSON.parse(raw) as Message;
-    if (typeof message.id === 'number' && message.id >= FetchGuard.ID_FROM) return new Relay();
-    if (message.method === 'Fetch.requestPaused')
-      return new Relay(this.guard.decide(message.params ?? {}, message.sessionId ?? ''));
-    const child = message.params?.sessionId;
-    if (message.method === 'Target.attachedToTarget' && typeof child === 'string') {
-      const type = (message.params?.targetInfo as TargetInfo | undefined)?.type;
-      return new Relay(this.guard.enable(child, type), [raw]);
-    }
-    return new Relay([], [raw]);
-  }
-
-  releaseHeld(): Relay {
-    return new Relay();
   }
 }
