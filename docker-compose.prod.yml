@@ -26,12 +26,21 @@ x-logging: &logging
     max-size: 10m
     max-file: "3"
 
+# 컨테이너의 권한 (2026-12-25): 이미지가 이미 node 사용자로 돌므로 root의 권한을 하나도 주지 않고, setuid로 되찾지도 못하게 한다.
+# 메모리 한도는 하나가 새어도 서버 전체가 멈추지 않게 두는 상한이다. 모자라면 .env의 MOIDA_*_MEMORY로 올린다 (docs/설치.md)
+x-locked: &locked
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
 services:
   db:
     build: ./db
     image: moida-db:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
     restart: unless-stopped
     logging: *logging
+    <<: *locked
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]   # 처음에 root로 떠서 데이터 폴더의 주인을 맞추고 postgres로 바꾼다
+    mem_limit: ${MOIDA_DB_MEMORY:-4g}
     networks:
       default:
         aliases: [moida-db]
@@ -54,6 +63,7 @@ services:
       context: .
       dockerfile: db/Dockerfile.migrate
     image: moida-migrate:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
+    <<: *locked
     environment:
       DATABASE_URL: *db-url
     # 코어와 기능 패키지의 마이그레이션 (이미지에 담긴 plugins/<이름>/migrations). 인자는 dbmate 명령 (기본 up)
@@ -77,6 +87,8 @@ services:
     image: moida-server:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
     restart: unless-stopped
     logging: *logging
+    <<: *locked
+    mem_limit: ${MOIDA_SERVER_MEMORY:-3g}
     networks:
       default:
         aliases: [moida-server]
@@ -109,6 +121,8 @@ services:
     pull_policy: never
     restart: unless-stopped
     logging: *logging
+    <<: *locked
+    mem_limit: ${MOIDA_WORKER_MEMORY:-2g}
     command: ["node", "src/main.worker.js"]
     environment:
       <<: *secret-keys
@@ -130,6 +144,8 @@ services:
     image: moida-web:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
     restart: unless-stopped
     logging: *logging
+    <<: *locked
+    mem_limit: ${MOIDA_WEB_MEMORY:-1g}
     networks:
       default:
         aliases: [moida-web]

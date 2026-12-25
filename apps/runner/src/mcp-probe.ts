@@ -1,4 +1,5 @@
 import type { ExternalMcp } from './external-mcp';
+import { Clip } from './progress';
 
 /** 도구 하나 (tools/list의 이름 · 설명) */
 /** destructive: 서버가 annotations.destructiveHint를 true로 붙인 도구 (지우는 도구, 2026-12-13 원칙 7). 서버가 일에서 끈다 */
@@ -78,7 +79,7 @@ export class McpProbe {
     const message = McpProbe.messageOf(await McpProbe.body(res), id);
     const error = (message as { error?: { message?: unknown } }).error;
     if (error)
-      throw new ProbeFailed(`MCP 오류: ${String(error.message ?? '알 수 없음').slice(0, 200)}`);
+      throw new ProbeFailed(`MCP 오류: ${Clip.words(String(error.message ?? '알 수 없음'), 200)}`);
     const result = (message as { result?: unknown }).result;
     if (typeof result !== 'object' || result === null) throw new ProbeFailed('MCP 응답이 아니에요');
     return { result, session: res.headers.get('mcp-session-id') };

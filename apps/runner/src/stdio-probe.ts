@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import type { LocalMcp } from './local-mcp';
 import { McpProbe, type ProbedTool, ProbeFailed } from './mcp-probe';
+import { Clip } from './progress';
 
 /**
  * 로컬(npm) 커넥터의 연결 확인 (검색 S8 (a), 2026-12-05): 일과 같은 실행기로 띄워 stdin · stdout의 줄 JSON-RPC로
@@ -107,7 +108,7 @@ export class StdioProbe {
   private static resultOf(message: object): object {
     const error = (message as { error?: { message?: unknown } }).error;
     if (error)
-      throw new ProbeFailed(`MCP 오류: ${String(error.message ?? '알 수 없음').slice(0, 200)}`);
+      throw new ProbeFailed(`MCP 오류: ${Clip.words(String(error.message ?? '알 수 없음'), 200)}`);
     const result = (message as { result?: unknown }).result;
     if (typeof result !== 'object' || result === null) throw new ProbeFailed('MCP 응답이 아니에요');
     return result;

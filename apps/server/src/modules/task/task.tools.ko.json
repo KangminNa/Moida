@@ -439,7 +439,7 @@
     }
   },
   "repo_hooks_save": {
-    "description": "러너가 저장소의 .moida/hooks.json(에이전트 훅 선언)을 읽어 이 작업의 프로젝트에 알린다. 서버는 before_tool 규칙(도구 이름 · 입력 조건 → 막기 · 승인 받기)을 이 선언으로도 판단하고, 프로젝트 화면이 저장소의 훅으로 보인다. 파일이 없어졌으면 빈 객체로 비운다. 다른 작업의 프로젝트에는 쓰지 못한다.",
+    "description": "러너가 저장소의 .moida/hooks.json(에이전트 훅 선언)을 읽어 이 작업의 프로젝트에 알린다. 서버는 before_tool 규칙(도구 이름 · 입력 조건 → 막기 · 승인 받기)을 이 선언으로도 판단하고, 프로젝트 화면이 저장소의 훅으로 보인다. 파일이 없어졌으면 빈 객체로 비운다. 다른 작업의 프로젝트에는 쓰지 못한다. 빠지거나 풀린 before_tool 규칙은 관리자가 뺄 때까지 그대로 지킨다 (결과의 held).",
     "input": {
       "project_id": "프로젝트 id (next_jobs의 project.id)",
       "hooks": "훅 선언: on_start { note, run[] } · before_tool [{ tool, match, action(block · ask), reason }] · after_change[] · before_finish[]"

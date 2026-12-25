@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { type Actor, CurrentActor } from '../../platform';
-import { HookProjectInput, PutHooksInput } from './hook.input';
+import { HookProjectInput, PutHooksInput, ReleaseHooksInput } from './hook.input';
 import { HookQuery } from './hook.query';
 import { HookService } from './hook.service';
 import type { HookPanelView, HookSetView, MoidaHooksView } from './hook.view';
@@ -44,5 +44,15 @@ export class ProjectHookController {
     @Body() body: unknown,
   ): Promise<HookSetView> {
     return (await this.service.put(actor, PutHooksInput.from(id, body))).view();
+  }
+
+  @Post('release')
+  @HttpCode(200)
+  async release(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<HookSetView> {
+    return (await this.service.release(actor, ReleaseHooksInput.from(id, body))).view();
   }
 }

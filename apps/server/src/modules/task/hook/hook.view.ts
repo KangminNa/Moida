@@ -23,6 +23,8 @@ export class HookSetView {
       source: r.source,
       project_id: r.project_id,
       hooks: pointsOf(r.hooks),
+      // 저장소 파일에서 빠졌지만 관리자가 빼기 전까지 지키는 규칙
+      held: [...(((r.hooks ?? {}) as { held?: unknown[] }).held ?? [])],
       version: r.version,
       updated_at: r.updated_at.toISOString(),
     };

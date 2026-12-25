@@ -11,6 +11,8 @@ import type { RepoRow } from './tables';
 // 에이전트의 요청이 승인됐을 때(StartAsked)가 같은 줄을 지난다. 작업은 코어가 만든다 (task.task.requested, kind code)
 
 export const CODE_KIND = 'code';
+/** CI가 돌리는 곳은 맡기지 않는다 (러너의 CodeSpec.ALWAYS_BLOCKED와 같은 곳) */
+const CI_PATHS = /^\.(github|forgejo|gitea)\/(workflows|actions)(\/|$)/i;
 export const PATHS_MAX = 20;
 export const PATH_MAX = 200;
 const TITLE_MAX = 120;
@@ -22,15 +24,11 @@ export function checkPaths(paths: readonly string[]): readonly string[] {
   const clean = paths.map((p) => p.trim().replace(/\/+$/, '')).filter(Boolean);
   if (clean.length === 0) throw new RuleViolation('고칠 수 있는 곳(paths)을 하나 이상 적어 주세요');
   const wrong = clean.filter(
-    (p) =>
-      p.startsWith('/') ||
-      p.split('/').includes('..') ||
-      CONTROL.test(p) ||
-      p.toLowerCase().startsWith('.github/workflows'),
+    (p) => p.startsWith('/') || p.split('/').includes('..') || CONTROL.test(p) || CI_PATHS.test(p),
   );
   if (wrong.length > 0)
     throw new RuleViolation(
-      `저장소 안의 상대 경로만 (.. · / 로 시작 · .github/workflows는 안 돼요): ${wrong.join(', ')}`,
+      `저장소 안의 상대 경로만 (.. · / 로 시작 · .github의 workflows · actions는 안 돼요): ${wrong.join(', ')}`,
     );
   return [...new Set(clean)];
 }

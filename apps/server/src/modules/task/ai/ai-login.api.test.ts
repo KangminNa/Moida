@@ -1061,6 +1061,22 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
     assert.equal(foreign.ok, false, '맡지 않았던 러너는 되돌려 쓰지 못한다');
   });
 
+  test('ai_login_refresh: 다른 계정으로 로그인한 자격은 받지 않는다 (2026-12-25)', async () => {
+    const auth = (account_id: string, refresh_token: string) =>
+      JSON.stringify({ tokens: { account_id, refresh_token, access_token: 'a' } });
+    await codexLogin(auth('mine', 'r1'));
+    const task = await newTask(await codexAgent());
+    assert.deepEqual(idsOf(await leaseAs({ ...NOTHING, tools: ['codex'] })), [task.id]);
+    const { version } = (await tool(runner, 'ai_login', { tool: 'codex' })).body;
+    const refresh = (credential: string) =>
+      tool(runner, 'ai_login_refresh', { task_id: task.id, tool: 'codex', version, credential });
+    assert.equal((await refresh(auth('other', 'r2'))).body.code, 'rule_violation');
+    const kept = await tool(runner, 'ai_login', { tool: 'codex' });
+    assert.equal(kept.body.token, auth('mine', 'r1'), '서버의 로그인은 그대로');
+    assert.equal((await refresh(auth('mine', 'r2'))).ok, true);
+    assert.equal((await submit(task.id, 'done')).ok, true);
+  });
+
   test('ai_login_refresh: 엔진을 Codex로 골라 맡긴 일도, 도는 사이 에이전트의 도구를 바꾼 일도 그 실행이 쓴 로그인을 되돌려 쓴다', async () => {
     await codexLogin();
     const ability = { ...NOTHING, tools: ['codex'] };

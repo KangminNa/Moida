@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { Redactor } from './redactor';
 import { ToolErrorText } from './tool-error-text';
 
 // 도구 오류의 화면 한 줄 (2026-12-07): 원문 태그 · 영어 CLI 오류가 진행 줄에 보이지 않게
@@ -24,5 +25,13 @@ describe('ToolErrorText', () => {
     );
     assert.equal(ToolErrorText.readable('<tool_use_error></tool_use_error>'), '도구가 실패했어요');
     assert.equal(ToolErrorText.readable('가'.repeat(400)).length, 301);
+  });
+
+  test('줄일 때 토큰의 앞부분만 남기지 않는다 (2026-12-25)', () => {
+    const token = `tok_${'a1'.repeat(30)}`;
+    const text = ToolErrorText.readable(`${'가'.repeat(280)} Bearer ${token} 로 불렀다`);
+    assert.doesNotMatch(text, /tok_/, '잘린 토큰은 Redactor가 알아보지 못한다');
+    const short = ToolErrorText.readable(`401 ${token}`);
+    assert.equal(new Redactor([token]).clean(short), '401 [지움: 토큰]');
   });
 });

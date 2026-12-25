@@ -1,4 +1,5 @@
 import { pause } from './backoff';
+import { Clip } from './progress';
 
 /** 저장소 서비스가 거절함 (권한 · 저장소 없음 · 틀린 요청). 다시 해도 같다 */
 export class PullRefused extends Error {}
@@ -113,7 +114,7 @@ export class ForgePulls {
     } catch {
       // JSON이 아닌 답
     }
-    return text.slice(0, 200);
+    return Clip.words(text, 200);
   }
 }
 

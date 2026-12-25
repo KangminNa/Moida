@@ -81,12 +81,13 @@ export class AiLogin extends TableEntity<AiLoginRow, AiLoginNew> {
   /**
    * 같은 로그인의 갱신된 자격으로 바꾼다 (CLI가 실행 중에 토큰을 갱신했다). 로그인은 그대로라
    * 만료와 연결 확인 결과는 둔다. 판은 저장할 때 오른다: 늦게 온 옛 자격은 판이 맞지 않아 덮지 못한다.
-   * API 키는 바뀌지 않는다: 그 사이 키로 바꿨으면 구독 자격으로 덮지 않는다
+   * API 키는 바뀌지 않는다: 그 사이 키로 바꿨으면 구독 자격으로 덮지 않는다. 다른 계정의 자격도 받지 않는다 (2026-12-25)
    */
-  refresh(sealed: SealedSecret): void {
+  refresh(credential: string, box: SecretBox): void {
     if (this.row.method === AiLogin.API_KEY)
       throw new RuleViolation('API 키 로그인은 실행해도 바뀌지 않아요');
-    this.seal(sealed);
+    Engines.of(this.row.tool).login.assertSameAccount(box.open(this.sealed), credential);
+    this.seal(box.seal(credential));
   }
 
   /** 새 토큰으로 바꾼다. 앞 토큰의 만료와 확인 결과는 새 토큰의 것이 아니다 */

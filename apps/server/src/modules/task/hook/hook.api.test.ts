@@ -189,6 +189,45 @@ describe('훅 (/api/hooks · /api/projects/:id/hooks)', () => {
     );
   });
 
+  test('저장소 훅에서 규칙을 빼면 관리자가 뺄 때까지 그대로 막는다 (2026-12-25)', async () => {
+    const project = await newProject(`hook-held-${mark}`);
+    const job = await leaseChat(project.id, `훅 빼기 ${mark}`);
+    const token = String(job.run_token);
+    const report = (hooks: Json) =>
+      tool(token, 'repo_hooks_save', { project_id: project.id, hooks });
+    const rule = { tool: 'projects', action: 'block', reason: '목록은 읽지 않는다' };
+    const path = `/api/projects/${project.id}/hooks`;
+    const notices = async () =>
+      (ok(await api.get('/api/notifications', owner)).notifications as Json[]).filter((n) =>
+        String(n.link).startsWith(`/admin/projects/${project.id}`),
+      );
+
+    assert.equal((await report({ before_tool: [rule] })).ok, true, '더하기는 바로');
+    assert.equal((await tool(token, 'projects')).ok, false);
+    assert.equal((await notices()).length, 0);
+
+    // 일하는 AI가 스스로 빈 훅을 알려도 규칙은 남는다. 명령은 파일 그대로 바뀐다
+    const cleared = await report({ before_finish: ['pnpm e2e'] });
+    assert.deepEqual(cleared.body?.held, [rule]);
+    assert.equal((await tool(token, 'projects')).ok, false, '여전히 막는다');
+    assert.equal((await report({ before_finish: ['pnpm e2e'] })).ok, true);
+    assert.equal((await notices()).length, 1, '거듭 알려도 알림은 하나');
+
+    const panel = ok(await api.get(path, owner));
+    assert.deepEqual(panel.repo.held, [rule]);
+    assert.deepEqual(panel.repo.hooks.before_tool, []);
+    assert.deepEqual(panel.repo.hooks.before_finish, ['pnpm e2e']);
+
+    const { version } = panel.repo;
+    const release = (as: TestUser, v: number) =>
+      api.request('POST', `${path}/release`, as, { version: v });
+    assert.equal((await release(TestUser.visitor, version)).status, 403);
+    assert.equal((await release(owner, version + 1)).status, 409);
+    assert.deepEqual(ok(await release(owner, version)).held, []);
+    assert.equal((await tool(token, 'projects')).ok, true, '이제 지나간다');
+    assert.equal((await release(owner, version + 1)).status, 422, '뺄 것이 없다');
+  });
+
   test('before_tool: 막기는 거절하고 기록하며, 승인 받기는 승인 뒤 같은 호출만 지나간다', async () => {
     const project = await newProject(`hook-gate-${mark}`);
     ok(

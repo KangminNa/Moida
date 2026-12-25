@@ -101,7 +101,7 @@ export class HookQuery extends BaseQuery {
     if (!taskId) return { rules: [], projectId: null, allowed: [] };
     const sets = await this.sql<Pick<HookSetRow, 'source' | 'hooks' | 'project_id'>[]>`
       SELECT source, hooks, project_id FROM task.hook_sets
-      WHERE space_id = ${spaceId} AND jsonb_array_length(coalesce(hooks->'before_tool', '[]')) > 0`;
+      WHERE space_id = ${spaceId} AND (hooks ? 'before_tool' OR hooks ? 'held')`;
     if (sets.length === 0) return { rules: [], projectId: null, allowed: [] };
     const projectId = sets.some((s) => s.project_id !== null) ? await projectOf() : null;
     const mine = sets.filter((s) => s.project_id === null || s.project_id === projectId);

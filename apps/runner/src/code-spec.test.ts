@@ -77,6 +77,12 @@ describe('코드 작업의 저장소 정보', () => {
   test('.github/workflows는 paths와 상관없이 늘 막는다 (저장소 전체여도, 대소문자가 달라도)', () => {
     const whole = spec({ paths: ['.', '.github'] });
     assert.equal(whole.allows('.github/workflows/ci.yml'), false);
+    assert.equal(whole.allows('.github/actions/setup/action.yml'), false, '워크플로가 부르는 동작');
+    assert.equal(
+      whole.allows('.github/ISSUE_TEMPLATE/bug.md'),
+      true,
+      'CI가 돌리지 않는 곳은 그대로',
+    );
     assert.equal(whole.allows('.GitHub/Workflows/ci.yml'), false);
     assert.equal(whole.allows('.github/CODEOWNERS'), true);
   });
