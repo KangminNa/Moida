@@ -1,5 +1,5 @@
 import { pause } from './backoff';
-import type { BrowserPages, BrowserTab } from './browser-page';
+import type { BrowserTab } from './browser-page';
 import { DevToolsSession } from './browser-tabs';
 import { LoginFieldRef, LoginFormRef } from './login-form-ref';
 
@@ -43,13 +43,14 @@ export class ProviderLogin {
 
   /** 그 회사의 로그인 화면이 열린 탭 (새 창이면 그 창). 기다려도 없으면 null */
   static async tab(
-    pages: BrowserPages,
+    /** 로그인하는 탭들 (LoginTabs: AI가 연 탭은 없다) */
+    open: () => Promise<readonly BrowserTab[]>,
     provider: string,
     signal: AbortSignal,
   ): Promise<BrowserTab | null> {
     const until = Date.now() + ProviderLogin.WAIT_MS;
     while (Date.now() < until) {
-      const tabs = await pages.tabs(signal);
+      const tabs = await open();
       const found = tabs.find((t) => LoginFormRef.providerHost(provider, t.url));
       if (found) return found;
       await pause(300, signal);

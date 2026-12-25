@@ -88,6 +88,10 @@ export class BrowseStage implements SandboxStage {
   /** 같이 하기에서 이어서 온 실행이면 그 탭의 지금 주소 (지시문 helped) */
   private helpedUrl: string | null = null;
   private readonly login: BrowseLogin;
+  /** 남긴 탭을 사람이 넘겨받는가 (같이 하기 · 가입 · 본인 인증 · 캡차): 허용 출처 밖의 화면도 열려야 한다 */
+  private handed = false;
+  /** 러너의 믿는 브라우저 연결: 일의 첫 탭을 열고 관문을 그 위에 둔다 (2026-11-30) */
+  private readonly host: BrowserHost;
 
   constructor(
     private readonly job: Job,
@@ -96,11 +100,10 @@ export class BrowseStage implements SandboxStage {
     private readonly slot: BrowserSlot,
     private readonly pages: BrowserPages,
     /** 사이트 일이 연 탭을 끝날 때 닫는다 (2026-11-30) */
-    private readonly jobTabs: JobTabs | null = null,
-    /** 러너의 믿는 브라우저 연결: 일의 첫 탭을 열고 관문을 그 위에 둔다 (2026-11-30) */
-    private readonly host: BrowserHost | null = null,
+    private readonly jobTabs: JobTabs,
   ) {
-    this.login = new BrowseLogin(server, pages, job.taskId);
+    this.host = jobTabs.host;
+    this.login = new BrowseLogin(server, pages, job.taskId, this.host);
   }
 
   /** 결과 뒤에 올릴 결재가 있는가 (클릭 · 로그인) */
@@ -165,8 +168,8 @@ export class BrowseStage implements SandboxStage {
       }
       // 로그인이 풀려 있다고 적혀 있다: AI를 띄우지 않고 로그인 결재를 바로 올린다 (관리자가 로그인할 탭을 열어 둔다)
       const tab = await this.login.tab(site.startUrl, site.origins, signal);
-      this.keepTab = tab.id;
-      const url = tab.url || site.startUrl;
+      this.keepTab = tab?.id ?? null;
+      const url = tab?.url || site.startUrl;
       const ending = await this.needLogin(url, tab, signal, note, redactor);
       const asked = ending ?? (await this.requestApproval(signal, redactor));
       return asked ?? RunEnding.quiet('로그인이 필요해 결재를 올렸어요');
@@ -248,9 +251,15 @@ export class BrowseStage implements SandboxStage {
     }
     if (stop === null || this.plan === null) return done;
     const { site } = this.plan;
-    // 사람이 해야 하는 화면: AI가 연 탭을 남겨 관리자가 거기서 로그인한다
+    // 사람이 해야 하는 화면. 로그인이면 AI가 닿은 적 없는 새 탭을 남긴다 (LoginTabs, 2026-12-25).
+    // 가입 · 본인 인증 · 캡차(reason)는 하던 화면이 있어야 해서 AI가 연 탭을 남긴다. 그 탭에는 카드의 값을 넣지 않는다
     if (stop.kind === 'login') {
-      const tab = await this.tabOf(stop.pageUrl, signal);
+      const clean =
+        stop.reason === null || stop.form !== null
+          ? await this.login.tab(stop.pageUrl, site.origins, signal)
+          : null;
+      const tab = clean ?? (await this.tabOf(stop.pageUrl, signal));
+      this.handed = clean === null;
       this.keepTab = tab?.id ?? null;
       const asked = this.needLogin(
         stop.pageUrl,
@@ -259,7 +268,7 @@ export class BrowseStage implements SandboxStage {
         note,
         redactor,
         stop.reason,
-        stop.form,
+        clean ? stop.form : null,
       );
       return (await asked) ?? done;
     }
@@ -300,10 +309,13 @@ export class BrowseStage implements SandboxStage {
     this.tap = null;
     await this.gate?.close();
     this.gate = null;
+    // 사람이 넘겨받는 탭이면 나가는 길을 넓힌다. 승인을 기다리는 탭은 허용 출처만으로 둔다
+    if (this.keepTab && (this.handed || this.approval?.action === BrowseHelp.ACTION))
+      await this.host.widen(this.keepTab).catch(() => undefined);
     // 이 일이 연 탭을 닫는다 (성공 · 실패 · 시간 초과 · 취소 모두, 자리를 놓기 전에). 승인을 기다리는 탭 하나만 남긴다.
     // 닫지 못해도 일은 그대로
     const { jobTabs, before } = this;
-    if (jobTabs && before !== null && this.free !== null) {
+    if (before !== null && this.free !== null) {
       this.before = null;
       const keep = this.approval !== null ? this.keepTab : null;
       // 같이 하기로 남기는 탭은 기한(JobTabs.HELP_MS)이 짧다

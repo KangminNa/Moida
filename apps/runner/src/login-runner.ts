@@ -16,14 +16,13 @@ import type { RunLog } from './redactor';
 // 로그인 단추를 누른 뒤, 그 뒤 화면을 browser_login_save로 남긴다. 카드가 그것을 보고 같은 작업을 잇는다.
 // 값은 로그 · 화면 기록 · 실행 기록 어디에도 쓰지 않는다 (로그에는 사이트 id와 호스트만). 넣기 전에 탭의 출처가 그 로그인 화면의
 // 출처(https)인지 다시 보고, 칸이 하나뿐이고 종류가 맞을 때만 넣는다 (LoginForm). 다르면 넣지 않고 까닭을 남긴다.
+// AI가 닿은 적 없는 탭(LoginTabs)에만 넣는다: AI가 보던 탭에는 넣은 값을 읽는 스크립트가 남아 있을 수 있다 (2026-12-25).
 // 브라우저 자리(BrowserSlot)는 사이트 일 · 결재된 클릭과 나눠 쓴다
 export class LoginRunner {
   /** 넣을 것이 없을 때 다시 묻는 간격 (관리자가 카드에서 기다린다) */
   static readonly IDLE_MS = 3_000;
   /** 패키지가 꺼져 있거나 옛 서버일 때 (도구가 없을 때) 다시 묻는 간격 */
   static readonly OFF_MS = 300_000;
-  /** 로그인 화면을 새 탭으로 열고 그려지기를 기다리는 시간 */
-  private static readonly OPEN_MS = 2_000;
   private static readonly SAVE_TRIES = 5;
   private readonly backoff = new Backoff(3_000, 300_000);
   private off = false;
@@ -33,10 +32,10 @@ export class LoginRunner {
     private readonly pages: BrowserPages,
     private readonly slot: BrowserSlot,
     private readonly log: RunLog,
+    /** 로그인하는 탭을 여는 쪽 */
+    private readonly host: BrowserHost,
     /** 탭 읽기가 꺼낼 것이 있다고 알려 줄 때 깨운다 (없으면 IDLE_MS마다 묻는다, 2026-11-28 정리 B14) */
     private readonly doorbell: BrowserDoorbell | null = null,
-    /** 일의 컨텍스트 탭에서 로그인했을 때 쿠키를 로그인된 프로필로 옮긴다 (없으면 옮기지 않는다) */
-    private readonly host: BrowserHost | null = null,
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -117,24 +116,21 @@ export class LoginRunner {
         const provider = Object.keys(LoginFormRef.PROVIDERS).find((p) =>
           LoginFormRef.providerHost(p, login.pageUrl),
         );
-        const tabs = await this.pages.tabs(stop);
+        const tabs = await this.host.logins.open(this.pages, stop);
         const tab = provider
           ? tabs.find((t) => URL.canParse(t.url) && new URL(t.url).origin === origin)
           : undefined;
         if (!tab) return failed('간편 로그인 화면이 닫혔어요. 다시 간편 로그인을 눌러 주세요');
         await LoginForm.check(tab, login.form, stop);
         const afterUrl = await LoginForm.submit(tab, origin, login.form, login.values, stop);
-        await this.keep(tab, login);
         // 로그인하면 새 창이 닫히기도 한다: 그러면 사이트의 탭을 찍는다
         const image =
           (await this.pages.shot(tab, stop).catch(() => null)) ??
           (await this.siteShot(login, stop));
         return { outcome: 'submitted', reason: null, afterUrl, image };
       }
-      const tab = await this.tabOf(login.pageUrl, origin, stop);
-      await LoginForm.check(tab, login.form, stop);
+      const tab = await this.formTab(login.pageUrl, origin, login.form, stop);
       const afterUrl = await LoginForm.submit(tab, origin, login.form, login.values, stop);
-      await this.keep(tab, login);
       const image = await this.pages.shot(tab, stop).catch(() => null);
       return { outcome: 'submitted', reason: null, afterUrl, image };
     } catch (error) {
@@ -152,12 +148,16 @@ export class LoginRunner {
   ): Promise<LoginOutcome> {
     const button = login.social;
     if (!button) throw new LoginFormProblemOnPage('누를 간편 로그인 단추가 없어요');
-    const tab = await this.tabOf(login.pageUrl, origin, stop);
+    const only = new LoginFormRef([], null, [button]);
+    const tab = await this.formTab(login.pageUrl, origin, only, stop);
     const pressedUrl = await LoginForm.press(tab, origin, button, stop);
-    const opened = await ProviderLogin.tab(this.pages, button.provider, stop);
+    const opened = await ProviderLogin.tab(
+      () => this.host.logins.open(this.pages, stop),
+      button.provider,
+      stop,
+    );
     if (!opened) {
       // 이미 그 회사에 로그인돼 있으면 바로 사이트로 돌아온다: 그 화면을 보이고 관리자가 "로그인했어요"
-      await this.keep(tab, login);
       const image = await this.pages.shot(tab, stop).catch(() => null);
       return { outcome: 'opened', reason: null, afterUrl: pressedUrl, image, providerForm: null };
     }
@@ -172,29 +172,35 @@ export class LoginRunner {
     return { outcome: 'opened', reason: null, afterUrl: opened.url, image, providerForm: checked };
   }
 
-  /** 로그인한 탭이 일의 컨텍스트면 사이트 출처의 쿠키를 로그인된 프로필로 (값은 러너 안에서만) */
-  private async keep(tab: BrowserTab, login: QueuedLogin): Promise<void> {
-    const moved = await this.host?.keepLogin(tab.id, login.siteOrigins).catch(() => 0);
-    if (moved) this.log.info(`로그인 카드: 로그인을 프로필에 남겼어요: ${login.siteId}`);
-  }
-
   /** 사이트 출처의 탭 그림 (간편 로그인 창이 닫힌 뒤) */
   private async siteShot(login: QueuedLogin, stop: AbortSignal): Promise<string | null> {
-    const tabs = await this.pages.tabs(stop).catch(() => []);
+    const tabs = await this.host.logins.open(this.pages, stop).catch(() => []);
     const site = tabs.find(
       (t) => URL.canParse(t.url) && login.siteOrigins.includes(new URL(t.url).origin),
     );
     return site ? this.pages.shot(site, stop).catch(() => null) : null;
   }
 
-  /** 로그인 화면의 탭: 같은 출처의 탭이 있으면 그것(관리자가 보던 로그인 화면), 없으면 그 주소를 새 탭으로 연다 */
-  private async tabOf(url: string, origin: string, stop: AbortSignal): Promise<BrowserTab> {
-    const tabs = await this.pages.tabs(stop);
-    const same = (t: BrowserTab) => URL.canParse(t.url) && new URL(t.url).origin === origin;
-    const exact = tabs.find((t) => t.url === url) ?? tabs.find(same);
-    if (exact) return exact;
-    const made = await this.pages.open(url, stop);
-    await pause(LoginRunner.OPEN_MS, stop);
+  /** 그 칸이 있는 로그인 탭: 관리자가 보던 로그인 탭에 있으면 그 탭, 다른 화면으로 옮겨 갔으면 새 탭 */
+  private async formTab(
+    url: string,
+    origin: string,
+    form: LoginFormRef,
+    stop: AbortSignal,
+  ): Promise<BrowserTab> {
+    const { logins } = this.host;
+    const tab = await logins.at(this.pages, url, [origin], stop);
+    try {
+      await LoginForm.check(tab, form, stop);
+      return tab;
+    } catch (error) {
+      if (!(error instanceof LoginFormProblemOnPage)) throw error;
+    }
+    const made = await logins.fresh(this.pages, url, stop);
+    await LoginForm.ready(made, form, stop).catch((error: unknown) => {
+      if (!(error instanceof LoginFormProblemOnPage)) throw error;
+      throw new LoginFormProblemOnPage(`${error.message}. 화면에서 직접 로그인해 주세요`);
+    });
     return made;
   }
 }

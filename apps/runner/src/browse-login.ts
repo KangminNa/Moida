@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { pause } from './backoff';
+import type { BrowserHost } from './browser-host';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import { LoginForm } from './login-form';
 import type { LoginFormRef } from './login-form-ref';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
+import { OriginRule } from './origin-rule';
 
 /** 러너가 올릴 결재 하나 (작업 토큰으로, 에이전트의 이름으로) */
 export type AskedApproval = {
@@ -23,23 +24,25 @@ export type AskedApproval = {
 // "로그인했어요"면 같은 작업이 그 사이트의 일로 이어서 돈다 (코어가 결재의 대상을 작업의 대상으로)
 export class BrowseLogin {
   static readonly ACTION = 'browser.site.login';
-  /** 탭을 새로 열고 로그인 화면이 그려지기를 기다리는 시간 */
-  private static readonly OPEN_MS = 2_000;
 
   constructor(
     private readonly server: MoidaServer,
     private readonly pages: BrowserPages,
     private readonly taskId: string,
+    private readonly host: BrowserHost,
   ) {}
 
-  /** 관리자가 로그인할 탭 (유지 프로필): 출처 안의 탭이 있으면 그것, 없으면 주소를 새 탭으로 열고 잠깐 기다린다 */
-  async tab(url: string, origins: readonly string[], signal: AbortSignal): Promise<BrowserTab> {
-    const tabs = await this.pages.tabs(signal);
-    const open = tabs.find((t) => URL.canParse(t.url) && origins.includes(new URL(t.url).origin));
-    if (open) return open;
-    const made = await this.pages.open(url, signal);
-    await pause(BrowseLogin.OPEN_MS, signal);
-    return made;
+  /**
+   * 관리자가 로그인할 탭: 로그인된 프로필에 러너가 연 탭 (LoginTabs, AI가 보던 탭이 아니다).
+   * 주소가 사이트의 허용 출처가 아니면 null: AI가 적은 주소를 관문 밖에서 열지 않는다
+   */
+  async tab(
+    url: string,
+    origins: readonly string[],
+    signal: AbortSignal,
+  ): Promise<BrowserTab | null> {
+    if (!OriginRule.allows(origins, url)) return null;
+    return this.host.logins.at(this.pages, url, origins, signal);
   }
 
   /**
@@ -121,7 +124,7 @@ export class BrowseLogin {
     if (new URL(tab.url).origin !== new URL(url).origin)
       return { form: null, problem: '로그인 화면이 다른 주소로 열렸어요' };
     try {
-      return { form: await LoginForm.check(tab, form, signal), problem: null };
+      return { form: await LoginForm.ready(tab, form, signal), problem: null };
     } catch (error) {
       return { form: null, problem: (error as Error).message };
     }

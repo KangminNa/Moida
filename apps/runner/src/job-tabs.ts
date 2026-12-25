@@ -28,7 +28,7 @@ export class JobTabs {
 
   constructor(
     /** 러너의 믿는 브라우저 연결 (2026-11-30: 일마다 브라우저 단위 연결을 새로 열지 않는다) */
-    private readonly host: BrowserHost,
+    readonly host: BrowserHost,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -83,6 +83,14 @@ export class JobTabs {
     let closed = 0;
     for (const id of close) if (await this.close(id)) closed++;
     return closed;
+  }
+
+  /**
+   * 승인된 클릭을 누르기 직전: 결제 · 본인 인증 회사의 화면으로 넘어갈 수 있게 그 탭의 나가는 길을 넓힌다.
+   * 승인을 기다리는 동안은 허용 출처만 연다 (SiteRoute)
+   */
+  async pressing(tabId: string): Promise<void> {
+    await this.host.widen(tabId);
   }
 
   /** 승인된 클릭이 끝났다: 결과 화면까지 끝났으면 닫고, 사람이 이어서 할 탭이면 목록에서만 뺀다 */

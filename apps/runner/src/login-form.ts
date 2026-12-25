@@ -43,6 +43,8 @@ const LENGTH = 'function () { return String(this.value || "").length; }';
 // 사이트의 로그인 요청을 재현하지 않고 그 화면의 칸에 넣는 까닭: CSRF 토큰 · 스크립트 암호화 · 리다이렉트를 사이트가 그대로 한다
 // biome-ignore lint/complexity/noStaticOnlyClass: 탭 하나에 붙어 칸을 찾고 넣는 한 곳. BrowseLogin · LoginRunner가 쓴다
 export class LoginForm {
+  /** 새로 연 로그인 화면이 다 그려지기를 기다리는 시간 */
+  private static readonly READY_MS = 6_000;
   /** 누른 뒤 주소가 바뀌기를 기다리는 시간 */
   private static readonly AFTER_MS = 10_000;
   /** 주소가 그대로여도(한 화면 로그인) 그려지기를 기다리는 시간 */
@@ -77,6 +79,23 @@ export class LoginForm {
       return new LoginFormRef(form.fields, form.submit, social);
     } finally {
       s.close();
+    }
+  }
+
+  /** 막 연 화면에서 check: 칸이 늦게 그려지는 화면이면 READY_MS까지 다시 찾는다 */
+  static async ready(
+    tab: BrowserTab,
+    form: LoginFormRef,
+    signal: AbortSignal,
+  ): Promise<LoginFormRef> {
+    const until = Date.now() + LoginForm.READY_MS;
+    for (;;) {
+      try {
+        return await LoginForm.check(tab, form, signal);
+      } catch (error) {
+        if (!(error instanceof LoginFormProblemOnPage) || Date.now() >= until) throw error;
+        await pause(500, signal);
+      }
     }
   }
 

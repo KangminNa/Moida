@@ -8,16 +8,20 @@ import {
 } from 'node:http';
 import { type AddressInfo, BlockList, connect, isIP, type Socket } from 'node:net';
 
-/** 막을 주소인가 (풀어 본 IP와 포트) */
-export type AddressRule = (address: string, port: number) => boolean;
+/** 막을 주소인가 (풀어 본 IP와 포트, 부른 이름) */
+export type AddressRule = (address: string, port: number, host: string) => boolean;
+/** 이름을 풀어 보기 전에: 그 호스트로 나가도 되는가 */
+export type HostRule = (host: string, port: number) => boolean;
 
 // 로그인 없는 새 빈 컨텍스트의 나가는 길 (2차 3단계 2026-11-14 둘러보기에서 시작, 둘러보기는 2026-12-06 B4에 없앴다).
 // 에이전트의 읽기(browser_read, TabReader)가 이 프록시로만 나간다 (그 컨텍스트에만 걸리는 프록시, 다른 탭 · 로그인된 프로필은 그대로). 이름을 풀어 본 뒤 그 주소로만 붙어서
 // 이 서버 · 내부망 · 메타데이터 · Tailscale(CGNAT) 주소를 막는다: 페이지가 리다이렉트 · 하위 요청으로 가도 같다.
 // 브라우저 정책(URLBlocklist)은 이름 몇 개만 막을 수 있고 IP 대역을 적을 수 없어서 대역은 여기서 막는다.
+// 사이트 일의 컨텍스트도 이 프록시로 나간다. 이름 규칙(HostRule)으로 그 일의 허용 출처만 연다 (SiteRoute, 2026-12-25).
 // 프록시는 일마다 띄우고 끝나면 닫는다. 127.0.0.1에만 열린다 (서버 러너는 브라우저와 같은 네트워크다).
 export class ExploreProxy {
   private static readonly BLOCKED = ExploreProxy.blockList();
+  private static readonly NEAR = ExploreProxy.nearList();
   private static readonly REFUSED =
     'HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n';
 
@@ -26,19 +30,30 @@ export class ExploreProxy {
   private constructor(
     private readonly server: Server,
     private readonly blocked: AddressRule,
+    private readonly knows: HostRule,
   ) {}
 
-  /** 127.0.0.1의 빈 포트로 띄운다. blocked는 시험만 바꾼다 */
-  static async start(blocked: AddressRule = ExploreProxy.internal): Promise<ExploreProxy> {
+  /** 127.0.0.1에 띄운다 (port가 0이면 빈 포트) */
+  static async start(
+    blocked: AddressRule = ExploreProxy.internal,
+    knows: HostRule = () => true,
+    port = 0,
+  ): Promise<ExploreProxy> {
     const server = createServer();
-    const proxy = new ExploreProxy(server, blocked);
+    const proxy = new ExploreProxy(server, blocked, knows);
     server.on('request', (req, res) => void proxy.forward(req, res));
     server.on('connect', (req, socket, head) => void proxy.tunnel(req, socket as Socket, head));
     server.on('connection', (socket) => {
       proxy.sockets.add(socket);
       socket.once('close', () => proxy.sockets.delete(socket));
     });
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    await new Promise<void>((done, fail) => {
+      server.once('error', fail);
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', fail);
+        done();
+      });
+    });
     return proxy;
   }
 
@@ -47,8 +62,13 @@ export class ExploreProxy {
     return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
   }
 
-  async close(): Promise<void> {
+  /** 열린 연결을 모두 끊는다 (규칙이 바뀌었을 때) */
+  drop(): void {
     for (const socket of this.sockets) socket.destroy();
+  }
+
+  async close(): Promise<void> {
+    this.drop();
     await new Promise((done) => this.server.close(done));
   }
 
@@ -59,12 +79,26 @@ export class ExploreProxy {
     return ExploreProxy.BLOCKED.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
   }
 
+  /** localhost와 그 아래 이름: 브라우저처럼 늘 이 컴퓨터다 (이름 서버에 묻지 않는다) */
+  static local(host: string): boolean {
+    return /(^|\.)localhost$/i.test(host);
+  }
+
+  /** 이 서버 자신과 링크 로컬(클라우드 메타데이터): 바로 적은 출처의 이름이 이리로 풀려도 열지 않는다 */
+  static near(address: string): boolean {
+    const ip = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1] ?? address;
+    return ExploreProxy.NEAR.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
+  }
+
   /** 이름을 풀어 붙을 주소 하나. 풀린 주소 가운데 하나라도 막을 곳이면 null (이름 하나로 안팎을 섞지 못하게) */
   private async target(host: string, port: number): Promise<string | null> {
     const bare = host.replace(/^\[|\]$/g, '');
     if (!bare || !Number.isInteger(port) || port < 1 || port > 65_535) return null;
-    const found = await lookup(bare, { all: true }).catch(() => []);
-    if (found.length === 0 || found.some((a) => this.blocked(a.address, port))) return null;
+    if (!this.knows(bare, port)) return null;
+    const found = ExploreProxy.local(bare)
+      ? [{ address: '127.0.0.1' }]
+      : await lookup(bare, { all: true }).catch(() => []);
+    if (found.length === 0 || found.some((a) => this.blocked(a.address, port, bare))) return null;
     return found[0]?.address ?? null;
   }
 
@@ -111,6 +145,8 @@ export class ExploreProxy {
         path: `${url.pathname}${url.search}`,
         headers,
         setHost: false,
+        // 러너의 HTTP_PROXY(NODE_USE_ENV_PROXY)를 타지 않게
+        agent: false,
       },
       (answer) => {
         res.writeHead(answer.statusCode ?? 502, answer.headers);
@@ -119,6 +155,16 @@ export class ExploreProxy {
     );
     out.on('error', () => res.destroy());
     req.pipe(out);
+  }
+
+  private static nearList(): BlockList {
+    const list = new BlockList();
+    list.addSubnet('0.0.0.0', 8, 'ipv4');
+    list.addSubnet('127.0.0.0', 8, 'ipv4');
+    list.addSubnet('169.254.0.0', 16, 'ipv4');
+    list.addSubnet('::', 127, 'ipv6');
+    list.addSubnet('fe80::', 10, 'ipv6');
+    return list;
   }
 
   private static blockList(): BlockList {

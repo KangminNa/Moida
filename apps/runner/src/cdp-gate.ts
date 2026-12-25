@@ -1,12 +1,15 @@
+import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import type { BrowserHost } from './browser-host';
+import { BrowserUnavailable } from './browser-tabs';
 import { type DownloadPlace, GateDownloads } from './cdp-downloads';
-import { CdpFilter, GateScope, PageFilter, type Relay } from './cdp-filter';
+import { CdpFilter, GateScope, type Relay } from './cdp-filter';
 import { FetchGuard } from './cdp-guard';
 import { CdpHold, type HoldRelay } from './cdp-hold';
 import { HomeContext } from './cdp-home';
+import { PageFilter } from './cdp-page-filter';
 import { CdpStep } from './cdp-step';
 import { WsPeer } from './ws-peer';
 
@@ -16,6 +19,8 @@ import { WsPeer } from './ws-peer';
 //   · Playwright는 붙을 때 보이는 탭에만 붙어 준비한다: 다른 탭이 몇 개든 · 멈췄든 붙기가 그 탭들을 기다리지 않는다
 //   · AI는 사람이 보던 탭 · 다른 일의 탭 · 승인 클릭을 기다리는 탭을 보지도 만지지도 못한다
 // 콘솔 화면 · 승인 클릭 · 로그인 칸 넣기 · 확인 로드는 관문을 거치지 않는다 (러너 · 서버의 믿는 연결).
+// 웹 페이지는 관문에 붙지 못한다 (2026-12-25): 브라우저가 붙이는 머리글(Origin · Sec-Fetch-Site)이나 다른 Host가 있으면 거절하고,
+// 브라우저 단위 웹소켓의 주소에는 일마다 새로 만든 비밀값이 든다 (/json/version을 읽을 수 있는 쪽만 안다).
 // 내가 하기 (2026-12-01): 사람이 쥔 동안 AI의 명령을 관문에서 붙잡는다 (CdpHold, 관문의 모든 연결이 함께 쓴다).
 export class CdpGate {
   private readonly peers = new Set<{ close(): void }>();
@@ -28,6 +33,8 @@ export class CdpGate {
   /** 이 일의 탭에서 시작한 내려받기 (검색 S8 (b)) */
   readonly downloads: GateDownloads;
   private closed = false;
+  /** 브라우저 단위 웹소켓 주소의 비밀값 */
+  private readonly secret = randomBytes(24).toString('hex');
 
   private constructor(
     private readonly server: Server,
@@ -57,7 +64,8 @@ export class CdpGate {
     home: string | null = null,
   ): Promise<CdpGate> {
     const server = createServer();
-    const scope = new GateScope(tabs, home ? new HomeContext(home) : null);
+    const proxy = home ? (host.routeOf(home)?.url ?? null) : null;
+    const scope = new GateScope(tabs, home ? new HomeContext(home, proxy) : null);
     const gate = new CdpGate(server, host, scope, origins, downloads);
     server.on('request', (req, res) => void gate.serve(req, res));
     server.on('upgrade', (req, socket) => gate.upgrade(req, socket));
@@ -68,7 +76,7 @@ export class CdpGate {
   /**
    * 사이트 일의 관문: 일의 컨텍스트(허용 출처의 쿠키만, 2026-12-06 B5)에 빈 탭 하나를 열고 그 컨텍스트만 허락한다.
    * 이어 가는 탭이 러너가 만든 컨텍스트에 있으면 그 컨텍스트로, 예전 탭(로그인된 프로필)이면 그 탭만 허락한다.
-   * 못 열면 null: 그 일은 예전처럼 서버 브라우저에 바로 붙는다 (일을 막지 않는다)
+   * 브라우저 호스트가 없으면 null (개발). 못 열면 BrowserUnavailable: 관문 없이 AI를 브라우저에 바로 붙이지 않는다 (2026-12-25)
    */
   static async forJob(
     host: BrowserHost | null,
@@ -80,13 +88,16 @@ export class CdpGate {
     if (host === null) return null;
     try {
       if (keep !== null) {
+        // AI가 쓰는 탭이 된다: 로그인에 다시 쓰지 않는다. 사람이 넘겨받으며 넓힌 길은 다시 허용 출처만으로
+        host.logins.forget(keep);
         const home = await host.contextOf(keep);
+        if (home) await host.narrow(home, origins ?? []);
         return await CdpGate.open(host, [keep], origins, downloads, home);
       }
       const opened = await host.openJobTab(origins ?? []);
       return await CdpGate.open(host, [opened.targetId], origins, downloads, opened.contextId);
-    } catch {
-      return null;
+    } catch (error) {
+      throw new BrowserUnavailable(`일의 탭을 열지 못했어요: ${(error as Error).message}`);
     }
   }
 
@@ -100,6 +111,10 @@ export class CdpGate {
     const all = new Map<string, number>();
     for (const g of this.guards)
       for (const [origin, n] of g.blocked) all.set(origin, (all.get(origin) ?? 0) + n);
+    // 가로채기가 보지 못한 것(웹소켓 · 공유 워커)은 나가는 길이 막고 센다
+    const home = this.scope.home;
+    for (const [origin, n] of (home && this.host.routeOf(home.id)?.blocked) ?? [])
+      all.set(origin, (all.get(origin) ?? 0) + n);
     return all;
   }
 
@@ -124,18 +139,20 @@ export class CdpGate {
     const json = (status: number, body: unknown): void => {
       res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     };
+    if (!this.trusted(req)) return json(403, { error: '웹 페이지는 관문에 붙지 못해요' });
     try {
       if (path === '/json/version') {
         const version = await this.host.version();
         const port = (this.server.address() as AddressInfo).port;
         return json(200, {
           ...version,
-          webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/browser/gate`,
+          webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/browser/${this.secret}`,
         });
       }
       if (path === '/json/list' || path === '/json') return json(200, await this.listed());
       // 새 탭 (/json/new?<주소>): 로그인된 프로필에 열고 이 일의 탭으로 허락한다
       if (path === '/json/new') {
+        if (req.method !== 'PUT') return json(405, { error: 'PUT으로만 열어요' });
         const query = String(req.url).split('?').slice(1).join('?') || 'about:blank';
         if (query !== 'about:blank' && !/^https?:\/\//i.test(query))
           return json(400, { error: 'http · https 주소만 열어요' });
@@ -168,12 +185,22 @@ export class CdpGate {
       }));
   }
 
+  /** 브라우저 안의 웹 페이지가 보낸 요청이 아닌가 */
+  private trusted(req: IncomingMessage): boolean {
+    const port = (this.server.address() as AddressInfo).port;
+    return (
+      req.headers.origin === undefined &&
+      req.headers['sec-fetch-site'] === undefined &&
+      req.headers.host === `127.0.0.1:${port}`
+    );
+  }
+
   private upgrade(req: IncomingMessage, socket: Duplex): void {
     const path = new URL(String(req.url), 'http://gate').pathname;
     const page = /^\/devtools\/page\/(.+)$/.exec(path)?.[1];
     const allowed =
-      path.startsWith('/devtools/browser/') || (!!page && this.scope.targets.has(page));
-    if (this.closed || !allowed) {
+      path === `/devtools/browser/${this.secret}` || (!!page && this.scope.targets.has(page));
+    if (this.closed || !allowed || !this.trusted(req)) {
       socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
       return;
     }

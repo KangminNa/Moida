@@ -1,7 +1,19 @@
 import { BrowserUnavailable, DevToolsSession } from './browser-tabs';
+import type { DownloadPlace } from './cdp-downloads';
 import { type BrowserCookie, JobCookies } from './job-cookies';
+import { LoginTabs } from './login-tabs';
+import { SiteRoute } from './site-route';
+import { SiteRoutes } from './site-routes';
 
 /** /json/list의 탭 하나 (관문이 걸러 보여 준다) */
+/** 브라우저가 아는 대상 하나 (Target.getTargets) */
+export type KnownTarget = {
+  targetId?: string;
+  type?: string;
+  openerId?: string;
+  browserContextId?: string;
+};
+
 export type ListedTarget = { id?: string; type?: string; url?: string } & Record<string, unknown>;
 
 // 러너의 믿는 브라우저 연결 하나 (2026-11-30, 브라우저 설계 3번 A단계). 러너 안에서 AI 없이 하는 일이
@@ -12,15 +24,37 @@ export type ListedTarget = { id?: string; type?: string; url?: string } & Record
 export class BrowserHost {
   /** 연결 하나를 여는 데 쓰는 시간 */
   static readonly CONNECT_MS = 5_000;
+  /** Chrome이 localhost를 프록시 없이 보내는 것을 끈다 */
+  static readonly NO_BYPASS = '<-loopback>';
   private session: DevToolsSession | null = null;
   private opening: Promise<DevToolsSession> | null = null;
-  /** 일마다 만든 컨텍스트 (2026-12-06 B5). 탭이 다 닫히면 다음 일을 열 때 치운다. 러너가 다시 뜨면 잊는다 */
-  private readonly made = new Set<string>();
+  /** 일마다 만든 컨텍스트와 그 나가는 길 (2026-12-06 B5 · 2026-12-25). 탭이 다 닫히면 다음 일을 열 때 치운다 */
+  private readonly made: SiteRoutes;
+  /** 앞 러너가 남긴 컨텍스트를 이었는가 (처음 붙을 때 한 번) */
+  private restored = false;
+  /** 로그인하는 탭 (AI가 닿지 않은 탭) */
+  readonly logins = new LoginTabs(this);
 
   constructor(
     /** CDP 주소 (예: http://127.0.0.1:9222) */
     readonly endpoint: string,
-  ) {}
+    /** 내려받기 폴더: 일의 나가는 길을 여기에 적어 둔다 (SiteRoutes) */
+    downloads: DownloadPlace | null = null,
+  ) {
+    this.made = new SiteRoutes(SiteRoutes.fileIn(downloads));
+  }
+
+  /** 앞 러너가 남긴 탭을 잇는다 (러너가 뜰 때. 브라우저가 없으면 다음에 붙을 때) */
+  async wake(): Promise<void> {
+    await this.connect().catch(() => undefined);
+  }
+
+  async targets(): Promise<KnownTarget[]> {
+    const { targetInfos } = (await this.send('Target.getTargets')) as {
+      targetInfos?: KnownTarget[];
+    };
+    return targetInfos ?? [];
+  }
 
   /** 브라우저의 /json/version (관문이 웹소켓 주소만 바꿔 돌려준다) */
   async version(signal?: AbortSignal): Promise<Record<string, unknown>> {
@@ -48,15 +82,13 @@ export class BrowserHost {
 
   /** 일의 페이지 id: 로그인된 프로필(기본 컨텍스트)과 러너가 일마다 만든 컨텍스트의 페이지 (끝난 일의 탭 닫기) */
   async pages(): Promise<Set<string>> {
-    const { targetInfos } = (await this.send('Target.getTargets')) as {
-      targetInfos?: { targetId?: string; type?: string; browserContextId?: string }[];
-    };
+    const targets = await this.targets();
     const { browserContextIds } = (await this.send('Target.getBrowserContexts')) as {
       browserContextIds?: string[];
     };
     const others = new Set((browserContextIds ?? []).filter((id) => !this.made.has(id)));
     return new Set(
-      (targetInfos ?? [])
+      targets
         .filter((t) => t.type === 'page' && t.targetId && !others.has(t.browserContextId ?? ''))
         .map((t) => String(t.targetId)),
     );
@@ -77,20 +109,29 @@ export class BrowserHost {
 
   /**
    * 일 하나의 탭 (2026-12-06 B5): 새 브라우저 컨텍스트를 만들고 로그인된 프로필의 쿠키 가운데 허용 출처의 것만 넣은 뒤
-   * 그 안에 빈 탭을 연다. 다른 사이트의 로그인 · 저장소는 이 컨텍스트에 없다. 쿠키 값은 이 연결 안에서만 오간다
+   * 그 안에 빈 탭을 연다. 다른 사이트의 로그인 · 저장소는 이 컨텍스트에 없다. 쿠키 값은 이 연결 안에서만 오간다.
+   * 이 컨텍스트는 허용 출처만 여는 프록시(SiteRoute)로만 나간다
    */
   async openJobTab(origins: readonly string[]): Promise<{ targetId: string; contextId: string }> {
     await this.sweep();
-    const { browserContextId } = await this.send('Target.createBrowserContext', {
-      disposeOnDetach: false,
-    });
-    if (typeof browserContextId !== 'string')
-      throw new BrowserUnavailable('컨텍스트를 만들지 못했어요');
-    this.made.add(browserContextId);
+    const route = await SiteRoute.open(origins);
+    let browserContextId: unknown;
+    try {
+      ({ browserContextId } = await this.send('Target.createBrowserContext', {
+        disposeOnDetach: false,
+        proxyServer: route.url,
+        proxyBypassList: BrowserHost.NO_BYPASS,
+      }));
+      if (typeof browserContextId !== 'string')
+        throw new BrowserUnavailable('컨텍스트를 만들지 못했어요');
+    } catch (error) {
+      await route.close();
+      throw error;
+    }
+    await this.made.add(browserContextId, route);
     const { cookies } = (await this.send('Storage.getCookies')) as { cookies?: BrowserCookie[] };
     const carried = JobCookies.pick(cookies ?? [], origins);
-    if (carried.length > 0)
-      await this.send('Storage.setCookies', { cookies: carried, browserContextId });
+    await this.carry(carried, browserContextId);
     const { targetId } = await this.send('Target.createTarget', {
       url: 'about:blank',
       browserContextId,
@@ -99,20 +140,37 @@ export class BrowserHost {
     return { targetId, contextId: browserContextId };
   }
 
-  /**
-   * 일의 컨텍스트 탭에서 로그인했으면 그 출처의 쿠키를 로그인된 프로필(기본 컨텍스트)로 옮긴다 (로그인 카드, 2026-12-14).
-   * 일의 컨텍스트는 일이 끝나면 치워지고 다음 일은 프로필에서 쿠키를 받으므로, 옮기지 않으면 같은 작업이 다시 로그인 화면을 만난다.
-   * 옮긴 쿠키 수 (기본 컨텍스트의 탭이면 0)
-   */
-  async keepLogin(targetId: string, origins: readonly string[]): Promise<number> {
+  /** 쿠키를 넣는다. 브라우저가 하나를 거절하면 모두 들어가지 않으므로, 그때는 하나씩 넣고 거절된 것만 뺀다 */
+  private async carry(cookies: readonly object[], browserContextId: string): Promise<void> {
+    if (cookies.length === 0) return;
+    try {
+      await this.send('Storage.setCookies', { cookies, browserContextId });
+    } catch (error) {
+      if (error instanceof BrowserUnavailable) throw error;
+      for (const cookie of cookies)
+        await this.send('Storage.setCookies', { cookies: [cookie], browserContextId }).catch(
+          () => undefined,
+        );
+    }
+  }
+
+  /** 그 컨텍스트의 나가는 길 (일의 컨텍스트가 아니면 null) */
+  routeOf(contextId: string): SiteRoute | null {
+    return this.made.get(contextId);
+  }
+
+  /** 이어 가는 일: 그 컨텍스트를 다시 허용 출처만으로 */
+  async narrow(contextId: string, origins: readonly string[]): Promise<void> {
+    this.made.get(contextId)?.narrow(origins);
+    await this.made.save();
+  }
+
+  /** 사람이 넘겨받은 탭: 결제 · 인증 회사의 화면도 열리게 (일의 컨텍스트가 아니면 아무것도 하지 않는다) */
+  async widen(targetId: string): Promise<void> {
     const context = await this.contextOf(targetId);
-    if (!context) return 0;
-    const { cookies } = (await this.send('Storage.getCookies', {
-      browserContextId: context,
-    })) as { cookies?: BrowserCookie[] };
-    const carried = JobCookies.pick(cookies ?? [], origins);
-    if (carried.length > 0) await this.send('Storage.setCookies', { cookies: carried });
-    return carried.length;
+    if (!context) return;
+    this.made.get(context)?.widen();
+    await this.made.save();
   }
 
   /** 러너가 만든 일의 컨텍스트에 있는 탭이면 그 컨텍스트 (이어 가는 탭, 아니면 null) */
@@ -130,15 +188,12 @@ export class BrowserHost {
 
   /** 탭이 하나도 남지 않은 일의 컨텍스트를 지운다 */
   private async sweep(): Promise<void> {
-    if (this.made.size === 0) return;
-    const { targetInfos } = (await this.send('Target.getTargets')) as {
-      targetInfos?: { browserContextId?: string }[];
-    };
-    const used = new Set((targetInfos ?? []).map((t) => t.browserContextId));
-    for (const id of [...this.made]) {
+    if (this.made.ids.length === 0) return;
+    const used = new Set((await this.targets()).map((t) => t.browserContextId));
+    for (const id of this.made.ids) {
       if (used.has(id)) continue;
-      this.made.delete(id);
       await this.send('Target.disposeBrowserContext', { browserContextId: id }).catch(() => {});
+      await this.made.drop(id);
     }
   }
 
@@ -156,6 +211,7 @@ export class BrowserHost {
   close(): void {
     this.session?.close();
     this.session = null;
+    void this.made.close();
   }
 
   private async connect(): Promise<DevToolsSession> {
@@ -165,6 +221,7 @@ export class BrowserHost {
       try {
         const signal = AbortSignal.timeout(BrowserHost.CONNECT_MS);
         const session = await DevToolsSession.open(await this.socketUrl(signal), signal);
+        await this.restore(session);
         this.session = session;
         return session;
       } finally {
@@ -172,6 +229,17 @@ export class BrowserHost {
       }
     })();
     return this.opening;
+  }
+
+  /** 앞 러너가 남긴 일의 컨텍스트를 잇는다. 잇지 못한 것은 치운다: 그 탭은 아무 데도 닿지 못한다 */
+  private async restore(session: DevToolsSession): Promise<void> {
+    if (this.restored) return;
+    this.restored = true;
+    const { browserContextIds } = (await session.send('Target.getBrowserContexts')) as {
+      browserContextIds?: string[];
+    };
+    for (const id of await this.made.restore(browserContextIds ?? []))
+      await session.send('Target.disposeBrowserContext', { browserContextId: id }).catch(() => {});
   }
 
   private async get(path: string, signal?: AbortSignal): Promise<unknown> {
