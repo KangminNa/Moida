@@ -1,10 +1,10 @@
-import type { ActingLock } from './acting-lock';
 import { ConfirmWait } from './confirm-wait';
-import { type Confirm, DANGEROUS, HandError, type Hands, modeOf } from './hands';
-import type { ExactStep, L2 } from './l2';
+import { DANGEROUS, HandError, modeOf } from './hands';
+import type { ExactStep } from './l2';
 import { type Hand, Permits } from './permits';
 import { RepeatGuard } from './repeat-guard';
-import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
+import { RETRY, type RunDeps, RunEnd, STOP } from './run-deps';
+import { brief, type EndStatus, type ScriptSpec, type StepSpec } from './script';
 import { Rehearsal, StepFail } from './script-rehearsal';
 import { StepLabel } from './step-label';
 
@@ -14,43 +14,6 @@ import { StepLabel } from './step-label';
 // 미리 보기(dryRun)는 손을 대지 않고 할 일 · 대상 · 권한만 모은다 (read 권한이면 된다)
 // H3c: 손을 대는 스크립트는 허브마다 하나씩(ActingLock, 기다리면 queued), 같은 동작 4번이면 repeat로 묻고,
 // 확인을 기다리는 동안 confirm.wait · 답이 오면 confirm.done을 알린다. 시간이 지난 확인은 unconfirmed(자리에 없음)
-
-export interface RunDeps {
-  readonly hands: Hands;
-  readonly l2: L2;
-  readonly confirm: Confirm;
-  /** 지금 권한 (grants가 오면 바뀐다) */
-  readonly permits: () => Permits;
-  readonly emit: Emit;
-  /** expect를 기다리는 시간 (기본 2초) */
-  readonly expectMs?: number;
-  /** 손을 대는 스크립트의 줄 (없으면 줄 세우지 않는다: 시험) */
-  readonly lock?: ActingLock;
-  /** 확인 창이 기다리는 시간 (confirm.wait의 until) */
-  readonly confirmMs?: number;
-  /** 이 컴퓨터의 미리 보기 모드 (H4h): 켜져 있으면 쓰기 동작은 대상만 표시하고 하지 않는다 */
-  readonly preview?: () => boolean;
-  /** 허락받은 남이 시킨 일이면 그 사람의 이름 (O5b). permits는 이미 그 사람의 허락까지 본다 */
-  readonly guest?: string;
-  /** 사람이 이미 글과 상대를 보고 누른 보내기인가 (V5b) */
-  readonly sends?: (to: string, text: string) => boolean;
-}
-
-/** 스크립트를 끝내는 것 (멈춤 · 시간 · 권한) */
-class RunEnd extends Error {
-  constructor(
-    readonly status: EndStatus,
-    readonly summary: string,
-  ) {
-    super(summary);
-  }
-}
-
-/** 다시 해 보거나 L2에게 넘길 손의 실패 (나머지는 묻거나 끝낸다) */
-const RETRY = new Set(['not_found', 'ambiguous', 'stale_target', 'timeout', 'error']);
-
-/** 권한이 없어 바로 끝내는 실패 */
-const STOP = new Set(['out_of_scope', 'no_grant', 'not_shared', 'owner_only', 'no_hand']);
 
 export class ScriptRun {
   private readonly abort = new AbortController();

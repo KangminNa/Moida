@@ -32,6 +32,7 @@ const OUTCOME = {
 const state = {
   status: null,
   grants: [],
+  waits: [],
   shares: [],
   asks: [],
   /** 답장 지켜보기 (V5b): 지켜보는 대화들과 답마다의 입력 칸 */
@@ -153,7 +154,7 @@ function take(line) {
   }
   if (msg.type === 'status') state.status = msg;
   if (msg.type === 'grants')
-    for (const key of ['grants', 'shares', 'asks'])
+    for (const key of ['grants', 'waits', 'shares', 'asks'])
       state[key] = Array.isArray(msg[key]) ? msg[key] : [];
   if (msg.type === 'run') state.run = msg.run;
   if (msg.type === 'today') state.today = Array.isArray(msg.items) ? msg.items : [];
@@ -171,7 +172,7 @@ function take(line) {
     const live = new Set(state.watches.map((w) => w.draft?.id));
     for (const id of [...state.answers.keys()]) if (!live.has(id)) state.answers.delete(id);
   }
-  if (msg.type === 'answerReady') state.tab = '지금';
+  if (msg.type === 'answerReady' || msg.type === 'grantAsk') state.tab = '지금';
   if (msg.type === 'skip') state.skip = msg;
   if (msg.type === 'claude') state.claude = msg;
   if (msg.type === 'buddyPrefs')
@@ -460,6 +461,7 @@ function nowView() {
       'div',
       { class: 'body' },
       answerCards(),
+      waitCards(),
       askCards(),
       top,
       h('div', { class: 'lab' }, '오늘'),
@@ -680,6 +682,7 @@ function grantsView() {
     h(
       'div',
       { class: 'body' },
+      waitCards(),
       askCards(),
       osPermView(),
       h(

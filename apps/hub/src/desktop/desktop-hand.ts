@@ -58,10 +58,12 @@ export class DesktopHand implements HandDriver {
     wait = (ms: number) => new Promise((r) => setTimeout(r, ms)),
     marker: (mark: DeskMark) => void = () => {},
     eyes: Eyes | null = null,
+    /** 로그인한 Moida 서버의 주소: 그 화면은 누르지 않는다 */
+    server: () => string | null = () => null,
   ) {
     this.watch = new DeskWatch(desk);
     this.overview = new DeskOverview(desk);
-    this.browser = new DeskBrowser(desk);
+    this.browser = new DeskBrowser(desk, server);
     this.target = new DeskTarget(desk, wait);
     this.effect = new DeskEffect(desk, this.target, wait);
     this.aim = new DeskAim(desk, this.watch, wait, marker);

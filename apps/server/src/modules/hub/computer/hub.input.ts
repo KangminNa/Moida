@@ -22,12 +22,21 @@ export class HelloInput extends BaseRequest {
     'follows',
     'featuresVersion',
     'watches',
+    'confirms',
   ];
 
   private constructor(
     readonly columns: Pick<
       Unchecked<HubRow>,
-      'name' | 'os' | 'arch' | 'app_version' | 'hands' | 'l2_ready' | 'l2_model' | 'parts'
+      | 'name'
+      | 'os'
+      | 'arch'
+      | 'app_version'
+      | 'hands'
+      | 'l2_ready'
+      | 'l2_model'
+      | 'parts'
+      | 'confirms'
     >,
     /** 허브가 들고 있는 명령 책의 판 (T8c). 서버의 판과 다르면 commands를 보낸다. 옛 허브 앱은 없음 */
     readonly commandsVersion: string | null = null,
@@ -63,6 +72,7 @@ export class HelloInput extends BaseRequest {
       HubMessageInput.only(f, raw, HelloInput.KEYS);
       const l2 = f.nested('l2');
       const parts = (raw as { parts?: unknown }).parts === undefined ? false : f.boolean('parts');
+      const confirms = (raw as { confirms?: unknown }).confirms !== undefined;
       return new HelloInput(
         {
           name: f.text('name', 80),
@@ -74,6 +84,8 @@ export class HelloInput extends BaseRequest {
           l2_model: l2.optionalText('model', 80),
           // 표에도 둔다: 이벤트를 처리하는 에이전트 프로세스는 연결을 모른다 (HubQuery.canSplit)
           parts,
+          // 새 권한을 앱에서 한 번 더 묻는가: 꺼져 있을 때 준 권한도 기다리게 표에 둔다
+          confirms: confirms && f.boolean('confirms'),
         },
         f.optionalText('commandsVersion', 64),
         f.optionalText('notesVersion', 64),

@@ -101,22 +101,38 @@ impl Uia {
     }
 
     /** 브라우저 창의 지금 주소: 첫 문서 요소(Document)의 값. Chrome · Edge · Firefox가 문서의 값으로 주소를 낸다.
-     * http · https가 아니면(새 탭 · 설정 화면) null (H4f) */
+     * http · https가 아니면(새 탭 · 설정 화면) null (H4f). 그때는 창의 다른 문서도 보고(앞 문서가 개발자 도구 · 옆 칸일 수 있다),
+     * 사이트가 하나도 없으면 inner: 읽지 못한 것과 가른다 */
     pub fn url(&self, hwnd: HWND) -> DeskResult {
-        let url = unsafe {
+        let value = |el: &IUIAutomationElement| unsafe {
+            el.GetCurrentPropertyValue(UIA_ValueValuePropertyId)
+                .ok()
+                .and_then(|v| BSTR::try_from(&v).ok())
+                .map(|b| b.to_string())
+                .filter(|u| !u.is_empty())
+        };
+        unsafe {
             let root = self.auto.ElementFromHandle(hwnd).map_err(fail)?;
             let doc = VARIANT::from(UIA_DocumentControlTypeId.0);
             let cond = self
                 .auto
                 .CreatePropertyCondition(UIA_ControlTypePropertyId, &doc)
                 .map_err(fail)?;
-            root.FindFirst(TreeScope_Descendants, &cond)
+            let first = root
+                .FindFirst(TreeScope_Descendants, &cond)
                 .ok()
-                .and_then(|el| el.GetCurrentPropertyValue(UIA_ValueValuePropertyId).ok())
-                .and_then(|v| BSTR::try_from(&v).ok())
-                .map(|b| b.to_string())
-        };
-        Ok(json!({ "url": url.filter(|u| proto::web_url(u)) }))
+                .and_then(|el| value(&el));
+            if first.as_deref().is_some_and(proto::web_url) {
+                return Ok(json!({ "url": first }));
+            }
+            let all = root.FindAll(TreeScope_Descendants, &cond).map_err(fail)?;
+            let urls: Vec<String> = (0..all.Length().unwrap_or(0))
+                .filter_map(|i| all.GetElement(i).ok())
+                .filter_map(|el| value(&el))
+                .collect();
+            let url = urls.iter().find(|u| proto::web_url(u));
+            Ok(json!({ "url": url, "inner": url.is_none() && !urls.is_empty() }))
+        }
     }
 
     /** 그 점의 요소: 이름 · 비밀 칸인가 (좌표로 누르기 전에 core가 위험한 이름을 본다, V1). 못 읽으면 None */

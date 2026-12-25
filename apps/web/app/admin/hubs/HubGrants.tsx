@@ -18,18 +18,24 @@ export function HubGrants({
   reload: () => unknown;
 }) {
   const [granting, setGranting] = useState(false);
+  const { grants, waits } = hub;
+  // 새 앱은 그 컴퓨터에서 허용해야 켜진다. 이미 켜진 권한 안이면 바로 켜진다
+  const told = (now: Hub, done: string) =>
+    now.waits.some((w) => !waits.some((x) => x.id === w.id))
+      ? '그 컴퓨터의 Moida 앱에서 허용하면 켜져요'
+      : done;
   const busy = action.busy?.startsWith(hub.id) === true;
 
   const grant = (body: { hand: HubGrant['hand']; target: string; mode: HubGrant['mode'] }) =>
-    action.run(`${hub.id}:grant`, () => api('POST', `/api/hubs/${hub.id}/grants`, body), {
-      done: `${HAND_LABEL[body.hand]} 권한을 줬어요`,
+    action.run(`${hub.id}:grant`, () => api<Hub>('POST', `/api/hubs/${hub.id}/grants`, body), {
+      done: (now) => told(now, `${HAND_LABEL[body.hand]} 권한을 줬어요`),
       reload: () => {
         setGranting(false);
         return reload();
       },
     });
 
-  const revoke = (g: HubGrant) => {
+  const revoke = (g: HubGrant | Hub['waits'][number]) => {
     if (!window.confirm(`${grantLabel(g)} 권한을 거둘까요? 다시 쓰려면 새로 줘야 해요`)) return;
     void action.run(`${hub.id}:${g.id}`, () => api('POST', `/api/hub-grants/${g.id}/revoke`), {
       done: '권한을 거뒀어요',
@@ -38,8 +44,8 @@ export function HubGrants({
   };
 
   const restore = (g: HubGrant) =>
-    action.run(`${hub.id}:${g.id}`, () => api('POST', `/api/hub-grants/${g.id}/restore`), {
-      done: '권한을 다시 켰어요',
+    action.run(`${hub.id}:${g.id}`, () => api<Hub>('POST', `/api/hub-grants/${g.id}/restore`), {
+      done: (now) => told(now, '권한을 다시 켰어요'),
       reload,
     });
 
@@ -56,11 +62,29 @@ export function HubGrants({
         </button>
       </div>
       {granting && <GrantForm id={hub.id} busy={busy} onSubmit={(body) => void grant(body)} />}
-      {hub.grants.length === 0 ? (
+      {grants.length + waits.length === 0 ? (
         <p className="note rows-empty">준 권한 없음 · Moda는 이 컴퓨터에서 아무것도 못 해요</p>
       ) : (
         <ul className="list hub-grants" aria-label={`${hub.name} 권한`}>
-          {hub.grants.map((g) => (
+          {waits.map((g) => (
+            <li key={g.id} className="row">
+              <span className="item-main">
+                {grantLabel(g)} · {MODE_LABEL[g.mode]}
+              </span>
+              <span className="pill off" title="그 컴퓨터의 Moida 앱에서 허용하면 켜져요">
+                앱에서 허용 기다림
+              </span>
+              <button
+                type="button"
+                className="ghost small"
+                disabled={busy}
+                onClick={() => revoke(g)}
+              >
+                거두기
+              </button>
+            </li>
+          ))}
+          {grants.map((g) => (
             <li key={g.id} className="row">
               <span className="item-main">{grantLabel(g)}</span>
               {g.localOff ? (

@@ -28,7 +28,8 @@
         "app/bar.js",
         "app/buddy.js",
         "app/od.js",
-        "app/people.js"
+        "app/people.js",
+        "app/waits.js"
       ],
       "project": ["src/**/*.ts", "app/**/*.js"]
     },

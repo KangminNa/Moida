@@ -73,6 +73,7 @@ export interface VerbContext {
  * proc_limit(오래 도는 명령이 이미 셋) · no_proc(그런 명령이 없음)
  * 데스크톱(H4): human_input(사람이 마우스를 움직이거나 다른 창을 앞으로 가져왔다. 멈추고 Moda에게 묻는다) ·
  * os_permission(macOS의 손쉬운 사용 · 화면 기록 권한이 꺼져 있다. 그 컴퓨터의 사람이 허브 앱에서 켠다, H4b) ·
+ * own_console(로그인한 Moida 서버의 화면. 권한 · 승인은 사람이 직접 누른다) ·
  * needs_front(배경 창 모드에서 창을 앞으로 가져와야만 되는 동작. 다시 하지 말고 Moda가 사람에게 묻는다, 5i)
  */
 export type HandFailCode =
@@ -95,7 +96,8 @@ export type HandFailCode =
   | 'no_proc'
   | 'human_input'
   | 'os_permission'
-  | 'needs_front';
+  | 'needs_front'
+  | 'own_console';
 
 export class HandError extends Error {
   /** output: 못 했어도 결과에 남길 것 (셸의 종료 코드 · 출력) */

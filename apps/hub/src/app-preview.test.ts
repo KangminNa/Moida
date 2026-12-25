@@ -17,6 +17,7 @@ const log: string[] = [];
 const commands: AppCommands = {
   pause: (p) => log.push(`pause:${p}`),
   grantOff: (id) => log.push(`grantOff:${id}`),
+  grantAnswer: (id: string, ok: boolean) => log.push(`grantAnswer:${id}:${ok}`),
   stop: (id) => log.push(`stop:${id}`),
   watch: (open) => log.push(`watch:${open}`),
   quit: () => log.push('quit'),
@@ -54,6 +55,7 @@ const STATUS: HubStatus = {
   paused: false,
   running: 1,
   refused: null,
+  waits: [],
   shares: [],
   asks: [],
   hands: ['browser'],

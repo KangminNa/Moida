@@ -4,6 +4,7 @@ import { GRANT_HAND, GRANT_MODE, type GrantNew, type GrantRow } from '../hub.tab
 // 허브 권한 하나 (hub.grants, H1 2026-12-17): 사람이 웹에서 컴퓨터마다 준다 (원칙 7: 권한은 사람).
 // 손(files · shell · desktop) × 대상(빈칸이면 그 손 전체, 아니면 폴더 · 앱 하나) × 읽기 · 쓰기.
 // browser 손의 권한은 새로 주지 않는다 (H4f 2026-12-18: 브라우저는 desktop 손의 앱 chrome · msedge · Google Chrome으로). 옛 줄은 그대로 읽힌다
+// 준 권한은 그 컴퓨터의 앱에서 사람이 허용해야 켜진다(confirmed_at, 5z-4장): 웹 화면은 로그인한 브라우저를 다루는 Moda도 누를 수 있다
 // 거두기(revoked)는 웹에서만, 그 컴퓨터의 사람은 "여기서 끄기"(local_off)만 하고 다시 켜기는 웹에서만 (docs/허브.md 6장)
 export class HubGrant extends TableEntity<GrantRow, GrantNew> {
   static open(
@@ -13,6 +14,8 @@ export class HubGrant extends TableEntity<GrantRow, GrantNew> {
     target: string,
     mode: string,
     now: Date,
+    /** 그 컴퓨터에서 허용해야 켜지는가 */
+    asks = false,
   ): HubGrant {
     if (!ValueList.has(GRANT_HAND, hand)) throw new RuleViolation(`모르는 손이에요: ${hand}`);
     if (hand === 'browser')
@@ -27,6 +30,7 @@ export class HubGrant extends TableEntity<GrantRow, GrantNew> {
         target: HubGrant.targetOf(hand, target),
         mode,
         created_at: now,
+        confirmed_at: asks ? null : now,
       },
       true,
     );
@@ -72,10 +76,19 @@ export class HubGrant extends TableEntity<GrantRow, GrantNew> {
       this.put('local_off_at', now);
   }
 
-  /** 그 컴퓨터에서 끈 것을 웹에서 다시 켠다 */
-  turnOn(): void {
+  /** 그 컴퓨터의 사람이 답했다. 기다리던 권한만: 거절이면 거둔다 */
+  answer(ok: boolean, now: Date): void {
+    if (this.row.revoked_at || this.row.confirmed_at) return;
+    if (ok) this.put('confirmed_at', now);
+    else this.revoke(now);
+  }
+
+  /** 그 컴퓨터에서 끈 것을 웹에서 다시 켠다. asks면 그 컴퓨터에서 다시 허용해야 한다 */
+  turnOn(asks: boolean): void {
     if (this.row.revoked_at) throw new RuleViolation('거둔 권한은 다시 켤 수 없어요. 새로 주세요');
+    if (this.row.local_off_at === null) return;
     this.put('local_off_at', null);
+    if (asks) this.put('confirmed_at', null);
   }
 
   get hubId(): string {
@@ -95,10 +108,11 @@ export class HubGrant extends TableEntity<GrantRow, GrantNew> {
     );
   }
 
-  /** 이 권한이 손 · 대상 · 모드를 덮는가 (끈 권한은 아니다). 빈 대상은 손 전체라 전체 권한만 덮는다 */
+  /** 이 권한이 손 · 대상 · 모드를 덮는가 (끈 권한 · 답을 기다리는 권한은 아니다). 빈 대상은 손 전체라 전체 권한만 덮는다 */
   allows(hand: string, target: string, mode: string): boolean {
     return (
       this.row.local_off_at === null &&
+      this.row.confirmed_at !== null &&
       this.row.hand === hand &&
       (mode === 'read' || this.row.mode === 'write') &&
       HubGrant.covers(hand, this.row.target, target)

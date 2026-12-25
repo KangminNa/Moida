@@ -465,6 +465,7 @@ button:focus-visible,
 }
 .card.ask {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin-bottom: 10px;
   padding: 14px;
@@ -500,6 +501,11 @@ button:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* 답을 정할 대상은 줄이지 않고 다 보인다 */
+.card.ask .gl .w > div:first-child {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .gl .w > div:last-child {
   font-size: 12px;

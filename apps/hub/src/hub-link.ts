@@ -1,74 +1,20 @@
 import type { Tool } from '@moida/transcript';
 import { DeskQuiet } from './desktop/desk-quiet';
 import { type Share, type ShareAsk, ShareDesk } from './guest';
-import type { Confirm, Hands } from './hands';
-import type { HubBooks } from './hub-books';
+import type { HubLinkOptions, Socket, SocketFactory } from './hub-link-options';
 import { LoginError } from './hub-login';
 import { HubRuns } from './hub-runs';
 import type { HubStatus } from './hub-status';
-import type { L2 } from './l2';
 import { LocalScripts } from './local/local-scripts';
-import { type Grant, Permits } from './permits';
-import type { PreviewMode } from './preview-mode';
+import { type Grant, type GrantWait, Permits } from './permits';
 import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol';
-import type { RunObserver } from './run-board';
 import type { ScriptSpec, StepSpec } from './script';
 import type { SessionsScreen } from './sessions/session-auto';
-import { type SessionOrders, SessionState } from './sessions/session-state';
-import type { ShellProcs } from './shell/shell-procs';
-import type { ReplyWatches } from './watch/reply-watches';
-import type { Workspaces } from './workspace/workspaces';
+import { SessionState } from './sessions/session-state';
 
 // 서버와의 연결 하나 (docs/허브.md 4장). wss://<서버>/api/hub에 기기 토큰으로 붙어 hello를 보내고,
 // grants · script · reply · stop · commands(명령 책, T8c)를 받아 ScriptRun에 넘긴다. 끊기면 1 · 2 · 4 … 30초 간격으로 다시 붙는다.
 // 스크립트는 id마다 한 번만 돈다 (다시 붙으면 서버가 끝나지 않은 것을 다시 보낸다)
-
-/** 웹소켓의 필요한 부분 (Node 22의 전역 WebSocket, 시험은 가짜) */
-export interface Socket {
-  readonly readyState: number;
-  send(text: string): void;
-  close(code?: number, reason?: string): void;
-  addEventListener(type: 'open' | 'close', fn: () => void): void;
-  addEventListener(type: 'message', fn: (event: { data: unknown }) => void): void;
-}
-
-export type SocketFactory = (url: string, token: string) => Socket;
-
-export interface HubIdentity {
-  readonly name: string;
-  readonly os: 'macos' | 'windows' | 'linux';
-  readonly arch: string;
-  readonly appVersion: string;
-}
-
-export interface HubLinkOptions {
-  readonly server: string;
-  /** 허브 기기 토큰. 함수면 연결할 때마다 묻는다 (끝나 가면 새로 받는 HubLogin.token). 거절(LoginError)이면 다시 붙지 않는다 */
-  readonly token: string | (() => Promise<string>);
-  readonly identity: HubIdentity;
-  readonly hands: Hands;
-  readonly l2: L2;
-  readonly confirm: Confirm;
-  readonly socket?: SocketFactory;
-  /** 상태가 바뀔 때 (앱 화면의 머리 · 권한 탭) */
-  readonly onStatus?: (status: HubStatus) => void;
-  /** 스크립트의 시작 · 사건 · Moda의 답 (앱 화면의 지금 탭, RunBoard) */
-  readonly observer?: RunObserver;
-  /** 서버의 빠른 모델이 답했다 (l2.answer, T2) */
-  readonly onL2Answer?: (re: string, body: Readonly<Record<string, unknown>>) => void;
-  /** 오래 도는 명령 (H3b): 목록은 state.procs로, 서버의 proc.stop으로 끈다 */
-  readonly procs?: ShellProcs;
-  /** 명령 책 (T8c) · 앱별 사용법 (V3b): hello에 판을 싣고, 서버의 commands · notes로 바꾼다 */
-  readonly books?: HubBooks;
-  /** 이 컴퓨터의 미리 보기 모드 (H4h) */
-  readonly preview?: PreviewMode;
-  /** 웹의 세션 탭에서 누른 것 (L1: sessions.set · sessions.import) */
-  readonly sessions?: SessionOrders;
-  /** 저장소의 사본 (O2, docs/허브.md 5n) */
-  readonly workspaces?: Pick<Workspaces, 'copies' | 'take'>;
-  /** 답장을 기다리는 대화창 (V5b) */
-  readonly watches?: Pick<ReplyWatches, 'hello' | 'take'>;
-}
 
 /** Node 22+의 WebSocket은 headers를 받는다 (undici) */
 const nodeSocket: SocketFactory = (url, token) =>
@@ -81,6 +27,7 @@ export class HubLink {
   private socket: Socket | null = null;
   private hubId: string | null = null;
   private permits = Permits.none();
+  private waits: readonly GrantWait[] = [];
   private readonly copies = () => this.options.workspaces?.copies ?? [];
   private sessionsLast: Readonly<Record<string, unknown>> | null = null;
   /** 마지막으로 받은 권한: 끊겨도 둔다 (로컬 스크립트는 서버 없이도 돈다, M3). 받은 적 없으면 null */
@@ -152,6 +99,8 @@ export class HubLink {
         l2: { ready: this.options.l2.ready, model: this.options.l2.model },
         ...this.options.books?.versions,
         ...this.options.watches?.hello,
+        // 물을 화면이 없는 실행은 옛 앱처럼: 답할 길이 없으면 권한이 영영 켜지지 않는다
+        ...(this.options.asksGrants ? { confirms: true } : {}),
       });
     });
     socket.addEventListener('message', (event) => this.receive(event.data));
@@ -200,6 +149,11 @@ export class HubLink {
     else if (this.shares.has(id)) this.send('share.off', { shareId: id });
   }
 
+  /** 웹에서 준 새 권한을 그 컴퓨터의 사람이 허용 · 거절 (5z-4장). 켜는 것은 서버의 grants가 다시 올 때 */
+  grantAnswer(grantId: string, ok: boolean): void {
+    if (this.waits.some((g) => g.id === grantId)) this.send('grant.answer', { grantId, ok });
+  }
+
   /** L2가 뜨거나 내려갔다 · 오래 도는 명령이 늘거나 줄었다 */
   l2Changed(): void {
     const procs = this.options.procs;
@@ -241,6 +195,7 @@ export class HubLink {
       refused: this.refused,
       hands: this.options.hands.names,
       grants: this.permits.list,
+      waits: this.waits,
       shares: this.shares.list,
       asks: this.shares.asks,
     };
@@ -283,6 +238,7 @@ export class HubLink {
       case 'grants':
         this.permits = new Permits(d.paused as boolean, d.grants as Grant[], this.copies);
         this.known = this.permits;
+        this.waits = (d.waits ?? []) as GrantWait[];
         this.shares.put((d.shares ?? []) as Share[], (d.asks ?? []) as ShareAsk[]);
         if (this.permits.paused) this.runs.stopAll('멈춰 있어요');
         break;

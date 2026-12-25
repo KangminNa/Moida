@@ -23,6 +23,8 @@ class FakeScreen implements DeskClient {
   /** 브라우저 창의 탭 · 고르기 직전에 바뀐다 (V3a) */
   tabs: { n: number; title: string; active: boolean }[] = [];
   moved = false;
+  /** 창마다 지금 주소 (없으면 읽지 못한 것) */
+  urls: Record<string, string> = {};
   windows = [
     { window: 'k1', app: 'kakaotalk', title: '채팅' },
     { window: 'n1', app: 'notepad', title: '메모' },
@@ -66,6 +68,8 @@ class FakeScreen implements DeskClient {
             { name: 'Excel', app: 'excel' },
           ],
         };
+      case 'url':
+        return { url: this.urls[String(args.window)] ?? null };
       case 'tabs':
         return { tabs: this.tabs };
       case 'tab':
@@ -126,6 +130,7 @@ function setup(answers: Parameters<typeof eyes>[0], over: Partial<VerbContext> =
     async () => {},
     () => {},
     eyes(answers, seen),
+    () => 'https://moida.example.com',
   );
   const ctx: VerbContext = {
     scriptId: 's',
@@ -513,4 +518,21 @@ test('do: 보낸 글이 뜨지 않았으면 unseen으로 끝내고 다시 보내
   assert.match(String(s.seen[2]?.text), /보낸 글이 대화창에 떴는지/);
   assert.deepEqual([out.done, out.sent], [true, { to: '김민준', state: 'unseen' }]);
   assert.equal(s.asked.length, 1);
+});
+
+test('do: 앞에 Moida의 화면이 떠 있으면 누르기 · 글 · 키를 보내지 않고 모델이 다시 고른다', async () => {
+  const { desk, run, seen } = setup([
+    { say: '권한 주기', do: [{ click: [400, 200], on: '권한 주기' }] },
+    { say: '글', do: [{ type: '안녕' }] },
+    { say: '키', do: [{ key: 'tab' }] },
+    { say: '못 함', do: [], stuck: '사람이 눌러야 해요' },
+  ]);
+  desk.windows.push({ window: 'c1', app: 'chrome', title: 'Moida' });
+  desk.front = 'c1';
+  desk.under = { window: 'c1', app: 'chrome', title: 'Moida', name: '권한 주기' };
+  desk.urls.c1 = 'https://moida.example.com/admin/hubs';
+  const out = await run('do', { goal: '권한 주기' });
+  assert.equal(out.done, false);
+  for (const op of ['point', 'text', 'keys']) assert.deepEqual(desk.did(op), [], op);
+  assert.match(String(seen[1]?.text), /Moida 화면은 사람이 직접 눌러요/);
 });

@@ -6,7 +6,7 @@ import { CodeStateInput } from '../code/code.input';
 import type { CommandQuery } from '../command/command.query';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import type { HubService } from '../computer/hub.service';
-import { GrantIdInput } from '../grant/hub-grant.input';
+import { GrantAnswerInput, GrantIdInput } from '../grant/hub-grant.input';
 import type { HubGrantService } from '../grant/hub-grant.service';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import type { HubL2Service } from '../l2/hub-l2.service';
@@ -106,6 +106,7 @@ export class HubSocket implements SocketChannel {
     links.noteParts(hubId, hello.parts);
     links.noteChecks(hubId, hello.checks);
     links.noteShares(hubId, hello.shares);
+    links.noteConfirms(hubId, hello.columns.confirms === true);
     links.noteTakes(hubId, hello.takes);
     links.noteFollows(hubId, hello.follows);
     links.noteFeatures(hubId, hello.featuresVersion !== null);
@@ -166,6 +167,9 @@ export class HubSocket implements SocketChannel {
         return hubs.halt(actor, HubHaltInput.from(hubId, msg.data));
       case 'grant.off':
         await grants.localOff(actor, hubId, GrantIdInput.fromHub(msg.data));
+        return;
+      case 'grant.answer':
+        await grants.answer(actor, hubId, GrantAnswerInput.fromHub(msg.data));
         return;
       case 'share.off':
         return this.services.shares.localOff(actor, hubId, ShareIdInput.fromHub(msg.data));

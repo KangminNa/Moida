@@ -1,8 +1,8 @@
 import { DANGEROUS, HandError, type HandFailCode, modeOf, type Verb } from './hands';
 import type { ExactStep } from './l2';
 import type { Denial } from './permits';
+import type { RunDeps } from './run-deps';
 import type { ScriptSpec, StepSpec } from './script';
-import type { RunDeps } from './script-run';
 
 // 손을 대지 않는 두 길 (docs/허브.md 5g장). dryRun은 할 일 · 대상 · 권한만 모으고(plan),
 // 미리 보기 모드(H4h)는 쓰기 동작을 하지 않고 대상만 표시한 뒤 넘긴다(previewed)

@@ -12,7 +12,8 @@ export interface PersonNames {
 export class HubView {
   constructor(
     private readonly row: Readonly<HubRow>,
-    private readonly grants: readonly Readonly<GrantRow>[],
+    /** 거두지 않은 권한 (그 컴퓨터의 답을 기다리는 것도) */
+    private readonly given: readonly Readonly<GrantRow>[],
     /** 팀 사람에게 준 살아 있는 허락 (O5b) */
     private readonly shares: readonly Readonly<ShareRow>[],
     /** 주인의 답을 기다리는 요청 (O5b) */
@@ -28,6 +29,9 @@ export class HubView {
 
   toJSON() {
     const r = this.row;
+    const [grants, waits] = [true, false].map((on) =>
+      this.given.filter((g) => (g.confirmed_at !== null) === on),
+    ) as [Readonly<GrantRow>[], Readonly<GrantRow>[]];
     return {
       id: r.id,
       /** 이 컴퓨터를 연결한 팀원 (api/members의 id). null이면 관리자 (O5a) */
@@ -72,7 +76,7 @@ export class HubView {
         waiting: this.now.waiting,
         startedAt: this.now.started_at?.toISOString() ?? null,
       },
-      grants: this.grants.map((g) => ({
+      grants: grants.map((g) => ({
         id: g.id,
         hand: g.hand,
         /** 빈칸이면 그 손 전체 */
@@ -80,6 +84,14 @@ export class HubView {
         mode: g.mode,
         /** 그 컴퓨터에서 껐다 (웹에서 다시 켤 수 있다) */
         localOff: g.local_off_at !== null,
+        createdAt: g.created_at.toISOString(),
+      })),
+      /** 그 컴퓨터의 앱에서 허용하기를 기다리는 권한 (5z-4장). 허용할 때까지 꺼져 있다 */
+      waits: waits.map((g) => ({
+        id: g.id,
+        hand: g.hand,
+        target: g.target,
+        mode: g.mode,
         createdAt: g.created_at.toISOString(),
       })),
       /** 팀 사람에게 준 허락 (O5b). personId가 null이면 관리자, until이 null이면 거둘 때까지 */

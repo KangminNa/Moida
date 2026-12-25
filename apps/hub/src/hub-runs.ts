@@ -6,9 +6,10 @@ import type { Permits } from './permits';
 import type { PreviewMode } from './preview-mode';
 import type { UpType } from './protocol';
 import type { RunObserver } from './run-board';
+import type { RunDeps } from './run-deps';
 import { RunDid } from './run-did';
 import type { Emit, ScriptSpec, StepSpec } from './script';
-import { type RunDeps, ScriptRun } from './script-run';
+import { ScriptRun } from './script-run';
 
 /** 서버에 보내지 않는 칸과 그 자리에 적는 말 */
 const SCREEN: Readonly<Record<string, string>> = { image: '[그림]', read: '[읽은 글]' };

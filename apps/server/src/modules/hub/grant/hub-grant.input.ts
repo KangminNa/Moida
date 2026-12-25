@@ -39,3 +39,17 @@ export class GrantIdInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => new GrantIdInput(f.uuid('grantId')));
   }
 }
+
+/** 앱의 grant.answer { grantId, ok }: 새 권한을 허용 · 거절 (5z-4장) */
+export class GrantAnswerInput extends BaseRequest {
+  private constructor(
+    readonly grantId: string,
+    readonly ok: boolean,
+  ) {
+    super();
+  }
+
+  static fromHub(raw: unknown): GrantAnswerInput {
+    return BaseRequest.read(raw, (f) => new GrantAnswerInput(f.uuid('grantId'), f.boolean('ok')));
+  }
+}

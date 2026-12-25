@@ -20,6 +20,7 @@ import type { SessionsScreen } from './sessions/session-auto';
 import type { SkipView } from './sessions/session-skip';
 import type { ShareView } from './share/session-share';
 import type { ProcInfo } from './shell/shell-procs';
+import { StatusLines } from './status-lines';
 import type { WatchView } from './watch/reply-watches';
 
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
@@ -33,7 +34,8 @@ import type { WatchView } from './watch/reply-watches';
 //             skip{folders, seen}(모으지 않을 폴더) · claude{on, error}(내 Claude 로그인, O5a) ·
 //             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김) · buddyPrefs{show, thoughts} · aside{on, id}(누르기 전에 비키기, V2)
 //             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다)
-//   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
+//             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
+//   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
@@ -58,6 +60,7 @@ export class AppBridge implements Confirm {
   /** 껍데기(Tauri)가 붙어 있나. 개발 화면(preview)에는 비킬 창이 없다 */
   private shell = false;
   private asides = 0;
+  private readonly lines = new StatusLines();
   private readonly waiting = new Map<number, (done: boolean) => void>();
 
   constructor(private readonly options: AppBridgeOptions = {}) {}
@@ -87,18 +90,8 @@ export class AppBridge implements Confirm {
 
   status(s: HubStatus): void {
     const web = s.hubId && this.options.web ? this.options.web(s.hubId) : null;
-    const on = (hand: string) => s.grants.some((g) => g.hand === hand && !g.localOff);
-    this.post({
-      type: 'status',
-      name: s.name,
-      connected: s.connected,
-      paused: s.paused,
-      refused: s.refused,
-      hubId: s.hubId,
-      web,
-      hands: s.hands.map((hand) => ({ hand, on: on(hand) })),
-    });
-    this.post({ type: 'grants', grants: s.grants, shares: s.shares, asks: s.asks });
+    for (const msg of StatusLines.of(s, web)) this.post(msg);
+    if (this.lines.fresh(s.waits)) this.send({ type: 'grantAsk' });
   }
 
   /** 웹 콘솔을 열 주소 (5f): 1회용 입장권이 든 주소라 기억하지 않고 한 번만 보낸다 */
@@ -294,6 +287,7 @@ export class AppBridge implements Confirm {
     if (msg.type === 'watchOff' && id) commands.watchOff(id);
     if (msg.type === 'pause' && paused !== null) commands.pause(paused);
     if (msg.type === 'grantOff' && grantId) commands.grantOff(grantId);
+    if (msg.type === 'grantAnswer' && grantId && ok !== null) commands.grantAnswer(grantId, ok);
     if (msg.type === 'stop' && scriptId) commands.stop(scriptId);
     if (msg.type === 'watch' && open !== null) commands.watch(open);
     if (msg.type === 'quit') commands.quit();

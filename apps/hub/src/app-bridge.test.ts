@@ -12,6 +12,7 @@ const STATUS: HubStatus = {
   paused: false,
   running: 0,
   refused: null,
+  waits: [],
   shares: [],
   asks: [],
   hands: ['browser'],
@@ -30,6 +31,7 @@ function commands(log: string[]): AppCommands {
   return {
     pause: (p) => log.push(`pause:${p}`),
     grantOff: (id) => log.push(`grantOff:${id}`),
+    grantAnswer: (id, ok) => log.push(`grantAnswer:${id}:${ok}`),
     stop: (id) => log.push(`stop:${id}`),
     watch: (open) => log.push(`watch:${open}`),
     quit: () => log.push('quit'),
@@ -282,4 +284,33 @@ test('확인에 답이 없으면 시간이 지나 막는다', async () => {
     goal: '주문',
   });
   assert.equal(ok, 'timeout');
+});
+
+test('새 권한: 처음 볼 때만 창을 띄우고, 답은 허용 · 거절이 분명할 때만 넘긴다 (5z-4)', () => {
+  const bridge = new AppBridge();
+  const sent: { type: string; waits?: unknown[] }[] = [];
+  bridge.attach((line) => sent.push(JSON.parse(line)));
+  const wait = (id: string) => ({
+    id,
+    hand: 'files' as const,
+    target: '/work',
+    mode: 'write' as const,
+  });
+  const asks = () => sent.filter((m) => m.type === 'grantAsk').length;
+  bridge.status(STATUS);
+  assert.equal(asks(), 0);
+  bridge.status({ ...STATUS, waits: [wait('w1')] });
+  bridge.status({ ...STATUS, waits: [wait('w1')] });
+  assert.equal(asks(), 1);
+  assert.equal(sent.findLast((m) => m.type === 'grants')?.waits?.length, 1);
+  bridge.status({ ...STATUS, waits: [wait('w1'), wait('w2')] });
+  assert.equal(asks(), 2);
+
+  const log: string[] = [];
+  const say = (msg: object) => bridge.receive(JSON.stringify(msg), commands(log));
+  say({ type: 'grantAnswer', grantId: 'w1', ok: true });
+  say({ type: 'grantAnswer', grantId: 'w2', ok: false });
+  say({ type: 'grantAnswer', grantId: 'w1' });
+  say({ type: 'grantAnswer', ok: true });
+  assert.deepEqual(log, ['grantAnswer:w1:true', 'grantAnswer:w2:false']);
 });

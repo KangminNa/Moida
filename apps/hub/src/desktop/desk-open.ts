@@ -1,5 +1,5 @@
 import { HandError, type VerbContext } from '../hands';
-import { DeskBrowser } from './desk-browser';
+import type { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import type { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
@@ -31,7 +31,7 @@ export class DeskOpen {
     if (!app) throw new HandError('out_of_scope', '앱 이름만 열어요 (글자 · 숫자 · 공백 · _ -)');
     if (DeskPolicy.blocked(app))
       throw new HandError('secure', `${app}은 데스크톱 손으로 다루지 않아요 (터미널은 shell 손)`);
-    const url = DeskBrowser.openUrl(app, args.url, ctx);
+    const url = this.browser.openUrl(app, args.url, ctx);
     let list = await this.watch.windows(app, ctx);
     const seen = url ? await this.showing(list, url, ctx) : null;
     if (seen) return seen;
