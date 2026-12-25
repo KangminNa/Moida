@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, Forbidden, NotFound, RuleViolation } from '../../platform';
+import {
+  Actor,
+  BaseQuery,
+  ChatTargets,
+  Database,
+  Forbidden,
+  NotFound,
+  RuleViolation,
+} from '../../platform';
 import type {
   CommandFeedbackRow,
   CommandRevisionRow,
@@ -27,6 +35,13 @@ import type { CommandParam } from './command-template.policy';
 // Moda(작업 토큰)와 관리자는 공간의 책을, 허브에는 그 허브의 손 · OS에 맞는 것만 (HubBook)
 @Injectable()
 export class CommandQuery extends BaseQuery {
+  constructor(
+    db: Database,
+    private readonly targets: ChatTargets,
+  ) {
+    super(db);
+  }
+
   /** 공간의 책. Moda에게는 끈 명령을 빼고, name을 주면 그 하나를 틀까지 */
   async book(actor: Actor, input: CommandFindInput): Promise<CommandBookView> {
     if (!actor.can(Actor.AGENT)) actor.assertOwner();
@@ -40,7 +55,16 @@ export class CommandQuery extends BaseQuery {
         (input.hand === null || l.hands.includes(input.hand as never)) &&
         words.every((w) => `${l.name} ${l.summary}`.toLowerCase().includes(w)),
     );
-    return new CommandBookView(found, input.name !== null);
+    return new CommandBookView(found, input.name !== null, await this.osOf(actor));
+  }
+
+  /** 대화가 고른 컴퓨터의 OS: 앱 이름이 OS마다 달라, 부르는 쪽이 값을 고를 때 본다 */
+  private async osOf(actor: Actor): Promise<HubRow['os'] | null> {
+    const hubId = (await this.targets.of(actor))?.hubId ?? null;
+    if (hubId === null) return null;
+    const [hub] = await this.sql<Pick<HubRow, 'os'>[]>`
+      SELECT os FROM hub.hubs WHERE id = ${hubId} AND space_id = ${actor.requireSpace()}`;
+    return hub?.os ?? null;
   }
 
   /** 명령 하나 (틀까지, 저장 뒤 돌려줄 때) */

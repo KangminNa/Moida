@@ -2,6 +2,7 @@ import type {
   CommandFeedbackRow,
   CommandRevisionRow,
   CommandRow,
+  HubRow,
   ScriptEventRow,
   ScriptRow,
 } from '../hub.tables';
@@ -52,10 +53,12 @@ export class CommandBookView {
   constructor(
     private readonly lines: readonly CommandLine[],
     private readonly full: boolean,
+    /** 대화가 고른 컴퓨터의 OS. 고르지 않았거나 작업 토큰이 아니면 null */
+    private readonly os: HubRow['os'] | null,
   ) {}
 
   toJSON() {
-    return { commands: this.lines.map((l) => new CommandView(l, this.full).toJSON()) };
+    return { os: this.os, commands: this.lines.map((l) => new CommandView(l, this.full).toJSON()) };
   }
 }
 

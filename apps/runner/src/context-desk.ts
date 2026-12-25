@@ -48,7 +48,7 @@ export class ContextDesk {
     const server = new MoidaServer(new McpClient(config.mcpUrl, token), null);
     const prompts = PromptPack.read(config.skillsDir);
     const logins = new AiLogins(server, config.ownLogins, EngineAdapters.ownMethodOf);
-    const { chooser } = new QuickModels(server, logins, config.skillsDir);
+    const { chooser } = new QuickModels(server, logins, config.skillsDir, { info: () => {} });
     return new ContextDesk(chooser, prompts, (t) => new McpClient(config.mcpUrl, t));
   }
 
