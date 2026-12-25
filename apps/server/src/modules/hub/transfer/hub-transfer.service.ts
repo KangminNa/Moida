@@ -116,12 +116,8 @@ export class HubTransferService extends EntityService<HubTransfer> {
 
   /** MCP hub_file_keep: 허브가 올린 파일을 Moda의 파일로 파일 메뉴에 남긴다 (drive가 쓴다) */
   async keep(actor: Actor, req: HubFileKeepInput): Promise<DriveFileView> {
-    const spaceId = AgentActor.require(actor).spaceId;
-    const transfer = await this.transaction(async (tx) =>
-      this.store(tx).load(spaceId, req.transferId),
-    );
-    transfer.assertUp();
-    transfer.assertLive(new Date());
+    // hub_file과 같은 문: 내 컴퓨터가 올린 것만 (2026-12-25)
+    const transfer = await this.transfers.uploaded(actor, req.transferId);
     const { name, hash } = transfer.keepAs(req.name);
     const blob = await this.found(hash);
     const adopt = AdoptFileInput.of(

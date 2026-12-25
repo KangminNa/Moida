@@ -11,6 +11,7 @@ import {
 } from '../../../apps/server/src/plugin-api';
 import { ReviewQueueView } from './follow-views';
 import { isOn, openPull } from './repairs';
+import { ReviewPolicy, type ReviewWord } from './review.policy';
 import { RepliesView, ReviewItemsView } from './review-views';
 import { pulls, reviewItems } from './schema';
 import type { ReviewItemRow } from './tables';
@@ -90,12 +91,16 @@ export class PickReviewItems extends Command<{ id: string; ids: readonly string[
     if (!pull || pull.space_id !== actor.requireSpace()) throw new NotFound('열린 PR이 아니에요');
     if (!isOn(pull, 'review'))
       throw new Conflict('리뷰 이어 고치기를 먼저 켜 주세요').because('review_off');
-    for (const id of input.ids)
+    for (const id of input.ids) {
+      const item = await work.row(reviewItems, { id, pull_id: pull.id, status: 'listed' });
+      if (!item) continue;
+      const comments = ReviewPolicy.pick(item.comments as ReviewWord[]);
       await work.updateRows(
         reviewItems,
-        { status: 'waiting', quiet_until: Rule.now, updated_at: Rule.now },
-        { id, pull_id: pull.id, status: 'listed' },
+        { status: 'waiting', comments, quiet_until: Rule.now, updated_at: Rule.now },
+        { id, status: 'listed' },
       );
+    }
     return itemsOf(work, pull.id);
   }
 }

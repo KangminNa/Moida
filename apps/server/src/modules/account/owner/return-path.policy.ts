@@ -17,6 +17,8 @@ export class ReturnPath {
       return null;
     }
     if (url.origin !== ReturnPath.BASE) return null;
+    // `/.//evil.com`은 해석하면 `//evil.com`이 된다: 돌려주는 모양도 다시 본다 (2026-12-25)
+    if (url.pathname.startsWith('//')) return null;
     return `${url.pathname}${url.search}${url.hash}`;
   }
 }

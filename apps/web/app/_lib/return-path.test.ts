@@ -22,6 +22,10 @@ test('돌아갈 곳: 브라우저가 다른 사이트로 읽는 값은 모두 �
     '/\t/evil.com',
     '/\n/evil.com',
     '/\r\n/evil.com',
+    '/.//evil.com',
+    '/a/..//evil.com',
+    '/%2e//evil.com',
+    '/.\\\\evil.com',
   ])
     assert.equal(safeReturnPath(raw), '/admin', JSON.stringify(raw));
 });

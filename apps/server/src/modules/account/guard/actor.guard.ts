@@ -81,11 +81,13 @@ export class ActorGuard implements CanActivate {
         await this.note(this.deviceAccess.seen(device.id, request.ip ?? '', new Date()));
       return true;
     }
-    if (
-      !ActorGuard.READS.has(request.method.toUpperCase()) &&
-      Cookies.read(request, WebSession.COOKIE)
-    )
-      await this.assertSameSite(request);
+    if (!ActorGuard.READS.has(request.method.toUpperCase())) {
+      const signedIn = Cookies.read(request, WebSession.COOKIE) !== null;
+      // 로그인하지 않은 쓰기(로그인 · 초대 받기 · 설치)도 본다: 다른 사이트가 이 브라우저에 로그인을 만들지 못하게 (2026-12-25).
+      // OAuth(/oauth/…)는 바깥 앱이 부르는 곳이라 쿠키가 있을 때만
+      if (signedIn || request.path.startsWith('/api/'))
+        await this.assertSameSite(request, signedIn);
+    }
     if (ActorGuard.crossSiteRead(request) && !this.entry(context)) return true;
     await this.fromCookies(request);
     return true;
@@ -170,7 +172,7 @@ export class ActorGuard implements CanActivate {
    *   다만 Sec-Fetch-Site가 same-origin이고 Origin이 이 요청이 온 주소면 통과한다 (새 주소로 옮기는 중인 콘솔).
    *   Origin이 없으면 브라우저가 보낸 요청이 아니다 (브라우저는 다른 출처로 쓰기를 보낼 때 늘 Origin을 붙인다).
    */
-  private async assertSameSite(request: HttpRequest): Promise<void> {
+  private async assertSameSite(request: HttpRequest, signedIn = true): Promise<void> {
     const fetchSite = String(request.headers['sec-fetch-site'] ?? '');
     const origin = request.headers.origin;
     if (fetchSite !== 'cross-site' && typeof origin !== 'string') return;
@@ -180,7 +182,9 @@ export class ActorGuard implements CanActivate {
     // 사이트 주소를 새 도메인으로 옮길 때 새 주소에서 연 콘솔이 사이트 주소조차 바꾸지 못하던 막힘을 푼다.
     // 다른 사이트는 same-origin을 만들 수 없고, 앱 화면은 격리(출처 없음)되거나 앱 도메인(위에서 방문자)이라 여기 오지 않는다
     if (fetchSite === 'same-origin' && typeof origin === 'string' && self.includes(origin)) return;
-    const expected = siteUrl ? [new URL(siteUrl).origin] : self;
+    // 로그인하기 전에는 사이트 주소와 다른 주소(내부 IP의 http 등, Sec-Fetch-Site가 없다)에서 연 화면도 로그인할 수 있게 둔다
+    const site = siteUrl ? [new URL(siteUrl).origin] : [];
+    const expected = siteUrl && signedIn ? site : [...site, ...self];
     if (fetchSite !== 'cross-site' && typeof origin === 'string' && expected.includes(origin))
       return;
     throw new Forbidden(

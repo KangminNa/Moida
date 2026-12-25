@@ -14,7 +14,7 @@ import { tellAnswered } from './follow-notes';
 import type { Opinion, PullOpinions } from './forge-opinion.gateway';
 import { keepPull, taken } from './outside-pulls';
 import { isOn, liveRepair, openPull, stop } from './repairs';
-import { ReviewPolicy } from './review.policy';
+import { ReviewPolicy, type ReviewWord } from './review.policy';
 import { RepliesView, ReviewAnsweredView, ReviewItemsView } from './review-views';
 import { pullRepairs, pulls, reviewItems } from './schema';
 import {
@@ -260,8 +260,7 @@ export class AnswerReview extends Command<AnswerInput> {
   }
 }
 
-const wordsOf = (row: ReviewItemRow) =>
-  row.comments as { id: string; author: string; body: string }[];
+const wordsOf = (row: ReviewItemRow) => row.comments as ReviewWord[];
 
 const askedIn = (work: Work, repairId: string): Promise<ReviewItemRow[]> =>
   work.rows(reviewItems, { repair_id: repairId, status: 'asked' }, { order: ['id'] });

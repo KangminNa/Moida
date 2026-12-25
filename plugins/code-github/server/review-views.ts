@@ -12,7 +12,9 @@ export class ReviewItemsView {
         path: r.path,
         line: r.line,
         url: r.url || null,
-        words: r.comments as { id: string; author: string; body: string }[],
+        words: (r.comments as { id: string; author: string; body: string }[]).map(
+          ({ id, author, body }) => ({ id, author, body }),
+        ),
         status: r.status,
         result: r.result,
         reply: r.reply,

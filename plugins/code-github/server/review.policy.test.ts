@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Opinion, OpinionWord } from './forge-opinion.gateway';
-import { ReviewPolicy } from './review.policy';
+import { ReviewPolicy, type ReviewWord } from './review.policy';
 
 const word = (id: string, trusted = true, minute = 0): OpinionWord => ({
   id,
@@ -27,6 +27,7 @@ const known = (over: object = {}) => ({
   said_at: new Date(word('a').at),
   reply_status: null,
   posted_id: null,
+  comments: [],
   result: 'fixed' as const,
   ...over,
 });
@@ -40,6 +41,28 @@ describe('리뷰 의견을 맡길지 (O6b)', () => {
     assert.equal(status(line([word('a')], { kind: 'review' })), 'listed');
     assert.equal(status(line([word('a')], { kind: 'talk' })), 'listed');
     assert.equal(ReviewPolicy.first(line([word('a')], { resolved: true })), null);
+  });
+
+  test('바깥 사람이 시작한 의견은 구성원이 답해도 사람이 고른다. 구성원의 의견에 섞인 바깥의 말은 뺀다', () => {
+    const mixed = line([word('a', false), word('b')]);
+    const first = ReviewPolicy.first(mixed);
+    assert.equal(first?.status, 'listed');
+    const comments = first?.comments as ReviewWord[];
+    assert.equal(ReviewPolicy.again(known({ comments }), mixed)?.status, undefined);
+    // 사람이 맡기면 그때 보인 말은 주고, 그 뒤에 고치거나 단 바깥의 말은 주지 않는다
+    const picked = ReviewPolicy.pick(comments);
+    assert.equal(ReviewPolicy.talk(picked), 'bot: 말 a\n\nkim: 말 b');
+    const next = line([word('a', false), word('b'), word('c', false), word('d')]);
+    const more = ReviewPolicy.again(known({ comments: picked, last_id: 'b' }), next);
+    assert.equal(more?.status, 'waiting');
+    const talk = ReviewPolicy.talk(more?.comments as ReviewWord[]);
+    assert.match(talk, /말 a/);
+    assert.match(talk, /말 d/);
+    assert.doesNotMatch(talk, /말 c/);
+    assert.match(talk, /1개는 뺐다/);
+    const edited = line([{ ...word('a', false), body: '고친 말' }, word('b'), word('d')]);
+    const after = ReviewPolicy.again(known({ comments: picked, last_id: 'b' }), edited);
+    assert.equal(after?.status, undefined);
   });
 
   test('마지막 말 뒤 2분이 지나야 맡긴다', () => {
