@@ -37,7 +37,7 @@ export class ExternalMcp {
       const raw = tool.field('local');
       const local = raw === undefined || raw === null ? null : LocalMcp.of(tool.child('local'));
       if (raw !== undefined && raw !== null && local === null) return [];
-      const reach = local !== null ? url === '' : ExternalMcp.https(url);
+      const reach = local !== null ? url === '' : ExternalMcp.reach(url, tool.flag('relay'));
       if (!ExternalMcp.NAME.test(name) || !reach || headers === null) return [];
       const catalog = tool
         .texts('catalog')
@@ -84,9 +84,11 @@ export class ExternalMcp {
     return [...Object.values(this.headers), ...Object.values(this.local?.env ?? {})];
   }
 
-  private static https(url: string): boolean {
+  /** https만. 이 서버가 이어 주는 주소(relay)면 http로 연 자기 서버도 */
+  private static reach(url: string, relay: boolean): boolean {
     try {
-      return new URL(url).protocol === 'https:';
+      const { protocol } = new URL(url);
+      return protocol === 'https:' || (relay && protocol === 'http:');
     } catch {
       return false;
     }

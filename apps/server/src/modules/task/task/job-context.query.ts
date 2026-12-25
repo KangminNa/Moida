@@ -46,7 +46,7 @@ export class JobContextQuery extends BaseQuery {
     roster: TeamRoster,
     skill: SkillPackage | null,
     prompt: SkillPackage | null,
-    tooling: { extra: string | null; localMcp: boolean },
+    tooling: { extra: string | null; localMcp: boolean; relay: boolean },
   ): Promise<JobView> {
     const made = await this.outputs.madeBy(
       actor,
@@ -84,7 +84,9 @@ export class JobContextQuery extends BaseQuery {
     // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너(내 컴퓨터)에게만: 서버 러너 · 칸에는 패키지도 환경 변수도 가지 않는다
     if (!mine) return view.withPrompt(prompt?.jobView() ?? null).withTools([]);
     const { extra, localMcp } = tooling;
-    const tools = await this.tools.forJob(actor, agent, task.checkedToolId, extra, localMcp);
+    // 사람 컴퓨터의 앱(M2)에서 도는 일은 원격 MCP의 토큰을 받지 않는다: 서버가 이어 준다
+    const relay = tooling.relay ? view.token : null;
+    const tools = await this.tools.forJob(actor, agent, task.checkedToolId, extra, localMcp, relay);
     return view.withPrompt(prompt?.jobView() ?? null).withTools(tools);
   }
 }

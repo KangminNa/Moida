@@ -1,6 +1,7 @@
 // 셸 손이 명령을 어떻게 다루는가 (H3, docs/허브.md 8f장). 명령은 argv 배열 하나이고 셸이 풀지 않는다.
 //   blocked: 비밀번호가 AI를 거치게 되는 것(sudo · su …)은 아예 막는다 (원칙 8)
-//   risky: 그 컴퓨터의 사람에게 먼저 묻는 것. 지우기 · 밀어 넣기 · 되돌리기 · 원격 · 프로세스 끄기 · 문자열을 받는 해석기,
+//   물을지는 ShellSafe가 정한다: 아는 명령이 아니면 묻는다
+//   risky: 사람이 정해 둔 테스트 명령(check-desk)으로 받지 않는 것. 지우기 · 밀어 넣기 · 되돌리기 · 원격 · 프로세스 끄기 · 문자열을 받는 해석기,
 //     바깥으로 보내기(sends, H3c: curl -d · wget --post · nc …)
 //   blocked에는 원격 스크립트(H3c)도 든다: 해석기 한 줄 안에서 받아(curl · wget · iwr) 바로 돌리는 것(| sh · eval · iex · $()),
 //     읽을 수 없는 PowerShell -EncodedCommand. 확인 창도 띄우지 않는다 (Freefall _REMOTE_SCRIPT)
@@ -67,11 +68,16 @@ export class ShellPolicy {
     const rest = argv.slice(1).map((a) => a.toLowerCase());
     if ((program === 'powershell' || program === 'pwsh') && rest.some(ShellPolicy.encoded))
       return '인코딩한 PowerShell 명령은 읽을 수 없어 돌리지 않아요';
-    if (!rest.some((a) => flags.includes(a))) return null;
+    if (!rest.some((a) => flags.includes(a) || ShellPolicy.joined(a, flags))) return null;
     const text = rest.join(' ');
     if (ShellPolicy.FETCH.test(text) && ShellPolicy.RUN.test(text))
       return '바깥에서 받은 스크립트를 바로 돌리지 않아요';
     return null;
+  }
+
+  /** 붙여 쓴 짧은 옵션 (bash -lc) */
+  private static joined(arg: string, flags: readonly string[]): boolean {
+    return flags.includes('-c') && /^-[a-z]+c$/.test(arg);
   }
 
   /** 받기: 네트워크에서 글을 가져오는 것 */
@@ -133,9 +139,9 @@ export class ShellPolicy {
     const rest = argv.slice(1).map((a) => a.toLowerCase());
     if (ShellPolicy.RISKY.has(program) || ShellPolicy.sends(argv)) return true;
     const flags = ShellPolicy.INTERPRETERS[program];
-    if (flags && rest.some((a) => flags.includes(a))) return true;
+    if (flags && rest.some((a) => flags.includes(a) || ShellPolicy.joined(a, flags))) return true;
     if (program === 'git') {
-      const sub = rest[0] ?? '';
+      const sub = rest.find((a, i) => !a.startsWith('-') && !/^-c$/.test(rest[i - 1] ?? '')) ?? '';
       if (['push', 'clean', 'filter-branch', 'filter-repo'].includes(sub)) return true;
       if (sub === 'reset' && rest.includes('--hard')) return true;
       if (sub === 'branch' && rest.some((a) => a === '-d' || a === '--delete')) return true;
@@ -151,5 +157,12 @@ export class ShellPolicy {
   /** 확인 창 · 결과에 보일 한 줄 (빈칸이 있는 인자는 따옴표) */
   static line(argv: readonly string[]): string {
     return argv.map((a) => (/[\s"']/.test(a) || a === '' ? JSON.stringify(a) : a)).join(' ');
+  }
+
+  /** 보이지 않거나 글의 방향을 바꾸는 글자는 번호로: 확인 창의 글이 실제와 같아 보이게 */
+  static visible(text: string): string {
+    return text.replace(/[\p{Cc}\p{Cf}]/gu, (c) =>
+      c === '\n' || c === '\t' ? c : `\\u{${(c.codePointAt(0) ?? 0).toString(16)}}`,
+    );
   }
 }

@@ -450,6 +450,15 @@ button:focus-visible,
   overflow-y: auto;
   white-space: pre-wrap;
 }
+.kv dd.long {
+  max-height: 9.5em;
+}
+.kv dd.more {
+  grid-column: 2;
+  color: var(--faint);
+  font-size: 0.85em;
+  font-weight: 400;
+}
 .ask-today {
   align-self: center;
   margin: 0 16px 8px;

@@ -215,12 +215,13 @@ export class AppBridge implements Confirm {
   async ask(q: ConfirmQuestion): Promise<ConfirmAnswer> {
     const shot = await this.shot();
     const fields = [
+      ...(q.detail?.fields ?? []),
       ...(q.aim ? [{ label: '목적', value: q.aim }] : []),
       ...(q.target ? [{ label: '대상', value: q.target }] : []),
       { label: '일', value: q.goal.slice(0, 120) },
       ...(q.by ? [{ label: '시킨 사람', value: q.by }] : []),
     ];
-    return (await this.raise({ title: q.what, fields, shot }, this.waitMs)).ok;
+    return (await this.raise({ title: q.detail?.title ?? q.what, fields, shot }, this.waitMs)).ok;
   }
 
   /** 사람의 도구가 Moda에게 맡기려고 할 때 (A2). 화면은 찍지 않는다: 지금 화면과 상관없는 일이다 */

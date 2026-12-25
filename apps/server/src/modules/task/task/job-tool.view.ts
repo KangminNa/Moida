@@ -18,7 +18,16 @@ export class JobToolView {
     private readonly env: Readonly<Record<string, string>> | null = null,
     /** 일에서 끄는 도구 이름: 지우는 도구 (2026-12-13 원칙 7). 러너가 엔진마다 CLI 설정으로 끈다 */
     private readonly blocked: readonly string[] = [],
+    /** 이 서버가 이어 주는 주소인가 (https가 아닌 자기 서버도 러너가 받게) */
+    private readonly relay = false,
   ) {}
+
+  /** 사람 컴퓨터의 앱에게 가는 모양: 토큰 대신 이 서버가 이어 주는 주소와 그 일의 작업 토큰 (ConnectorRelayController) */
+  relayed(origin: string, runToken: string): JobToolView {
+    const row = { ...this.row, url: `${origin}/mcp/x/${this.row.name}` };
+    const headers = { Authorization: `Bearer ${runToken}` };
+    return new JobToolView(row, headers, this.catalog, null, this.blocked, true);
+  }
 
   toJSON() {
     const r = this.row;
@@ -33,6 +42,7 @@ export class JobToolView {
       headers: this.headers,
       catalog: this.catalog,
       blocked: this.blocked,
+      ...(this.relay ? { relay: true } : {}),
       ...(local ? { local } : {}),
     };
   }

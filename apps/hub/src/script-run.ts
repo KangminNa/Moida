@@ -1,5 +1,5 @@
 import { ConfirmWait } from './confirm-wait';
-import { DANGEROUS, HandError, modeOf } from './hands';
+import { type ConfirmDetail, DANGEROUS, HandError, modeOf } from './hands';
 import type { ExactStep } from './l2';
 import { type Hand, Permits } from './permits';
 import { RepeatGuard } from './repeat-guard';
@@ -220,11 +220,12 @@ export class ScriptRun {
       return this.live();
     }
     this.confirms.reset();
-    const ask = async (what: string): Promise<boolean> => {
+    const ask = async (what: string, detail?: ConfirmDetail): Promise<boolean> => {
       const q = {
         hand: step.hand,
         verb: step.verb,
         what,
+        ...(detail ? { detail } : {}),
         target,
         goal: this.script.goal,
         aim: StepLabel.aim(step),
@@ -235,7 +236,8 @@ export class ScriptRun {
       return ok;
     };
     const must = verb.confirm(args) || DANGEROUS.test(step.verb);
-    if (must && !(await ask(verb.describe?.(args) ?? StepLabel.exact(step)))) {
+    const line = verb.describe?.(args) ?? StepLabel.exact(step);
+    if (must && !(await ask(line, verb.detail?.(args)))) {
       const what = `${step.hand}.${step.verb}`;
       if (this.confirms.timedOut)
         throw new StepFail('unconfirmed', `${what}: 그 컴퓨터에서 시간 안에 확인하지 않았어요`);
@@ -249,7 +251,7 @@ export class ScriptRun {
           this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
         site: (url) => Permits.siteIn(this.script.scope, url),
         // 보낼 글도 여기 든다: 사람이 다 보고 누르게 자르지 않는다
-        ask,
+        ask: (what) => ask(what),
         sends: this.deps.sends,
         background: this.script.background ?? 'auto',
         turn: ({ say, steps }) =>

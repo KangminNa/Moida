@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   Actor,
+  type AgentActor,
   BaseQuery,
   Database,
   HostGate,
@@ -148,6 +149,7 @@ export class ExternalToolQuery extends BaseQuery {
   /**
    * 일을 빌려 줄 때 그 에이전트에게 붙일 도구 (next_jobs의 tools). 러너만 부른다.
    * 객체설계 4장의 예외: 토큰을 푸는 읽기라 엔티티(`ExternalTool.jobView`)를 거친다 (`AiLoginQuery.token`과 같다)
+   * relay: 사람 컴퓨터의 앱에서 도는 일이면 그 일의 작업 토큰 (원격 MCP의 토큰 대신 싣는다)
    * 허락한 이름 중 켜져 있고 토큰이 갖춰진 것만 (OAuth면 로그인했고 접근 토큰이 끝나지 않은 것, C1)
    */
   async forJob(
@@ -156,6 +158,7 @@ export class ExternalToolQuery extends BaseQuery {
     checkedToolId: string | null,
     extra: string | null = null,
     localMcp = false,
+    relay: string | null = null,
   ): Promise<readonly JobToolView[]> {
     actor.assertCan(Actor.RUN);
     // 커넥터 확인 (tool_check, 2026-11-15 MCP 1단계): 에이전트가 없고 확인할 도구 하나만 (러너가 tools/list를 부른다)
@@ -164,19 +167,47 @@ export class ExternalToolQuery extends BaseQuery {
     // Moda는 켠 MCP를 모두 쓴다 (2026-12-14 Moda 하나: 에이전트마다의 허락이 없다). 바깥 에이전트 · 옛 에이전트는 허락한 것만
     const names =
       extra === null ? [...(agent?.externalTools ?? [])] : [...(agent?.externalTools ?? []), extra];
-    if (!agent || (!agent.lead && names.length === 0)) return [];
+    if (!agent) return [];
+    const rows = await this.allowed(agent.spaceId, agent.lead ? null : names);
+    // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너에게만, 코드 러너 칸에는 늘 싣지 않는다
+    const local = localMcp && !actor.inSandbox();
+    const tools = rows.map((r) => ExternalTool.restore(r)).filter((t) => local || !t.local);
+    if (relay === null) return tools.map((t) => t.jobView(this.box));
+    // 사람 컴퓨터의 앱: 원격 MCP는 토큰 없이 서버가 이어 준다. 사이트 주소를 모르면 붙이지 않는다
+    const origin = await this.gate.siteOrigin();
+    return tools
+      .filter((t) => t.local || origin !== null)
+      .map((t) =>
+        t.local ? t.jobView(this.box) : t.jobView(this.box).relayed(origin ?? '', relay),
+      );
+  }
+
+  /** 이어 줄 원격 MCP 한 줄 (ConnectorRelayService): 도는 일의 에이전트에게 지금 허락한 것만. 팀원의 일은 쓰지 못한다 (O5a) */
+  async relayed(actor: AgentActor, name: string): Promise<Readonly<ExternalToolRow>> {
+    const none = new NotFound('그런 MCP가 없어요');
+    if (actor.ownerId !== null) throw none;
+    const [agent] = await this.sql<{ lead: boolean; external_tools: string[] }[]>`
+      SELECT lead, external_tools FROM task.agents
+      WHERE id = ${actor.id} AND space_id = ${actor.requireSpace()} AND deleted_at IS NULL`;
+    if (!agent || (!agent.lead && !agent.external_tools.includes(name))) throw none;
+    const [tool] = await this.allowed(actor.requireSpace(), [name]);
+    if (!tool || tool.transport !== 'http') throw none;
+    return tool;
+  }
+
+  /** 지금 일에 붙일 수 있는 MCP. names가 null이면 모두 */
+  private async allowed(
+    spaceId: string,
+    names: readonly string[] | null,
+  ): Promise<readonly ExternalToolRow[]> {
+    if (names?.length === 0) return [];
     const rows = await this.rows(externalTools, {
-      space_id: agent.spaceId,
-      ...(agent.lead ? {} : { name: names }),
+      space_id: spaceId,
+      ...(names === null ? {} : { name: [...names] }),
       status: ExternalTool.ACTIVE,
     });
     const now = new Date();
-    // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너에게만, 코드 러너 칸에는 늘 싣지 않는다
-    const local = localMcp && !actor.inSandbox();
-    return rows
-      .map((r) => ExternalTool.restore(r))
-      .filter((t) => t.usable(now) && (local || !t.local))
-      .map((t) => t.jobView(this.box));
+    return rows.filter((r) => ExternalTool.restore(r).usable(now));
   }
 
   /**

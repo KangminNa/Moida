@@ -38,6 +38,8 @@ import { MemberRoutes } from './member-routes.policy';
 export class ActorGuard implements CanActivate {
   private static readonly READS = new Set(['GET', 'HEAD', 'OPTIONS']);
   private static readonly MCP = '/mcp';
+  /** 원격 MCP 이어 주기: 작업 토큰만 요청자가 된다 (작업이 살아 있는지는 task ConnectorRelayService가 본다) */
+  private static readonly RELAY = '/mcp/x/';
   /** 기기 토큰이 REST에서도 요청자가 되는 곳: 허브 앱의 파일 옮기기 (H3b). 허브 프로필이 아니면 서비스가 403 */
   private static readonly DEVICE_REST = '/api/hub/transfers';
   /** 허브 앱의 콘솔 입장권 (허브 기기가 아니면 서비스가 403) */
@@ -65,12 +67,14 @@ export class ActorGuard implements CanActivate {
         request.path === ActorGuard.DEVICE_REST ||
         request.path.startsWith(`${ActorGuard.DEVICE_REST}/`) ||
         request.path === ActorGuard.ENTER_TICKETS;
-      if (request.path !== ActorGuard.MCP && !deviceRest) return true;
+      const relay = request.path.startsWith(ActorGuard.RELAY);
+      if (request.path !== ActorGuard.MCP && !deviceRest && !relay) return true;
       if (AgentActor.isToken(bearer)) {
         if (deviceRest) return true;
         request.actor = (await this.liveAgent(bearer)) ?? undefined;
         return true;
       }
+      if (relay) return true;
       const device = await this.devices.actorFor(bearer);
       request.actor = device ?? undefined;
       if (device?.id)

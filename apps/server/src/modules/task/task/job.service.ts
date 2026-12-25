@@ -250,7 +250,7 @@ export class JobService extends BaseService {
         const record = new RunRecord(agent ?? null, skill, prompt, req.runnerBuild, cli);
         task.recordRun(runnerId, record, now);
         await tasks.save(task);
-        const tooling = { extra: null, localMcp: req.localMcp };
+        const tooling = { extra: null, localMcp: req.localMcp, relay: hubId !== null };
         const children = await tasks.children(task.id);
         const view = await this.context.jobOf(
           actor,

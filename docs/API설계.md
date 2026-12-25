@@ -10,11 +10,12 @@
 |---|---|---|---|
 | REST `/api/*` | 콘솔, 블로그 | 로그인 쿠키 | 화면 데이터와 쓰기 |
 | MCP `/mcp` | AI 도구, 러너 | OAuth, 기기 토큰, 작업 토큰 | 스크랩, 작업 처리 |
+| MCP 이어 주기 `POST · DELETE /mcp/x/<이름>` | 앱에서 도는 일 | 작업 토큰만 | 연결한 원격 MCP에 서버가 토큰을 붙여 넘긴다. 401 끝난 일 · 403 지우는 도구 · 404 허락하지 않은 MCP · 502 바깥 거절 ([MCP](MCP.md) 12장) |
 | SSE `/api/stream` | 콘솔 | 로그인 쿠키 (관리자 · 팀원) | 변경 알림 |
 
 웹은 DB에 닿지 않고 REST만 부른다. REST와 MCP는 같은 Service·Query를 부르며, 진입 계층에 판단을 두지 않는다.
 
-**AI의 입구는 `/mcp` 하나다.** Bearer 토큰(기기·작업)은 `/mcp`에서만 요청자가 되고, REST에서는 방문자와 같다 (`ActorGuard`). 방문자가 GET으로 닿는 경로와 응답 코드는 `apps/server/src/modules/platform/http/visitor-surface.api.test.ts`의 표가 원본이다: 새 경로나 열림·막힘이 바뀌면 그 표를 고쳐야 테스트가 통과한다. `/api/health`는 방문자에게 `status`만 주고, 확장·마이그레이션·표 수는 주인과 서버 자신에게만 준다.
+**AI의 입구는 `/mcp` 하나다.** Bearer 토큰(기기·작업)은 `/mcp`에서만(작업 토큰은 `/mcp/x/<이름>`에서도) 요청자가 되고, REST에서는 방문자와 같다 (`ActorGuard`). 방문자가 GET으로 닿는 경로와 응답 코드는 `apps/server/src/modules/platform/http/visitor-surface.api.test.ts`의 표가 원본이다: 새 경로나 열림·막힘이 바뀌면 그 표를 고쳐야 테스트가 통과한다. `/api/health`는 방문자에게 `status`만 주고, 확장·마이그레이션·표 수는 주인과 서버 자신에게만 준다.
 
 ---
 

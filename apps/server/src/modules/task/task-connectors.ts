@@ -3,11 +3,16 @@ import { CoreWorkers, Credentials, SecretRotation, SystemActor } from '../platfo
 import { ApiCallGateway } from './api-connector/api-call.gateway';
 import { ApiCallJob } from './api-connector/api-call.job';
 import { ApiCallService } from './api-connector/api-call.service';
+import { ApiConnectorController } from './api-connector/api-connector.api';
 import { ApiConnectorQuery } from './api-connector/api-connector.query';
 import { ApiConnectorService } from './api-connector/api-connector.service';
+import { ApiConnectorOAuthController } from './api-connector/api-connector-oauth.api';
 import { ApiConnectorOAuthService } from './api-connector/api-connector-oauth.service';
 import { ApiConnectorRefreshJob } from './api-connector/api-connector-refresh.job';
 import { ApiDecisionHandler } from './api-connector/api-decision.handler';
+import { ConnectorRelayController } from './external-tool/connector-relay.api';
+import { ConnectorRelayGateway } from './external-tool/connector-relay.gateway';
+import { ConnectorRelayService } from './external-tool/connector-relay.service';
 import { EgressHostsGateway } from './external-tool/egress-hosts.gateway';
 import { EgressHostsJob } from './external-tool/egress-hosts.job';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
@@ -42,6 +47,16 @@ export class TaskConnectors implements OnModuleInit {
       useFactory: () => new EgressHostsGateway(process.env.MOIDA_EGRESS_HOSTS_FILE?.trim() || null),
     },
     EgressHostsJob,
+    // 원격 MCP를 서버가 이어 주기: 사람 컴퓨터의 앱에 MCP의 토큰을 보내지 않는다
+    ConnectorRelayGateway,
+    ConnectorRelayService,
+  ] as const;
+
+  /** 모듈의 controllers에 펼치는 것 */
+  static readonly CONTROLLERS = [
+    ApiConnectorController,
+    ApiConnectorOAuthController,
+    ConnectorRelayController,
   ] as const;
 
   constructor(

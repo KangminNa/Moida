@@ -44,6 +44,13 @@ describe('지우는 도구 (연결 확인)', () => {
   });
 });
 
+test('이 서버가 이어 주는 MCP(relay)만 http 주소도 받는다', () => {
+  const url = 'http://192.168.0.10:4000/mcp/x/cal';
+  assert.equal(ExternalMcp.list([Json.of({ ...CAL, url, relay: true })])[0]?.url, url);
+  assert.deepEqual(ExternalMcp.list([Json.of({ ...CAL, url })]), []);
+  assert.deepEqual(ExternalMcp.list([Json.of({ ...CAL, url: 'file:///x', relay: true })]), []);
+});
+
 describe('엔진마다 끄기', () => {
   const tools = ExternalMcp.list([Json.of(CAL)]);
 

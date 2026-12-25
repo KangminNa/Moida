@@ -201,8 +201,11 @@ export class DesktopHand implements HandDriver {
         // 배경 창 모드: 글 칸의 값 넣기만 (치기 · Enter는 앞 창으로 간다)
         if (quiet && (node?.role !== 'textbox' || args.submit === true))
           throw DeskQuiet.front(node ? `${node.role}에 치기 · Enter` : '대상 없이 치기');
-        if (enter && !(await ctx.ask('Enter 누르기 (보내기일 수 있어요)')))
-          throw new HandError('declined', 'Enter를 거절했어요');
+        if (enter) {
+          if (!(await ctx.ask('Enter 누르기 (보내기일 수 있어요)')))
+            throw new HandError('declined', 'Enter를 거절했어요');
+          if (node) await this.target.again(w, target, node, ctx.signal);
+        }
         // 대상을 준 글 칸은 내용을 바꾼다(set). 대상이 없으면 지금 커서 자리에 친다
         await this.effect.mark(w, ctx.signal, !node);
         const put = async (): Promise<unknown> => {
