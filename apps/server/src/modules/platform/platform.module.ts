@@ -82,6 +82,8 @@ import { StreamController } from './stream/stream.api';
 import { BlobSweepJob } from './worker/blob-sweep.job';
 import { CoreWorkers } from './worker/core-workers';
 import { OutboxWorker } from './worker/outbox-worker';
+import { SpentRecordService } from './worker/spent-record.service';
+import { SpentRecordPurgeJob } from './worker/spent-record-purge.job';
 
 // 공통 기반. 비즈니스 규칙을 두지 않는다. 다른 모듈은 index.ts로만 가져다 쓴다.
 @Global()
@@ -117,6 +119,8 @@ import { OutboxWorker } from './worker/outbox-worker';
     SecurityLogService,
     SecurityEventQuery,
     SecurityLogPurgeJob,
+    SpentRecordService,
+    SpentRecordPurgeJob,
     FailedEventQuery,
     FailedEventService,
     PluginQuery,
@@ -217,6 +221,7 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly notices: NoticeCatalog,
     private readonly push: NoticePushJob,
     private readonly securityPurge: SecurityLogPurgeJob,
+    private readonly spentPurge: SpentRecordPurgeJob,
   ) {}
 
   onModuleInit(): void {
@@ -229,6 +234,7 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     this.workers.every(this.sweep, BlobSweepJob.EVERY_MS);
     this.workers.due(this.push);
     this.workers.every(this.securityPurge, SecurityLogPurgeJob.EVERY_MS);
+    this.workers.every(this.spentPurge, SpentRecordPurgeJob.EVERY_MS);
   }
 
   /** 모든 모듈이 등록을 마친 뒤: 듣는 무늬(받기 · 마감 작업 · 알림)가 이벤트 목록의 주제와 맞는지. 틀리면 서버가 뜨지 않는다 */

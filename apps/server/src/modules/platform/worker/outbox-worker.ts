@@ -18,6 +18,7 @@ import type { ScheduledJob } from '../plugin/plugin-context';
 import { PluginRegistry } from '../plugin/plugin-registry';
 import { PluginSources } from '../plugin/plugin-sources';
 import { CoreWorkers } from './core-workers';
+import { OutboxClaims } from './outbox-claims';
 import { WorkScheduler } from './work-scheduler';
 
 // 에이전트: outbox에 쌓인 이벤트를 받는 쪽(Handler)에 넘기고, 코어와 플러그인의 반복 · 마감 작업을 돌린다. (진입 계층)
@@ -26,7 +27,7 @@ import { WorkScheduler } from './work-scheduler';
 //   다시 시도  남은 이벤트의 가장 이른 next_attempt_at에 깬다. 빌린 뒤 죽은 이벤트도 빌릴 때 2분 뒤로 적혀 같은 길로 돌아온다
 //   마감 작업  때가 된 일을 하고 돌려준 시각에 다시 돈다. 그 작업의 주제 이벤트를 처리하거나 `due:<이름>` 신호가 오면 바로
 //   다시 듣기  처음 들을 때와 끊겼다 다시 들을 때마다 outbox와 모든 마감 작업을 한 번씩 돈다 (놓친 신호를 메운다)
-//   빌리기     한 문장으로 최대 50개를 고르며 다음 시도 시각을 2분 뒤로 미뤄 둔다 (다른 에이전트와 겹치지 않음)
+//   빌리기     남긴 차례대로 최대 50개 (OutboxClaims). 다 넘기기 전에 내려가면 다음 에이전트가 뜨자마자 그 차례부터 잇는다
 //   넘기기     트랜잭션 밖에서 Handler를 차례로 부른다 (외부 호출이 있어도 잠금을 잡고 있지 않음). 하나가 실패해도 나머지를
 //              모두 부르고, 끝난 받는 쪽을 done_by에 적어 다시 시도할 때는 실패한 것만 부른다
 //   결과       모두 성공 → processed_at / 실패 → 점점 늦게 다시 / 8번 실패 → failed_at (지우지 않음) + 관리자에게 알림 + 오류 모으기
@@ -37,7 +38,6 @@ import { WorkScheduler } from './work-scheduler';
 // DB에 닿지 못하면 1 · 2 · 4 … 10분 뒤에 다시 해 본다.
 @Injectable()
 export class OutboxWorker implements OnApplicationShutdown {
-  private static readonly BATCH = 50;
   private static readonly MAX_ATTEMPTS = 8;
   private static readonly RETRY_MAX_MS = 10 * 60_000;
   /** 같은 일을 다시 돌리는 가장 짧은 간격: 잠긴 줄처럼 지난 마감이 남아 있어도 헛돌지 않게 */
@@ -45,6 +45,9 @@ export class OutboxWorker implements OnApplicationShutdown {
   private static readonly OUTBOX = 'outbox';
   private readonly logger = new Logger('에이전트');
   private readonly scheduler = new WorkScheduler();
+  private readonly claims: OutboxClaims;
+  /** 앞 에이전트가 빌린 채 끝난 것을 되돌렸는가 (뜬 뒤 한 번) */
+  private recovered = false;
   private jobTimers: NodeJS.Timeout[] = [];
   private readonly runningJobs = new Set<string>();
   private listener: Listener | null = null;
@@ -74,6 +77,7 @@ export class OutboxWorker implements OnApplicationShutdown {
     /** 패키지 동작의 이어 고치기 (0.40) */
     follows: ChatFollows = new ChatFollows(),
   ) {
+    this.claims = new OutboxClaims(db);
     this.packages = new PackageService(
       db,
       registry,
@@ -116,23 +120,12 @@ export class OutboxWorker implements OnApplicationShutdown {
 
   /** 한 번 돌린다. 처리한 이벤트 수를 돌려준다 (테스트에서 직접 부른다) */
   async tick(): Promise<number> {
-    const rows = await this.db.sql<
-      Pick<
-        OutboxRow,
-        'id' | 'space_id' | 'topic' | 'payload' | 'attempts' | 'trace_id' | 'done_by'
-      >[]
-    >`
-      UPDATE platform.outbox o
-         SET attempts = o.attempts + 1, next_attempt_at = now() + interval '2 minutes'
-       WHERE o.id IN (
-         SELECT id FROM platform.outbox
-          WHERE processed_at IS NULL AND failed_at IS NULL
-            AND (next_attempt_at IS NULL OR next_attempt_at <= now())
-          ORDER BY id LIMIT ${OutboxWorker.BATCH}
-          FOR UPDATE SKIP LOCKED)
-      RETURNING o.id, o.space_id, o.topic, o.payload, o.attempts, o.trace_id, o.done_by`;
-    for (const row of rows)
+    const rows = await this.claims.take();
+    for (const row of rows) {
+      // 내려가는 중이면 남은 것은 빌린 채 둔다: 다음 에이전트가 뜰 때 차례대로 잇는다 (OutboxClaims.recover)
+      if (this.closing) break;
       await Trace.run(row.trace_id ?? BaseEntity.newId(), () => this.deliver(row));
+    }
     return rows.length;
   }
 
@@ -298,12 +291,14 @@ export class OutboxWorker implements OnApplicationShutdown {
       let count: number;
       do {
         this.wanted = false;
+        if (!this.recovered) await this.claims.recover();
+        this.recovered = true;
         count = await this.tick();
         for (const job of this.dueWoken) void this.runDue(job);
         this.dueWoken.clear();
-      } while (!this.closing && (this.wanted || count === OutboxWorker.BATCH));
+      } while (!this.closing && (this.wanted || count === OutboxClaims.LIMIT));
       this.drainFailures = 0;
-      this.at(OutboxWorker.OUTBOX, await this.nextAttempt(), started, () => this.wake());
+      this.at(OutboxWorker.OUTBOX, await this.claims.nextAttempt(), started, () => this.wake());
     } catch (error) {
       this.drainFailures += 1;
       this.logger.warn(`이벤트를 읽지 못했어요: ${(error as Error).message}`);
@@ -312,14 +307,6 @@ export class OutboxWorker implements OnApplicationShutdown {
     } finally {
       this.draining = false;
     }
-  }
-
-  /** 남은 이벤트 가운데 가장 이른 다음 시도 시각. 남은 것이 없으면 null */
-  private async nextAttempt(): Promise<Date | null> {
-    const [row] = await this.db.sql<Pick<OutboxRow, 'next_attempt_at'>[]>`
-      SELECT min(coalesce(next_attempt_at, now())) AS next_attempt_at FROM platform.outbox
-       WHERE processed_at IS NULL AND failed_at IS NULL`;
-    return row?.next_attempt_at ?? null;
   }
 
   /** 마감 작업을 한 번. 실패하면 늦춰서 다시 */
@@ -349,6 +336,8 @@ export class OutboxWorker implements OnApplicationShutdown {
     row: Pick<OutboxRow, 'id' | 'space_id' | 'topic' | 'attempts'>,
     error: unknown,
   ): Promise<void> {
+    // 내려가느라 DB가 닫혀 실패한 것은 이벤트의 잘못이 아니다: 빌린 채 두면 다음 에이전트가 바로 잇는다
+    if (this.closing) return;
     const { id, attempts } = row;
     const message = error instanceof Error ? error.message : String(error);
     const where = `${Trace.current() ?? '-'} 이벤트 ${id}(${row.topic})`;

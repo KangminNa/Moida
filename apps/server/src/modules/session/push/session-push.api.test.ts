@@ -182,6 +182,24 @@ describe('session_push', () => {
     assert.deepEqual([row?.parse_rev > 0, row?.line_count], [true, 2]);
   });
 
+  test('옛 판의 세션에 조각이 더 와도 다시 만들 차례로 남는다', async () => {
+    const file = Buffer.from(`${say('u1', '하나', 'src-4')}\n${say('u2', '둘', 'src-4')}\n`);
+    const first = await push(pusher, chunk('f.jsonl', 0, file.subarray(0, file.indexOf(10) + 1)));
+    const id = String(first.body.sessionId);
+    const db = api.service(Database);
+    await db.sql`UPDATE session.sessions SET parse_rev = 0 WHERE id = ${id}`;
+    await db.sql`UPDATE session.lines SET text = '옛 판의 글' WHERE session_id = ${id}`;
+    await push(pusher, chunk('f.jsonl', file.indexOf(10) + 1, file.subarray(file.indexOf(10) + 1)));
+    const rev = async () =>
+      (await db.sql`SELECT parse_rev FROM session.sessions WHERE id = ${id}`)[0]?.parse_rev;
+    assert.equal(await rev(), 0);
+    await api.service(SessionReparseService).reparseStale(new SystemActor());
+    assert.deepEqual(
+      [(await rev()) > 0, (await lines(id)).map((l) => l.text)],
+      [true, ['하나', '둘']],
+    );
+  });
+
   test('회차: 사람 말마다 하나, 조각을 넘어 이어지고 다시 파싱해도 같다 (C1)', async () => {
     const sid = 'src-turn';
     const file = Buffer.from(

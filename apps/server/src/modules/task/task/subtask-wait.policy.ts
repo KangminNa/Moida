@@ -79,6 +79,11 @@ export class SubtaskWait {
     return new Date(now.getTime() + SubtaskWait.GRACE_MS);
   }
 
+  /** 다시 기다릴 때의 기한: 일하는 사이에 온 질문 · 실패(news)가 있으면 기한까지 두지 않고 곧 깨운다 */
+  static after(until: Date, news: string | null, now: Date): Date {
+    return news === null ? until : SubtaskWait.soon(now);
+  }
+
   /** 하위 작업 하나가 끝났을 때 위 작업을 깨울 까닭. null이면 계속 기다린다 */
   static wakeOn(status: string, open: number): string | null {
     if (open === 0) return SubtaskWait.ALL;

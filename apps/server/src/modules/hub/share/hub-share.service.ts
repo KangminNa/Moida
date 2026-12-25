@@ -143,7 +143,7 @@ export class HubShareService extends EntityService<HubShare> {
 
   /** 내보낸 사람의 허락 · 요청을 모두 거둔다 (이벤트, worker). 앱의 연결은 api 프로세스에 있어 HubRelay로 알린다 */
   async revokeOf(spaceId: string, personId: string): Promise<void> {
-    const hubIds = await this.transaction(async (tx) => {
+    await this.transaction(async (tx) => {
       const shares = this.store(tx);
       const requests = new ShareRequestRepository(tx);
       const now = new Date();
@@ -158,9 +158,9 @@ export class HubShareService extends EntityService<HubShare> {
         await requests.save(request);
         await HubNotices.answered(tx, request.line);
       }
-      return new Set([...live, ...open].map((s) => s.hubId));
+      for (const hubId of new Set([...live, ...open].map((s) => s.hubId)))
+        await this.relay.call(spaceId, hubId, tx);
     });
-    for (const hubId of hubIds) await this.relay.call(spaceId, hubId);
   }
 
   /** 허락 하나를 남긴다: Moda에게 준 권한 안에서만. 그 허락이 덮는 기다리는 요청도 함께 끝난다 */

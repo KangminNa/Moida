@@ -245,7 +245,7 @@ export class ScriptService extends EntityService<Script> {
    */
   async closeOf(spaceId: string, taskId: string): Promise<void> {
     if (!(await this.targets.hostOf(spaceId, taskId))?.over) return;
-    const closed = await this.transaction(async (tx) => {
+    await this.transaction(async (tx) => {
       const scripts = this.store(tx);
       const open = await scripts.lockOpenOfTask(spaceId, taskId);
       for (const script of open) {
@@ -253,9 +253,9 @@ export class ScriptService extends EntityService<Script> {
           await HubNotices.settle(tx, script);
         await scripts.save(script);
       }
-      return open;
+      for (const hubId of new Set(open.map((s) => s.hubId)))
+        await this.relay.call(spaceId, hubId, tx);
     });
-    for (const hubId of new Set(closed.map((s) => s.hubId))) await this.relay.call(spaceId, hubId);
   }
 
   /** 서버에서 멈춘 것을 앱에 (다시) 알린다. 앱은 모르는 id · 끝난 id를 그냥 넘긴다 */

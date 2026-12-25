@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, test } from 'node:test';
+import { after, before, describe, mock, test } from 'node:test';
 import type { ApiClient, ApiResult, TestUser } from '../../../testing/api-client';
 import { type Computer, call, computer, grantsUntil, sharePair } from '../../../testing/share-pair';
 import { Database, OutboxWorker } from '../../platform';
+import { HubRelay } from '../link/hub-relay';
+import { HubShareService } from './hub-share.service';
 
 // 남의 컴퓨터를 허락받아 쓰기 (O5b 2026-12-23, docs/팀.md 7장): 민지의 컴퓨터를 관리자의 Moda가 쓴다.
 // 허락은 컴퓨터의 주인만 주고 Moda에게 준 권한을 넘지 못한다. 허락이 없거나 끝났거나 거뒀으면 not_shared
@@ -187,6 +189,16 @@ describe('팀에서 나가면', () => {
       201,
     );
     await grantsUntil(mine.link, (d) => d.shares?.length === 1 && d.asks?.length === 1);
+    // 알리지 못했으면 거두기도 되돌린다: 이벤트가 다시 올 때 앱에 알린다
+    const call = mock.method(api.service(HubRelay), 'call', async () => {
+      throw new Error('에이전트가 꺼졌다');
+    });
+    const [row] = await api.service(Database)
+      .sql`SELECT space_id FROM hub.hubs WHERE id = ${mine.id}`;
+    const revoke = api.service(HubShareService).revokeOf(String(row?.space_id), pair.memberId);
+    await assert.rejects(revoke);
+    call.mock.restore();
+    assert.equal(ok(await api.get(`/api/hubs/${mine.id}`, owner)).shares.length, 1);
     ok(await post(`/api/members/${pair.memberId}/remove`, owner));
     const worker = api.service(OutboxWorker);
     for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);

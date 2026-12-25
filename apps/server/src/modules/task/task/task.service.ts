@@ -184,7 +184,8 @@ export class TaskService extends BaseService {
       for (const child of made)
         if (!(await parts.insert(parent.id, child, now)))
           throw new Conflict('같은 하위 작업이 동시에 만들어졌어요. 다시 보내 주세요');
-      const until = SubtaskWait.until(now, req.waitMinutes, kinds);
+      const news = await tasks.news(parent.id);
+      const until = SubtaskWait.after(SubtaskWait.until(now, req.waitMinutes, kinds), news, now);
       if (later.length > 0) parent.declare((p) => SubtaskAfter.hold(p, later, keyOf));
       parent.waitForSubtasks(`하위 작업 ${req.subtasks.length}개를 맡겼어요`, until, now);
       await tasks.save(parent);
@@ -236,8 +237,8 @@ export class TaskService extends BaseService {
         if (locked) stopping.push(locked, ...(await tasks.lockOpenDescendants(child.id)));
       }
       await TaskService.stop(tx, tasks, stopping, now);
-      const until =
-        open.length > 0 ? SubtaskWait.until(now, req.minutes, []) : SubtaskWait.soon(now);
+      const news = open.length > 0 ? await tasks.news(parent.id) : SubtaskWait.ALL;
+      const until = SubtaskWait.after(SubtaskWait.until(now, req.minutes, []), news, now);
       parent.waitForSubtasks(`하위 작업 ${open.length}개를 더 기다려요`, until, now);
       await tasks.save(parent);
       return open;
@@ -282,7 +283,7 @@ export class TaskService extends BaseService {
         const tasks = new TaskRepository(tx);
         const task = await tasks.lockById(id);
         if (!task) return;
-        task.wakeIfOverdue(now);
+        task.wakeIfOverdue(now, (await tasks.news(id)) ?? SubtaskWait.DEADLINE);
         await tasks.save(task);
       });
   }

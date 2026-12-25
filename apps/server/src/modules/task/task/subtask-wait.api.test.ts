@@ -296,6 +296,53 @@ describe('대화의 일 먼저', () => {
 });
 
 describe('대표 ↔ 에이전트 대화 (2026-11-24)', () => {
+  /** 첫 에이전트가 물어 깨어난 대표를 빌린다 */
+  async function woken() {
+    const all = await delegated(30);
+    const [first, second] = all.members.map(
+      (m) => all.children.get(String((m as Json).id)) as Json,
+    );
+    ok2(
+      await tool(String((first as Json).run_token), 'ask_lead', {
+        question: '1년과 3년 가운데 무엇으로?',
+      }),
+    );
+    const lead = (await take(1)).get(String(all.lead.id)) as Json;
+    const reply = async () =>
+      ok2(
+        await tool(String(lead.run_token), 'reply_worker', {
+          replies: [{ task_id: String(((first as Json).task as Json).id), text: '3년' }],
+        }),
+      );
+    return { ...all, second: second as Json, reply };
+  }
+  const ok2 = (res: { ok: boolean; body: Json }) => assert.equal(res.ok, true, JSON.stringify(res));
+  const soon = () => api.service(SubtaskWaitJob).run(new Date(Date.now() + 60_000));
+
+  test('대표가 답하는 사이에 다른 에이전트가 물으면 기한까지 두지 않고 곧 다시 깨운다', async () => {
+    const { lead, second, reply } = await woken();
+    ok2(await tool(String(second.run_token), 'ask_lead', { question: '표로 할까요?' }));
+    await reply();
+    await soon();
+    const again = (await take(2)).get(String(lead.id)) as Json;
+    assert.equal(again?.wake, 'question');
+  });
+
+  test('대표가 답하는 사이에 다른 에이전트가 실패해도 곧 깨운다. 새 소식이 없으면 기한까지 기다린다', async () => {
+    const { parent, second, reply } = await woken();
+    const id = String((second.task as Json).id);
+    await db.sql`UPDATE task.tasks SET status = 'failed', finished_at = now() WHERE id = ${id}`;
+    await reply();
+    await soon();
+    assert.equal((await getTask(parent.id)).status, 'queued');
+
+    await closeOpen();
+    const quiet = await woken();
+    await quiet.reply();
+    await soon();
+    assert.equal((await getTask(quiet.parent.id)).status, 'waiting');
+  });
+
   test('ask_lead → 에이전트는 답을 기다리고 대표를 먼저 깨운다 → reply_worker → 에이전트는 답과 함께 다시, 대표는 라운드를 쓰지 않고 다시 기다린다', async () => {
     const { lead, members, parent, children } = await delegated(30);
     const asker = children.get(String((members[0] as Json).id)) as Json;
