@@ -149,7 +149,7 @@ describe('후보마다 같은 테스트', () => {
     assert.equal(failed.state, 'failed');
     assert.equal(failed.exit, 3);
     assert.equal((failed.tail as string).length <= 4000, true);
-    assert.match(failed.tail as string, /\*\*\* 1개 실패$/);
+    assert.match(failed.tail as string, /\[비밀 \w{4}\] 1개 실패$/);
   });
 
   test('테스트가 남긴 것만 되돌리고 내용은 이 컴퓨터에 남긴다. 무시하는 폴더는 그대로 둔다', async () => {

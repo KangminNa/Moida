@@ -35,6 +35,7 @@ apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 �
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey · 세션 옮기기 moida session push. 배포 전에는 pnpm moida
 packages/transcript/ 세션 파서 (Claude Code · Codex jsonl → 정리본 · 신호 줄). 서버(session 모듈) · CLI가 함께 쓴다 (docs/세션.md). 서버 이미지는 dist로 빌드해 쓴다
+packages/secrets/ 비밀값 가리기 (글에 섞인 비밀번호 · 토큰 · 키를 `[비밀 3f2a]`로, gitleaks 규칙). 서버 · 러너 · 앱이 함께 쓴다 (docs/비밀가리기.md). 새 비밀값 모양은 여기에만 더한다
 plugins/       플러그인 (browser-tabs · code-github. email은 2026-12-16에 지웠다: 비밀번호 찾기는 `pnpm run owner reset-password`. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
 skills/        AI 도구와 러너의 스킬 (moida-team, 러너 전용 moida-work(general 일) · moida-browse · moida-code, 지시문 틀 moida-runner. make · code-review · room-* · self-fix · find 스킬은 2026-12-16에 지웠다). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
@@ -93,7 +94,7 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 세�
    - 품질 · 비용 칸(검토 루프의 회차 · 요청 예산)은 Moda가 바꾸고 관리자에게 알린다 (docs/운영.md D1 · D30).
    - 훅은 조이기만 Moda가 한다: 규칙을 더하거나 물어보기를 막기로 바꾸는 것. 빼기 · 풀기 · 명령 바꾸기는 사람 (`task/hook/hook-tighten.policy.ts`, D28).
    - 돈의 상한은 서버가 지킨다: API 부르기의 하루 한도 · 바깥 연결 키의 한 달 예산은 Moda가 올리지 못한다. Moida 전체의 한 달 돈 상한은 아직 없다 (기획서 2026-12-09).
-8. **비밀은 AI를 거치지 않는다.** 비밀번호 · 결제 수단 · 본인 인증 번호는 사람이 서버 브라우저 화면이나 로그인 카드의 칸에 직접 넣는다. 카드의 값은 서버 메모리에만 잠깐 두고 AI 없는 러너가 그 사이트(믿는 출처의 https)나 간편 로그인 회사(고정 목록의 https 호스트, 2026-11-26)의 칸에만 넣는다. AI · 기록 · DB에 남지 않고, 그 뒤 누르는 것도 AI 없는 러너가 한다 (2026-11-19).
+8. **비밀은 AI를 거치지 않는다.** 비밀번호 · 결제 수단 · 본인 인증 번호는 사람이 서버 브라우저 화면이나 로그인 카드의 칸에 직접 넣는다. 카드의 값은 서버 메모리에만 잠깐 두고 AI 없는 러너가 그 사이트(믿는 출처의 https)나 간편 로그인 회사(고정 목록의 https 호스트, 2026-11-26)의 칸에만 넣는다. AI · 기록 · DB에 남지 않고, 그 뒤 누르는 것도 AI 없는 러너가 한다 (2026-11-19). AI가 읽는 세션 · 지시문 · 도구 결과의 비밀값은 이름표로 가린다 (2026-12-25, docs/비밀가리기.md).
 9. **구독 자격은 그 사람의 일에만 쓴다: 관리자의 것은 관리자의 일에, 팀원의 것은 그 팀원의 컴퓨터에서 (2026-12-23). 공식 CLI · API · MCP가 먼저다. 그 길이 없는 서비스는 관리자가 켠 에이전트에 한해 서버 브라우저로 주인의 계정을 쓴다 (약관 위험은 관리자가 진다, 2026-12-11).** Agent SDK · ACP · 모델 직접 호출 · 남에게 여는 쓰임은 API 키로. 엔진마다 구독 대신 API 키로 돌게 바꿀 수 있다 (설정 › AI, 2026-12-01: 쓴 만큼 비용이 보인다).
 10. **Moida에는 관리자와 관리자가 초대한 팀원만 들어온다.** 서버 하나 = 팀 하나이고 세션은 팀원 모두가 본다. 설정 · 승인 · 머지 · 초대는 관리자만 (2026-12-23 O5a, docs/팀.md). 스스로 가입하는 길과 공개 회원은 없다 (2026-12-09).
 

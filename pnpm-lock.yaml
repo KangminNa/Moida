@@ -41,6 +41,9 @@ importers:
 
   apps/hub:
     dependencies:
+      '@moida/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       '@moida/transcript':
         specifier: workspace:*
         version: link:../../packages/transcript
@@ -66,6 +69,9 @@ importers:
 
   apps/runner:
     dependencies:
+      '@moida/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       '@playwright/mcp':
         specifier: 0.0.83
         version: 0.0.83
@@ -94,6 +100,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.1
         version: 1.32.1(zod@4.6.6)
+      '@moida/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       '@moida/transcript':
         specifier: workspace:*
         version: link:../../packages/transcript
@@ -252,6 +261,21 @@ importers:
       '@moida/transcript':
         specifier: workspace:*
         version: link:../transcript
+    devDependencies:
+      '@swc-node/register':
+        specifier: 1.12.1
+        version: 1.12.1(@swc/core@1.16.13(@swc/helpers@0.5.23))(@swc/types@0.1.28)(typescript@5.9.3)
+      '@swc/core':
+        specifier: 1.16.13
+        version: 1.16.13(@swc/helpers@0.5.23)
+      '@types/node':
+        specifier: 24.19.1
+        version: 24.19.1
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+  packages/secrets:
     devDependencies:
       '@swc-node/register':
         specifier: 1.12.1

@@ -4,8 +4,10 @@ import {
   AgentActor,
   BaseQuery,
   type ChatTarget,
+  Database,
   NotFound,
   RuleViolation,
+  SensitivePolicy,
   type TaskHost,
 } from '../../platform';
 import { TaskStates } from '../task/task-states.policy';
@@ -21,6 +23,13 @@ import { ChatRequest } from './chat-request.policy';
 export class ChatReadQuery extends BaseQuery {
   /** 말 · 답 하나의 길이 */
   static readonly TEXT_MAX = 8000;
+
+  constructor(
+    db: Database,
+    private readonly sensitive: SensitivePolicy,
+  ) {
+    super(db);
+  }
 
   async read(actor: Actor, req: ChatReadInput): Promise<ChatReadView> {
     const agent = AgentActor.require(actor);
@@ -39,8 +48,8 @@ export class ChatReadQuery extends BaseQuery {
              ORDER BY created_at, id`;
     const turns = rows.map((row) => ({
       turn: ChatHistory.turnOf(row),
-      instruction: ChatReadQuery.cut(row.instruction),
-      answer: ChatReadQuery.cut(ChatHistory.answerOf(row)),
+      instruction: ChatReadQuery.cut(this.sensitive.hide(row.instruction)),
+      answer: ChatReadQuery.cut(this.sensitive.hide(ChatHistory.answerOf(row))),
       status: row.status,
       created_at: row.created_at,
     }));

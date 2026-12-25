@@ -54,6 +54,8 @@ const state = {
   /** 쓰던 도구에서 Moda에게 맡기기 (A2) */
   handoff: null,
   handoffAsk: false,
+  /** Claude Code 비밀값 가리기 {on, error} */
+  mask: null,
   /** 최근에 붙인 것에서 펼친 질문 · 빼기를 누른 회차 (F3) */
   shareOpen: null,
   shareDrop: null,
@@ -167,6 +169,7 @@ function take(line) {
   if (msg.type === 'sessions') state.sessions = msg;
   if (msg.type === 'share') state.share = msg;
   if (msg.type === 'handoff') state.handoff = msg;
+  if (msg.type === 'mask') state.mask = msg;
   if (msg.type === 'watches') {
     state.watches = Array.isArray(msg.items) ? msg.items : [];
     const live = new Set(state.watches.map((w) => w.draft?.id));
@@ -975,6 +978,7 @@ function sessionsView() {
       shareView(),
       sharedView(),
       handoffView(),
+      maskView(),
       skipView(),
       h('div', { class: 'lab' }, '이 컴퓨터의 세션'),
       h(

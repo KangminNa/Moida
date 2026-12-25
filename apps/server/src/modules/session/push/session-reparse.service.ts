@@ -68,10 +68,11 @@ export class SessionReparseService extends BaseService {
         unknown[type] = (unknown[type] ?? 0) + n;
       state = parsed.state;
     }
-    const meta = SessionParsePolicy.read(row.tool, state, Buffer.alloc(0)).meta;
+    const read = SessionParsePolicy.read(row.tool, state, Buffer.alloc(0)).meta;
+    const meta = { ...read, title: read.title && this.sensitive.hide(read.title) };
     const clean = SessionParsePolicy.fresh(lines, new Set()).map((line) => ({
       ...line,
-      text: this.sensitive.scrub('session.lines', line.text)[0],
+      text: this.sensitive.hide(line.text),
     }));
     const turns = SessionTurnPolicy.next(null, clean, meta.cwd, 1);
     return this.transaction(async (tx) => {
@@ -82,6 +83,7 @@ export class SessionReparseService extends BaseService {
       await store.addLines(id, 0, clean);
       await store.saveTurns(id, turns);
       await store.addUnknown(id, unknown);
+      session.name(row.given_title && this.sensitive.hide(row.given_title));
       session.reparsed(state, meta, clean.length, new Date());
       await store.save(session);
       return true;

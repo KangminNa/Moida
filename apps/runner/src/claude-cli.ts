@@ -1,3 +1,4 @@
+import { AiMask } from './ai-mask';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
@@ -208,6 +209,7 @@ export class ClaudeCli implements AiTool {
       : [];
     return JSON.stringify({
       permissions: { deny },
+      hooks: AiMask.hooks(),
       // 쓰는 모델 (2026-11-19, Fable은 쓰지 않음): 서버 · 러너가 먼저 거절하고, 그래도 들어오면 CLI가 허락된 가장 새 모델로 바꾼다
       availableModels: ClaudeCli.MODELS,
     });

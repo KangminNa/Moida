@@ -315,7 +315,11 @@ test('읽은 글의 비밀은 가린다', async () => {
     'token=abcdefgh12345678 key=ghp_123456789012345678901234567890AB',
   );
   const read = await call('read', { path: join(root, 'log.txt') });
-  assert.equal(read.text, 'token=*** key=***');
+  assert.match(String(read.text), /^token=\[비밀 \w{4}\] key=\[비밀 \w{4}\]$/);
+  // 가려진 글을 그대로 쓰면 원래 비밀값이 지워진다
+  const back = call('write', { path: join(root, 'log.txt'), text: read.text, mode: 'replace' });
+  assert.equal(await code(back), 'secure');
+  assert.match(readFileSync(join(root, 'log.txt'), 'utf8'), /ghp_1234/);
 });
 
 test('ScriptRun: read 권한이면 읽기만, 쓰기는 no_grant로 끝. 단계 이름에는 파일 이름만', async () => {

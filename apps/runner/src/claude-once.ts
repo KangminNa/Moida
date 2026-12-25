@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AiLogin } from './ai-login';
+import { AiMask } from './ai-mask';
 import { ClaudeCli } from './claude-cli';
 import { CliCommand } from './cli-command';
 
@@ -70,7 +71,7 @@ export class ClaudeOnce {
         if (code === 0 && out.trim() !== '') resolve(out.trim());
         else reject(new Error(code === null ? '시간이 지났어요' : `claude가 ${code}로 끝났어요`));
       });
-      child.stdin.end(ask);
+      child.stdin.end(AiMask.hide(ask));
     });
   }
 }
