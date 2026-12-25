@@ -26,6 +26,8 @@ import { EnterTicketService } from './owner/enter-ticket.service';
 import { ExternalLoginController } from './owner/external-login.api';
 import { ExternalLoginQuery } from './owner/external-login.query';
 import { LoginController } from './owner/login.api';
+import { LoginPurgeJob } from './owner/login-purge.job';
+import { LoginPurgeService } from './owner/login-purge.service';
 import { MemberController } from './owner/member.api';
 import { MemberQuery } from './owner/member.query';
 import { MemberService } from './owner/member.service';
@@ -78,6 +80,8 @@ import { SpaceService } from './space/space.service';
     MemberQuery,
     MemberService,
     OwnerMailService,
+    LoginPurgeService,
+    LoginPurgeJob,
     DeviceQuery,
     DeviceService,
     MemberDevicesHandler,
@@ -106,6 +110,7 @@ export class AccountModule implements OnModuleInit {
     private readonly memberDevices: MemberDevicesHandler,
     private readonly people: TeamPeople,
     private readonly members: MemberQuery,
+    private readonly loginPurge: LoginPurgeJob,
   ) {}
 
   onModuleInit(): void {
@@ -114,6 +119,7 @@ export class AccountModule implements OnModuleInit {
     this.people.register(this.members);
     // 내보낸 팀원의 기기 끊기 (O5a)
     this.workers.on(MemberDevicesHandler.TOPIC, this.memberDevices);
+    this.workers.every(this.loginPurge, LoginPurgeJob.EVERY_MS);
     // 로고가 가리키는 파일: 쓰는 동안 platform이 지우지 않게
     this.blobs.registerUse(['account.spaces.logo_blob_hash'], (actor, hashes) =>
       this.spaces.usedBlobs(actor, hashes),

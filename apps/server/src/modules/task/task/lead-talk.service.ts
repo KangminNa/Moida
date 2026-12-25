@@ -75,7 +75,12 @@ export class LeadTalkService extends BaseService {
         worker.log(Task.LOG_READ, LeadTalk.answerLine(reply.text), 0, now);
         await tasks.save(worker);
       }
-      const until = SubtaskWait.until(now, null, []);
+      // 답하는 사이에 다른 에이전트가 물었거나 실패했으면 기한까지 두지 않는다
+      const until = SubtaskWait.after(
+        SubtaskWait.until(now, null, []),
+        await tasks.news(lead.id),
+        now,
+      );
       lead.waitForSubtasks(
         `에이전트 ${req.replies.length}명에게 답하고 다시 기다려요`,
         until,

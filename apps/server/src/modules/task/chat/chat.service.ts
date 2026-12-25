@@ -40,6 +40,7 @@ import { ChatWithdraw } from './chat-withdraw';
 @Injectable()
 export class ChatService extends BaseService {
   private static readonly CONTINUE = 'chat_continue';
+  private static readonly CLOSE = 'chat_card_close';
 
   constructor(
     db: Database,
@@ -234,6 +235,9 @@ export class ChatService extends BaseService {
       if (!card?.isCard) return;
       const revise = card.status === Approval.REVISION_REQUESTED;
       if (!revise && card.status !== Approval.REJECTED) return;
+      // 이벤트가 두 번 와도 한 번만: 두 번째에는 그 카드 뒤에 연 새 회차가 돌고 있을 수 있다
+      const once = new Idempotency(tx, spaceId, `close:${card.id}`, ChatService.CLOSE);
+      if (await once.previous()) return;
       const chat = await new ChatRepository(tx).lock(spaceId, card.targetId);
       await new ChatWithdraw(tx).openWork(
         spaceId,

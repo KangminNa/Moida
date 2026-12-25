@@ -74,6 +74,7 @@ export class TurnBudgetQuery extends BaseQuery {
       SELECT c.id AS chat_id, c.space_id, a.turn_minutes, a.turn_tokens, a.turn_runs,
         (SELECT max(h.created_at) FROM task.tasks h
           WHERE h.space_id = c.space_id
+            AND h.request_id ~>=~ ('chat:' || c.id || ':') AND h.request_id ~<~ ('chat:' || c.id || ';')
             AND h.request_id ~ ('^chat:' || c.id || ':[0-9]+$')
             AND h.created_at <= t.created_at
             AND coalesce(h.payload->'chat'->>'fix', 'false') <> 'true') AS since

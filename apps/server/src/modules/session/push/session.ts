@@ -117,17 +117,24 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
     throw new SessionGap(this.row.raw_bytes);
   }
 
-  /** 받은 조각을 읽은 결과를 적는다: 끝 · 줄 수 · 파서 상태 · 세션 정보 */
+  /**
+   * 받은 조각을 읽은 결과를 적는다: 끝 · 줄 수 · 파서 상태 · 세션 정보. 파서의 판은 그대로 둔다: 옛 판의 세션에 조각이
+   * 붙어도 앞부분은 옛 판이라 다시 파싱할 차례로 남아야 한다
+   */
   advance(to: number, added: number, state: unknown, meta: SessionMeta, now: Date): void {
     this.put('raw_bytes', to);
     this.put('line_count', this.row.line_count + added);
-    this.reparsed(state, meta, this.row.line_count, now);
+    this.read(state, meta, this.row.line_count, now);
   }
 
   /** 원본에서 다시 만든 결과를 적는다 (지금 파서의 판으로) */
   reparsed(state: unknown, meta: SessionMeta, lineCount: number, now: Date): void {
-    this.put('parse_state', state);
     this.put('parse_rev', SessionParsePolicy.REV);
+    this.read(state, meta, lineCount, now);
+  }
+
+  private read(state: unknown, meta: SessionMeta, lineCount: number, now: Date): void {
+    this.put('parse_state', state);
     this.put('line_count', lineCount);
     this.put('source_id', meta.sourceId);
     this.put('cwd', meta.cwd);

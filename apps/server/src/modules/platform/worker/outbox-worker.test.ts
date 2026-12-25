@@ -656,6 +656,36 @@ describe('신호와 마감으로 깨우기 (쉬는 동안에는 DB를 보지 않
     assert.equal(worker.ticks, ticks);
   });
 
+  test(
+    '내려가면 남은 이벤트를 빌린 채 두고, 다음 에이전트가 2분을 기다리지 않고 차례대로 잇는다',
+    LIMIT,
+    async (t) => {
+      const { worker, inbox } = await boot(t);
+      let release = () => {};
+      inbox.hold = new Promise((resolve) => {
+        release = resolve;
+      });
+      worker.start();
+      await until(() => worker.ticks > 0);
+      await publish('probe.wake.one', 'probe.wake.two', 'probe.wake.three');
+      await until(() => inbox.names.length === 1);
+      await worker.onApplicationShutdown();
+      release();
+      await sleep(100);
+      assert.deepEqual(inbox.names, ['probe.wake.one'], '내려간 뒤에는 더 넘기지 않는다');
+
+      await publish('probe.wake.four');
+      const core = new CoreWorkers();
+      const next = new Inbox();
+      core.on('probe.wake.*', next);
+      const after = new WatchedWorker(db, await emptyRegistry(), core);
+      t.after(() => after.onApplicationShutdown());
+      after.start();
+      await until(() => next.names.length === 3);
+      assert.deepEqual(next.names, ['probe.wake.two', 'probe.wake.three', 'probe.wake.four']);
+    },
+  );
+
   test('듣기를 마치기 전에 내려가도 걸리지 않고 깨지 않는다', LIMIT, async (t) => {
     const probe = new ProbeDatabase();
     t.after(() => probe.onApplicationShutdown());

@@ -4,6 +4,7 @@ import { taskEvents, taskRuns, tasks } from '../task.schema';
 import type { TaskRow, TaskWaitReason } from '../task.tables';
 import { type AfterOrderRow, type AfterSiblingRow, SubtaskAfter } from './subtask-after.policy';
 import type { VerifyRow } from './subtask-verify.policy';
+import { SubtaskWait } from './subtask-wait.policy';
 import { Task } from './task';
 import type { TaskKind } from './task-kinds';
 import { TaskStates } from './task-states.policy';
@@ -225,6 +226,20 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       SELECT count(*) AS n FROM task.tasks
       WHERE parent_id = ${parentId} AND status IN (${Task.QUEUED}, ${Task.RUNNING}, ${Task.WAITING})`;
     return row?.n ?? 0;
+  }
+
+  /**
+   * 위 작업이 일하는 사이에 생겨 아직 모르는 것: 답을 기다리는 하위 작업(question) · 마지막 실행이 시작한 뒤 실패한 하위
+   * 작업(failed). 있으면 다시 기다리지 않고 곧 깨운다 (SubtaskWait.after)
+   */
+  async news(parentId: string): Promise<string | null> {
+    const [row] = await this.sql<{ asking: boolean; failed: boolean }[]>`
+      SELECT coalesce(bool_or(status = ${Task.WAITING} AND wait_reason = 'lead'), false) AS asking,
+        coalesce(bool_or(status = ${Task.FAILED} AND finished_at >
+          (SELECT max(started_at) FROM task.task_runs WHERE task_id = ${parentId})), false) AS failed
+      FROM task.tasks WHERE parent_id = ${parentId}`;
+    if (row?.asking) return SubtaskWait.QUESTION;
+    return row?.failed ? SubtaskWait.FAILED : null;
   }
 
   /**

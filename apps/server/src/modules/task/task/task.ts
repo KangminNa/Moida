@@ -371,9 +371,9 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /** 기한이 지났으면 깨운다 (마감 작업). 그사이 깨어났거나 기한을 다시 정했으면 그대로 */
-  wakeIfOverdue(now: Date): void {
+  wakeIfOverdue(now: Date, reason: string): void {
     if (this.waitingForSubtasks && SubtaskWait.overdue(this.row.wait_until, now))
-      this.wakeAfterSubtasks(SubtaskWait.DEADLINE, now);
+      this.wakeAfterSubtasks(reason, now);
   }
 
   /**

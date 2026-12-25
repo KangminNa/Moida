@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, test } from 'node:test';
+import { after, before, describe, mock, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { TestHub } from '../../../testing/hub-app';
-import { OutboxWorker } from '../../platform';
+import { Database, OutboxWorker } from '../../platform';
+import { HubRelay } from '../link/hub-relay';
+import { WorkspaceService } from './workspace.service';
 
 // 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 새 대화가 copy를 청하면 그 컴퓨터의 앱이 저장소 사본을 만들고,
 // 준비될 때까지 일을 빌려주지 않는다. 지우기는 앱이 거절하면(커밋하지 않은 파일) 409로 까닭을 알린다. 관리자만
@@ -286,5 +288,36 @@ describe('작업 공간 (copy, api/workspaces)', () => {
     hub = await TestHub.ready(api, runner, { name: '사본 노트북' });
     assert.equal((await made('/Users/me/Moida/app/cd34')).branch, 'fix/로그인');
     await until(async () => (await chatOf(chat.id)).copy.ready, '준비');
+  });
+
+  test('알리지 못했으면 만들기도 되돌려, 이벤트가 다시 올 때 처음부터 한다', async () => {
+    hub.close();
+    await hub.closed();
+    const [chat] = await api.service(Database)
+      .sql`SELECT space_id, chat_id FROM hub.workspaces LIMIT 1`;
+    const ask = {
+      id: randomUUID(),
+      hubId,
+      chatId: String(chat?.chat_id),
+      source: SOURCE,
+      from: null,
+      branch: 'fix/알림',
+      fetch: false,
+      repo: null,
+      taskId: null,
+      parentId: null,
+    };
+    const relay = api.service(HubRelay);
+    const call = mock.method(relay, 'call', async () => {
+      throw new Error('에이전트가 꺼졌다');
+    });
+    const make = () => api.service(WorkspaceService).make(String(chat?.space_id), ask);
+    await assert.rejects(make());
+    call.mock.mockImplementation((async () => {}) as never);
+    const before = call.mock.callCount();
+    await make();
+    assert.equal(call.mock.callCount(), before + 1, '두 번째에 알린다');
+    call.mock.restore();
+    hub = await TestHub.ready(api, runner, { name: '사본 노트북' });
   });
 });

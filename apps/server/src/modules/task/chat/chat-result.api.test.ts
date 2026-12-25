@@ -4,7 +4,8 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { DesignPlan } from '../../../testing/design-plan';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
-import { Database, OutboxWorker } from '../../platform';
+import { Database, OutboxWorker, SystemActor } from '../../platform';
+import { ChatService } from './chat.service';
 
 // 결과 결재 (2차 2단계): 대화 한 회차의 결재는 결과 카드 하나로. 도중 결재는 따로 정하지 못하고 카드에 실린다.
 // 승인은 고른 것만 남기고(고른 결재는 승인, 고르지 않은 결재는 반려, 고르지 않은 결과물은 휴지통), 수정 요청은 다음 회차,
@@ -298,6 +299,13 @@ describe('결과 카드', () => {
     );
     const [kept] = await db.sql`SELECT deleted_at FROM task.outputs WHERE id = ${draft}`;
     assert.equal(kept?.deleted_at, null);
+    // 같은 카드의 이벤트가 다시 와도 그 뒤에 연 회차를 멈추지 않는다
+    const { space_id: spaceId } = (
+      await db.sql`SELECT space_id FROM task.approvals WHERE id = ${card.id}`
+    )[0] as Json;
+    await api.service(ChatService).closeByCard(new SystemActor(), spaceId, card.id);
+    const live = (await detail(chat.id)).turns;
+    assert.deepEqual([live.length, live.at(-1).status], [2, room.turns.at(-1).status]);
 
     const second = await turnJob(chat.id);
     const again = await made(second, '고친 초안.html');

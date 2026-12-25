@@ -46,9 +46,10 @@ export class WorkspaceService extends EntityService<Workspace> {
       if (await store.known(spaceId, ask.id)) return null;
       const workspace = Workspace.open(spaceId, ask, new Date());
       await store.save(workspace);
+      await this.callIn(tx, workspace);
       return workspace;
     });
-    if (made) await this.tell(made);
+    if (made) this.send(made);
   }
 
   /** 나눈 일이 끝났다 (이벤트 task.workspace.gather, O4a): 그 컴퓨터의 앱에 합치기를 시킨다. 꺼져 있으면 다시 붙을 때 */
@@ -67,9 +68,10 @@ export class WorkspaceService extends EntityService<Workspace> {
       const found = await store.lock(spaceId, id);
       act(found);
       await store.save(found);
+      if (found.waiting) await this.callIn(tx, found);
       return found;
     });
-    if (workspace.waiting) await this.tell(workspace);
+    if (workspace.waiting) this.send(workspace);
   }
 
   async retry(actor: Actor, req: WorkspaceIdInput): Promise<WorkspaceView> {
@@ -127,6 +129,11 @@ export class WorkspaceService extends EntityService<Workspace> {
   /** 앱에 보낸다. 연결이 이 프로세스에 없으면(이벤트는 에이전트가 받는다) 쥔 쪽에 알린다 */
   private async tell(workspace: Workspace): Promise<void> {
     if (!this.send(workspace)) await this.relay.call(workspace.spaceId, workspace.hubId);
+  }
+
+  /** 연결이 이 프로세스에 없으면 커밋될 때 알린다: 커밋과 알림 사이에 에이전트가 꺼져도 빠지지 않게 */
+  private async callIn(tx: Sql, { spaceId, hubId }: Workspace): Promise<void> {
+    if (!this.links.online(hubId)) await this.relay.call(spaceId, hubId, tx);
   }
 
   private send(workspace: Workspace): boolean {

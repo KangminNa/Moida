@@ -49,6 +49,9 @@ export class CheckService extends EntityService<Check> {
       }
       const places = await store.places(spaceId, parentId, workspaceIds);
       const at = places[0];
+      // 이벤트는 에이전트가 받는다: 연결을 쥔 쪽이 커밋될 때 표에서 읽어 보낸다
+      const hubId = open[0]?.hubId ?? at?.hub_id;
+      if (hubId && !this.links.online(hubId)) await this.relay.call(spaceId, hubId, tx);
       if (!at || !command?.test) return [open, []];
       const plan = { hubId: at.hub_id, batchId, prepare: command.prepare, test: command.test };
       const fresh = places.map((p) => Check.open(spaceId, p.id, plan, false, now));
@@ -56,9 +59,7 @@ export class CheckService extends EntityService<Check> {
       return [open, fresh];
     });
     const at = stopped[0] ?? made[0];
-    if (!at) return;
-    // 이벤트는 에이전트가 받는다: 연결을 쥔 쪽이 표에서 읽어 보낸다
-    if (!this.links.online(at.hubId)) return this.relay.call(spaceId, at.hubId);
+    if (!at || !this.links.online(at.hubId)) return;
     this.stop(at.hubId, stopped);
     await this.tell(made);
   }
