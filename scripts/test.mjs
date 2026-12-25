@@ -6,6 +6,8 @@
 //   pnpm test                   전부
 //   pnpm test -- --test-name-pattern=플러그인   이름으로 골라서
 //   pnpm slot 2 test            슬롯 2에서 (작업 트리는 슬롯으로만)
+//   pnpm test -- --only=server --shard=1/3     서버 · 플러그인 테스트만, 파일을 셋으로 나눈 첫 몫 (CI가 나란히 돌린다)
+//   pnpm test -- --only=rest                   그 나머지 (연결 명령 · 앱 · 웹 · 러너 …)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -22,7 +24,14 @@ if (statSync(join(root, '.git')).isFile() && !process.env.MOIDA_SLOT) {
 const password = process.env.DB_PASSWORD ?? fromEnvFile('DB_PASSWORD') ?? 'cairn';
 const user = process.env.MOIDA_DB_USER ?? fromEnvFile('MOIDA_DB_USER') ?? 'cairn';
 const testDb = `postgres://${user}:${password}@moida-db:5432/moida_test?sslmode=disable`;
-const extra = process.argv.slice(2).filter((a) => a !== '--');
+const args = process.argv.slice(2).filter((a) => a !== '--');
+const only = option('only');
+const shard = option('shard');
+if (only !== null && only !== 'server' && only !== 'rest') {
+  console.error('--only는 server나 rest예요');
+  process.exit(1);
+}
+const extra = args.filter((a) => !/^--(only|shard)=/.test(a));
 
 const docker = (args) =>
   execFileSync('docker', ['compose', ...args], { cwd: root, stdio: 'inherit' });
@@ -37,62 +46,51 @@ try {
   process.exit(78);
 }
 
-docker(['up', '-d', '--wait', 'db']);
-docker([
-  'exec',
-  '-T',
-  'db',
-  'psql',
-  '-q',
-  '-U',
-  user,
-  '-d',
-  'postgres',
-  '-c',
-  'DROP DATABASE IF EXISTS moida_test',
-]);
-// 코어와 기능 패키지의 마이그레이션 (compose의 migrate가 plugins/*/migrations까지 넘긴다)
-docker(['run', '--rm', '-e', `DATABASE_URL=${testDb}`, 'migrate']);
-docker([
-  'run',
-  '--rm',
-  '--build',
-  '--no-deps',
-  '-e',
-  `DATABASE_URL=${testDb}`,
-  'server',
-  'pnpm',
-  '--filter',
-  '@moida/server',
-  'test',
-  ...extra,
-]);
-execFileSync('pnpm', ['--filter', '@moida/cli', 'test', ...extra], { cwd: root, stdio: 'inherit' });
-execFileSync('pnpm', ['--filter', '@moida/secrets', 'test', ...extra], {
-  cwd: root,
-  stdio: 'inherit',
-});
-execFileSync('pnpm', ['--filter', '@moida/transcript', 'test', ...extra], {
-  cwd: root,
-  stdio: 'inherit',
-});
-// 허브 core (프로토콜 · 권한 · 스크립트 실행 · 연결, 가짜 손 · 가짜 소켓 · 가짜 claude로)
-execFileSync('pnpm', ['--filter', '@moida/hub', 'test', ...extra], { cwd: root, stdio: 'inherit' });
-// 웹은 화면 밖의 순수한 규칙만 단위 테스트한다 (돌아갈 주소 등, Node의 타입 지우기로 그대로)
-execFileSync('pnpm', ['--filter', '@moida/web', 'test', ...extra], { cwd: root, stdio: 'inherit' });
-execFileSync('pnpm', ['--filter', '@moida/extension', 'test', ...extra], {
-  cwd: root,
-  stdio: 'inherit',
-});
-execFileSync('pnpm', ['--filter', '@moida/egress', 'test', ...extra], {
-  cwd: root,
-  stdio: 'inherit',
-});
-for (const script of ['test', 'test:e2e'])
-  execFileSync('pnpm', ['--filter', '@moida/runner', script, ...extra], {
+if (only !== 'rest') server();
+if (only !== 'server') rest();
+
+function server() {
+  docker(['up', '-d', '--wait', 'db']);
+  const drop = 'DROP DATABASE IF EXISTS moida_test';
+  docker(['exec', '-T', 'db', 'psql', '-q', '-U', user, '-d', 'postgres', '-c', drop]);
+  // 코어와 기능 패키지의 마이그레이션 (compose의 migrate가 plugins/*/migrations까지 넘긴다)
+  docker(['run', '--rm', '-e', `DATABASE_URL=${testDb}`, 'migrate']);
+  const run = ['run', '--rm', '--build', '--no-deps', '-e', `DATABASE_URL=${testDb}`, 'server'];
+  const options = [...(shard ? [`--test-shard=${shard}`] : []), ...extra];
+  docker([...run, ...pnpm('apps/server', options)]);
+}
+
+function rest() {
+  // 앱(apps/hub)은 프로토콜 · 권한 · 스크립트 실행 · 연결을 테스트용 손 · 소켓 · claude로.
+  // 웹은 화면 밖의 순수한 규칙만 단위 테스트한다 (돌아갈 주소 등, Node의 타입 지우기로 그대로)
+  for (const at of [
+    'packages/cli',
+    'packages/secrets',
+    'packages/transcript',
+    'apps/hub',
+    'apps/web',
+    'apps/extension',
+    'apps/egress',
+    'apps/runner',
+  ])
+    execFileSync('pnpm', pnpm(at, extra).slice(1), { cwd: root, stdio: 'inherit' });
+  execFileSync('pnpm', ['--filter', '@moida/runner', 'test:e2e', ...extra], {
     cwd: root,
     stdio: 'inherit',
   });
+}
+
+/** 그 패키지의 test 명령에 옵션을 끼운다: node는 파일 이름 뒤에 온 옵션을 조용히 무시한다 */
+function pnpm(at, options) {
+  const { name, scripts } = JSON.parse(readFileSync(join(root, at, 'package.json'), 'utf8'));
+  const quoted = options.map((o) => ` '${o.replaceAll("'", "'\\''")}'`).join('');
+  const line = scripts.test.replace(/^node --test/, `node --test${quoted}`);
+  return ['pnpm', '--filter', name, 'exec', 'sh', '-c', line];
+}
+
+function option(name) {
+  return args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null;
+}
 
 function fromEnvFile(key) {
   const file = join(root, '.env');
