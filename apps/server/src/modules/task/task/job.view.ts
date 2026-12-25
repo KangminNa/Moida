@@ -242,6 +242,11 @@ export class JobView {
   /** 이 에이전트에게 허락한 외부 도구 (2차 7단계). 러너가 MCP 설정에 더한다. headers에만 토큰이 있다 */
   private tools: readonly { toJSON(): object }[] = [];
 
+  /** 이 일의 작업 토큰 (원격 MCP를 서버가 이어 줄 때 함께 싣는다) */
+  get token(): string | null {
+    return this.runToken;
+  }
+
   withTools(tools: readonly { toJSON(): object }[]): this {
     this.tools = tools;
     return this;

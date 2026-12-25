@@ -35,6 +35,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /.well-known/oauth-protected-resource/mcp': 200,
   'GET /oauth/authorize': 400,
   'GET /mcp': 401,
+  // 원격 MCP 이어 주기: GET(먼저 보내는 알림)은 열지 않는다
+  'GET /mcp/x/:name': 405,
   // 로그인 흐름: 없는 방법은 404, 돌아오는 주소는 확인값이 없으면 400
   'GET /api/auth/links/:method/start': 404,
   'GET /api/auth/login/:method/start': 404,
@@ -58,6 +60,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 휴지통 (2026-11-19 휴지통 A): 관리자만
   'GET /api/chats/trash': 403,
   'GET /api/archive.zip': 403,
+  'GET /api/backups/last': 403,
   'GET /api/auth/links': 403,
   'GET /api/auth/sessions': 403,
   'GET /api/basket/items': 403,

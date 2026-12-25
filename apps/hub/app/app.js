@@ -340,7 +340,7 @@ function confirmView(c) {
     send({ type: 'confirm', id: c.id, ok, today: today === true });
     render();
   };
-  const fields = Array.isArray(c.fields) ? c.fields.slice(0, 4) : [];
+  const fields = Array.isArray(c.fields) ? c.fields.slice(0, 6) : [];
   return [
     h(
       'div',
@@ -357,7 +357,21 @@ function confirmView(c) {
         h(
           'dl',
           { class: 'kv' },
-          fields.flatMap((f) => [h('dt', null, String(f.label)), h('dd', null, String(f.value))]),
+          fields.flatMap((f) => {
+            const value = String(f.value);
+            const long = value.length > 400 || value.split('\n').length > 10;
+            return [
+              h('dt', null, String(f.label)),
+              h('dd', { class: long ? 'long' : null, tabindex: long ? '0' : null }, value),
+              long
+                ? h(
+                    'dd',
+                    { class: 'more' },
+                    `모두 ${value.length.toLocaleString()}자 · 아래로 넘겨 보기`,
+                  )
+                : null,
+            ];
+          }),
         ),
         image(c.shot, '지금 화면'),
       ),
@@ -1045,7 +1059,7 @@ function render() {
               : nowView()),
     );
   }
-  app.replaceChildren(...kids);
+  app.replaceChildren(...kids.filter(Boolean));
   if (range && app.contains(focused)) {
     focused.focus();
     focused.setSelectionRange(...range);

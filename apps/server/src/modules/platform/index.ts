@@ -7,6 +7,8 @@ export { ArchiveRecord } from './archive/archive-record';
 export { ArchiveRestoreService } from './archive/archive-restore.service';
 export { type ArchiveRow, ArchiveTable } from './archive/archive-table';
 export { ArchiveTableSet, type ArchiveTableSpec } from './archive/archive-table-set';
+export { BackupDoneInput } from './backup/backup.input';
+export { BackupService } from './backup/backup.service';
 export {
   Actor,
   AgentActor,

@@ -161,6 +161,15 @@ test('ScriptRun: 위험한 명령은 그 컴퓨터에서 명령 전체를 보고
   const no = scriptRun([step], permits, root, base, () => false);
   assert.equal(await no.run.run(), 'stopped');
   assert.match(no.asked[0]?.what ?? '', /^명령 실행: .*node.* -e "console.log\(\\"ok\\"\)"$/);
+  // 긴 명령과 입력은 확인 창에 자르지 않고 보인다. 보이지 않는 글자는 번호로
+  const tail = `${'x'.repeat(400)}\u202etail`;
+  const long = { ...step, args: { ...step.args, argv: [NODE, '-', tail], stdin: 'rm("all")' } };
+  const full = scriptRun([long], permits, root, base, () => false);
+  await full.run.run();
+  assert.ok((full.asked[0]?.what ?? '').length <= 200 && full.asked[0]?.what.endsWith('…'));
+  const [command, input] = full.asked[0]?.detail?.fields ?? [];
+  assert.match(command?.value ?? '', /x{400}\\u\{202e\}tail$/);
+  assert.deepEqual(input, { label: '입력', value: 'rm("all")' });
   const yes = scriptRun([step], permits, root, base, () => true);
   assert.equal(await yes.run.run(), 'done');
   assert.equal(StepLabel.of(step), `${NODE.split('/').at(-1)} 실행`);

@@ -82,6 +82,7 @@ const config: NextConfig = {
     return [
       { source: '/api/:path*', destination: `${server}/api/:path*` },
       { source: '/mcp', destination: `${server}/mcp` },
+      { source: '/mcp/:path*', destination: `${server}/mcp/:path*` },
       { source: '/oauth/:path*', destination: `${server}/oauth/:path*` },
       { source: '/.well-known/:path*', destination: `${server}/.well-known/:path*` },
       // 결과물 공유 링크 (기획서 결정 2026-11-19). 파일과 격리 머리글은 서버가 낸다

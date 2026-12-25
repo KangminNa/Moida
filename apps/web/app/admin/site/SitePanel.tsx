@@ -13,7 +13,7 @@ import { BlogForm } from './BlogForm';
 /** 서버가 받는 로고 형식 (UploadLogoInput). SVG는 받지 않는다 */
 const LOGO_TYPES = 'image/png,image/jpeg,image/webp,image/gif';
 
-// 사이트 정보(이름·소개·주소), 로고, 백업 받기. 틀(제목)은 page.tsx에 있다.
+// 사이트 정보(이름·소개·주소), 로고. 백업은 BackupCard, 틀(제목)은 page.tsx에 있다.
 // 로고를 바꾸면 공간의 version이 올라서, 정보 폼도 그 version으로 새로 만든다 (key)
 export function SitePanel({ space: first }: { space: SpaceInfo }) {
   const notify = useNotify();
@@ -105,17 +105,6 @@ export function SitePanel({ space: first }: { space: SpaceInfo }) {
             </button>
           )}
         </div>
-      </section>
-      <section className="plugin" aria-label="백업">
-        <div className="plugin-head">
-          <div>
-            <b>백업</b>
-            <p>보관 형식 zip으로 내려받기</p>
-          </div>
-        </div>
-        <a className="ghost" href="/api/archive.zip" download>
-          백업 받기
-        </a>
       </section>
     </>
   );

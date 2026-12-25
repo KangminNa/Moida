@@ -87,8 +87,11 @@ export class DeskTouch {
       const risky = [hit.name, spot.on].find(
         (n) => !!n && n.length <= NAME_MAX && DeskPolicy.riskyName(n),
       );
-      if (risky && !(await ctx.ask(`"${risky}" 누르기`)))
-        throw new HandError('declined', `"${risky}"를 거절했어요`);
+      if (risky) {
+        if (!(await ctx.ask(`"${risky}" 누르기`)))
+          throw new HandError('declined', `"${risky}"를 거절했어요`);
+        await this.again(at, hit, ctx);
+      }
     }
     const unit = process.platform === 'darwin' ? 'pt' : 'px';
     const box = { x: p.x - MARK, y: p.y - MARK, w: MARK * 2, h: MARK * 2, unit } as const;
@@ -100,6 +103,22 @@ export class DeskTouch {
       this.marker(null);
     }
     return { app: hit.app, name };
+  }
+
+  /** 사람이 답하는 사이 화면이 바뀌었을 수 있다: 그 자리가 물어본 그 단추일 때만 누른다 */
+  private async again(
+    at: { readonly x: number; readonly y: number },
+    asked: DeskWindow & { name?: string },
+    ctx: VerbContext,
+  ): Promise<void> {
+    const now = (await this.desk.call('at', at, ctx.signal)) as DeskWindow & { name?: string };
+    const same = (['window', 'app', 'name'] as const).every((k) => now[k] === asked[k]);
+    if (!same)
+      throw new HandError(
+        'stale_target',
+        `확인하는 사이 화면이 바뀌었어요 ("${asked.name ?? ''}")`,
+      );
+    await this.site(now, ctx);
   }
 
   /** 그 자리의 이름이 찾은 이름과 맞는가. 단추 안의 글이나 줄 안의 칸이면 한쪽이 다른 쪽을 담는다 */

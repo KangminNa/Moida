@@ -1,16 +1,24 @@
 import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { FilePaths } from '../files/file-paths';
-import { type Condition, type HandDriver, HandError, type Verb, type VerbContext } from '../hands';
+import {
+  type Condition,
+  type ConfirmDetail,
+  type HandDriver,
+  HandError,
+  type Verb,
+  type VerbContext,
+} from '../hands';
 import { SecretMask } from '../secret-mask';
 import { ShellOutput } from './shell-output';
 import { ShellPolicy } from './shell-policy';
 import { ShellProcs } from './shell-procs';
+import { ShellSafe } from './shell-safe';
 import { ShellView, type ViewRun } from './shell-view';
 
 // 셸 손 (H3, docs/허브.md 8f장). 동작은 run 하나: argv 배열을 셸 없이 execFile처럼 돌린다 (끼워 넣기 없음).
 // 대상은 cwd(권한 준 폴더 안). 모드는 명령에 따라: ShellView에 적은 보기 명령이면 read, 아니면 write.
-// 위험한 명령은 그 컴퓨터의 사람에게 먼저 묻고(확인 창에 명령 전체), sudo 같은 것은 막는다.
+// 아는 명령(ShellSafe)이 아니면 그 컴퓨터의 사람에게 먼저 묻고(확인 창에 명령 전체), sudo 같은 것은 막는다.
 // 출력은 앞 8KB + 뒤 24KB에 비밀을 가려 돌려준다. 종료 코드가 0이 아니면 그 출력과 함께 exit_nonzero
 // 오래 도는 명령(H3b): start로 띄워 두고 peek로 출력을 보고 stop으로 끈다 (ShellProcs). start는 run과 같은 검사를 거친다
 
@@ -54,34 +62,50 @@ export class ShellHand implements HandDriver {
         mode: 'write',
         modeOf: (args) => (ShellView.of(ShellHand.argv(args, false)) ? 'read' : 'write'),
         target: (args) => this.paths.target(args.cwd),
-        confirm: (args) => {
-          // 돌리지 않을 명령은 묻지 않고 run에서 secure로 끝낸다
-          const argv = ShellHand.argv(args, false);
-          return ShellPolicy.blocked(argv) === null && ShellPolicy.risky(argv);
-        },
-        describe: (args) =>
-          this.mask
-            .hide(`명령 실행: ${ShellPolicy.line(ShellHand.argv(args, false))}`)
-            .slice(0, DESCRIBE_MAX),
+        confirm: ShellHand.asks,
+        describe: (args) => this.describe('명령 실행', args),
+        detail: (args) => this.detail('명령 실행', args),
         run: (args, ctx) => this.run(args, ctx),
       },
       start: {
         mode: 'write',
         ownerOnly: true,
         target: (args) => this.paths.target(args.cwd),
-        confirm: (args) => {
-          const argv = ShellHand.argv(args, false);
-          return ShellPolicy.blocked(argv) === null && ShellPolicy.risky(argv);
-        },
-        describe: (args) =>
-          this.mask
-            .hide(`오래 도는 명령: ${ShellPolicy.line(ShellHand.argv(args, false))}`)
-            .slice(0, DESCRIBE_MAX),
+        confirm: ShellHand.asks,
+        describe: (args) => this.describe('오래 도는 명령', args),
+        detail: (args) => this.detail('오래 도는 명령', args),
         run: (args, ctx) => this.start(args, ctx),
       },
       peek: known('read', (id, args) => this.procs.peek(id, args.since)),
       stop: known('write', (id) => this.procs.stop(id)),
     };
+  }
+
+  /** 아는 명령이 아니면 묻는다. 돌리지 않을 명령은 묻지 않고 run에서 secure로 끝낸다 */
+  private static asks(this: void, args: Args): boolean {
+    const argv = ShellHand.argv(args, false);
+    if (argv.length === 0 || ShellPolicy.blocked(argv) !== null) return false;
+    return ShellSafe.asks(argv, typeof args.cwd === 'string' ? args.cwd : '/');
+  }
+
+  /** 서버에도 가는 짧은 한 줄. 잘렸으면 표시한다 */
+  private describe(title: string, args: Args): string {
+    const line = this.mask.hide(`${title}: ${ShellPolicy.line(ShellHand.argv(args, false))}`);
+    return line.length > DESCRIBE_MAX ? `${line.slice(0, DESCRIBE_MAX - 1)}…` : line;
+  }
+
+  /** 확인 창에만 보이는 전체: 자르지 않은 명령과 표준 입력 */
+  private detail(title: string, args: Args): ConfirmDetail {
+    const show = (text: string) => ShellPolicy.visible(this.mask.hide(text));
+    const stdin = typeof args.stdin === 'string' && title === '명령 실행' ? args.stdin : '';
+    // 여러 줄 코드는 줄을 나눠 보인다 (\n 표시는 남긴다: 인자 안의 줄바꿈인지 알 수 있게)
+    const line = ShellPolicy.line(ShellHand.argv(args, false)).replace(
+      /(?<=(?<!\\)(?:\\\\)*)\\n/g,
+      '\\n\n',
+    );
+    const fields = [{ label: '명령', value: show(line) }];
+    if (stdin) fields.push({ label: '입력', value: show(stdin) });
+    return { title, fields };
   }
 
   async matches(cond: Condition): Promise<boolean> {

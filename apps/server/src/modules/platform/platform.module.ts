@@ -10,6 +10,9 @@ import { APP_FILTER } from '@nestjs/core';
 import { ArchiveController } from './archive/archive.api';
 import { ArchiveQuery } from './archive/archive.query';
 import { ArchiveRestoreService } from './archive/archive-restore.service';
+import { BackupController } from './backup/backup.api';
+import { BackupQuery } from './backup/backup.query';
+import { BackupService } from './backup/backup.service';
 import { SystemActor } from './base/actor';
 import { BlobStore } from './base/blob-store';
 import { CollabHub } from './base/collab-hub';
@@ -123,6 +126,8 @@ import { OutboxWorker } from './worker/outbox-worker';
     SensitivePolicy,
     ArchiveQuery,
     ArchiveRestoreService,
+    BackupQuery,
+    BackupService,
     LibraryQuery,
     LibraryTrashService,
     FindQuery,
@@ -159,6 +164,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     SecurityEventController,
     FailedEventController,
     ArchiveController,
+    BackupController,
   ],
   exports: [
     Database,
@@ -198,6 +204,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     NoticeCatalog,
     FailedEventQuery,
     FailedEventService,
+    BackupService,
   ],
 })
 export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {

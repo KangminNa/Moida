@@ -4,6 +4,7 @@ import { HandError, type VerbContext } from '../hands';
 import type { NoteBook } from '../note-book';
 import type { DeskClient } from './desk-client';
 import type { Eyes } from './desk-eyes';
+import { DeskPolicy } from './desk-policy';
 import { DesktopHand } from './desktop-hand';
 import { readPilot } from './pilot-answer';
 
@@ -288,6 +289,38 @@ test('do: 막는 앱 · 권한 밖은 누르지 않고 모델에게 알린다, �
   assert.equal(code(await no.run('do', { goal: 'g' }).catch((e) => e)), 'declined');
   assert.deepEqual(no.asked, ['"삭제" 누르기']);
   assert.equal(no.desk.did('point').length, 0);
+});
+
+test('do: 병합 · 게시 단추도 묻고, 답하는 사이 그 자리가 다른 단추로 바뀌면 누르지 않는다', async () => {
+  const merge = { window: 'k1', app: 'kakaotalk', title: '채팅', name: 'Merge pull request' };
+  const s = setup([{ say: '', do: [{ click: [1, 1] }] }, DONE], {
+    ask: async () => {
+      s.desk.under = { ...merge, name: 'Close pull request' };
+      return true;
+    },
+  });
+  s.desk.under = merge;
+  await s.run('do', { goal: 'g' });
+  assert.equal(s.desk.did('point').length, 0);
+  assert.match(String(s.seen[1]?.text), /확인하는 사이/);
+
+  const ok = setup([{ say: '', do: [{ click: [1, 1] }] }, DONE]);
+  ok.desk.under = merge;
+  await ok.run('do', { goal: 'g' });
+  assert.deepEqual(ok.asked, ['"Merge pull request" 누르기']);
+  assert.equal(ok.desk.did('point').length, 1);
+  for (const name of [
+    '게시',
+    '게시하기',
+    '배포',
+    '승인',
+    'Publish',
+    'Post',
+    'Deploy to production',
+  ])
+    assert.equal(DeskPolicy.riskyName(name), true, name);
+  for (const name of ['게시판', '게시글 12', 'Posts', 'Releases', 'Merged'])
+    assert.equal(DeskPolicy.riskyName(name), false, name);
 });
 
 test('do: 검색의 Enter만 묻지 않고, 나머지 Enter와 지우기 키는 묻는다', async () => {

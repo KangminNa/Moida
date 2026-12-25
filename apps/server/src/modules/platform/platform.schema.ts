@@ -7,6 +7,13 @@ import type { NoticeSettingDigest, NotificationSeverity } from './platform.table
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const platformSchema = pgSchema('platform');
 
+/** platform.backups */
+export const backups = platformSchema.table('backups', {
+  id: uuid('id').notNull(),
+  finished_at: timestamp('finished_at', { withTimezone: true }).notNull(),
+  bytes: bigint('bytes', { mode: 'number' }).notNull(),
+});
+
 /** platform.blobs */
 export const blobs = platformSchema.table('blobs', {
   hash: text('hash').notNull(),

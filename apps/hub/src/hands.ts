@@ -23,8 +23,10 @@ export interface Verb {
    * true면 실행 전에 Confirm에 묻는다. 서버 · Moda가 풀 길은 없다
    */
   confirm(args: Readonly<Record<string, unknown>>): boolean;
-  /** 확인 창에 보일 한 줄 (셸은 명령 전체). 없으면 단계 이름. 그 컴퓨터 화면에만 보이고 서버로 가지 않는다 */
+  /** 확인을 기다린다는 알림의 한 줄 (서버에도 간다). 없으면 단계 이름 */
   describe?(args: Readonly<Record<string, unknown>>): string;
+  /** 확인 창에 보일 전체 (describe는 짧은 한 줄이라 잘릴 수 있다) */
+  detail?(args: Readonly<Record<string, unknown>>): ConfirmDetail;
   /** 실행. 결과는 사건에 2KB로 줄여 실린다. 못 하면 HandError(까닭) */
   run(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
   /** 한 번 하면 다시 하지 않는다 (retries를 쓰지 않는다): 도중에 끊긴 긴 일을 처음부터 하면 같은 메시지가 두 번 간다 (V1) */
@@ -123,6 +125,11 @@ export interface HandDriver {
   thumb?(): Promise<string | null>;
 }
 
+export interface ConfirmDetail {
+  readonly title: string;
+  readonly fields: readonly { readonly label: string; readonly value: string }[];
+}
+
 /**
  * 확인 하나. what은 손이 화면에서 본 것(단추 이름 · 폼 제출) 또는 동작의 한 줄,
  * target은 사이트 · 경로, goal은 Moda가 쓴 스크립트의 목표. L2의 말은 싣지 않는다
@@ -131,6 +138,8 @@ export interface ConfirmQuestion {
   readonly hand: Hand;
   readonly verb: string;
   readonly what: string;
+  /** 이 컴퓨터의 확인 창에만 보이는 자르지 않은 글 (셸의 명령 · 입력). 서버로 가지 않는다 */
+  readonly detail?: ConfirmDetail;
   readonly target: string | null;
   readonly goal: string;
   /** Moda가 이해한 목적 한 줄 (desktop.do의 aim, G1). 정하지 않았으면 없다 */
@@ -166,7 +175,7 @@ export const DANGEROUS =
 
 /** 화면의 단추 · 링크 이름의 바닥 (영어는 단어, 한국어는 들어 있으면). 손이 실행 중에 보고 ctx.ask로 묻는다 */
 export const DANGEROUS_NAME =
-  /\b(send|delete|remove|pay|purchase|buy|submit|transfer|erase|order|checkout|unsubscribe)\b|보내기|전송|삭제|지우기|결제|구매|주문|제출|송금|이체|탈퇴/i;
+  /\b(send|delete|remove|pay|purchase|buy|submit|transfer|erase|order|checkout|unsubscribe|merge|publish|deploy|approve|release)\b|^post$|보내기|전송|삭제|지우기|결제|구매|주문|제출|송금|이체|탈퇴|승인|병합|머지|배포|발행|게시(?![판글물])/i;
 
 export class Hands {
   private readonly drivers = new Map<Hand, HandDriver>();

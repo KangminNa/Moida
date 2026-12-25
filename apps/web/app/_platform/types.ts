@@ -1,3 +1,4 @@
+import type { BackupLastView } from '../../../server/src/modules/platform/backup/backup.view';
 import type { FailedEventListView } from '../../../server/src/modules/platform/failed-event/failed-event.view';
 import type { FindView } from '../../../server/src/modules/platform/find/find.view';
 import type {
@@ -41,6 +42,8 @@ export type SecurityEvent = SecurityEventPage['events'][number];
 /** 8번 실패해 멈춘 이벤트 (설정 › 일 › 처리 실패, 리팩토링 R1) */
 export type FailedEventList = ReturnType<FailedEventListView['toJSON']>;
 export type FailedEvent = FailedEventList['items'][number];
+/** 마지막 전체 백업 (설정 › 사이트) */
+export type BackupLast = ReturnType<BackupLastView['toJSON']>;
 /** 찾기 (GET api/find, 첫 화면의 찾기 칸) */
 export type FindResult = ReturnType<FindView['toJSON']>;
 export type FindItem = FindResult['items'][number];

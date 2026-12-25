@@ -3,6 +3,8 @@ import { InstallPolicy, OwnerService, SpaceQuery } from './modules/account';
 import {
   ArchiveFile,
   ArchiveRestoreService,
+  BackupDoneInput,
+  BackupService,
   FailedEventInput,
   FailedEventQuery,
   FailedEventService,
@@ -32,6 +34,7 @@ import { MoidaApp } from './moida-app';
 //   pnpm run restore --apply < 백업.zip          빈 Moida에 정말 들여옴
 //   pnpm run events failed                       8번 실패해 멈춘 이벤트 (최근 50개)
 //   pnpm run events retry <번호|--all>            멈춘 이벤트를 다시 시도 (웹의 설정 › 일 › 처리 실패와 같다)
+//   moida-admin backup done <바이트>              전체 백업을 끝냈다고 적는다 (scripts/backup.sh가 부른다)
 //
 // 컨테이너 안에서는 개발·운영 모두 moida-admin <명령>으로 부른다 (Dockerfile).
 const owner = new OwnerActor('local', 'cli');
@@ -55,6 +58,8 @@ async function main() {
       return await restore(app.get(ArchiveRestoreService), app.get(SpaceQuery), args);
     if (command === 'events')
       return await events(app.get(FailedEventQuery), app.get(FailedEventService), args);
+    if (command === 'backup' && args[0] === 'done')
+      return await backupDone(app.get(BackupService), args[1]);
     if (command === 'secret' && args[0] === 'rotate')
       return await rotateSecrets(app.get(SecretRotation));
     throw new Error('명령을 알 수 없어요. 쓰는 법은 apps/server/src/main.cli.ts 맨 위에');
@@ -81,6 +86,10 @@ async function resetPassword(owners: OwnerService): Promise<void> {
   );
   const owner = await owners.resetPassword(new SystemActor(), plain);
   console.log(`✔ ${owner.login}의 비밀번호를 다시 정했어요. 모든 로그인이 끝났어요`);
+}
+
+async function backupDone(backups: BackupService, bytes: string | undefined): Promise<void> {
+  await backups.done(new SystemActor(), BackupDoneInput.from({ bytes }));
 }
 
 async function rotateSecrets(rotation: SecretRotation): Promise<void> {
