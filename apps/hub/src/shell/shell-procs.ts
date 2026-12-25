@@ -1,11 +1,12 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { HandError } from '../hands';
+import { killTree, OWN_GROUP } from '../process-tree';
 import type { SecretMask } from '../secret-mask';
 
 // 오래 도는 명령 (H3b, docs/허브.md 8i장): 개발 서버 · 빌드 감시처럼 끝나지 않는 명령을 띄워 두고 출력을 들여다본다.
 // 허브마다 셋까지, 하나에 4시간까지 돈다. 출력은 마지막 64KB만 들고 있고(위치 next로 이어 읽기), 앱이 꺼지면 모두 끈다.
-// 끄기는 SIGTERM, 5초 뒤에도 살아 있으면 SIGKILL. 도는 목록은 서버(state.procs)와 앱 화면에 보인다
+// 끄기는 자식까지 함께(process-tree.ts) SIGTERM, 5초 뒤에 남은 것은 SIGKILL. 도는 목록은 서버(state.procs)와 앱 화면에 보인다
 
 const LIMIT = 3;
 const HOURS = 4;
@@ -29,6 +30,9 @@ interface Proc extends ProcInfo {
   ring: Buffer;
   exit: number | null;
   running: boolean;
+  stopping: boolean;
+  /** close를 기다리지 않고 끝난 것으로 */
+  gone: () => void;
   timer: NodeJS.Timeout;
 }
 
@@ -64,6 +68,7 @@ export class ShellProcs {
       cwd,
       shell: false,
       windowsHide: true,
+      detached: OWN_GROUP,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
     });
@@ -79,6 +84,8 @@ export class ShellProcs {
       ring: Buffer.alloc(0),
       exit: null,
       running: true,
+      stopping: false,
+      gone: () => {},
       timer: setTimeout(() => this.kill(proc), this.maxMs),
     };
     proc.timer.unref?.();
@@ -102,6 +109,7 @@ export class ShellProcs {
       ended(null);
     });
     child.on('close', (code) => ended(code));
+    proc.gone = () => ended(child.exitCode);
     this.procs.set(id, proc);
     this.listener?.();
     return { id, name: proc.name, command: proc.command, startedAt: proc.startedAt };
@@ -131,14 +139,23 @@ export class ShellProcs {
     return { procId: proc.id, stopping: proc.running };
   }
 
+  /** 앱이 꺼질 때. 한 번 더 부르면(process의 exit) 남은 것을 바로 끈다 */
   stopAll(): void {
     for (const proc of this.procs.values()) if (proc.running) this.kill(proc);
   }
 
   private kill(proc: Proc): void {
-    proc.child.kill('SIGTERM');
+    if (proc.stopping) {
+      killTree(proc.child, 'SIGKILL');
+      return;
+    }
+    proc.stopping = true;
+    killTree(proc.child, 'SIGTERM');
+    // 맨 위 프로세스가 끝났어도 끄기를 무시한 자식이 남았을 수 있다
     const hard = setTimeout(() => {
-      if (proc.running) proc.child.kill('SIGKILL');
+      killTree(proc.child, 'SIGKILL');
+      // 무리를 벗어난 자식이 출력을 쥐고 있으면 close가 오지 않는다
+      setTimeout(proc.gone, 1000).unref?.();
     }, KILL_MS);
     hard.unref?.();
   }

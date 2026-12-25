@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { delimiter, dirname } from 'node:path';
+import { killTree, OWN_GROUP } from '../process-tree';
 import { RunnerCli } from '../runner-cli';
 
 /** 명령 하나의 끝. code가 null이면 끝까지 돌지 못했다 (why) */
@@ -34,8 +35,7 @@ export class CheckCommand {
         cwd: this.cwd,
         shell: false,
         windowsHide: true,
-        // 무리를 따로 만들어 자식까지 함께 끈다 (Windows는 taskkill)
-        detached: process.platform !== 'win32',
+        detached: OWN_GROUP,
         stdio: ['ignore', 'pipe', 'pipe'],
         env: CheckCommand.env(found.file),
       });
@@ -60,7 +60,7 @@ export class CheckCommand {
       child.on('error', () => done(null, true));
       child.on('exit', (code) => {
         // 남은 자식이 출력을 쥐고 있으면 close가 오지 않는다
-        CheckCommand.kill(child, 'SIGKILL');
+        killTree(child, 'SIGKILL');
         child.on('close', () => done(code));
         setTimeout(() => done(code), 1000);
       });
@@ -74,31 +74,17 @@ export class CheckCommand {
   /** 앱이 꺼질 때: 기다리지 않고 바로 끈다 */
   kill(): void {
     this.why ??= 'stopped';
-    if (this.child) CheckCommand.kill(this.child, 'SIGKILL');
+    if (this.child) killTree(this.child, 'SIGKILL');
   }
 
   private end(why: 'timeout' | 'stopped'): void {
     this.why ??= why;
     const child = this.child;
     if (!child) return;
-    CheckCommand.kill(child, 'SIGTERM');
+    killTree(child, 'SIGTERM');
     // 사람이 멈춘 것은 곧 합치거나 치우려는 것이라 오래 기다리지 않는다
     const wait = why === 'stopped' ? 1000 : CheckCommand.KILL_MS;
-    this.hard ??= setTimeout(() => CheckCommand.kill(child, 'SIGKILL'), wait);
-  }
-
-  private static kill(child: ChildProcess, signal: NodeJS.Signals): void {
-    if (child.pid === undefined) return;
-    if (process.platform === 'win32') {
-      const pid = String(child.pid);
-      spawn('taskkill', ['/pid', pid, '/T', '/F'], { windowsHide: true }).on('error', () => {});
-      return;
-    }
-    try {
-      process.kill(-child.pid, signal);
-    } catch {
-      // 이미 다 끝난 무리
-    }
+    this.hard ??= setTimeout(() => killTree(child, 'SIGKILL'), wait);
   }
 
   /** CI: 묻지 않고, 바뀌기를 기다리는 모드로 뜨지 않게. 찾은 프로그램의 폴더와 앱의 node는 PATH의 맨 뒤에 */

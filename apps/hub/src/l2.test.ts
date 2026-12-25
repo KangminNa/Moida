@@ -57,3 +57,39 @@ rl.on('line', (line) => {
   assert.deepEqual(states, [true, false]);
   assert.equal((await ask('#3')).stuck, 'L2가 꺼져 있어요');
 });
+
+test('멈춘 물음의 답은 버리고, 다음 물음은 자기 답을 받는다', async () => {
+  // 테스트용 claude: 100ms씩 걸려 받은 차례대로 답한다
+  const dir = mkdtempSync(join(tmpdir(), 'hub-l2-'));
+  const fake = join(dir, 'claude');
+  writeFileSync(
+    fake,
+    `#!${process.execPath}
+let last = Promise.resolve();
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const { task } = JSON.parse(JSON.parse(line).message.content);
+  last = last.then(() => new Promise((r) => setTimeout(r, 100))).then(() => {
+    process.stdout.write(JSON.stringify({ type: 'result', result: JSON.stringify({ stuck: task }) }) + '\\n');
+  });
+});
+`,
+  );
+  chmodSync(fake, 0o755);
+  const l2 = new ClaudeL2('haiku', fake);
+  l2.start();
+  const ask = (task: string, signal = new AbortController().signal) =>
+    l2.next({ goal: 'g', task, screen: '', verbs: [], tried: [] }, signal);
+  await ask('#0');
+  const stop = new AbortController();
+  const first = ask('#1', stop.signal);
+  const waiting = ask('#2', stop.signal);
+  await new Promise((r) => setTimeout(r, 30));
+  const at = Date.now();
+  stop.abort();
+  assert.equal((await first).stuck, 'L2가 답하지 못했어요');
+  assert.equal((await waiting).stuck, 'L2가 답하지 못했어요');
+  assert.ok(Date.now() - at < 50, '멈추면 바로 돌아온다');
+  assert.equal((await ask('#3')).stuck, '#3');
+  assert.equal((await ask('#4')).stuck, '#4');
+  l2.stop();
+});

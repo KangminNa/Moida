@@ -9,6 +9,7 @@ import {
   type Verb,
   type VerbContext,
 } from '../hands';
+import { killTree, OWN_GROUP } from '../process-tree';
 import { SecretMask } from '../secret-mask';
 import { ShellOutput } from './shell-output';
 import { ShellPolicy } from './shell-policy';
@@ -26,6 +27,8 @@ type Args = Readonly<Record<string, unknown>>;
 
 const TIMEOUT_DEFAULT = 60;
 const TIMEOUT_MAX = 600;
+/** 멈추라고 한 뒤 억지로 끄기까지 */
+const KILL_MS = 5000;
 const ARGV_MAX = 100;
 const ARG_MAX = 4000;
 const STDIN_MAX = 32_768;
@@ -189,7 +192,7 @@ export class ShellHand implements HandDriver {
     return { procId: proc.id, name: proc.name, command: proc.command, cwd };
   }
 
-  /** 프로세스 하나. 셸 없이, 입력은 stdin이 있을 때만, 시간이 지나거나 멈추면 끈다 */
+  /** 프로세스 하나. 셸 없이, 입력은 stdin이 있을 때만, 시간이 지나거나 멈추면 자식까지 함께 끈다 */
   private static spawn(
     { argv, cwd, env }: ViewRun,
     seconds: number,
@@ -211,10 +214,25 @@ export class ShellHand implements HandDriver {
         cwd,
         shell: false,
         windowsHide: true,
+        detached: OWN_GROUP,
         stdio: [stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         env: { ...env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
       });
-      const stop = () => child.kill('SIGTERM');
+      let hard: NodeJS.Timeout | null = null;
+      const finish = (code: number | null) => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', stop);
+        resolve({ exit: code, out: out.text(), err: err.text(), timedOut, missing });
+      };
+      const stop = () => {
+        killTree(child, 'SIGTERM');
+        // 끄기를 무시한 자식까지. 무리를 벗어난 자식이 출력을 쥐고 있어도 더 기다리지 않는다
+        hard ??= setTimeout(() => {
+          hard = null;
+          killTree(child, 'SIGKILL');
+          setTimeout(() => finish(child.exitCode), 1000);
+        }, KILL_MS);
+      };
       const timer = setTimeout(() => {
         timedOut = true;
         stop();
@@ -228,9 +246,11 @@ export class ShellHand implements HandDriver {
         else reject(e);
       });
       child.on('close', (code) => {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', stop);
-        resolve({ exit: code, out: out.text(), err: err.text(), timedOut, missing });
+        if (hard) {
+          clearTimeout(hard);
+          killTree(child, 'SIGKILL');
+        }
+        finish(code);
       });
     });
   }

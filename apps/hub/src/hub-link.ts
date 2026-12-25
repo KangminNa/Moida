@@ -25,6 +25,7 @@ const nodeSocket: SocketFactory = (url, token) =>
 export class HubLink {
   private static readonly OPEN = 1;
   private socket: Socket | null = null;
+  private static readonly HALT_KEEP_MS = 10 * 60_000;
   private hubId: string | null = null;
   private permits = Permits.none();
   private waits: readonly GrantWait[] = [];
@@ -32,6 +33,10 @@ export class HubLink {
   private sessionsLast: Readonly<Record<string, unknown>> | null = null;
   /** 마지막으로 받은 권한: 끊겨도 둔다 (로컬 스크립트는 서버 없이도 돈다, M3). 받은 적 없으면 null */
   private known: Permits | null = null;
+  /** 이 컴퓨터에서 누른 멈춤 · 풀기 가운데 서버가 아직 받지 않은 것: 끊긴 사이에 눌러도 다시 붙을 때 먼저 보낸다 */
+  private held: boolean | null = null;
+  /** 끊긴 사이에 누른 멈춤 단축키 */
+  private heldHalt: { readonly reason: 'hotkey' | 'tray'; readonly at: number } | null = null;
   private refused: string | null = null;
   private closing = false;
   private backoff = 1000;
@@ -124,7 +129,9 @@ export class HubLink {
     if (paused) this.runs.stopAll('그 컴퓨터에서 멈췄어요');
     // 끊겨 있어도 이 컴퓨터의 멈춤은 바로 (서버가 grants로 다시 맞춘다)
     if (this.known) this.known = this.known.pausedAs(paused);
-    this.send('pause', { paused });
+    if (this.connected) this.send('pause', { paused });
+    this.held = this.connected && this.permits.paused === paused ? null : paused;
+    this.notify();
   }
 
   /**
@@ -134,7 +141,8 @@ export class HubLink {
   halt(reason: 'hotkey' | 'tray'): number {
     const stopped = this.runs.size;
     this.runs.stopAll('그 컴퓨터에서 멈췄어요');
-    this.send('halt', { reason });
+    if (this.connected) this.send('halt', { reason });
+    else this.heldHalt = { reason, at: Date.now() };
     return stopped;
   }
 
@@ -190,7 +198,7 @@ export class HubLink {
       name: this.options.identity.name,
       connected: this.hubId !== null,
       hubId: this.hubId,
-      paused: this.permits.paused,
+      paused: this.held ?? (this.connected ? this.permits : (this.known ?? this.permits)).paused,
       running: this.runs.size,
       refused: this.refused,
       hands: this.options.hands.names,
@@ -229,6 +237,7 @@ export class HubLink {
       case 'welcome':
         this.hubId = d.hubId as string;
         this.refused = null;
+        this.sayHeld();
         // 다시 붙으면 서버의 목록을 지금 것으로 맞춘다 (끊긴 사이 끝난 명령)
         if (this.options.procs) this.procsChanged();
         // 끊긴 사이 쌓인 로컬 스크립트의 기록을 차례대로
@@ -236,7 +245,12 @@ export class HubLink {
         if (this.sessionsLast) this.send('sessions.state', this.sessionsLast);
         break;
       case 'grants':
-        this.permits = new Permits(d.paused as boolean, d.grants as Grant[], this.copies);
+        if (this.held === d.paused) this.held = null;
+        this.permits = new Permits(
+          this.held ?? (d.paused as boolean),
+          d.grants as Grant[],
+          this.copies,
+        );
         this.known = this.permits;
         this.waits = (d.waits ?? []) as GrantWait[];
         this.shares.put((d.shares ?? []) as Share[], (d.asks ?? []) as ShareAsk[]);
@@ -285,6 +299,15 @@ export class HubLink {
         break;
     }
     this.notify();
+  }
+
+  /** 끊긴 사이에 누른 것부터. 오래된 멈춤 단축키는 그 뒤에 시작한 일을 멈출 수 있어 버린다 */
+  private sayHeld(): void {
+    if (this.held !== null) this.send('pause', { paused: this.held });
+    const halt = this.heldHalt;
+    this.heldHalt = null;
+    if (halt && Date.now() - halt.at < HubLink.HALT_KEEP_MS)
+      this.send('halt', { reason: halt.reason });
   }
 
   private send(type: UpType, data: Readonly<Record<string, unknown>>): string | null {
