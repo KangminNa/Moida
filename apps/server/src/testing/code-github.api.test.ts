@@ -298,7 +298,13 @@ describe('code-github: 저장소와 일 맡기기 (주인)', () => {
 
   test('일을 맡기면 code 작업이 생기고 그때의 저장소 값이 실린다. 경로는 저장소 안의 상대 경로만', async () => {
     const repo = await newRepo();
-    for (const paths of [[], ['/etc'], ['../up'], ['.github/workflows/ci.yml']]) {
+    for (const paths of [
+      [],
+      ['/etc'],
+      ['../up'],
+      ['.github/workflows/ci.yml'],
+      ['.github/actions/setup'],
+    ]) {
       const res = await api.request('POST', `${BASE}/repos/${repo.id}/tasks`, owner, {
         requestId: randomUUID(),
         instruction: '고쳐 주세요',

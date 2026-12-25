@@ -167,11 +167,12 @@ export class ExternalToolQuery extends BaseQuery {
     // Moda는 켠 MCP를 모두 쓴다 (2026-12-14 Moda 하나: 에이전트마다의 허락이 없다). 바깥 에이전트 · 옛 에이전트는 허락한 것만
     const names =
       extra === null ? [...(agent?.externalTools ?? [])] : [...(agent?.externalTools ?? []), extra];
-    if (!agent) return [];
+    // 코드 러너 칸에는 싣지 않는다: 칸의 AI에게 알려 주지 않는 도구이고(Job.withTools), 칸은 허용 목록의 호스트로만 나간다.
+    // 셸이 있는 칸에 쓰지 않는 토큰을 내려보내지 않는다 (2026-12-25)
+    if (!agent || actor.inSandbox()) return [];
     const rows = await this.allowed(agent.spaceId, agent.lead ? null : names);
-    // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너에게만, 코드 러너 칸에는 늘 싣지 않는다
-    const local = localMcp && !actor.inSandbox();
-    const tools = rows.map((r) => ExternalTool.restore(r)).filter((t) => local || !t.local);
+    // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너에게만
+    const tools = rows.map((r) => ExternalTool.restore(r)).filter((t) => localMcp || !t.local);
     if (relay === null) return tools.map((t) => t.jobView(this.box));
     // 사람 컴퓨터의 앱: 원격 MCP는 토큰 없이 서버가 이어 준다. 사이트 주소를 모르면 붙이지 않는다
     const origin = await this.gate.siteOrigin();

@@ -16,6 +16,9 @@ services:
   db:
     build: ./db
     image: moida-db:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
+    cap_drop: [ALL]   # 운영과 같게 (docker-compose.prod.yml의 x-locked)
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
     networks:
       default:
         aliases: [moida-db]

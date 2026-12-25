@@ -11,6 +11,33 @@ import { EngineLogin, Engines } from './engines';
 
 // 엔진 목록 (리팩토링 E1, task/engines.json): 파일이 DB 값 목록과 맞는지, 로그인의 모양 규칙이 그대로인지
 
+describe('되돌려 쓰는 자격의 계정 (2026-12-25)', () => {
+  const { login } = Engines.of('codex');
+  const id = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.s`;
+  const auth = (tokens: Record<string, unknown>) => JSON.stringify({ tokens });
+
+  test('같은 계정의 갱신된 자격은 받는다. 저장된 자격에 없는 값은 견주지 않는다', () => {
+    const mine = auth({ account_id: 'a', id_token: id('me'), refresh_token: 'r1' });
+    login.assertSameAccount(
+      mine,
+      auth({ account_id: 'a', id_token: id('me'), refresh_token: 'r2' }),
+    );
+    login.assertSameAccount(auth({ refresh_token: 'r1' }), mine);
+  });
+
+  test('계정이나 사용자가 다르거나 지워졌으면 받지 않는다', () => {
+    const mine = auth({ account_id: 'team', id_token: id('me') });
+    for (const other of [
+      auth({ account_id: 'other', id_token: id('me') }),
+      auth({ account_id: 'team', id_token: id('someone') }),
+      auth({ account_id: 'team', id_token: 'broken' }),
+      auth({}),
+      '{}',
+    ])
+      assert.throws(() => login.assertSameAccount(mine, other), /다른 계정/);
+  });
+});
+
 describe('engines.json', () => {
   test('엔진 이름은 DB 값 목록 셋(agents · ai_logins · plan_usage의 도구)과 같다', () => {
     const names = [...Engines.names()].sort();

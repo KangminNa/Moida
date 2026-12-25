@@ -160,6 +160,40 @@ export class EngineLogin {
       throw new RuleViolation(`${label}의 모양이 아니에요`);
   }
 
+  /**
+   * 실행 뒤 되돌려 쓰는 자격이 같은 계정의 것인가 (2026-12-25): 저장된 자격에 적힌 계정 · 사용자와 달라지면 RuleViolation.
+   * 자격 파일은 AI가 도는 자리에 있어, 다른 계정으로 로그인한 파일이 서버의 로그인을 바꾸지 못하게 한다.
+   * 저장된 자격에 없는 값은 견주지 않는다
+   */
+  assertSameAccount(before: string, after: string): void {
+    const [was, now] = [EngineLogin.accountOf(before), EngineLogin.accountOf(after)];
+    if (was.some((id, i) => id !== null && id !== now[i]))
+      throw new RuleViolation(
+        '다른 계정의 로그인이에요. 바꾸려면 설정 › AI에서 다시 로그인해 주세요',
+      );
+  }
+
+  /** 자격(JSON)에 적힌 계정과 사용자: tokens.account_id, id_token의 sub. 없거나 읽지 못하면 null */
+  private static accountOf(credential: string): readonly (string | null)[] {
+    const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
+    try {
+      const { tokens } = JSON.parse(credential) as { tokens?: Record<string, unknown> };
+      const claims = text(tokens?.id_token)?.split('.')[1];
+      return [text(tokens?.account_id), claims ? EngineLogin.subOf(claims) : null];
+    } catch {
+      return [null, null];
+    }
+  }
+
+  private static subOf(claims: string): string | null {
+    try {
+      const { sub } = JSON.parse(Buffer.from(claims, 'base64url').toString('utf8'));
+      return typeof sub === 'string' && sub !== '' ? sub : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** 사람이 붙여 넣은 브라우저 코드 (엔진과 상관없이 같은 모양) */
   static assertBrowserCode(code: string): void {
     if (!EngineLogin.BROWSER_CODE.test(code))

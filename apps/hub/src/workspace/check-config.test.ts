@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { isCheckConfig } from './check-config';
 
@@ -36,4 +38,15 @@ test('검사가 무엇을 돌릴지 정하는 파일만 고른다', () => {
     'src/makefile-parser.ts',
   ])
     assert.equal(isCheckConfig(path), false, path);
+});
+
+test('러너의 목록과 같다', () => {
+  const body = (path: string) => {
+    const text = readFileSync(path, 'utf8');
+    return text.slice(text.indexOf('const CONFIG'));
+  };
+  assert.equal(
+    body(join(__dirname, 'check-config.ts')),
+    body(join(__dirname, '../../../runner/src/check-config.ts')),
+  );
 });

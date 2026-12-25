@@ -1,5 +1,5 @@
 import type { Json } from './json';
-import { RunEvent } from './progress';
+import { Clip, RunEvent } from './progress';
 
 /**
  * AI CLI가 낸 도구 오류를 화면의 한 줄로 (2026-12-07 버그: 진행 줄 · 실행 기록에 `<tool_use_error>` 원문이 보였다).
@@ -20,7 +20,7 @@ export class ToolErrorText {
         : '도구 입력이 맞지 않아요';
     }
     if (text === '') return '도구가 실패했어요';
-    return text.length > ToolErrorText.MAX ? `${text.slice(0, ToolErrorText.MAX)}…` : text;
+    return Clip.words(text, ToolErrorText.MAX);
   }
 
   /** 실행 기록의 오류 한 줄 */

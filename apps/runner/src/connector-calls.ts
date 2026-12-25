@@ -1,4 +1,5 @@
 import { ExternalMcp } from './external-mcp';
+import { Clip } from './progress';
 
 /** 서버에 보내는 한 줄 (submit_result의 result.connector_calls) */
 export type ConnectorCall = { name: string; calls: number; failures: number; error?: string };
@@ -39,7 +40,8 @@ export class ConnectorCalls {
     const line = this.byServer.get(server);
     if (!line) return;
     line.failures = Math.min(line.failures + 1, line.calls);
-    line.error = error.replace(/\s+/g, ' ').trim().slice(0, ConnectorCalls.ERROR_MAX) || undefined;
+    line.error =
+      Clip.words(error.replace(/\s+/g, ' ').trim(), ConnectorCalls.ERROR_MAX) || undefined;
   }
 
   /** 서버에 보낼 줄 (이름은 x-를 뺀 커넥터 이름) */

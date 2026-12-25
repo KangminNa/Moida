@@ -16,6 +16,8 @@ export interface HooksDoc {
   before_tool?: readonly HookToolRule[];
   after_change?: readonly string[];
   before_finish?: readonly string[];
+  /** 저장소 파일에서 빠졌지만 관리자가 빼기 전까지 지키는 규칙 (HookHold). 선언의 지점이 아니라 서버만 적는다 */
+  held?: readonly HookToolRule[];
 }
 
 /** 출처가 붙은 규칙 · 명령 (일 기록 · 결과 카드 · 프로젝트 화면이 어느 훅인지 보인다) */

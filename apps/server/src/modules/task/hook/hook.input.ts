@@ -47,6 +47,23 @@ export class SaveRepoHooksInput extends BaseRequest {
   }
 }
 
+/** POST /api/projects/:id/hooks/release { version }: 저장소 파일에서 빠진 규칙을 이제 지키지 않는다 */
+export class ReleaseHooksInput extends BaseRequest {
+  private constructor(
+    readonly projectId: string,
+    readonly version: number,
+  ) {
+    super();
+  }
+
+  static from(projectId: string, raw: unknown): ReleaseHooksInput {
+    return BaseRequest.read(
+      { ...(raw as object), id: projectId },
+      (f) => new ReleaseHooksInput(f.uuid('id'), f.integer('version', 1, 2 ** 31 - 1)),
+    );
+  }
+}
+
 /** GET /api/projects/:id/hooks */
 export class HookProjectInput extends BaseRequest {
   private constructor(readonly projectId: string) {

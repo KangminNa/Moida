@@ -159,6 +159,29 @@ describe('사이트 일의 탭 닫기 (실제 Chromium)', { skip: TestChromium.s
     }
   });
 
+  test('함께 시작한 일들은 서로의 새 컨텍스트를 치우지 않고, 탭이 다 닫힌 것은 다음에 치운다', async () => {
+    const host = new BrowserHost(chromium.endpoint);
+    try {
+      const { made: routes } = host as unknown as { made: { ids: readonly string[] } };
+      const first = host.openJobTab(['https://example.com']);
+      // 첫 일이 컨텍스트만 만들고 탭은 아직 열지 않은 때에 다음 일이 치우기부터 한다
+      while (routes.ids.length === 0) await new Promise((r) => setImmediate(r));
+      const made = await Promise.all([first, host.openJobTab(['https://example.org'])]);
+      for (const { targetId, contextId } of made)
+        assert.equal(await host.contextOf(targetId), contextId);
+      for (const { targetId } of made) await host.closeTab(targetId);
+      for (let i = 0; i < 20; i++) {
+        const open = new Set((await host.targets()).map((t) => t.targetId));
+        if (!made.some((m) => open.has(m.targetId))) break;
+        await pause(100);
+      }
+      await host.openJobTab(['https://example.com']);
+      assert.equal(host.routeOf(made[0]?.contextId ?? ''), null);
+    } finally {
+      host.close();
+    }
+  });
+
   test('브라우저에 닿지 못하면 아무것도 닫지 않는다', async () => {
     const tabs = new JobTabs(new BrowserHost('http://127.0.0.1:9'));
     assert.equal(await tabs.settle('task-9', new Set(), null), 0);

@@ -41,6 +41,17 @@ export class Clip {
     const clean = text.replaceAll('\u0000', '');
     return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
   }
+
+  /**
+   * 토큰을 지우기 전의 글을 줄인다. 낱말 가운데서 자르면 토큰의 앞부분만 남아 나중에 지우지 못하므로,
+   * 잘리는 영문 낱말은 통째로 뺀다 (2026-12-25)
+   */
+  static words(text: string, max: number): string {
+    if (text.length <= max) return text;
+    const head = text.slice(0, max);
+    const whole = /\s/.test(text[max] ?? '') ? head : head.replace(/[\x21-\x7e]+$/, '');
+    return `${whole}…`;
+  }
 }
 
 /**

@@ -1,3 +1,4 @@
+import { isCheckConfig } from './check-config';
 import type { CodeSpec } from './code-spec';
 import type { Replayed } from './git-repo';
 import { RunResult } from './progress';
@@ -94,7 +95,16 @@ export class CodeReport {
         : failed.length === 0
           ? CodeReport.passed(this.checks)
           : `실패한 검사: ${failed.join(', ')}`;
-    return [`PR: ${url}`, checked, 'GitHub에서 리뷰 · 머지한 뒤 승인해 주세요.'].join('\n');
+    const config = this.files.filter((f) => isCheckConfig(f));
+    return [
+      `PR: ${url}`,
+      checked,
+      // 검사가 돌리는 것 자체를 바꿨으면 통과만으로는 알 수 없다: 사람이 그 파일을 보게 한다 (2026-12-25)
+      ...(config.length === 0
+        ? []
+        : [`검사 설정이 바뀌었어요. 먼저 봐 주세요: ${CodeReport.list(config).join(', ')}`]),
+      'GitHub에서 리뷰 · 머지한 뒤 승인해 주세요.',
+    ].join('\n');
   }
 
   /** 통과한 검사 수 (칸에서 돌릴 수 없던 것은 따로) */

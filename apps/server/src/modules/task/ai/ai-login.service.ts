@@ -229,7 +229,6 @@ export class AiLoginService extends BaseService {
     if (actor.kind !== 'device' || !spaceId || !runnerId) throw new Forbidden(Actor.RUN);
     AiLogin.assertRotating(req.tool);
     Engines.of(req.tool).login.assertCredential(req.credential);
-    const sealed = this.box.seal(req.credential);
     return this.transaction(async (tx) => {
       // 지금 도는 일이 아니어도 된다: 취소했거나, 승인이 바로 나거나 임대가 끝나 대기열로 돌아갔어도 이 러너가 돌린 일이면
       // 받는다. 버리면 다음 실행이 이미 쓴 갱신 토큰을 내밀어 로그인이 깨진다
@@ -242,7 +241,7 @@ export class AiLoginService extends BaseService {
       const login = await logins.lockTool(spaceId, req.tool);
       if (!login) throw new NotFound(`${req.tool} 로그인이 없어요`);
       login.assertVersion(req.version);
-      login.refresh(sealed);
+      login.refresh(req.credential, this.box);
       await logins.save(login);
       return login;
     });

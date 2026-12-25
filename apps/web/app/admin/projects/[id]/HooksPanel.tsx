@@ -17,6 +17,19 @@ const SOURCE_LABELS: Record<string, string> = {
 const ACTION_LABELS: Record<string, string> = { block: '막음', ask: '승인 받기' };
 
 type HookSet = NonNullable<HookPanel['project']>;
+interface HookRule {
+  tool: string;
+  match?: Record<string, string>;
+  action: string;
+  reason?: string;
+}
+
+function ruleLine(rule: HookRule): string {
+  const only = Object.entries(rule.match ?? {}).map(([field, text]) => `${field}에 "${text}"`);
+  const when = only.length > 0 ? ` [${only.join(', ')}]` : '';
+  const why = rule.reason ? ` (${rule.reason})` : '';
+  return `before_tool: ${rule.tool}${when} → ${ACTION_LABELS[rule.action] ?? rule.action}${why}`;
+}
 
 /** 한 벌의 네 지점을 줄로: 비었으면 "없음" */
 function Points({ points }: { points: HookPoints | null }) {
@@ -24,10 +37,7 @@ function Points({ points }: { points: HookPoints | null }) {
   const lines = [
     points.on_start.note && `지킬 것: ${points.on_start.note}`,
     ...points.on_start.run.map((l) => `on_start: ${l}`),
-    ...points.before_tool.map((r) => {
-      const rule = r as { tool: string; action: string; reason?: string };
-      return `before_tool: ${rule.tool} → ${ACTION_LABELS[rule.action] ?? rule.action}${rule.reason ? ` (${rule.reason})` : ''}`;
-    }),
+    ...points.before_tool.map((r) => ruleLine(r as HookRule)),
     ...points.after_change.map((l) => `after_change: ${l}`),
     ...points.before_finish.map((l) => `before_finish: ${l}`),
   ].filter((l): l is string => Boolean(l));
@@ -60,6 +70,15 @@ export function HooksPanel({ projectId }: { projectId: string }) {
       { done: '훅 저장', reload: hooks.reload, conflict: CONFLICT },
     );
     if (reply?.ok) setEditing(null);
+  }
+
+  async function release(set: HookSet) {
+    if (!window.confirm(`규칙 ${set.held.length}개를 뺄까요? 이제 막거나 승인받지 않아요`)) return;
+    await save.run(
+      'release',
+      () => api('POST', `/api/projects/${projectId}/hooks/release`, { version: set.version }),
+      { done: '규칙 빼기', reload: hooks.reload, conflict: CONFLICT },
+    );
   }
 
   if (!h)
@@ -117,6 +136,30 @@ export function HooksPanel({ projectId }: { projectId: string }) {
           )}
           {source === 'repo' && (
             <p className="note">저장소의 .moida/hooks.json, 코드 작업이 읽어 알려요</p>
+          )}
+          {set && set.held.length > 0 && (
+            <div className="stack">
+              <p className="note">
+                저장소 파일에서 빠지거나 느슨해진 규칙이에요. 확인하고 뺄 때까지 그대로 지켜요
+              </p>
+              <ul className="list">
+                {set.held.map((rule) => (
+                  <li key={JSON.stringify(rule)}>
+                    <code>{ruleLine(rule as HookRule)}</code>
+                  </li>
+                ))}
+              </ul>
+              <div className="row">
+                <button
+                  type="button"
+                  className="ghost small"
+                  disabled={save.busy !== null}
+                  onClick={() => void release(set)}
+                >
+                  규칙 빼기
+                </button>
+              </div>
+            </div>
           )}
         </div>
       ))}

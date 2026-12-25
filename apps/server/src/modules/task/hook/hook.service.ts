@@ -5,6 +5,10 @@ import {
   BaseService,
   Database,
   Forbidden,
+  NotFound,
+  NoticeKind,
+  type NoticeNew,
+  Notices,
   SettingActor,
   type SettingChangeInput,
   SettingOutcome,
@@ -17,7 +21,8 @@ import { ProjectQuery } from '../project/project.query';
 import { SettingChanges } from '../setting-change/setting-change.policy';
 import { TaskRepository } from '../task/task.repository';
 import type { HookSetSource } from '../task.tables';
-import type { PutHooksInput, SaveRepoHooksInput } from './hook.input';
+import { TaskNotices } from '../task-notices';
+import type { PutHooksInput, ReleaseHooksInput, SaveRepoHooksInput } from './hook.input';
 import { HookQuery } from './hook.query';
 import { HookBlockRepository, HookSetRepository } from './hook.repository';
 import { HookAsk } from './hook-ask.policy';
@@ -26,7 +31,8 @@ import { HookRules, type SourcedRule } from './hook-rules.policy';
 import { HookSet } from './hook-set';
 
 // 훅 쓰기 (docs/운영.md D28 · 13.5 P5). 관리자는 Moida 전체 · 프로젝트 훅을 바로 고치고, 에이전트는 propose_setting(hooks)으로
-// 제안해 승인 뒤에 바뀐다 (원칙 3 · 7). 저장소 파일의 훅은 러너가 읽어 알린다 (repo_hooks_save, 그 작업의 프로젝트에만).
+// 제안해 승인 뒤에 바뀐다 (원칙 3 · 7). 저장소 파일의 훅은 러너가 읽어 알린다 (repo_hooks_save, 그 작업의 프로젝트에만):
+// 규칙이 빠지거나 풀리면 관리자가 뺄 때까지 그대로 지킨다 (HookHold, 2026-12-25).
 // before_tool 판단(gate)은 MCP 입구가 작업 토큰의 도구 호출마다 부른다: 막으면 기록하고 거절, 승인 받기면 승인을 올리고 거절
 @Injectable()
 export class HookService extends BaseService {
@@ -57,9 +63,51 @@ export class HookService extends BaseService {
     if ((await this.projects.idOfTask(actor, taskId)) !== req.projectId)
       throw new Forbidden(Actor.AGENT, '이 작업의 프로젝트가 아니에요');
     const spaceId = actor.requireSpace();
-    return this.transaction((tx) =>
-      this.write(tx, spaceId, req.projectId, 'repo', req.hooks, null),
-    );
+    return this.transaction(async (tx) => {
+      const sets = new HookSetRepository(tx);
+      const now = new Date();
+      const item =
+        (await sets.lockOf(spaceId, req.projectId, 'repo')) ??
+        HookSet.open(spaceId, req.projectId, 'repo', now);
+      const asks = item.replaceFile(req.hooks, now);
+      await sets.save(item);
+      if (asks) await new Notices(tx).post(HookService.heldNotice(spaceId, req.projectId));
+      return item;
+    });
+  }
+
+  /** 저장소 파일에서 빠진 규칙을 빼도 된다 (관리자만). 본 버전일 때만 */
+  async release(actor: Actor, req: ReleaseHooksInput): Promise<HookSet> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    return this.transaction(async (tx) => {
+      const sets = new HookSetRepository(tx);
+      const item = await sets.lockOf(spaceId, req.projectId, 'repo');
+      if (!item) throw new NotFound('저장소의 훅이 없어요');
+      item.assertVersion(req.version);
+      const now = new Date();
+      item.releaseHeld(now);
+      await sets.save(item);
+      await new Notices(tx).settle(spaceId, HookService.heldKey(req.projectId), now);
+      return item;
+    });
+  }
+
+  private static heldKey(projectId: string): string {
+    return `hooks-held:${projectId}`;
+  }
+
+  private static heldNotice(spaceId: string, projectId: string): NoticeNew {
+    return {
+      space_id: spaceId,
+      kind: TaskNotices.APPROVAL,
+      severity: NoticeKind.IMMEDIATE,
+      title: '저장소 훅에서 규칙이 빠졌어요',
+      body: '확인하고 뺄 때까지 그대로 지켜요',
+      link: `/admin/projects/${projectId}?tab=setup`,
+      group_key: HookService.heldKey(projectId),
+      data: { projectId },
+    };
   }
 
   /** 설정 바꾸기 제안을 미리 해 본다 (저장하지 않는다) */

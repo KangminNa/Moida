@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { Database, OutboxWorker, SystemActor, VisitorActor } from '../../platform';
+import {
+  Actor,
+  Database,
+  DeviceActor,
+  OutboxWorker,
+  SystemActor,
+  VisitorActor,
+} from '../../platform';
+import type { Agent } from '../agent/agent';
 import { ExternalToolQuery } from './external-tool.query';
 
 // 외부 도구 꽂기 (2차 7단계): /api/external-tools (관리자만), 에이전트의 허락 칸, next_jobs의 tools,
@@ -221,6 +229,20 @@ describe('외부 도구 (/api/external-tools)', () => {
         blocked: [],
       },
     ]);
+    // 코드 러너 칸(셸이 있다)에는 토큰을 내려보내지 않는다 (2026-12-25)
+    const [space] = await db.sql<{ space_id: string }[]>`
+      SELECT space_id FROM task.agents WHERE id = ${a.id}`;
+    const lent = (scopes: string[]) =>
+      api
+        .service(ExternalToolQuery)
+        .forJob(
+          new DeviceActor(String(space?.space_id), randomUUID(), new Set(scopes)),
+          { ...a, spaceId: space?.space_id, lead: false } as unknown as Agent,
+          null,
+        );
+    assert.equal((await lent([Actor.RUN])).length, 1);
+    assert.equal((await lent([Actor.RUN, Actor.SANDBOX])).length, 0);
+
     const other = await agent();
     assert.deepEqual((await take(other.id)).tools, [], '허락하지 않은 에이전트에는 없다');
 
