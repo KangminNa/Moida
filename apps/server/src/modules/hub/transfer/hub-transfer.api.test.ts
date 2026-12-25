@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { TestHub } from '../../../testing/hub-app';
+import { Database } from '../../platform';
 
 // 허브와 파일 주고받기 (H3b 2026-12-17, docs/허브.md 8i장).
 // 허브 앱은 도는 스크립트에서만 HTTP로 올리고(POST api/hub/transfers), 자기 허브로 내려보낸 것만 받는다(GET).
@@ -213,6 +214,23 @@ describe('허브 올리기 (POST api/hub/transfers)', () => {
       transfer_id: up.transferId,
     });
     assert.match(taken.body.text, /name_taken/);
+  });
+
+  test('다른 사람의 컴퓨터가 올린 파일은 보지도 남기지도 못한다', async () => {
+    const res = await put(scriptId, `other-${mark}.txt`, Buffer.from('남의 것'));
+    const { transferId } = (await res.json()) as Json;
+    const minji = await api.joinMember(owner, '민지');
+    const { sql } = api.service(Database);
+    await sql`UPDATE hub.hubs SET owner_id = ${minji.id} WHERE id = ${hubId}`;
+    try {
+      const args = { transfer_id: transferId };
+      assert.match((await tool(runToken, 'hub_file', args)).body.text, /not_found/);
+      const kept = await tool(runToken, 'hub_file_keep', { ...args, request_id: randomUUID() });
+      assert.equal(kept.ok, false);
+      assert.match(kept.body.text, /not_found/);
+    } finally {
+      await sql`UPDATE hub.hubs SET owner_id = NULL WHERE id = ${hubId}`;
+    }
   });
 });
 

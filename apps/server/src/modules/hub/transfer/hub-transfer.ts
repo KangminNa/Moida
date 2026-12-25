@@ -112,12 +112,6 @@ export class HubTransfer extends TableEntity<TransferRow, TransferNew> {
       throw new Conflict('같은 request_id로 다른 파일을 골랐어요').because('request_reused');
   }
 
-  /** 파일 메뉴에 남길 수 있는가: 허브가 올린(up) 것만 */
-  assertUp(): void {
-    if (this.row.direction !== 'up')
-      throw new RuleViolation('허브가 올린 파일만 남길 수 있어요').because('not_up');
-  }
-
   /** 파일 메뉴에 남길 이름 (주지 않으면 올린 이름) 과 내용 */
   keepAs(name: string | null): { name: string; hash: string } {
     return { name: name ?? this.row.name, hash: this.row.blob_hash };

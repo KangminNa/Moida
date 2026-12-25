@@ -447,7 +447,7 @@ describe('보안 머리글과 쓰기 요청 출처', () => {
     }
   });
 
-  test('사이트 주소로 연 화면, 브라우저가 아닌 요청, 읽기, 쿠키 없는 요청은 그대로', async () => {
+  test('사이트 주소로 연 화면, 브라우저가 아닌 요청, 읽기는 그대로', async () => {
     const stale = { name: '옛 화면', version: 1 };
     const same = { origin: 'https://blog.example.com', 'sec-fetch-site': 'same-origin' };
     assert.equal((await api.request('PUT', '/api/space', owner, stale, same)).status, 409);
@@ -463,15 +463,12 @@ describe('보안 머리글과 쓰기 요청 출처', () => {
     );
     const evil = { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' };
     assert.equal((await api.request('GET', '/api/space', owner, undefined, evil)).status, 200);
-    // 쿠키가 없으면 방문자일 뿐이라 막을 것이 없다 (권한은 Service가 본다)
-    assert.equal(
-      (await api.request('PUT', '/api/space', TestUser.visitor, stale, evil)).status,
-      403,
-    );
-    assert.equal(
-      (await api.request('PUT', '/api/space', TestUser.visitor, stale, evil)).json().scope,
-      'owner',
-    );
+    // 쿠키가 없어도 다른 사이트의 화면이 보낸 쓰기는 출처에서 막는다 (남의 로그인을 심지 못하게, 2026-12-25)
+    const planted = await api.request('PUT', '/api/space', TestUser.visitor, stale, evil);
+    assert.equal(planted.status, 403);
+    assert.equal(planted.json().scope, 'origin');
+    const visitor = await api.request('PUT', '/api/space', TestUser.visitor, stale, same);
+    assert.equal(visitor.json().scope, 'owner', '이 사이트의 화면이면 권한이 막는다');
   });
 });
 

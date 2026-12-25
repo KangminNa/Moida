@@ -62,6 +62,11 @@ export class HubTransferQuery extends BaseQuery {
     return new HubFileView(row, (await this.bytes(row)).toString('utf8'), null, null);
   }
 
+  /** 내 컴퓨터가 올렸고 아직 쓸 수 있는 것 (hub_file_keep) */
+  async uploaded(actor: Actor, id: string): Promise<HubTransfer> {
+    return HubTransfer.restore(await this.agentRow(actor, id, 'up'));
+  }
+
   /** 막 쓴 줄 (서비스의 답) */
   async one(actor: Actor, id: string): Promise<HubTransferView> {
     const [row] = await this.sql<TransferRow[]>`

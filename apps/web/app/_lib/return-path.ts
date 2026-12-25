@@ -23,5 +23,7 @@ export function safeReturnPath(raw: string | null | undefined, fallback = '/admi
   } catch {
     return fallback;
   }
+  // `/.//evil.com`은 해석하면 `//evil.com`이 된다: 돌려주는 모양도 다시 본다 (2026-12-25)
+  if (url.pathname.startsWith('//')) return fallback;
   return url.origin === BASE ? `${url.pathname}${url.search}${url.hash}` : fallback;
 }

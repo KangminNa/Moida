@@ -2,16 +2,25 @@ import type { Opinion, OpinionWord } from './forge-opinion.gateway';
 import type { ReviewItemRow } from './tables';
 
 /** 표에 남기는 말 하나 */
-export type ReviewWord = { readonly id: string; readonly author: string; readonly body: string };
+export type ReviewWord = {
+  readonly id: string;
+  readonly author: string;
+  readonly body: string;
+  /** 저장소 밖 사람 · 봇의 말: Moda에게 주지 않는다 (2026-12-25) */
+  readonly outside?: true;
+  /** 바깥의 말이지만 사람이 읽고 맡겼다 */
+  readonly picked?: true;
+};
 
 type Known = Pick<
   ReviewItemRow,
-  'status' | 'last_id' | 'said_at' | 'reply_status' | 'posted_id' | 'result'
+  'status' | 'last_id' | 'said_at' | 'reply_status' | 'posted_id' | 'result' | 'comments'
 >;
 type Change = Partial<ReviewItemRow>;
 
 // 리뷰 의견을 맡길지 정한다 (O6b 2026-12-24, docs/허브.md 5x). AI 없이 규칙으로만.
-// 저장소 안의 사람이 줄에 달았거나 "변경 요청"으로 낸 것만 저절로 맡기고, 나머지는 목록에 두어 사람이 고른다
+// 저장소 안의 사람이 줄에 달았거나 "변경 요청"으로 낸 것만 저절로 맡기고, 나머지는 목록에 두어 사람이 고른다.
+// 바깥 사람이 시작한 의견은 구성원이 답했어도 사람이 고르고, 구성원의 의견에 섞인 바깥의 말은 빼고 준다 (2026-12-25)
 export class ReviewPolicy {
   static readonly MAX = 10;
   /** 마지막 말 뒤 이만큼 조용하면 모아서 맡긴다 */
@@ -24,8 +33,7 @@ export class ReviewPolicy {
   /** 처음 보는 의견의 줄. 이미 해결된 것은 남기지 않는다 */
   static first(seen: Opinion): Change | null {
     if (seen.resolved) return null;
-    const trusted = seen.words.some((w) => w.trusted);
-    const take = trusted && (seen.kind === 'line' || seen.wanted);
+    const take = seen.words[0]?.trusted && (seen.kind === 'line' || seen.wanted);
     return { ...said(seen.words), ...(take ? waiting(seen.words) : { status: 'listed' }) };
   }
 
@@ -37,10 +45,13 @@ export class ReviewPolicy {
     const fresh = ReviewPolicy.fresh(known, seen.words);
     const back = known.status === 'resolved' ? { status: 'listed' as const } : null;
     if (fresh.length === 0) return back;
+    const now = said(seen.words, known.comments as readonly ReviewWord[]);
     const take =
-      fresh.some((w) => w.trusted) && (seen.kind === 'line' || seen.wanted || known.result);
-    if (!take) return { ...said(seen.words), ...back };
-    return { ...said(seen.words), ...waiting(fresh), ...ReviewPolicy.EMPTY };
+      !now.comments[0]?.outside &&
+      fresh.some((w) => w.trusted) &&
+      (seen.kind === 'line' || seen.wanted || known.result);
+    if (!take) return { ...now, ...back };
+    return { ...now, ...waiting(fresh), ...ReviewPolicy.EMPTY };
   }
 
   /** 다시 맡길 때 비우는 칸 */
@@ -66,10 +77,18 @@ export class ReviewPolicy {
     return taken;
   }
 
-  /** 의견에 오간 말. 길면 처음 말과 마지막 말들을 남긴다 */
+  /** 사람이 읽고 맡겼다: 그때 보인 바깥의 말도 준다. 그 뒤에 달리거나 고친 말은 아니다 */
+  static pick(words: readonly ReviewWord[]): ReviewWord[] {
+    return words.map(({ outside, ...w }) => (outside ? { ...w, picked: true } : w));
+  }
+
+  /** 의견에 오간 말. 바깥의 말은 빼고, 길면 처음 말과 마지막 말들을 남긴다 */
   static talk(words: readonly ReviewWord[]): string {
-    const [root, ...rest] = words.map((w) => `${w.author}: ${w.body}`);
+    const given = words.filter((w) => !w.outside);
+    const [root, ...rest] = given.map((w) => `${w.author}: ${w.body}`);
     let text = root ?? '';
+    if (given.length < words.length)
+      text += `\n\n(저장소 밖 사람의 말 ${words.length - given.length}개는 뺐다)`;
     const kept: string[] = [];
     let left = ReviewPolicy.ITEM_CHARS - text.length;
     for (const line of rest.reverse()) {
@@ -92,10 +111,18 @@ export class ReviewPolicy {
   }
 }
 
-function said(words: readonly OpinionWord[]): Change {
+function said(
+  words: readonly OpinionWord[],
+  known: readonly ReviewWord[] = [],
+): Change & { comments: ReviewWord[] } {
   const last = words.at(-1) as OpinionWord;
   return {
-    comments: words.map(({ id, author, body }): ReviewWord => ({ id, author, body })),
+    comments: words.map(({ id, author, body, trusted }): ReviewWord => {
+      const word = { id, author, body };
+      if (trusted) return word;
+      const picked = known.some((k) => k.picked && k.id === id && k.body === body);
+      return picked ? { ...word, picked } : { ...word, outside: true };
+    }),
     last_id: last.id,
     said_at: new Date(last.at),
   };
