@@ -20,6 +20,7 @@ import { JobContext } from './job-context';
 import { JobPool } from './job-pool';
 import { CliUnavailable, JobRun } from './job-run';
 import { JobTabs } from './job-tabs';
+import { LiveRuns } from './live-runs';
 import { LoginRunner } from './login-runner';
 import { AccessDenied, McpClient, ToolRefused } from './mcp-client';
 import { MoidaServer } from './moida-server';
@@ -27,6 +28,7 @@ import { RunResult } from './progress';
 import { PromptPack } from './prompt-pack';
 import { QuickModels } from './quick-models';
 import { Redactor, RunLog } from './redactor';
+import type { RunStop } from './run-stop';
 import { RunnerAbility } from './runner-ability';
 import type { RunnerConfig } from './runner-config';
 import { RunnerGreeting } from './runner-greeting';
@@ -66,8 +68,10 @@ export class Runner {
   private readonly stopper = new AbortController();
   private readonly pollCutter = new AbortController();
   private polling = false;
-  /** 브라우저에 닿는지 아직 보지 않은 사이트 일의 수. 그동안은 브라우저를 알리지 않는다 (닿지 않아 돌려준 일을 곧바로 다시 빌리지 않게) */
-  private siteStarting = 0;
+  /** 브라우저에 닿는지 아직 보지 않은 사이트 일들. 그동안은 브라우저를 알리지 않는다 (닿지 않아 돌려준 일을 곧바로 다시 빌리지 않게) */
+  private readonly siteStarting = new Set<Job>();
+  /** 지금 하는 실행들: 같은 일을 다시 빌리면 앞 실행이 물러난다 */
+  private readonly live = new LiveRuns(this.stopper.signal);
   /** 사람이 고쳐야 해서 멈춘 까닭 (일이나 일 빌리기에서). 도는 일을 모두 돌려준 뒤 run()이 던진다 */
   private halt: RunnerHalted | null = null;
   /**
@@ -229,7 +233,7 @@ export class Runner {
         Runner.WAIT_SECONDS,
         pool.free,
         this.pollCutter.signal,
-        pool.browserFull(this.slot.size) || this.siteStarting > 0
+        pool.browserFull(this.slot.size) || this.siteStarting.size > 0
           ? this.ability.withoutBrowser()
           : this.ability,
       );
@@ -238,11 +242,13 @@ export class Runner {
       if (pool.resize(concurrency ?? this.config.concurrency))
         this.log.info(`동시에 하는 일: ${pool.size}개까지`);
       for (const job of jobs) {
-        if (job.isBrowse && job.target !== null) this.siteStarting++;
-        pool.add(
-          this.perform(job).catch((error: unknown) => this.failed(error)),
-          job.isBrowse && job.target !== null,
-        );
+        const site = job.isBrowse && job.target !== null;
+        if (site) this.siteStarting.add(job);
+        const work = this.live
+          .take(job.taskId, (stop) => this.perform(job, stop))
+          .catch((error: unknown) => this.failed(error))
+          .finally(() => this.siteStarting.delete(job));
+        pool.add(work, site);
       }
     } catch (error) {
       this.failed(error);
@@ -276,7 +282,7 @@ export class Runner {
     this.hold = Promise.all([before, wait]).then(() => {});
   }
 
-  private async perform(given: Job): Promise<void> {
+  private async perform(given: Job, stop: RunStop): Promise<void> {
     let job = given;
     this.log.info(`${job.taskId}: 일을 맡았어요 ${job.heading}`);
     if (job.isAiSignin) {
@@ -286,24 +292,19 @@ export class Runner {
         this.config,
         this.log,
         this.redactor,
-        this.stopper.signal,
+        stop.signal,
       );
       return signin.perform();
     }
     if (job.isToolCheck)
-      return new ToolCheckRun(
-        job,
-        this.server,
-        this.redactor,
-        this.log,
-        this.stopper.signal,
-      ).perform();
+      return new ToolCheckRun(job, this.server, this.redactor, this.log, stop.signal).perform();
     if (this.ability.tools.includes('claude')) {
       // 한 번에 끝나는 짧은 동작이면 명령 하나로 끝낸다. 아니면 Moda가 생각하고 계획한다 (막힌 사정을 단락으로 받는다)
       this.quick ??= new QuickModels(this.server, this.logins, this.config.skillsDir);
-      const fast = await this.quick.fastPick.before(job, this.config.mcpUrl, this.stopper.signal);
+      const fast = await this.quick.fastPick.before(job, this.config.mcpUrl, stop.signal);
+      if (stop.replaced) return;
       if ('answer' in fast)
-        return this.server.submit(job.taskId, RunResult.done(fast.answer, this.redactor));
+        return this.server.submit(job, RunResult.done(fast.answer, this.redactor));
       job = fast.job;
     }
     let stage: SandboxStage | null = null;
@@ -314,7 +315,7 @@ export class Runner {
       if (!this.ability.sandbox || agent === null) {
         const why = '코드 러너 칸이 아니라서 셸이 필요한 일을 하지 않아요';
         this.log.info(`${job.taskId}: ${why}`);
-        return this.server.submit(job.taskId, RunResult.failed(why, this.redactor));
+        return this.server.submit(job, RunResult.failed(why, this.redactor));
       }
       stage = new CodeStage(job, this.config, agent, this.log, this.server);
     }
@@ -323,10 +324,10 @@ export class Runner {
       const reachable = await BrowserMcp.reachable(this.config.browserUrl);
       if (!reachable) {
         this.log.info(`${job.taskId}: 브라우저에 닿지 못해 돌려줘요`);
-        await this.server.release(job.taskId, '브라우저에 닿지 못해요. 다시 뜨면 이어서 해요');
+        await this.server.release(job, '브라우저에 닿지 못해요. 다시 뜨면 이어서 해요');
         this.pauseLeasing(this.browserWait);
       }
-      if (job.target !== null) this.siteStarting--;
+      this.siteStarting.delete(given);
       if (!reachable) return;
       this.browserWait.reset();
       // 어디서 일할지 받고 마지막 버튼 · 로그인을 러너가 맡는다 (BrowseStage)
@@ -342,13 +343,13 @@ export class Runner {
     }
     const login = await this.logins.forJob(job);
     await new JobRun(
-      await JobContext.before(job, this.config.mcpUrl, this.stopper.signal, this.quick?.chooser),
+      await JobContext.before(job, this.config.mcpUrl, stop.signal, this.quick?.chooser),
       login,
       this.server,
       this.config,
       this.log,
       this.redactor,
-      this.stopper.signal,
+      stop,
       stage,
     ).perform();
     if (login.token === null) this.pauseLeasing(this.loginWait);

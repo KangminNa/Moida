@@ -87,8 +87,7 @@ export class WorkspaceStateInput extends BaseRequest {
       const state = WorkspaceStateInput.STATES.find((s) => s === given);
       if (!state) f.reject('state', `${WorkspaceStateInput.STATES.join(' · ')} 중 하나여야 해요`);
       const path = f.optionalText('path', 600);
-      const base = f.optionalText('base', 64);
-      if (base !== null && !/^[0-9a-f]{40,64}$/.test(base)) f.reject('base', '커밋 id여야 해요');
+      const base = f.optionalCommit('base');
       if (state === 'ready' && (path === null || base === null))
         f.reject('path', '준비된 사본은 path · base가 있어야 해요');
       const no = body.refused === undefined || body.refused === null ? null : f.nested('refused');

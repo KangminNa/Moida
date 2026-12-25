@@ -227,6 +227,8 @@ function run(preview: boolean): void {
       confirm: bridge,
       onStatus: (status) => {
         hubId = status.hubId;
+        // 앞 로그인의 연결이 늦게 알린 것에는 띄우지 않는다: 지금 연결이 welcome을 받았을 때만
+        if (link?.connected) moda.join();
         bridge.status(status);
         moda.useFolders(workspaces.folders(status.paused, status.grants));
         ready();

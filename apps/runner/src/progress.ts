@@ -112,7 +112,16 @@ export class ProgressBatch {
     readonly session: RunSession | null = null,
     /** 이 실행에서 지금까지의 쪼갠 사용량 (report_progress의 run_usage, 2026-12-01). 바뀌지 않았으면 null */
     readonly runUsage: object | null = null,
+    /** 시작할 때 작업 폴더의 커밋 (work_from). 실행 기록에 한 번 남긴다 */
+    readonly commit: string | null = null,
+    /** AI가 끝났을 때 작업 폴더의 커밋 (work_to). 제출하지 않고 끝난 실행만 여기에 싣는다 */
+    readonly left: string | null = null,
   ) {}
+
+  /** 제출하지 않고 끝난 실행이 남긴 커밋만 */
+  static leaving(commit: string): ProgressBatch {
+    return new ProgressBatch(null, [], [], null, null, null, null, commit);
+  }
 
   static of(
     events: readonly RunEvent[],
@@ -120,9 +129,10 @@ export class ProgressBatch {
     model: string | null = null,
     session: RunSession | null = null,
     runUsage: object | null = null,
+    commit: string | null = null,
   ): ProgressBatch {
     const requestId = events.length === 0 ? null : randomUUID();
-    return new ProgressBatch(requestId, events, planUsage, model, session, runUsage);
+    return new ProgressBatch(requestId, events, planUsage, model, session, runUsage, commit);
   }
 }
 
@@ -144,6 +154,8 @@ export class ProgressState {
     readonly cancelled: boolean,
     readonly paused: boolean,
     readonly leaseUntil: Date | null,
+    /** 이 실행의 몫이 끝났는가 (다른 실행이 맡는다). 옛 서버는 알리지 않는다 */
+    readonly over = false,
   ) {}
 
   static from(raw: Json): ProgressState {
@@ -153,7 +165,13 @@ export class ProgressState {
       raw.flag('cancelled'),
       raw.flag('paused'),
       lease === null ? null : new Date(lease),
+      raw.flag('over'),
     );
+  }
+
+  /** 아직 이 실행이 끝까지 할 일인가 (멈춘 에이전트의 일도 다 했으면 제출한다) */
+  get mine(): boolean {
+    return !this.cancelled && !this.over && this.status === ProgressState.RUNNING;
   }
 }
 

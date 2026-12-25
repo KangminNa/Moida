@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { after, before, describe, mock, test } from 'node:test';
 import { OutboxWorker, PluginRegistry } from '../modules/platform';
 import { ApiClient, type ApiResult, TestUser } from './api-client';
-import { type Computer, call, computer } from './share-pair';
+import { type Computer, call, computer, finishJob } from './share-pair';
 
 // 사람이 예약한 PR을 CI 통과 · 의견 해결 뒤에 서버가 머지한다 (O6c 2026-12-24, docs/허브.md 5y).
 // GitHub는 테스트용 API(fake-forge), 앱은 테스트용 허브, AI는 이 테스트가 답한다. 반복 작업은 runJob이 대신 돌린다
@@ -15,7 +15,7 @@ type Json = Record<string, any>;
 interface FakeForge {
   url: string;
   runs: Map<string, Json[]>;
-  pulls: Map<number, { sha: string; merged: boolean }>;
+  pulls: Map<number, { sha: string; merged: boolean; base?: string }>;
   branches: Map<string, string>;
   opinions: Map<number, { threads: Json[]; reviews: Json[]; comments: Json[] }>;
   mergeable: Map<number, 'CONFLICTING' | 'UNKNOWN'>;
@@ -46,13 +46,22 @@ const drain = async () => {
   const worker = api.service(OutboxWorker);
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 };
-async function runJob(name: 'ci' | 'follow' | 'review' | 'merge-plan' | 'merge'): Promise<void> {
+/** 방금 올라온 커밋의 검사가 다 뜨기를 기다리는 2분이 지난 뒤 */
+const LATER = 3 * 60_000;
+async function runJob(
+  name: 'ci' | 'follow' | 'review' | 'merge-plan' | 'merge',
+  later = 0,
+): Promise<void> {
   const registry = api.service(PluginRegistry as unknown as new () => PluginRegistry);
   const job = registry.jobs().find((j) => j.plugin === 'code-github' && j.job.name === name);
   assert.ok(job, `반복 작업 ${name}이 등록됐다`);
+  const now = Date.now;
+  const clock = mock.method(Date, 'now', () => now() + later);
   await api.service(OutboxWorker).runJob(job);
+  clock.mock.restore();
   await drain();
 }
+const merge = () => runJob('merge', LATER);
 const pullOf = async (id: string): Promise<Json> => ok(await api.get(`${BASE}/pulls/${id}`, owner));
 /** 반복 작업을 돌리며 기다린다 */
 async function until(id: string, want: (pull: Json) => boolean, what: string): Promise<Json> {
@@ -75,13 +84,7 @@ const lease = async (chatId: string): Promise<Json | null> => {
 };
 /** 회차를 끝낸다 */
 async function finish(job: Json): Promise<void> {
-  const got = await call(api, pc.token, 'submit_result', {
-    task_id: job.task.id,
-    request_id: randomUUID(),
-    status: 'done',
-    result: { text: '고쳤어요' },
-  });
-  assert.ok(!got.error, JSON.stringify(got));
+  await finishJob(api, pc.token, job, { from: newSha(), to: newSha() });
   await drain();
 }
 /** 10분 전에 단 말 (조용해진 지 2분이 지났다) */
@@ -217,12 +220,9 @@ after(async () => {
   await api.close();
 });
 
-/** 예약한 PR을 한 번 보고, 넘어갔으면 머지까지 */
-async function step(id: string, later = 0): Promise<Json> {
-  const now = Date.now;
-  const clock = mock.method(Date, 'now', () => now() + later);
-  await runJob('merge-plan');
-  clock.mock.restore();
+/** 예약한 PR을 커밋이 올라오고 later만큼 지난 때로 한 번 본다 */
+async function step(id: string, later = LATER): Promise<Json> {
+  await runJob('merge-plan', later);
   return pullOf(id);
 }
 const plan = (id: string, headSha: string, chatId: string) =>
@@ -238,7 +238,6 @@ const passed = (sha: string, conclusion: string | null = 'success') =>
     },
   ]);
 const waits = (pull: Json) => [pull.mergePlan.status, pull.mergePlan.waiting?.for];
-const LATER = 3 * 60_000;
 
 describe('머지 예약 (O6c)', () => {
   test('CI와 의견을 기다렸다가 머지하고 알린다. 두 번 눌러도 예약은 하나다', async () => {
@@ -265,7 +264,7 @@ describe('머지 예약 (O6c)', () => {
     assert.deepEqual([ready.status, ready.mergePlan.status], ['merging', 'merging']);
     const late = await post(`${BASE}/pulls/${id}/merge-plan/cancel`);
     assert.deepEqual([late.status, late.json().reason], [409, 'merging']);
-    await runJob('merge');
+    await merge();
     const done = await pullOf(id);
     assert.deepEqual([done.status, done.mergePlan.status], ['merged', 'merged']);
     assert.deepEqual(
@@ -284,7 +283,7 @@ describe('머지 예약 (O6c)', () => {
     assert.equal((await step(id)).status, 'merging');
     const line = thread([word('잠깐만요')]);
     forge.opinions.get(number)?.threads.push(line);
-    await runJob('merge');
+    await merge();
     const back = await pullOf(id);
     assert.deepEqual([back.status, back.mergePlan.status], ['open', 'waiting']);
     assert.deepEqual((await step(id)).mergePlan.waiting, { for: 'opinions', count: 1 });
@@ -293,7 +292,7 @@ describe('머지 예약 (O6c)', () => {
     const other = newSha();
     passed(other);
     forge.pulls.set(number, { sha: other, merged: false });
-    await runJob('merge');
+    await merge();
     const canceled = await step(id);
     assert.deepEqual(
       [canceled.mergePlan.status, canceled.mergePlan.reason, canceled.headSha],
@@ -305,7 +304,7 @@ describe('머지 예약 (O6c)', () => {
     assert.deepEqual([stale.status, stale.json().reason], [409, 'head_changed']);
     ok(await plan(id, other, chatId));
     assert.equal((await step(id)).status, 'merging');
-    await runJob('merge');
+    await merge();
     const list = ok(await api.get(`${BASE}/pulls?branch=${encodeURIComponent(branch)}`, owner));
     assert.deepEqual(
       (list.pulls as Json[]).map((p) => [p.id, p.status]),
@@ -329,9 +328,9 @@ describe('머지 예약 (O6c)', () => {
     assert.deepEqual(waits(await step(id)), ['waiting', 'fixing']);
     await until(id, (p) => p.headSha === next, '올림');
     passed(next);
-    assert.deepEqual(waits(await step(id)), ['waiting', 'ci'], '방금 올라온 커밋은 2분 기다린다');
-    assert.equal((await step(id, LATER)).status, 'merging');
-    await runJob('merge');
+    assert.deepEqual(waits(await step(id, 0)), ['waiting', 'ci'], '방금 올라온 커밋은 2분');
+    assert.equal((await step(id)).status, 'merging');
+    await merge();
     assert.deepEqual(forge.merged.at(-1), ['squash', number, next]);
 
     const held = await open();
@@ -348,7 +347,7 @@ describe('머지 예약 (O6c)', () => {
   });
 
   test('충돌 · 닫힘 · 읽지 못함 · 이어 고치기 멈춤 · 7일은 취소. CI가 없으면 2분 뒤 머지', async () => {
-    const ends = async (change: (at: Json) => unknown, reason: string, later = 0) => {
+    const ends = async (change: (at: Json) => unknown, reason: string, later?: number) => {
       const made = await open();
       passed(made.sha);
       ok(await plan(made.id, made.sha, made.chatId));
@@ -358,6 +357,10 @@ describe('머지 예약 (O6c)', () => {
     };
     await ends((p) => forge.mergeable.set(p.number, 'CONFLICTING'), 'conflict');
     await ends((p) => forge.closed.add(p.number), 'closed');
+    await ends((p) => {
+      const pull = forge.pulls.get(p.number);
+      if (pull) pull.base = 'develop';
+    }, 'other_base');
     await ends((p) => forge.opinions.delete(p.number), 'unreadable');
     await ends(() => null, 'expired', 8 * 24 * 60 * 60_000);
     await ends(async (p) => {
@@ -374,8 +377,8 @@ describe('머지 예약 (O6c)', () => {
 
     const { id, chatId, sha } = await open();
     ok(await plan(id, sha, chatId));
-    assert.deepEqual(waits(await step(id)), ['waiting', 'ci']);
-    assert.equal((await step(id, LATER)).status, 'merging');
+    assert.deepEqual(waits(await step(id, 0)), ['waiting', 'ci']);
+    assert.equal((await step(id)).status, 'merging');
   });
 
   test('예약하면 기다리던 승인은 거두고, 취소는 알리지 않는다', async () => {

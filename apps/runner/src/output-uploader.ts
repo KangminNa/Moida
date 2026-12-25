@@ -7,6 +7,7 @@ import type { MoidaServer } from './moida-server';
 import { OutputBatch, type OutputFile } from './output-batch';
 import { RunEvent } from './progress';
 import { ResultShots } from './result-shots';
+import type { RunRef } from './run-ref';
 
 /** 서버가 이 파일을 받지 않음 (이름 · 한도 · 내용). 그 파일만 빼고 이어 간다 */
 export class OutputRejected extends Error {}
@@ -30,7 +31,7 @@ export class OutputUploader {
    * 올린 수, 끝내 서버에 닿지 못하면 그 이유
    */
   async ship(
-    taskId: string,
+    run: RunRef,
     place: { outputsDir: string; outputsStage: string | null; user: AgentUser | null },
     signal: AbortSignal,
     note: (event: RunEvent) => void,
@@ -44,7 +45,7 @@ export class OutputUploader {
     for (const line of batch.skipped)
       note(new RunEvent(RunEvent.ERROR, `결과물에서 뺐어요: ${line}`, 0));
     if (batch.files.length === 0) return 0;
-    const sent = await this.uploadAll(taskId, batch.files, signal, note);
+    const sent = await this.uploadAll(run, batch.files, signal, note);
     if (typeof sent === 'number' && sent > 0)
       note(new RunEvent(RunEvent.WRITE, `결과물 ${sent}개를 올렸어요`, 0));
     return sent;
@@ -56,7 +57,7 @@ export class OutputUploader {
    * 찍지 않았으면 아무것도 하지 않는다. 올리지 못해도 일은 실패로 끝내지 않는다 (만든 결과물은 이미 올렸다)
    */
   async shipShots(
-    taskId: string,
+    run: RunRef,
     place: { workDir: string; outputsStage: string | null; user: AgentUser | null },
     signal: AbortSignal,
     note: (event: RunEvent) => void,
@@ -69,7 +70,7 @@ export class OutputUploader {
       return name ? [f.asShot(name)] : [];
     });
     if (files.length === 0) return 0;
-    const sent = await this.uploadAll(taskId, files, signal, note);
+    const sent = await this.uploadAll(run, files, signal, note);
     if (typeof sent === 'string') {
       note(new RunEvent(RunEvent.ERROR, `결과 화면을 올리지 못했어요: ${sent}`, 0));
       return 0;
@@ -83,7 +84,7 @@ export class OutputUploader {
    * 올린 수, 끝내 서버에 닿지 못하면 그 이유 (만든 파일을 잃은 채 done이 되지 않게 부른 쪽이 실패로 끝낸다)
    */
   async uploadAll(
-    taskId: string,
+    run: RunRef,
     files: readonly OutputFile[],
     signal: AbortSignal,
     note: (event: RunEvent) => void,
@@ -91,7 +92,7 @@ export class OutputUploader {
     let sent = 0;
     for (const file of files) {
       try {
-        await this.upload(taskId, file, signal);
+        await this.upload(run, file, signal);
         sent++;
       } catch (error) {
         if (signal.aborted) return sent;
@@ -104,11 +105,11 @@ export class OutputUploader {
     return sent;
   }
 
-  async upload(taskId: string, file: OutputFile, signal?: AbortSignal): Promise<void> {
+  async upload(run: RunRef, file: OutputFile, signal?: AbortSignal): Promise<void> {
     let wait = OutputUploader.FIRST_WAIT_MS;
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.once(taskId, file, signal);
+        return await this.once(run, file, signal);
       } catch (error) {
         if (error instanceof ToolRefused) throw new OutputRejected(error.message);
         if (error instanceof OutputRejected || attempt >= OutputUploader.TRIES || signal?.aborted)
@@ -119,8 +120,8 @@ export class OutputUploader {
     }
   }
 
-  private async once(taskId: string, file: OutputFile, signal?: AbortSignal): Promise<void> {
-    const ticket = await this.server.beginUpload(taskId, file);
+  private async once(run: RunRef, file: OutputFile, signal?: AbortSignal): Promise<void> {
+    const ticket = await this.server.beginUpload(run, file);
     let res: Response;
     try {
       res = await fetch(new URL(ticket.path, this.serverUrl), {

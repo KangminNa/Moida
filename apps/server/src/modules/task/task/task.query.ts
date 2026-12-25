@@ -23,6 +23,7 @@ import {
   TaskRunView,
   TaskView,
 } from './task.view';
+import { TaskRunRepository } from './task-run.repository';
 import { TaskSignin } from './task-signin';
 
 /** 러너가 돌린 일과 그 대화 (session 모듈이 Moda 세션을 넣을 때, S1c) */
@@ -122,12 +123,12 @@ export class TaskQuery extends BaseQuery {
 
   /**
    * 이 러너가 지금 임대를 쥐고 도는 작업의 이번 실행 (결과물 올리기 표를 줄 때, output 묶음이 묻는다).
-   * 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났으면 RuleViolation. 잠그지 않고 읽는다:
+   * 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났거나 · 앞 실행(runId)이면 RuleViolation. 잠그지 않고 읽는다:
    * 표는 허락일 뿐이고, 그사이 취소돼도 받은 파일이 취소된 작업의 결과물로 남을 뿐이다
    */
-  async heldRun(actor: Actor, taskId: string): Promise<TaskRunRow> {
+  async heldRun(actor: Actor, taskId: string, runId: string | null): Promise<TaskRunRow> {
     await this.heldTask(actor, taskId);
-    return this.runOf(actor, taskId);
+    return this.runOf(actor, taskId, runId);
   }
 
   /**
@@ -250,14 +251,19 @@ export class TaskQuery extends BaseQuery {
     return task;
   }
 
-  /** 이 러너의 마지막 실행 (heldTask 뒤에 부른다) */
-  private async runOf(actor: Actor, taskId: string): Promise<TaskRunRow> {
+  /** 이 러너의 마지막 실행 (heldTask 뒤에 부른다). 어느 실행인지(runId) 알린 러너면 그 실행이 마지막이어야 한다 */
+  private async runOf(
+    actor: Actor,
+    taskId: string,
+    runId: string | null = null,
+  ): Promise<TaskRunRow> {
     const run = await this.row(
       taskRuns,
       { task_id: taskId, runner_id: actor.id ?? '' },
       { order: ['seq desc'], limit: 1 },
     );
     if (!run) throw new RuleViolation('이 러너의 실행 기록이 없는 작업이에요');
+    if (runId !== null && run.id !== runId) throw TaskRunRepository.over();
     return run;
   }
 
@@ -287,13 +293,17 @@ export class TaskQuery extends BaseQuery {
   /**
    * 이 작업 토큰이 아직 쓸 수 있는가. 작업이 진행 중이거나 결재를 기다리고, 임대가 살아 있어야 한다.
    * 결재를 기다리는 동안은 임대가 남은 만큼만 (응답을 놓친 request_approval을 다시 보낼 수 있게).
+   * 같은 일을 다시 빌려 줬으면 앞 실행의 토큰은 죽는다: 꺼지기 전의 AI가 새 실행의 일에 승인을 올리거나 일을 나누지 못하게
    */
   async isLive(actor: Actor): Promise<boolean> {
     if (!(actor instanceof AgentActor)) return false;
+    const { taskId, agentId, runId } = actor;
     const [row] = await this.sql`
-      SELECT 1 FROM task.tasks
-      WHERE id = ${actor.taskId} AND agent_id = ${actor.agentId}
-        AND status IN (${Task.RUNNING}, ${Task.WAITING}) AND lease_until > now()`;
+      SELECT 1 FROM task.tasks t
+      WHERE t.id = ${taskId} AND t.agent_id = ${agentId}
+        AND t.status IN (${Task.RUNNING}, ${Task.WAITING}) AND t.lease_until > now()
+        AND (${runId}::uuid IS NULL OR ${runId}::uuid = (
+          SELECT r.id FROM task.task_runs r WHERE r.task_id = t.id ORDER BY r.seq DESC LIMIT 1))`;
     return row !== undefined;
   }
 }

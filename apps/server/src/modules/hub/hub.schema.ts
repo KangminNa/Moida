@@ -210,6 +210,7 @@ export const hubs = hubSchema.table('hubs', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   procs: jsonb('procs').notNull(),
   owner_id: uuid('owner_id'),
+  parts: boolean('parts'),
 });
 
 /** hub.pushes */
@@ -228,6 +229,8 @@ export const pushes = hubSchema.table('pushes', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
+  start_sha: text('start_sha'),
+  to_sha: text('to_sha'),
 });
 
 /** hub.reply_watches */

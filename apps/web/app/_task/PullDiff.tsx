@@ -4,30 +4,11 @@ import { useState } from 'react';
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import { NewTabLink } from '../_ui/NewTabLink';
+import { diffFiles } from './diff-files';
 import type { CodePullDiff } from './types';
 
 // PR의 바뀐 코드 (2026-12-07): 대화의 코드 작업 카드와 머지 승인 카드가 GitHub에 가지 않고 코드를 보인다.
 // 펼칠 때만 읽는다 (서버가 그때 GitHub에서 읽어 온다). 파일마다 접고, 더한 줄 · 지운 줄을 색으로 나눈다
-
-/** 통째 diff를 파일마다 나눈다: "diff --git a/x b/x" 줄에서 끊고 머리 줄(index · ---/+++)은 뺀다 */
-function byFile(diff: string): { path: string; lines: string[] }[] {
-  const parts: { path: string; lines: string[] }[] = [];
-  for (const line of diff.split('\n')) {
-    const head = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
-    if (head) {
-      parts.push({ path: head[2] ?? head[1] ?? '', lines: [] });
-      continue;
-    }
-    const last = parts.at(-1);
-    if (
-      !last ||
-      /^(index |--- |\+\+\+ |new file mode|deleted file mode|similarity |rename )/.test(line)
-    )
-      continue;
-    last.lines.push(line);
-  }
-  return parts;
-}
 
 function lineClass(line: string): string | undefined {
   if (line.startsWith('@@')) return 'hunk';
@@ -47,7 +28,7 @@ function DiffBody({ url }: { url: string }) {
   const added = data.files.reduce((n, f) => n + f.additions, 0);
   const removed = data.files.reduce((n, f) => n + f.deletions, 0);
   const counts = new Map(data.files.map((f) => [f.path, f]));
-  const files = byFile(data.diff);
+  const files = diffFiles(data.diff);
   return (
     <div className="code-diff">
       <p className="code-diff-sum">

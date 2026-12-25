@@ -47,7 +47,7 @@
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed · work_from · work_to만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
@@ -87,6 +87,7 @@
 | `task.agent.changed` | `agentId, status` |
 | `task.chat.said` | `chatId, title, kind, taskId, text`(앞 3500자). 관리자에게 돌아가는 말: 회차의 최종 답(`final`) · 덧붙인 말의 답(`reply`) · 회차 실패(`failed`) (2026-11-23). |
 | `task.chat.changed` | `chatId, turns`. 대화를 열거나 메시지를 보낼 때마다 (화면이 다시 읽는다. 받는 모듈은 없다) |
+| `task.chat.paused` | `chatId, taskId`. 대화를 잠깐 멈출 때 열린 일마다 (2026-12-24, 받는 쪽은 hub: 맡긴 스크립트를 멈춘다) |
 | `task.output.filed` | `projectId, projectName?, outputId, taskId, name, kind, mime, sizeBytes, blobHash`. `projectName`은 보관하지 않은 프로젝트의 이름(보관했으면 null): drive가 프로젝트 폴더를 먼저 갖출 때 쓴다(이벤트 순서가 바뀔 수 있다, 2026-12-13). 프로젝트에 묶인 대화 · 스케줄의 일이 결과물을 냈을 때(`OutputRepository.projectOf`), 대화를 프로젝트로 열 때 그 대화의 결과물 모두 (`Output.fileTo`, 화면 찍기 제외). drive가 받아 프로젝트 폴더에 비춘다 (F2, 2026-12-12) |
 | `task.workspace.asked` | `chatId, title, workspaceId, hubId, source, from, branch, taskId, parentId, fetch, repo`(뒤의 둘은 이어받기 O5c: 원격에서 받아 시작). 새 대화나 나눈 일(O4a, taskId · parentId)이 사본에서 일하겠다고 할 때 (O2, 받는 쪽은 hub) |
 | `task.workspace.gather` | `workspaceId, taskId, check`. 나눈 일의 사본을 세션의 사본에 합칠 때. check면 이미 합쳐졌는지만 본다 (O4a, 받는 쪽은 hub) |
@@ -135,10 +136,11 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - 상태는 set으로 바꾸지 않는다. 메서드마다 어느 상태에서 올 수 있는지 적는다 (`Task.move(from, to)`): 상태 쌍만 보면 `lease()`가 결재 대기를 가로챌 수 있다
 - `.view.ts`는 표 인터페이스(`task.tables.ts`)의 타입만 import한다 (`pnpm check`가 막는다). 웹이 `import type`으로 가져온다
 - 주인의 일은 `actor.assertOwner()`로 묻는다. `assertCan(WRITE)`로 물으면 write 권한을 가진 기기가 결재할 수 있다
-- 작업 토큰은 저장하지 않는다 (`AgentActor.seal`). `RUN_TOKEN_SECONDS`는 상한이고 실제 끝은 임대다: AI CLI는 받은 토큰을 바꿔 끼울 수 없어 임대가 늘어도 끊기면 안 되고, 끝은 호출마다 `TaskQuery.isLive`가 본다
+- 작업 토큰은 저장하지 않는다 (`AgentActor.seal`). `RUN_TOKEN_SECONDS`는 상한이고 실제 끝은 임대다: AI CLI는 받은 토큰을 바꿔 끼울 수 없어 임대가 늘어도 끊기면 안 되고, 끝은 호출마다 `TaskQuery.isLive`가 본다. 토큰은 실행 하나에 묶인다(2026-12-24): 같은 일을 다시 빌려주면 앞 실행의 토큰은 바로 죽는다
+- 같은 러너가 같은 일을 다시 빌리기도 한다(승인이 바로 남 · 점유 시간이 끝남). 그래서 임대는 러너만이 아니라 실행 번호 `run_id`로도 견준다 (2026-12-24, `TaskRunRepository`): 앞 실행의 `report_progress`는 기록과 쓴 토큰만 받고 `over: true`로 답하고, `submit_result` · `release_job` · `begin_upload`는 422 `run_over`. `run_id`를 보내지 않는 옛 러너는 러너만 견준다
 - 작업 토큰은 `/mcp`에서만 Actor가 된다 (`ActorGuard`, 기기 토큰도 같다). REST에서 쓰면 호출마다 하는 작업 확인을 건너뛴다
 - 에이전트에게 `run`을 줄 수 없다. 러너만 일을 빌린다
-- 에이전트를 러너에 묶지 않는다 (R7, 2026-12-16: `agents.runner_id` · `Agent.runsOn` · 일의 `agent.bound`를 지웠다). 에이전트 만들기 · 고치기에 `runnerId`를 보내면 400. 어느 일을 어느 러너가 빌리는지는 칸인지(`sandbox`) · 서버 브라우저(`server`) · 로그인(`LeasePolicy`) · 일할 컴퓨터(`tasks.runs_on`, M2: 앱 러너는 그 허브의 일만, 서버 러너는 비었거나 그 허브에 받는 앱 러너가 없는 일, `TaskRepository.onComputer`)만 가른다
+- 에이전트를 러너에 묶지 않는다 (R7, 2026-12-16: `agents.runner_id` · `Agent.runsOn` · 일의 `agent.bound`를 지웠다). 에이전트 만들기 · 고치기에 `runnerId`를 보내면 400. 어느 일을 어느 러너가 빌리는지는 칸인지(`sandbox`) · 서버 브라우저(`server`) · 로그인(`LeasePolicy`) · 일할 컴퓨터(`tasks.runs_on`, M2: 앱 러너는 그 허브의 일만, 서버 러너는 비었거나 그 허브에 받는 앱 러너가 없는 일, `TaskRepository.onComputer`)만 가른다. 앱인데 아직 어느 컴퓨터인지 알리지 않았거나 앱이 아닌 팀원의 기기면 아무것도 빌려주지 않는다 (`JobService.placed`, 2026-12-24)
 - 결재는 늘 주인에게 (검수 승인 · 대화로 앱 배포의 예외는 2026-12-05 S9에 앱과 함께 없앴다). 품질 · 비용 칸(검토 루프의 고치는 횟수)은 Moda가 승인 없이 바꾸고 알린다 (D1, 능력 효과 tune)
 - 진행 보고는 version을 올리지 않는다 (`saveLease`). 보고가 잦아도 주인의 취소가 막히면 안 된다. 같은 request_id로 다시 보낸 보고도 그 일을 맡았던 러너만 (`assertWorkedBy`)
 - 러너가 닿은 때(`RunnerRepository.seen`)도 version을 올리지 않는다: 러너가 자주 닿아도 주인의 켜기·끄기가 막히면 안 된다. `next_jobs` · `report_progress` · `ai_login` · `ai_signin`이 남긴다 (로그인하는 동안 러너는 `ai_signin`만 부른다). 일 받기를 끈 러너의 `next_jobs`는 빈 목록이다
@@ -165,11 +167,11 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - AI 토큰은 REST로 돌려주지 않고 로그에 남기지 않는다. 나가는 길은 `ai_login` 하나고, `run` 권한과 함께 기기인지도 본다 (`AiLoginQuery.token`)
 - 웹 로그인(`ai_signin`)도 에이전트·작업 토큰 없이 빌려 주고(`Task.AGENTLESS`), 도구마다 하나다. 러너가 다시 빌리면 단계가 처음(`starting`)으로 돌아간다. 주인이 붙여 넣은 코드는 용도 `ai-signin-code`로 `SecretBox.pack`(10분)해 작업에 두고, 끝날 때까지 물을 때마다 준다 (응답을 잃어도 러너가 다시 받는다). pack은 작업 토큰(`agent-run`)과 열쇠가 같아서 용도가 다르면 풀리지 않게 한다 (`SecretBox`가 용도를 필수로 받는다). 작업 상세에는 암호문도 내보내지 않는다(`Task.shownPayload`). 시작은 공간·도구마다 advisory 잠금(`lockSigninSlot`): 아직 로그인 줄이 없을 수 있어 행을 잠글 수 없다. 러너가 알리는 주소·코드·자격은 믿지 않는 입력이라 `EngineLogin`(엔진 목록의 모양)으로 거르고, 그 작업의 임대를 쥔 러너만 부를 수 있다. 자격을 받으면 같은 트랜잭션에서 로그인을 저장하고 작업을 끝낸다 (작업 → 로그인). `submit_result`의 done은 거절한다. 끝나거나(완료·실패·취소) 대기열로 돌아가면(돌려줌·임대 끝) payload에는 도구만 남긴다. 자격을 넘긴 러너가 다시 보내면 같은 답을 준다(`signinDoneBy`). 로그인하는 동안 러너는 `ai_signin`만 부르므로 여기서도 닿은 때를 남긴다. 주소·코드·자격은 실행 기록에 쓰지 않는다
 - 러너는 `next_jobs`로 할 수 있는 것(`tools` · `signin_tools` · `own_logins` · `browser`)을 알리고, 서버가 쓸 수 있는 로그인과 합쳐 그 일만 빌려 준다 (`LeasePolicy`, 에이전트 일은 `ready`를 도구로 거르고 연결 확인 · 웹 로그인은 `lockNext`가 payload의 도구로, 브라우저 작업은 `browser`로 거른다). 브라우저 작업(browse)은 러너의 `browser`를 믿지 않고 기기 권한 `server`(서버 러너만)와 함께 본다 (`JobService.serverBrowser` · `Actor.onServer`, 2026-12-12: 내 컴퓨터 러너가 서버 브라우저의 쿠키 · 화면 일을 빌려 가지 못하게). 갱신 토큰이 바뀌는 도구(엔진 목록의 `login.rotating`: codex)는 서버의 로그인으로 한 번에 하나만 (`canStart`, 한 번의 호출 안에서도)
-- `ai_login_refresh`: 바뀌는 자격의 도구만, 그 일을 쥔 러너만, 그 일이 쓴 도구(에이전트의 도구, 에이전트 없는 일은 payload의 도구)만, 받은 판일 때만 (`assertVersion`). 만료와 연결 확인 결과는 두고 자격만 바꾼다(`AiLogin.refresh`). 잠그는 순서는 작업 → 로그인
+- `ai_login_refresh`: 바뀌는 자격의 도구만, 그 일을 돌린 러너만(일이 대기열로 돌아간 뒤에도 받는다: 버리면 다음 일의 로그인이 끊긴다, 2026-12-24), 그 러너가 그 일에 쓴 적이 있는 도구만(`TaskRunRepository.usedTool`), 받은 판일 때만 (`assertVersion`). 만료와 연결 확인 결과는 두고 자격만 바꾼다(`AiLogin.refresh`). 잠그는 순서는 작업 → 로그인
 - Codex의 자격(`auth.json`)은 갱신 토큰이라 만료가 없다 (`expires_at` null)
 - 연결 확인(`ai_test`)은 에이전트도 작업 토큰도 없다. 일을 받을 에이전트가 없어도 빌려 주고, 기다리는 확인은 도구마다 하나다. 결과는 작업이 끝날 때 같은 트랜잭션에서 로그인에 적는다 (잠그는 순서는 작업 → 로그인). 작업에 적힌 로그인의 판이 다르면 옛 토큰의 결과라 버린다
 
-- 스킬 판 · 에이전트 설정 판 · 실행 기록은 추가만 한다. 스킬 되돌리기는 `active_revision`만 옮기고, 실행 기록은 비어 있는 `model` · `cli_session` · `resumed`를 러너의 보고로 한 번씩 채우는 것 말고 바꾸지 않는다 (DB 트리거, `TaskRepository.noteRun`). 지시문 글은 실행 기록에 남기지 않는다
+- 스킬 판 · 에이전트 설정 판 · 실행 기록은 추가만 한다. 스킬 되돌리기는 `active_revision`만 옮기고, 실행 기록은 비어 있는 `model` · `cli_session` · `resumed` · `work_from` · `work_to`(작업 폴더의 처음 · 끝 커밋, docs/허브.md 5w)를 러너의 보고로 한 번씩 채우는 것 말고 바꾸지 않는다 (DB 트리거, `TaskRunRepository.note` · `left`). 지시문 글은 실행 기록에 남기지 않는다
 - 세션 키 · CLI 세션 재개 (기획서 결정 2026-11-17, `task/run-lineage.policy.ts`): 일을 빌려 줄 때 실행 기록에 세션 키(`lineage`)를 적는다. 대화의 일(회차 · 덧붙인 말의 답 · 검토 · 다시 맡김, `payload.chat.chatId`)은 `chat:<대화>:<에이전트>`, 나머지(하위 작업 포함)는 `task:<작업>`. 에이전트 없는 일은 null이다. 서버의 작업 세션 기록(`recorded`, `run_memos` · `save_run_record`)은 2026-12-09에 지웠고 세션 키는 러너의 재개에만 쓴다. 같은 키의 바로 앞 실행이 같은 러너 · 같은 에이전트 · 같은 설정 판이고 CLI 세션 id를 남겼으면 `next_jobs`의 `run.resume`에 싣는다. 브라우저 · 샌드박스 일은 `run.keep: false`라 재개하지 않는다 (개인정보 규칙 ③, 일마다 지우는 칸). 러너는 세션 파일이 있고 앞 실행이 잘 끝났을 때만 실제로 재개한다
 - 작업 점유 시간(lease)은 2분이다 (`Task.LEASE_MS`, 2026-11-17): 러너가 3초마다 `report_progress`로 늘리고, 사라진 러너의 일은 2분 안에 다른 러너가 이어 받는다. 웹 로그인처럼 `report_progress`를 부르지 않는 일은 그 일의 도구(`ai_signin`)가 부를 때마다 늘린다 (`acceptReport`)
 - 콘솔에서 고치는 스킬은 러너 스킬(`moida-where: runner`)만. 파일 규칙(경로 · 크기 · 앞부분)은 `SkillFiles`가 막고, 러너도 받은 묶음을 다시 거른다(`apps/runner`의 `SkillPackage`)

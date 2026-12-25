@@ -111,26 +111,45 @@ describe('초대 (api/members/invites, api/join/:token)', () => {
 });
 
 describe('팀원의 로그인이 닿는 곳', () => {
-  test('정한 길이 아니면 방문자와 똑같다 (모든 REST 경로)', async () => {
-    const { user } = await api.joinMember(owner, '길 보기');
-    const id = '01a1a000-0000-7000-8000-000000000000';
-    const closed = api.routes().filter((route) => {
-      const [method = '', path = ''] = route.split(' ');
-      return path.startsWith('/api/') && !MemberRoutes.open(method, path.replace(/:\w+/g, id));
+  const id = '01a1a000-0000-7000-8000-000000000000';
+  /** 팀원에게 연 길인가 (MemberRoutes) */
+  const opened = (route: string): boolean => {
+    const [method = '', path = ''] = route.split(' ');
+    return MemberRoutes.open(method, path.replace(/:\w+/g, id));
+  };
+  const statusOf = async (route: string, cookie: string): Promise<number> => {
+    const [method = '', path = ''] = route.split(' ');
+    const res = await fetch(`${api.baseUrl}${path.replace(/:\w+/g, id).replace(/\*\w*/, 'x')}`, {
+      method,
+      redirect: 'manual',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: method === 'GET' ? undefined : '{}',
+      signal: AbortSignal.timeout(4000),
     });
+    await res.body?.cancel();
+    return res.status;
+  };
+
+  /** 두 테스트가 한 사람을 함께 쓴다: 가입은 1분에 10번이라 이 파일이 넘지 않게 */
+  let user: TestUser;
+  before(async () => {
+    user = (await api.joinMember(owner, '길 보기')).user;
+  });
+
+  test('연 길(GET)은 안쪽에서도 팀원을 막지 않는다', async () => {
+    const reads = api.routes().filter((route) => route.startsWith('GET /api/') && opened(route));
+    assert.ok(reads.includes('GET /api/stream') && reads.length > 20, `${reads.length}개`);
+    const refused: string[] = [];
+    for (const route of reads) {
+      const status = await statusOf(route, user.header);
+      if (status === 401 || status === 403) refused.push(`${route}: ${status}`);
+    }
+    assert.deepEqual(refused, []);
+  });
+
+  test('정한 길이 아니면 방문자와 똑같다 (모든 REST 경로)', async () => {
+    const closed = api.routes().filter((r) => r.split(' ')[1]?.startsWith('/api/') && !opened(r));
     assert.ok(closed.length > 100, `${closed.length}개`);
-    const statusOf = async (route: string, cookie: string): Promise<number> => {
-      const [method = '', path = ''] = route.split(' ');
-      const res = await fetch(`${api.baseUrl}${path.replace(/:\w+/g, id).replace(/\*\w*/, 'x')}`, {
-        method,
-        redirect: 'manual',
-        headers: { cookie, 'content-type': 'application/json' },
-        body: method === 'GET' ? undefined : '{}',
-        signal: AbortSignal.timeout(4000),
-      });
-      await res.body?.cancel();
-      return res.status;
-    };
     const wrong: string[] = [];
     // 시도 제한이 있는 로그인 · 설치 길은 부른 수만큼 답이 달라진다
     const steady = closed.filter(

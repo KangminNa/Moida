@@ -216,7 +216,7 @@ export class BrowseStage implements SandboxStage {
     if (this.dir)
       await new StepShots(this.server, this.job.taskId).ship(join(this.dir, 'steps'), signal, note);
     // 내려받은 파일은 결과물로 (검색 S8 (b)): 관문이 센 이 일의 것만
-    const downloads = BrowserDownloads.of(this.config, this.server, this.job.taskId);
+    const downloads = BrowserDownloads.of(this.config, this.server, this.job);
     await downloads?.ship(this.gate?.downloads.completed() ?? [], signal, note);
     // 관문의 바깥 가로채기가 막은 것도 합친다 (탭 이동 · 새 탭 포함, 2026-11-30)
     const gated = this.gate?.blocked();

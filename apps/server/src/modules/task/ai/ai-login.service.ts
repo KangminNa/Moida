@@ -8,10 +8,10 @@ import {
   RuleViolation,
   SecretBox,
 } from '../../platform';
-import { AgentRepository } from '../agent/agent.repository';
 import { RunnerRepository } from '../runner/runner.repository';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
+import { TaskRunRepository } from '../task/task-run.repository';
 import { TaskSignin } from '../task/task-signin';
 import type { AiLoginMethod } from '../task.tables';
 import { AiLogin } from './ai-login';
@@ -220,7 +220,8 @@ export class AiLoginService extends BaseService {
 
   /**
    * ai_login_refresh (러너): 실행하는 동안 CLI가 갱신한 자격을 되돌려 쓴다 (Codex의 auth.json).
-   * 그 일을 맡았던 러너만(취소된 뒤에도), 그 일이 쓴 도구만, 받은 판일 때만. 잠그는 순서는 작업 → 로그인
+   * 그 일을 돌렸던 러너만(취소되거나 대기열로 돌아간 뒤에도), 그 실행이 쓴 도구만, 받은 판일 때만.
+   * 잠그는 순서는 작업 → 로그인
    */
   async refresh(actor: Actor, req: AiLoginRefreshInput): Promise<AiLogin> {
     actor.assertCan(Actor.RUN);
@@ -230,15 +231,13 @@ export class AiLoginService extends BaseService {
     Engines.of(req.tool).login.assertCredential(req.credential);
     const sealed = this.box.seal(req.credential);
     return this.transaction(async (tx) => {
-      // 지금 도는 일이 아니어도 된다 (주인이 취소했어도): 이 러너가 맡았던 일이면 받는다
+      // 지금 도는 일이 아니어도 된다: 취소했거나, 승인이 바로 나거나 임대가 끝나 대기열로 돌아갔어도 이 러너가 돌린 일이면
+      // 받는다. 버리면 다음 실행이 이미 쓴 갱신 토큰을 내밀어 로그인이 깨진다
       const task = await new TaskRepository(tx).lock(spaceId, req.taskId);
-      task.assertWorkedBy(runnerId);
       // 그 일이 쓴 도구의 로그인만 바꾼다: 다른 도구로 일한 작업의 id로 이 도구의 로그인을 덮지 못하게.
-      // 에이전트의 도구는 잠그지 않고 읽는다 (잠그는 순서 작업 → 로그인을 지키고, 도구는 바뀌어도 이 일의 것이 아니다)
-      const used = task.agentless
-        ? task.toolFor(null)
-        : (await new AgentRepository(tx).load(spaceId, task.agentId ?? '')).tool;
-      if (used !== req.tool) throw new RuleViolation(`이 작업은 ${req.tool}로 일하지 않았어요`);
+      // 에이전트의 지금 도구가 아니라 그 실행이 쓴 도구다 (엔진을 골라 맡긴 일, 도는 사이 바꾼 설정)
+      if (!(await new TaskRunRepository(tx).usedTool(task, runnerId, req.tool)))
+        throw new RuleViolation(`이 작업은 ${req.tool}로 일하지 않았어요`);
       const logins = new AiLoginRepository(tx);
       const login = await logins.lockTool(spaceId, req.tool);
       if (!login) throw new NotFound(`${req.tool} 로그인이 없어요`);

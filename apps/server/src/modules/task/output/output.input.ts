@@ -13,6 +13,8 @@ export class BeginUploadInput extends BaseRequest {
     readonly sha256: string,
     /** 러너가 찍은 결과 화면 (2026-11-29): 결과 카드에만 싣고 페이지 · 앱 코드 묶음에는 넣지 않는다 */
     readonly shot: boolean,
+    /** 어느 실행이 올리는가 (next_jobs의 run_id). 옛 러너는 보내지 않는다 */
+    readonly runId: string | null,
   ) {
     super();
   }
@@ -28,6 +30,7 @@ export class BeginUploadInput extends BaseRequest {
         f.integer('size', 1, OutputPolicy.FILE_MAX),
         sha256,
         given?.shot === undefined ? false : f.boolean('shot'),
+        f.optionalUuid('run_id'),
       );
     });
   }

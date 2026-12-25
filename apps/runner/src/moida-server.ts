@@ -6,7 +6,6 @@ import type { ExternalMcp } from './external-mcp';
 import { HubL2Calls } from './hub-l2-calls';
 import { HubTidyCalls } from './hub-tidy-calls';
 import { Job } from './job';
-import type { Json } from './json';
 import type { LiveSnapshot } from './live-draft';
 import { LoginCalls } from './login-calls';
 import type { DownloadTicket } from './material-downloader';
@@ -14,7 +13,9 @@ import type { McpClient } from './mcp-client';
 import { OriginCalls } from './origin-calls';
 import { PressCalls } from './press-calls';
 import { type ProgressBatch, ProgressState, type RunResult } from './progress';
+import { type RunRef, runArgs } from './run-ref';
 import type { RunnerAbility } from './runner-ability';
+import { SigninReply } from './signin-reply';
 import { SiteToolCalls } from './site-tool-calls';
 import { TabCalls } from './tab-calls';
 import type { UploadFile } from './upload-files';
@@ -34,19 +35,6 @@ export type CodeCredential = {
   apiUrl: string;
   pull: { number: number; branch: string } | null;
 };
-
-/** ai_signin의 답: 주인이 붙여 넣은 코드(한 번만), 취소됐는가, 작업의 상태 */
-export class SigninReply {
-  constructor(
-    readonly code: string | null,
-    readonly cancelled: boolean,
-    readonly status: string,
-  ) {}
-
-  static from(body: Json): SigninReply {
-    return new SigninReply(body.optionalText('code'), body.flag('cancelled'), body.text('status'));
-  }
-}
 
 // 러너가 쓰는 MCP 도구 (코어 + 기능 패키지 code-github · browser-tabs). 모양의 원본은 docs/API설계.md 4장이다.
 export class MoidaServer {
@@ -147,9 +135,9 @@ export class MoidaServer {
     return SigninReply.from(body);
   }
 
-  async report(taskId: string, batch: ProgressBatch): Promise<ProgressState> {
+  async report(run: RunRef, batch: ProgressBatch): Promise<ProgressState> {
     const body = await this.mcp.call('report_progress', {
-      task_id: taskId,
+      ...runArgs(run),
       events: batch.events,
       ...(batch.requestId === null ? {} : { request_id: batch.requestId }),
       ...(batch.planUsage.length === 0 ? {} : { plan_usage: batch.planUsage }),
@@ -158,6 +146,8 @@ export class MoidaServer {
         ? {}
         : { cli_session: batch.session.id, resumed: batch.session.resumed }),
       ...(batch.runUsage === null ? {} : { run_usage: batch.runUsage }),
+      ...(batch.commit === null ? {} : { work_from: batch.commit }),
+      ...(batch.left === null ? {} : { work_to: batch.left }),
     });
     return ProgressState.from(body);
   }
@@ -168,15 +158,17 @@ export class MoidaServer {
     return body.flag('chat');
   }
 
-  async submit(taskId: string, result: RunResult): Promise<void> {
+  /** commit: AI가 끝났을 때 작업 폴더의 커밋 (WorkCommits) */
+  async submit(run: RunRef, result: RunResult, commit: string | null = null): Promise<void> {
     await this.mcp.call('submit_result', {
-      task_id: taskId,
+      ...runArgs(run),
       request_id: result.requestId,
       status: result.status,
       ...(result.text === null && Object.keys(result.extra).length === 0
         ? {}
         : { result: { ...(result.text === null ? {} : { text: result.text }), ...result.extra } }),
       ...(result.error === null ? {} : { error: result.error }),
+      ...(commit === null ? {} : { work_to: commit }),
     });
   }
 
@@ -196,8 +188,8 @@ export class MoidaServer {
     return body.number('toByte');
   }
 
-  async release(taskId: string, reason: string): Promise<void> {
-    await this.mcp.call('release_job', { task_id: taskId, reason });
+  async release(run: RunRef, reason: string): Promise<void> {
+    await this.mcp.call('release_job', { ...runArgs(run), reason });
   }
 
   /**
@@ -205,11 +197,11 @@ export class MoidaServer {
    * 이름 · 한도를 넘으면 ToolRefused
    */
   async beginUpload(
-    taskId: string,
+    run: RunRef,
     file: { name: string; size: number; sha256: string; shot?: boolean },
   ): Promise<{ path: string; header: string; token: string }> {
     const body = await this.mcp.call('begin_upload', {
-      task_id: taskId,
+      ...runArgs(run),
       name: file.name,
       size: file.size,
       sha256: file.sha256,

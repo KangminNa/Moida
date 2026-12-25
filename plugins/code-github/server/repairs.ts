@@ -43,7 +43,7 @@ export async function mark(
   work: Work,
   repair: PullRepairRow,
   status: PullRepairRow['status'],
-  more: { pushed_sha?: string | null; task_id?: string | null; head_sha?: string } = {},
+  more: Partial<Pick<PullRepairRow, 'pushed_sha' | 'task_id' | 'head_sha' | 'reason'>> = {},
 ): Promise<void> {
   if (repair.status === status && Object.keys(more).length === 0) return;
   await work.updateRows(pullRepairs, { status, ...more, updated_at: Rule.now }, { id: repair.id });

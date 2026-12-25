@@ -79,6 +79,8 @@ export class FakeForgeApi {
       return send(200, { state: '', statuses: [] });
     if (/\/commits\/[0-9a-f]{40}\/check-runs$/.test(url.pathname))
       return send(200, { total_count: 0, check_runs: [] });
+    if (/\/commits\/[0-9a-f]{40}\/check-suites$/.test(url.pathname))
+      return send(200, { total_count: 0, check_suites: [] });
     const merge = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)\/merge$/.exec(url.pathname);
     if (merge && req.method === 'PUT') {
       const pull = this.pulls.find((p) => p.repo === merge[1] && p.number === Number(merge[2]));
@@ -120,6 +122,7 @@ export class FakeForgeApi {
         state: pull.merged ? 'closed' : 'open',
         merged: pull.merged,
         head: { ref: pull.head, sha: this.headOf(repo, pull.head) ?? '' },
+        base: { ref: pull.base },
       });
     }
     if (req.method === 'PATCH' && number && body) {

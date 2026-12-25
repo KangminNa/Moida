@@ -2,6 +2,7 @@ import { constants } from 'node:fs';
 import { lstat, open, readFile, stat } from 'node:fs/promises';
 import { FilePaths } from '../files/file-paths';
 import { FileWalk } from '../files/file-walk';
+import { ObeyedPaths } from '../files/obeyed-paths';
 import type { Git } from '../workspace/git';
 import { CodeError } from './code-error';
 import { type CodeSide, CodeText } from './code-text';
@@ -31,7 +32,7 @@ export class CodeFiles {
     if (!(await stat(at).catch(() => null))?.isDirectory()) throw new CodeError('not_found');
     const { entries, truncated } = await FileWalk.list(at, 1);
     const shown = entries
-      .filter((e) => e.path !== '.git')
+      .filter((e) => !ObeyedPaths.git(e.path))
       .map((e) => ({
         path: path === '' ? e.path : `${path}/${e.path}`,
         type: e.type,
@@ -116,8 +117,8 @@ export class CodeFiles {
     const real = await FilePaths.real(`${this.dir}/${path}`);
     const inside = this.dir === '/' ? '/' : `${this.dir}/`;
     if (!real.startsWith(inside)) throw new CodeError('not_file');
-    const git = (p: string) => p.split('/').some((s) => s.toLowerCase() === '.git');
-    if (git(path) || git(real.slice(inside.length))) throw new CodeError('not_found');
+    if (ObeyedPaths.git(path) || ObeyedPaths.git(real.slice(inside.length)))
+      throw new CodeError('not_found');
     if (FilePaths.secret(`${this.dir}/${path}`) || FilePaths.secret(real))
       throw new CodeError('secret_file');
     return real;

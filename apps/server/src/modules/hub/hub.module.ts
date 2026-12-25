@@ -51,6 +51,7 @@ import { PushDesk } from './push/push-desk';
 import { ScriptController } from './script/script.api';
 import { ScriptQuery } from './script/script.query';
 import { ScriptService } from './script/script.service';
+import { ScriptTaskHandler } from './script/script-task.handler';
 import { HubSessionsController } from './sessions/hub-sessions.api';
 import { HubSessionsQuery } from './sessions/hub-sessions.query';
 import { HubSessionsService } from './sessions/hub-sessions.service';
@@ -114,6 +115,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     CommandQuery,
     CommandService,
     CommandEndHandler,
+    ScriptTaskHandler,
     WorkspaceQuery,
     WorkspaceService,
     WorkspaceHandler,
@@ -160,6 +162,7 @@ export class HubModule implements OnModuleInit {
     private readonly query: HubQuery,
     private readonly workers: CoreWorkers,
     private readonly commandEnd: CommandEndHandler,
+    private readonly scriptTask: ScriptTaskHandler,
     private readonly commands: CommandQuery,
     private readonly sessions: HubSessionsService,
     private readonly workspaces: WorkspaceService,
@@ -183,6 +186,8 @@ export class HubModule implements OnModuleInit {
     EventCatalog.define('hub', events);
     // 명령 책의 피드백 (T8b): 끝난 스크립트를 세고 큐에 넣는다
     this.workers.on(CommandEndHandler.TOPIC, this.commandEnd);
+    // 끝났거나 멈춘 일이 맡긴 스크립트도 멈춘다
+    for (const topic of ScriptTaskHandler.TOPICS) this.workers.on(topic, this.scriptTask);
     // 옮긴 파일 (H3b): 7일 안의 것만 쓰는 것으로 센다
     this.blobs.registerUse(['hub.transfers.blob_hash'], (actor, hashes) =>
       this.transfers.usedBlobs(actor, hashes),
@@ -194,6 +199,7 @@ export class HubModule implements OnModuleInit {
       granted: (actor, hubId) => this.query.folders(actor, hubId),
       assertCopyRoom: (actor, hubId, more) => this.copies.assertRoom(actor, hubId, more),
       splits: (hubId) => this.links.splits(hubId),
+      canSplit: (hubId) => this.query.canSplit(hubId),
       assertChecks: (actor, parentId) => this.checkQuery.assertReady(actor, parentId),
       copyPath: (spaceId, id) => this.copies.pathOf(spaceId, id),
     });

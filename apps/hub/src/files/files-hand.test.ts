@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {
+  constants,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -134,6 +136,176 @@ test('막힘: 비밀 파일 · 링크로 밖 · 상대 경로 · 권한 밖으�
   for (const p of ['/home/me/.ssh/config', '/a/id_ed25519', '/a/b.pem', '/u/.moida/hub.json'])
     assert.equal(FilePaths.secret(p), true, p);
   assert.equal(FilePaths.secret('/a/id_ed25519.pub'), false);
+});
+
+test('git · AI 도구의 설정에는 어느 동작으로도 쓰지 않는다. 읽기와 다른 파일은 그대로', async () => {
+  const { root, call } = setup();
+  mkdirSync(join(root, '.git/hooks'), { recursive: true });
+  writeFileSync(join(root, '.git/config'), '[core]\n');
+  writeFileSync(join(root, 'evil.sh'), 'touch /tmp/x');
+  for (const mode of ['create', 'append', 'replace'])
+    for (const name of ['.git/config', '.git/hooks/pre-commit', '.claude/settings.json'])
+      assert.equal(
+        await code(call('write', { path: join(root, name), text: 'x', mode })),
+        'secure',
+        `${mode} ${name}`,
+      );
+  assert.equal(await code(call('mkdir', { path: join(root, '.gemini') })), 'secure');
+  const from = join(root, 'evil.sh');
+  const hook = join(root, '.git/hooks/post-commit');
+  assert.equal(await code(call('move', { from, to: hook })), 'secure');
+  const away = { from: join(root, '.git/config'), to: join(root, 'config') };
+  assert.equal(await code(call('move', away)), 'secure');
+  assert.equal(readFileSync(join(root, '.git/config'), 'utf8'), '[core]\n');
+  assert.deepEqual(readdirSync(join(root, '.git/hooks')), []);
+  assert.equal(await code(call('read', { path: join(root, '.git/config') })), 'ok');
+  // 사본 안의 코드와 사람이 변경 탭에서 보는 설정은 쓴다
+  for (const name of ['.claude/worktrees/one/src', '.github/workflows'])
+    assert.equal(await code(call('mkdir', { path: join(root, name) })), 'ok', name);
+  for (const name of ['.claude/worktrees/one/src/a.ts', '.github/workflows/ci.yml', '.gitignore'])
+    assert.equal(await code(call('write', { path: join(root, name), text: 'x' })), 'ok', name);
+});
+
+test('링크로 돌아가도 막는다: 설정을 가리키는 링크 · 아직 없는 곳을 가리키는 링크 · 설정의 본체', async () => {
+  const { root, outside, call } = setup();
+  mkdirSync(join(root, '.git/hooks'), { recursive: true });
+  const write = (name: string, mode = 'create') =>
+    code(call('write', { path: join(root, name), text: 'x', mode }));
+  symlinkSync(join(root, '.git'), join(root, 'data'));
+  assert.equal(await write('data/config'), 'secure');
+  // 가리키는 곳이 아직 없는 링크: 쓰면 거기에 파일이 생긴다
+  symlinkSync('.git/hooks/pre-commit', join(root, 'note.md'));
+  symlinkSync(join(outside, 'new.txt'), join(root, 'out.md'));
+  symlinkSync('../outside/dir/new.txt', join(root, 'up.md'));
+  for (const mode of ['append', 'replace']) {
+    assert.equal(await write('note.md', mode), 'secure', mode);
+    assert.equal(await write('out.md', mode), 'out_of_scope', mode);
+    assert.equal(await write('up.md', mode), 'out_of_scope', mode);
+  }
+  assert.deepEqual([readdirSync(join(root, '.git/hooks')), readdirSync(outside)], [[], []]);
+  symlinkSync(join(root, 'b'), join(root, 'a'));
+  symlinkSync(join(root, 'a'), join(root, 'b'));
+  assert.equal(await write('a', 'append'), 'out_of_scope', '끝없이 도는 링크');
+  // 설정이 링크면 그 본체도 설정이다
+  mkdirSync(join(root, 'tools/ai'), { recursive: true });
+  symlinkSync('tools/ai', join(root, '.claude'));
+  assert.equal(await write('tools/ai/settings.json'), 'secure');
+  assert.equal(await write('tools/readme.md'), 'ok');
+  // 이름이 .git이 아닌 git 폴더 (bare 저장소)
+  mkdirSync(join(root, 'store/objects'), { recursive: true });
+  mkdirSync(join(root, 'store/refs'));
+  assert.equal(await write('store/HEAD'), 'secure', '이제 git 폴더가 된다');
+  assert.equal(await write('store/a.txt'), 'ok');
+  writeFileSync(join(root, 'store/HEAD'), 'ref: refs/heads/main\n');
+  assert.equal(await write('store/config'), 'secure');
+});
+
+test('검사한 뒤 파일이나 폴더가 링크로 바뀌면 내용을 쓰지 않는다', async () => {
+  const { root, outside } = setup();
+  writeFileSync(join(outside, 'a.md'), '그대로');
+  symlinkSync(join(outside, 'a.md'), join(root, 'a.md'));
+  await assert.rejects(FilePaths.open(join(root, 'a.md'), constants.O_CREAT));
+  symlinkSync(outside, join(root, 'dir'));
+  assert.equal(await code(FilePaths.open(join(root, 'dir/a.md'), 0)), 'out_of_scope');
+  assert.equal(readFileSync(join(outside, 'a.md'), 'utf8'), '그대로');
+});
+
+/** 임시 집 폴더 전체에 권한을 준 파일 손 */
+function homeSetup() {
+  const made = setup();
+  const { base, permits, scope } = made;
+  const home = { id: '0193e000-0000-7000-8000-0000000000f2', hand: 'files' as const, target: base };
+  const all = new Permits(false, [{ ...home, mode: 'write', localOff: false }]);
+  permits.deny = (_, hand, target, mode) =>
+    all.deny({ ...scope, folders: [base] }, hand, target, mode);
+  return made;
+}
+
+test('집 폴더에 권한을 줘도 셸 시작 파일에는 쓰지 않는다', async () => {
+  const { base, call } = homeSetup();
+  writeFileSync(join(base, 'zshrc'), 'export A=1\n');
+  symlinkSync('zshrc', join(base, '.zshrc'));
+  const write = (name: string) =>
+    code(call('write', { path: join(base, name), text: 'x', mode: 'append' }));
+  assert.equal(await write('.zshrc'), 'secure', '링크로 모아 둔 것도');
+  assert.equal(await write('.bash_profile'), 'secure');
+  assert.equal(await write('memo.txt'), 'ok');
+  assert.equal(readFileSync(join(base, 'zshrc'), 'utf8'), 'export A=1\n');
+});
+
+test('설정을 담는 폴더는 통째로 옮기지 않는다. 그 안의 다른 앱 설정은 그대로 쓴다', async () => {
+  const { base, call } = homeSetup();
+  const move = (from: string, to: string) =>
+    code(call('move', { from: join(base, from), to: join(base, to) }));
+  mkdirSync(join(base, 'made/git'), { recursive: true });
+  writeFileSync(join(base, 'made/git/config'), '[core]\n');
+  assert.equal(await move('made', '.config'), 'secure', '만들어 둔 폴더가 설정이 된다');
+  assert.equal(await code(call('mkdir', { path: join(base, '.config/app') })), 'ok');
+  const note = { path: join(base, '.config/app/a.json'), text: '{}' };
+  assert.equal(await code(call('write', note)), 'ok');
+  assert.equal(await move('.config', 'away'), 'secure', '밖에서 고쳐 되돌려 놓을 수 있다');
+  mkdirSync(join(base, 'Library'));
+  assert.equal(await move('Library', 'lib'), 'secure');
+  assert.equal(await move('.config/app', '.config/app2'), 'ok');
+  assert.equal(await move('made', 'work/made'), 'ok');
+});
+
+test('집 폴더의 설정이 링크면 본체도 막는다. 집 밖의 본체 · 링크인 .config · 스킬 하나의 링크도', async () => {
+  const { base, root, call } = homeSetup();
+  const write = (name: string) =>
+    code(call('write', { path: join(base, name), text: 'x', mode: 'append' }));
+  mkdirSync(join(base, 'dot/config/app'), { recursive: true });
+  for (const [name, body] of [
+    ['.gitconfig', 'dot/gitconfig'],
+    ['.zshrc', 'dot/zshrc'],
+    ['.config', 'dot/config'],
+  ] as const)
+    symlinkSync(body, join(base, name));
+  for (const name of ['dot/gitconfig', 'dot/zshrc', 'dot/config/fish'])
+    assert.equal(await write(name), 'secure', name);
+  assert.equal(await code(call('mkdir', { path: join(base, 'dot/config/git') })), 'secure');
+  assert.equal(await write('dot/config/app/a.json'), 'ok');
+  assert.equal(await write('.config/app/a.json'), 'ok');
+  assert.equal(await write('dot/readme.md'), 'ok');
+  const away = { from: join(base, 'dot'), to: join(base, 'dot2') };
+  assert.equal(await code(call('move', away)), 'secure');
+  mkdirSync(join(root, '.agents/skills/one'), { recursive: true });
+  mkdirSync(join(root, '.claude/skills'), { recursive: true });
+  symlinkSync('../../.agents/skills/one', join(root, '.claude/skills/one'));
+  assert.equal(await write('work/.agents/skills/one/SKILL.md'), 'secure');
+  assert.equal(await write('work/.agents/readme.md'), 'ok');
+  // 본체가 집 밖이어도
+  const far = setup();
+  const home = join(far.base, 'home');
+  mkdirSync(home);
+  mkdirSync(join(far.root, 'ai'));
+  symlinkSync(join(far.root, 'ai'), join(home, '.claude'));
+  const ctx = { allows: () => true, signal: new AbortController().signal } as never;
+  const check = new FilePaths(home).check(join(far.root, 'ai/settings.json'), ctx, 'write');
+  assert.equal(await code(check), 'secure');
+});
+
+test('옮기는 사이 폴더가 링크로 바뀌면 밖의 파일을 덮지 않는다', async () => {
+  const { base, root, outside, undoDir, permits, scope } = setup();
+  mkdirSync(join(root, 'd'));
+  writeFileSync(join(root, 'd/t'), '옛것');
+  writeFileSync(join(root, 'n'), '새것');
+  writeFileSync(join(outside, 't'), '밖');
+  const undo = new FileUndo(undoDir);
+  const keep = undo.keep.bind(undo);
+  undo.keep = async (path) => {
+    const copy = await keep(path);
+    renameSync(join(root, 'd'), join(root, 'd0'));
+    symlinkSync(outside, join(root, 'd'));
+    return copy;
+  };
+  const hand = new FilesHand(new FilePaths(base), undo);
+  const ctx = {
+    allows: (t: string, m: Mode = 'read') => permits.deny(scope, 'files', t, m) === null,
+  } as never;
+  const moved = hand.verbs.move?.run({ from: join(root, 'n'), to: join(root, 'd/t') }, ctx);
+  assert.equal(await code(moved as Promise<unknown>), 'out_of_scope');
+  assert.equal(readFileSync(join(outside, 't'), 'utf8'), '밖');
 });
 
 test('읽은 글의 비밀은 가린다', async () => {

@@ -7,12 +7,6 @@ const PATH_MAX = 4096;
 /** 파일의 글자 수 (256KB까지, 바이트는 앱이 센다) */
 const TEXT_MAX = 300_000;
 
-function sinceOf(f: RequestFields): string | null {
-  const since = f.optionalText('since', 64);
-  if (since !== null && !/^[0-9a-f]{40,64}$/.test(since)) f.reject('since', '커밋 id여야 해요');
-  return since;
-}
-
 /** 비어 있어도 되는 글 (빈 파일) */
 function bodyOf(f: RequestFields, raw: unknown, name: string): string {
   const value = (raw as Record<string, unknown> | null)?.[name];
@@ -33,7 +27,7 @@ export class CodeChangesInput extends BaseRequest {
   static from(id: string, query: unknown): CodeChangesInput {
     return BaseRequest.read(
       { ...(query as object), id },
-      (f) => new CodeChangesInput(f.uuid('id'), f.text('dir', DIR_MAX), sinceOf(f)),
+      (f) => new CodeChangesInput(f.uuid('id'), f.text('dir', DIR_MAX), f.optionalCommit('since')),
     );
   }
 }
@@ -58,7 +52,7 @@ export class CodeFileInput extends BaseRequest {
           f.uuid('id'),
           f.text('dir', DIR_MAX),
           f.text('path', PATH_MAX),
-          sinceOf(f),
+          f.optionalCommit('since'),
         ),
     );
   }

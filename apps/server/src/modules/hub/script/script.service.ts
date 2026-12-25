@@ -16,6 +16,7 @@ import { HubQuery } from '../computer/hub.query';
 import { HubNotices } from '../hub-notices';
 import { HubL2Board } from '../l2/hub-l2-board';
 import { HubLinks } from '../link/hub-links';
+import { HubRelay } from '../link/hub-relay';
 import { ReplyWatchQuery } from '../watch/reply-watch.query';
 import { Script } from './script';
 import type {
@@ -36,6 +37,10 @@ import { ScriptPlanInput } from './script-plan.input';
 // 허브에 보내기와 기다리기는 트랜잭션 밖에서 한다 (HubLinks). 끊겨 있으면 다시 붙을 때 끝나지 않은 것을 다시 보낸다
 @Injectable()
 export class ScriptService extends EntityService<Script> {
+  /** 멈춤을 다시 알리는 동안: 덮어 둔 노트북은 며칠 뒤 깨어나도 하던 스크립트를 이어 돌린다 */
+  private static readonly STOP_AGAIN_MS = 7 * 86_400_000;
+  private static readonly LEFT = '맡긴 일이 끝났거나 멈춰서 함께 멈췄어요';
+
   constructor(
     db: Database,
     private readonly hubs: HubQuery,
@@ -45,6 +50,7 @@ export class ScriptService extends EntityService<Script> {
     private readonly targets: ChatTargets,
     private readonly commands: CommandQuery,
     private readonly watches: ReplyWatchQuery,
+    private readonly relay: HubRelay,
   ) {
     super(db);
   }
@@ -87,6 +93,10 @@ export class ScriptService extends EntityService<Script> {
     command: { readonly name: string; readonly revision: number } | null,
   ): Promise<ScriptView> {
     const spaceId = actor.requireSpace();
+    const taskId = actor.runTask();
+    // 멈춘(paused) 대화의 AI는 러너가 끌 때까지 몇 초 더 산다: 그사이 맡긴 스크립트는 멈춰 줄 곳이 없다
+    if (taskId !== null && (await this.targets.hostOf(spaceId, taskId))?.over)
+      throw new RuleViolation('끝났거나 멈춘 일이에요').because('task_over');
     const chat = await this.targets.of(actor);
     const hubId = ScriptGate.pick(hubIdReq, chat);
     const gate = await this.hubs.runGate(actor, hubId);
@@ -111,7 +121,7 @@ export class ScriptService extends EntityService<Script> {
       const opened = Script.open(
         spaceId,
         hubId,
-        actor.runTask(),
+        taskId,
         requestId,
         plan.goal,
         plan.toJSON(),
@@ -193,7 +203,8 @@ export class ScriptService extends EntityService<Script> {
       throw new RuleViolation('이 앱의 러너가 쥔 일이 아니에요').because('not_my_task');
     await this.transaction(async (tx) => {
       const scripts = this.store(tx);
-      if (await scripts.findRequest(hubId, Script.localRequest(req.scriptId))) return;
+      const answer = req.watchId !== null;
+      if (await scripts.findRequest(hubId, Script.localRequest(req.scriptId, answer))) return;
       const plan = req.plan;
       await scripts.save(
         Script.local(
@@ -205,17 +216,54 @@ export class ScriptService extends EntityService<Script> {
           plan.toJSON(),
           req.dryRun,
           new Date(),
+          answer,
         ),
       );
     });
+    // 사람이 멈춘 대화의 일이면 기록은 받고 앱에서 멈춘다 (이미 끝난 것이면 앱이 넘긴다). 사람이 누른 답은 끝까지 보낸다
+    if (host.over && host.open && req.watchId === null)
+      this.links.send(hubId, 'stop', { id: req.scriptId });
   }
 
-  /** 허브가 다시 붙었을 때: 끝나지 않은 스크립트를 다시 보낸다 (허브는 id마다 한 번만 돈다) */
+  /**
+   * 허브가 다시 붙었을 때: 끝나지 않은 스크립트를 다시 보낸다 (허브는 id마다 한 번만 돈다). 맡긴 일이 그사이 끝났거나
+   * 멈췄으면 보내지 않고 멈춘다 (앱에는 stopAgain이 알린다)
+   */
   async resend(actor: Actor, hubId: string): Promise<number> {
     Hub.deviceOf(actor);
-    const open = await this.transaction((tx) => this.store(tx).openOf(hubId));
+    const openNow = () => this.transaction((tx) => this.store(tx).openOf(hubId));
+    for (const taskId of new Set((await openNow()).map((s) => s.taskId)))
+      if (taskId !== null) await this.closeOf(actor.requireSpace(), taskId);
+    const open = await openNow();
     for (const script of open) this.links.send(hubId, 'script', script.message());
     return open.length;
+  }
+
+  /**
+   * 그 일이 손을 놓았으면(끝남 · 취소 · 사람이 대화를 멈춤) 맡긴 스크립트도 멈춘다 (2026-12-24). 이벤트를 처리하는 에이전트
+   * 프로세스에서도 불리므로 앱에는 HubRelay로 알린다: 꺼져 있으면 다시 붙을 때 stopAgain이 알린다. 두 번 불려도 같다
+   */
+  async closeOf(spaceId: string, taskId: string): Promise<void> {
+    if (!(await this.targets.hostOf(spaceId, taskId))?.over) return;
+    const closed = await this.transaction(async (tx) => {
+      const scripts = this.store(tx);
+      const open = await scripts.lockOpenOfTask(spaceId, taskId);
+      for (const script of open) {
+        if (script.stop('대화', new Date(), ScriptService.LEFT))
+          await HubNotices.settle(tx, script);
+        await scripts.save(script);
+      }
+      return open;
+    });
+    for (const hubId of new Set(closed.map((s) => s.hubId))) await this.relay.call(spaceId, hubId);
+  }
+
+  /** 서버에서 멈춘 것을 앱에 (다시) 알린다. 앱은 모르는 id · 끝난 id를 그냥 넘긴다 */
+  async stopAgain(actor: Actor, hubId: string): Promise<void> {
+    Hub.deviceOf(actor);
+    const since = new Date(Date.now() - ScriptService.STOP_AGAIN_MS);
+    const ids = await this.transaction((tx) => this.store(tx).stoppedSince(hubId, since));
+    for (const id of ids) this.links.send(hubId, 'stop', { id });
   }
 
   private edit(actor: Actor, scriptId: string, act: (s: Script) => void): Promise<Script> {

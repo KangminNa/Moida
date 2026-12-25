@@ -9,8 +9,10 @@ import {
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
+import { repoOf } from './code-task';
 import { tellAnswered } from './follow-notes';
 import type { Opinion, PullOpinions } from './forge-opinion.gateway';
+import { keepPull, taken } from './outside-pulls';
 import { isOn, liveRepair, openPull, stop } from './repairs';
 import { ReviewPolicy } from './review.policy';
 import { RepliesView, ReviewAnsweredView, ReviewItemsView } from './review-views';
@@ -30,7 +32,7 @@ import { MergeReportedView } from './views';
 // 고치기 하나를 연다(startReview). 회차 넣기와 올리기는 CI와 같은 stepFollow가 한다. Moda는 code_review_answer로 의견마다
 // 결과와 답글 초안을 남기고, 답글은 사람이 눌러야(replyReviews) 반복 작업이 GitHub에 올린다
 
-type OpinionsInput = { pullId: string } & PullOpinions;
+type OpinionsInput = { pullId: string; seen: string } & PullOpinions;
 
 /** GitHub에서 읽은 의견을 받는다 (서버 자신) */
 export class TakeOpinions extends Command<OpinionsInput> {
@@ -40,7 +42,9 @@ export class TakeOpinions extends Command<OpinionsInput> {
   input(raw: unknown): OpinionsInput {
     return this.fields(raw, (f) => ({
       pullId: f.uuid('pullId'),
+      seen: f.text('seen', 40),
       open: f.boolean('open'),
+      headSha: f.text('headSha', 40),
       opinions: f.nestedList('opinions', 300).map(
         (o): Opinion => ({
           threadId: o.text('threadId', 200),
@@ -69,6 +73,16 @@ export class TakeOpinions extends Command<OpinionsInput> {
       await stop(work, pull, 'review', await liveOf(work, pull), 'closed');
       return new MergeReportedView(true);
     }
+    // 읽는 사이 새 커밋을 적었으면 다음 차례에 다시 읽는다
+    if (input.seen !== pull.head_sha) return new MergeReportedView(false);
+    // 사람이 다른 곳에서 올린 커밋: 고치기는 PR의 지금 커밋에서 시작한다
+    // (맡기기만 하고 아직 시작하지 않은 고치기는 stepFollow가 새 커밋으로 옮긴다)
+    const live = await liveRepair(work, pull.id);
+    if (input.headSha !== pull.head_sha && (!live || live.status === 'asked'))
+      await keepPull(work, pull.space_id, await repoOf(work, pull.space_id, pull.repo_id), {
+        ...taken(pull),
+        headSha: input.headSha,
+      });
     await work.updateRows(pulls, { review_read_at: Rule.now }, { id: pull.id });
     const rows = await work.rows(reviewItems, { pull_id: pull.id });
     const known = new Map(rows.map((r) => [r.thread_id, r]));

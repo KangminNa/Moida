@@ -14,7 +14,7 @@ import { HUB_HAND, HUB_OS, type HubNew, type HubRow } from '../hub.tables';
 /** 허브가 hello로 알리는 칸 (이름은 처음 한 번만, 그 뒤로는 관리자가 바꾼다) */
 type HelloColumns = Pick<
   Unchecked<HubRow>,
-  'name' | 'os' | 'arch' | 'app_version' | 'hands' | 'l2_ready' | 'l2_model'
+  'name' | 'os' | 'arch' | 'app_version' | 'hands' | 'l2_ready' | 'l2_model' | 'parts'
 >;
 
 // 허브 하나 (hub.hubs, H1 2026-12-17, docs/허브.md): 사람 컴퓨터에 깐 Moida 앱. 기기(account.devices, 프로필 hub)마다 한 줄.
@@ -39,6 +39,7 @@ export class Hub extends TableEntity<HubRow, HubNew> {
     },
     l2_ready: (v) => v,
     l2_model: (v) => (v === null ? null : Hub.trimmed(v, 'l2_model', 80)),
+    parts: (v) => v,
   };
 
   get spaceId(): string {

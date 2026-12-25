@@ -10,6 +10,8 @@ export interface ChatTarget {
 /** 일 하나가 도는 곳 (M3): 아직 끝나지 않았는가, 어느 컴퓨터의 앱 러너가 쥐었는가(null이면 서버 러너) */
 export interface TaskHost {
   open: boolean;
+  /** 손을 놓았는가: 끝났거나(done · failed · cancelled) 사람이 대화를 멈췄다(waiting paused) */
+  over: boolean;
   runsOn: string | null;
   /** 그 일이 속한 대화 (나눈 일이면 맨 위 회차의 것). 대화의 일이 아니면 null */
   chatId: string | null;

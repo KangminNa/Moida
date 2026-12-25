@@ -6,10 +6,11 @@ import { Backoff, pause } from './backoff';
 import { type EngineAdapter, EngineAdapters } from './engine-adapter';
 import type { Job } from './job';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
-import type { MoidaServer, SigninReply } from './moida-server';
+import type { MoidaServer } from './moida-server';
 import { RunResult } from './progress';
 import type { Redactor, RunLog } from './redactor';
 import type { RunnerConfig } from './runner-config';
+import type { SigninReply } from './signin-reply';
 import { SigninScreen } from './signin-screen';
 import { SigninTerminal } from './signin-terminal';
 
@@ -257,8 +258,8 @@ export class SigninRun {
     for (let attempt = 1; ; attempt += 1) {
       try {
         if (ending.releaseReason !== null)
-          await this.server.release(this.job.taskId, ending.releaseReason);
-        if (result !== null) await this.server.submit(this.job.taskId, result);
+          await this.server.release(this.job, ending.releaseReason);
+        if (result !== null) await this.server.submit(this.job, result);
         return;
       } catch (error) {
         if (!(error instanceof ServerUnreachable) || attempt >= 3) {

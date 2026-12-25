@@ -1,11 +1,10 @@
 import { ChangeSignal, Rule, TableRepository } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { taskEvents, taskRuns, tasks } from '../task.schema';
-import type { TaskRow, TaskRunNew, TaskRunRow, TaskWaitReason } from '../task.tables';
+import type { TaskRow, TaskWaitReason } from '../task.tables';
 import { type AfterOrderRow, type AfterSiblingRow, SubtaskAfter } from './subtask-after.policy';
 import type { VerifyRow } from './subtask-verify.policy';
 import { Task } from './task';
-import type { ReportProgressInput } from './task.input';
 import type { TaskKind } from './task-kinds';
 import { TaskStates } from './task-states.policy';
 
@@ -116,6 +115,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
     // 남의 구독으로 돌지 않게 (O5a, 원칙 9): 앱 러너는 그 컴퓨터 주인의 일만, 서버 러너는 관리자의 일만
     if (hubId !== null)
       return this.sql`AND runs_on = ${hubId} AND owner_id IS NOT DISTINCT FROM ${owner}`;
+    if (owner !== null) return this.sql`AND false`;
     return this
       .sql`AND owner_id IS NULL AND (runs_on IS NULL OR NOT EXISTS (SELECT 1 FROM task.runners r WHERE
       r.space_id = task.tasks.space_id AND r.hub_id = task.tasks.runs_on AND r.accepting AND cardinality(r.engines) > 0))`;
@@ -353,31 +353,6 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
     const until = task.unsaved.lease_until;
     if (until !== undefined) await this.updateRows(tasks, { lease_until: until }, { id: task.id });
     await this.saveParts(task);
-  }
-
-  /**
-   * AI CLI가 알린 모델 · CLI 세션 id · 재개했는지를 이 러너의 가장 최근 실행에 한 번씩 남긴다 (이미 있으면 그대로).
-   * 실행 기록은 고치지 않는 표라 트리거가 비어 있는 이 세 칸을 채우는 것만 허락한다
-   */
-  async noteRun(taskId: string, runnerId: string, req: ReportProgressInput): Promise<void> {
-    if (req.model === null && req.cliSession === null && req.resumed === null) return;
-    await this.sql`
-      UPDATE task.task_runs SET model = coalesce(model, ${req.model}),
-        cli_session = coalesce(cli_session, ${req.cliSession}),
-        resumed = coalesce(resumed, ${req.resumed})
-      WHERE (model IS NULL OR cli_session IS NULL OR resumed IS NULL) AND id = (
-        SELECT id FROM task.task_runs WHERE task_id = ${taskId} AND runner_id = ${runnerId}
-        ORDER BY seq DESC LIMIT 1)`;
-  }
-
-  /** 같은 세션 키의 바로 앞 실행 (CLI 세션 재개 판단, RunLineage). run은 이번에 넣은 실행, 기록하지 않는 일이면 null */
-  async runBefore(run: TaskRunNew | null): Promise<TaskRunRow | null> {
-    if (!run?.lineage) return null;
-    const [row] = await this.sql<TaskRunRow[]>`
-      SELECT * FROM task.task_runs
-      WHERE space_id = ${run.space_id} AND lineage = ${run.lineage} AND id <> ${run.id}
-      ORDER BY started_at DESC, id DESC LIMIT 1`;
-    return row ?? null;
   }
 
   /** 쌓인 실행 기록과, 임대했으면 이번 실행의 규칙 판을 남긴다 (추가만) */

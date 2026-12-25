@@ -2,6 +2,11 @@ import type { Work } from '../../../apps/server/src/plugin-api';
 import type { MergePlanReason, PullRepairKind, PullRow } from './tables';
 
 // 이어 고치기의 알림 글 (O6a · O6b). 화면의 멈춘 까닭(web CodeFollow)과 같은 뜻을 쓴다
+/** 고친 커밋을 사람이 보고 올려야 하는 까닭 */
+const HELD: Readonly<Record<string, string>> = {
+  needs_person: '테스트나 CI 설정이 바뀌었어요',
+  unpushed: '올리지 않은 다른 커밋이 함께 있어요',
+};
 const WHY: Readonly<Record<string, string>> = {
   not_code: '취소됐거나 시간을 넘긴 검사예요. GitHub에서 다시 돌려 주세요',
   base_failing: '기준 브랜치에서도 떨어지는 검사예요',
@@ -22,7 +27,9 @@ const WHY: Readonly<Record<string, string>> = {
 const PLAN: Readonly<Record<MergePlanReason, string>> = {
   person: '',
   other_commit: '예약한 뒤 다른 커밋이 올라왔어요. 보고 다시 예약해 주세요',
-  held: '테스트나 CI 설정이 바뀌었어요. 보고 다시 예약해 주세요',
+  other_base:
+    '합칠 브랜치가 저장소의 기준 브랜치가 아니에요. GitHub에서 바꾼 뒤 다시 예약해 주세요',
+  held: '고친 커밋을 보고 다시 예약해 주세요',
   stopped: '이어 고치기가 멈췄어요',
   conflict: '기준 브랜치와 충돌해요. 충돌을 푼 뒤 다시 예약해 주세요',
   closed: '닫혔거나 이미 머지된 PR이에요',
@@ -65,12 +72,12 @@ export const tellAnswered = (work: Work, pull: PullRow, count: number) =>
     '변경 탭에서 답글을 보고 GitHub에 남겨 주세요',
   );
 
-export const tellHeld = (work: Work, pull: PullRow, planned: boolean) =>
+export const tellHeld = (work: Work, pull: PullRow, why: string, planned: boolean) =>
   tell(
     work,
     pull,
     '고친 것을 확인해 주세요',
-    `테스트나 CI 설정이 바뀌었어요. 변경 탭에서 보고 올려 주세요${planned ? ALSO : ''}`,
+    `${HELD[why] ?? HELD.needs_person}. 변경 탭에서 보고 올려 주세요${planned ? ALSO : ''}`,
   );
 
 export const tellPassed = (work: Work, pull: PullRow) =>

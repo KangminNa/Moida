@@ -34,6 +34,8 @@ interface LocalRecord {
   readonly goal: string;
   readonly dryRun: boolean;
   readonly createdAt: string;
+  /** 사람이 앱에서 눌러 보내는 답 (V5b): 회차가 끝나도 끝까지 보낸다 */
+  readonly released: boolean;
   status: Status;
   escalation: Readonly<Record<string, unknown>> | null;
   waiting: Readonly<Record<string, unknown>> | null;
@@ -87,6 +89,7 @@ export class LocalScripts {
       goal: script.goal,
       dryRun,
       createdAt: new Date().toISOString(),
+      released: extra !== undefined,
       status: 'running',
       escalation: null,
       waiting: null,
@@ -158,6 +161,13 @@ export class LocalScripts {
   stop(taskId: string, id: string): void {
     this.get(taskId, id);
     this.runs.stop(id, 'Moda가 멈췄어요');
+  }
+
+  /** 그 일의 AI가 끝났다 (null이면 러너가 꺼졌다): 남은 스크립트를 멈춘다. 사람이 누른 답(V5b)은 둔다 */
+  left(taskId: string | null): void {
+    for (const r of this.records.values())
+      if (r.endedAt === null && !r.released && (taskId === null || r.taskId === taskId))
+        this.runs.stop(r.id, 'Moda의 일이 끝나 멈췄어요');
   }
 
   /** 봉투를 보냈다 (HubRuns가 알린다) */

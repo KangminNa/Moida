@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useTeam } from '../../_account/team';
 import { HOME_HREF } from '../menu';
 import { ChatBrowser, ChatTasksProvider } from './ChatBrowser';
 import { ChatThreadPanel } from './ChatThreadPanel';
@@ -10,11 +11,13 @@ import './console-home.css';
 // 브라우저 일이 돌면 옆에 그 화면 (ChatBrowser). 휴지통으로 보내면 첫 화면으로
 export function ChatScreen({ id }: { id: string }) {
   const router = useRouter();
+  // 서버 브라우저의 화면은 관리자만 읽는다: 팀원에게는 대화만 (O5a)
+  const { admin } = useTeam();
   return (
     <div className="chat-panes chat-screen">
       <ChatTasksProvider
         chat={id}
-        render={(view) => <ChatBrowser ids={view.ids} team={view.team} />}
+        render={(view) => admin && <ChatBrowser ids={view.ids} team={view.team} />}
       >
         <div className="chat-pane">
           <ChatThreadPanel id={id} onGone={() => router.push(HOME_HREF)} />

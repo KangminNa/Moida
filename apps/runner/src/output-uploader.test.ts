@@ -9,6 +9,7 @@ import type { MoidaServer } from './moida-server';
 import { OutputUploader } from './output-uploader';
 import type { RunEvent } from './progress';
 import { ResultShots } from './result-shots';
+import type { RunRef } from './run-ref';
 
 // 결과 화면 (2026-11-29): 러너가 찍은 그림(.moida/shots)은 결과물 폴더 밖에서 결과 화면(shot)으로 따로 올린다.
 // 만들기 일의 페이지 · 앱 코드 묶음에 섞이지 않고, 서버는 결과 카드에만 싣는다
@@ -25,7 +26,7 @@ async function harness() {
   const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
   const asked: { name: string; shot?: boolean }[] = [];
   const server = {
-    beginUpload: async (_taskId: string, file: { name: string; shot?: boolean }) => {
+    beginUpload: async (_run: RunRef, file: { name: string; shot?: boolean }) => {
       asked.push({ name: file.name, shot: file.shot });
       return { path: '/upload', header: 'x-test-name', token: encodeURIComponent(file.name) };
     },
@@ -44,7 +45,7 @@ describe('결과 화면 올리기 (OutputUploader.shipShots)', () => {
     const notes: string[] = [];
     try {
       const sent = await uploader.shipShots(
-        'task-1',
+        { taskId: 'task-1', runId: null },
         { workDir: root, outputsStage: null, user: null },
         new AbortController().signal,
         (e: RunEvent) => notes.push(String(e.body)),
@@ -67,7 +68,7 @@ describe('결과 화면 올리기 (OutputUploader.shipShots)', () => {
     const { asked, uploader, close } = await harness();
     try {
       const sent = await uploader.shipShots(
-        'task-1',
+        { taskId: 'task-1', runId: null },
         { workDir: root, outputsStage: null, user: null },
         new AbortController().signal,
         () => {},

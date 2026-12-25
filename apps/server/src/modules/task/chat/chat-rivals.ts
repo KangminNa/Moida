@@ -7,6 +7,9 @@ import { ChatRivalRepository } from './chat-rival.repository';
 
 // 회차 하나를 후보 여럿에게 맡긴다 (O4b, docs/허브.md 5t). 부르는 쪽의 트랜잭션에서 쓴다 (대화를 잠근 뒤)
 export class ChatRivals {
+  private static readonly OLD_APP =
+    '후보에게 맡기려면 이 컴퓨터의 Moida 앱을 새 버전으로 올려야 해요';
+
   constructor(
     private readonly folders: HubFolders,
     private readonly options: readonly RivalOption[] = [],
@@ -28,8 +31,11 @@ export class ChatRivals {
     if (turn?.wait_reason !== ChatRival.WAIT) return;
     const base = await store.baseOf(turn.id);
     if (base === null || (await store.rivalRows(turn.id)).length > 0) return;
-    if (!this.folders.splits(base.hubId))
-      throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
+    const able = await this.folders.canSplit(base.hubId);
+    // 배포 뒤 그 앱이 아직 붙지 않았다: 이벤트가 다시 온다
+    if (able === null) throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
+    // 옛 앱이면 다시 와도 같다: 까닭과 함께 끝낸다
+    if (!able) return this.lose(tx, chat, ChatRivals.OLD_APP, now);
     const copies = new PartCopies(tx, this.folders);
     const options = ChatRival.of(turn.payload)?.options ?? [];
     for (const [i, option] of options.entries()) {

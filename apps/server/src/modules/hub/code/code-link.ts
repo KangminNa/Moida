@@ -4,6 +4,8 @@ import {
   ChatTargets,
   Conflict,
   type DomainError,
+  type FollowPushAsk,
+  type FollowWork,
   HubFolders,
   RuleViolation,
 } from '../../platform';
@@ -32,6 +34,7 @@ type CodeAsk = {
   since?: string | null;
   find?: string | null;
   sha?: string;
+  start?: string;
   text?: string;
 };
 
@@ -78,15 +81,15 @@ export class CodeLink {
     return this.send(actor, hubId, rawDir, ask, late, CodeLink.WAIT_MS);
   }
 
-  /** CI 실패를 고친 커밋을 올린다 (O6a). 사람이 PR에서 켜 둔 것이라 앱의 연결로 부르고 권한은 같게 본다 */
+  /** CI 실패를 고친 회차의 커밋을 올린다 (O6a). 사람이 PR에서 켜 둔 것이라 앱의 연결로 부르고 권한은 같게 본다 */
   followPush(
     app: Actor,
     hubId: string,
     dir: string,
-    { branch, from, repo }: { branch: string; from: string; repo: string },
+    { branch, from, repo, start, to }: FollowPushAsk & FollowWork,
     ms: number,
   ): Promise<{ ship: CodeShip }> {
-    const ask = { op: 'push_fix', find: branch, since: from, text: repo } as const;
+    const ask = { op: 'push_fix', find: branch, since: from, start, sha: to, text: repo } as const;
     return this.send(app, hubId, dir, ask, CodeLink.LATE, ms);
   }
 

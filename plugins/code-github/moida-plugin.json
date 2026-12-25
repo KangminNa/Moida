@@ -298,7 +298,7 @@
     },
     "code_pr_take": {
       "operation": "takePull",
-      "description": "머지 승인을 올릴 PR 한 줄을 남긴다 (Moida의 코드 작업이 열지 않은 PR도: 내 컴퓨터의 AI · 사람이 연 것). PR은 먼저 GitHub MCP(읽기 전용)로 읽고 판단한다: head_sha는 그때 본 커밋이다. 답의 pull_id · version으로 request_approval(action code.pr.merge, target_kind pull_request)을 올리면 관리자가 대화의 승인 카드에서 정한다. 승인되면 서버가 CI를 보고, 본 커밋이 아직 head일 때만 squash로 머지한다. 머지를 MCP로 직접 하지 않는다. 등록한 저장소만 (아니면 repo_link로 먼저 잇는다). own이 true면 Moida의 코드 작업이 연 PR이라 그 일이 이미 승인을 올린다.",
+      "description": "머지 승인을 올릴 PR 한 줄을 남긴다 (Moida의 코드 작업이 열지 않은 PR도: 내 컴퓨터의 AI · 사람이 연 것). PR은 먼저 GitHub MCP(읽기 전용)로 읽고 판단한다: head_sha는 그때 본 커밋이다. 제목 · 브랜치는 서버가 GitHub에서 읽어 승인 카드에 보인다. 그사이 새 커밋이 올라왔으면 거절한다(head_changed): PR을 다시 읽고 판단한다. 답의 pull_id · version으로 request_approval(action code.pr.merge, target_kind pull_request)을 올리면 관리자가 대화의 승인 카드에서 정한다. 승인되면 서버가 CI를 보고, 본 커밋이 아직 head일 때만 squash로 머지한다. 머지를 MCP로 직접 하지 않는다. 등록한 저장소만 (아니면 repo_link로 먼저 잇는다). own이 true면 Moida의 코드 작업이 연 PR이라 그 일이 이미 승인을 올린다.",
       "input": {
         "properties": {
           "repo": {
@@ -315,19 +315,9 @@
             "type": "string",
             "maxLength": 40,
             "description": "읽고 판단한 PR head 커밋 (40자)"
-          },
-          "branch": {
-            "type": "string",
-            "maxLength": 255,
-            "description": "PR의 브랜치 (head ref)"
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 300,
-            "description": "PR 제목 (승인 카드에 보인다)"
           }
         },
-        "required": ["repo", "number", "head_sha", "branch"]
+        "required": ["repo", "number", "head_sha"]
       }
     },
     "github_repos": {

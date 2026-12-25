@@ -8,7 +8,8 @@ import {
   RuleViolation,
   type TaskHost,
 } from '../../platform';
-import { chats } from '../task.schema';
+import { TaskStates } from '../task/task-states.policy';
+import { chatPauses, chats } from '../task.schema';
 import { ChatHistory, type ChatTurnRow } from './chat-history.policy';
 import type { ChatReadInput } from './chat-read.input';
 import { ChatReadView } from './chat-read.view';
@@ -56,13 +57,19 @@ export class ChatReadQuery extends BaseQuery {
     return chat ? { chatId, hubId: chat.target_hub_id ?? null } : null;
   }
 
-  /** 일 하나가 도는 곳 (M3, platform ChatTargets.hostOf): 끝나지 않았는가 · 쥔 컴퓨터 · 대화. 없는 일이면 null */
+  /** 일 하나가 도는 곳 (M3, platform ChatTargets.hostOf): 끝나지 않았는가 · 손을 놓았는가(끝남 · 대화를 멈춤) · 쥔 컴퓨터 · 대화. 없는 일이면 null */
   async hostOf(spaceId: string, taskId: string): Promise<TaskHost | null> {
     const [row] = await this.sql<{ status: string; runs_on: string | null }[]>`
-      SELECT status, runs_on FROM task.tasks WHERE space_id = ${spaceId} AND id = ${taskId}`;
+      SELECT status, runs_on FROM task.tasks
+      WHERE space_id = ${spaceId} AND id = ${taskId}`;
     if (!row) return null;
     const open = ['running', 'waiting'].includes(row.status);
-    return { open, runsOn: row.runs_on, chatId: await this.chatOfTask(spaceId, taskId) };
+    const chatId = await this.chatOfTask(spaceId, taskId);
+    const paused =
+      chatId !== null &&
+      (await this.exists(chatPauses, { space_id: spaceId, chat_id: chatId, ended_at: null }));
+    const over = paused || TaskStates.isFinished(row.status);
+    return { open, over, runsOn: row.runs_on, chatId };
   }
 
   /** 그 대화의 일이 지금 도는가 (O2, platform ChatTargets.busy) */

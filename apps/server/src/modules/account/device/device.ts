@@ -29,6 +29,8 @@ export class DeviceCredential {
     readonly expiresAt: Date | null,
     readonly revokedAt: Date | null,
     readonly token: string | null,
+    /** 갱신으로 무효가 됐고, 그때나 그 뒤에 나간 갱신 토큰이 살아 있는가 (버린 토큰과 가른다) */
+    readonly replaced = false,
   ) {}
 
   static issue(kind: string, lifetimeMs: number | null, now: Date): DeviceCredential {
@@ -43,8 +45,9 @@ export class DeviceCredential {
     hash: string,
     expiresAt: Date | null,
     revokedAt: Date | null,
+    replaced: boolean,
   ): DeviceCredential {
-    return new DeviceCredential(kind, hash, expiresAt, revokedAt, null);
+    return new DeviceCredential(kind, hash, expiresAt, revokedAt, null, replaced);
   }
 
   static hash(token: string): string {
@@ -67,6 +70,11 @@ export class DeviceCredential {
 export class Device extends TableEntity<DeviceRow, DeviceNew> {
   static readonly ACCESS_MS = 60 * 60_000;
   static readonly REFRESH_MS = 30 * 86_400_000;
+  /**
+   * 갱신 토큰을 바꾼 뒤 앞 토큰을 다시 받아 주는 동안. 한꺼번에 갱신했거나 첫 답을 잃은 앱은 이 안에 다시 온다
+   * (앱의 연결은 10초 기다린 뒤 30초까지, 앱의 러너 · 확장은 1분마다 다시 묻는다). 처음 바꾼 때부터 세고 늘어나지 않는다
+   */
+  static readonly REFRESH_GRACE_MS = 90_000;
   static readonly ALL_SCOPES: DeviceRow['scopes'] = [
     Actor.UPLOAD,
     Actor.READ_PUBLIC,
@@ -304,9 +312,14 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
   /**
    * 내민 갱신 토큰이 이미 쓴(무효인) 것인가. 그렇다면 누군가 토큰을 훔쳐 먼저 썼을 수 있으므로
    * 부른 쪽이 이 기기를 끊는다 (OAuth 2.1 갱신 토큰 재사용 감지).
+   * 방금(REFRESH_GRACE_MS) 새것으로 바꾼 토큰은 뺀다: 한꺼번에 갱신했거나 첫 답을 잃은 것이라 새 한 쌍을 더 준다.
+   * 버린 토큰(retire)은 바로 재사용으로 본다
    */
-  refreshWasReused(): boolean {
-    return this.presented?.kind === DeviceCredential.REFRESH && this.presented.revokedAt !== null;
+  refreshWasReused(now: Date): boolean {
+    const presented = this.presented;
+    if (presented?.kind !== DeviceCredential.REFRESH || !presented.revokedAt) return false;
+    const since = now.getTime() - presented.revokedAt.getTime();
+    return !presented.replaced || since > Device.REFRESH_GRACE_MS;
   }
 
   /** 갱신: 내민 갱신 토큰은 바로 무효로 하고 새 한 쌍을 준다 */

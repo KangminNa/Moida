@@ -1,8 +1,9 @@
-import type { RunResult } from './progress';
+import { ProgressState, type RunResult } from './progress';
 
 /** 실행을 어떻게 끝낼지. 서버에 보낼 것이 없으면 note만 남긴다 (JobRun과 칸의 단계가 정한다) */
 export class RunEnding {
   private static readonly WAITING = '결재나 하위 작업을 기다려요';
+  private static readonly OVER = '다른 실행이 이 일을 맡았어요';
 
   private constructor(
     readonly note: string,
@@ -11,6 +12,15 @@ export class RunEnding {
     /** submit_result */
     readonly result: RunResult | null,
   ) {}
+
+  /** 서버의 답(report_progress)으로 끝낼지. 계속해도 되면 null */
+  static of(state: ProgressState): RunEnding | null {
+    if (state.cancelled) return RunEnding.quiet('주인이 취소했어요');
+    if (state.over) return RunEnding.over();
+    if (state.status === ProgressState.WAITING) return RunEnding.waiting();
+    if (!state.mine) return RunEnding.quiet(`이미 ${state.status} 상태예요`);
+    return state.paused ? RunEnding.release('에이전트가 멈췄어요') : null;
+  }
 
   static quiet(note: string): RunEnding {
     return new RunEnding(note, null, null);
@@ -23,6 +33,15 @@ export class RunEnding {
 
   get waits(): boolean {
     return this.note === RunEnding.WAITING;
+  }
+
+  /** 이 실행의 몫이 끝났다: 일이 대기열로 돌아갔거나 다른 실행이 맡았다. 아무것도 알리지 않는다 */
+  static over(): RunEnding {
+    return RunEnding.quiet(RunEnding.OVER);
+  }
+
+  get over(): boolean {
+    return this.note === RunEnding.OVER;
   }
 
   static release(reason: string): RunEnding {

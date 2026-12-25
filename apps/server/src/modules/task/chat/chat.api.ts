@@ -28,7 +28,7 @@ import type { ChatTrashView } from './chat-trash.view';
 import { ProjectOfferService } from './project-offer.service';
 import { RunLiveQuery } from './run-live.query';
 
-// 대화 (콘솔 운영 › 대화). 모두 관리자만 (Service · Query 첫 줄에서 확인).
+// 대화 (콘솔 운영 › 대화). 읽기는 팀 전체, 쓰기는 자기 대화만 (Service · Query 첫 줄에서 확인).
 // 답을 멈추려면 회차 작업을 취소하고(api/tasks/:id/cancel), 결재는 api/approvals/:id/decide로 정한다.
 // 휴지통 (2026-11-19 휴지통 A): GET trash, POST :id/trash { version }(멈추고 넣는다), POST :id/restore { version }
 @Controller('api/chats')

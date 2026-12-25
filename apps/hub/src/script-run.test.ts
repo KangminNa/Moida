@@ -269,6 +269,32 @@ test('멈추면 물음을 기다리던 스크립트도 stopped로 끝난다', as
   assert.equal(end()?.data.summary, '관리자가 멈췄어요');
 });
 
+test('Moda의 답을 기다리는 동안에도 시간 한도가 지나면 끝난다', async () => {
+  const { run, browser, end } = setup([open('https://mail.example.com')], { seconds: 0.2 });
+  browser.failOpens = 5;
+  const done = run.run();
+  await waitFor(() => run.asking);
+  assert.equal(await done, 'failed');
+  assert.equal(end()?.data.summary, '시간을 넘겼어요');
+  assert.equal(run.asking, false);
+  // 끝난 뒤에 온 답은 아무것도 하지 않는다
+  run.reply([open('https://mail.example.com')]);
+  assert.equal(browser.ran.length, 2);
+});
+
+test('묻는 순간에 이미 멈춰 있으면 기다리지 않고 끝난다', async () => {
+  const { run, browser, events } = setup([open('https://mail.example.com')]);
+  browser.failOpens = 5;
+  const done = run.run();
+  // 물음이 나가는 바로 그때 멈춘다
+  const push = events.push.bind(events);
+  events.push = (...items) => {
+    if (items[0]?.kind === 'escalate') run.stop('관리자가 멈췄어요');
+    return push(...items);
+  };
+  assert.equal(await done, 'stopped');
+});
+
 test('시간을 넘기면 failed', async () => {
   const slow: HandDriver = {
     name: 'browser',

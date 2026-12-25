@@ -1316,12 +1316,18 @@
           "maxLength": 200
         },
         "sha": {
+          "$comment": "save: 화면이 본 내용의 해시 · push_fix: 여기까지만 올릴 커밋",
           "type": ["string", "null"],
           "maxLength": 64
         },
         "text": {
           "type": ["string", "null"],
           "maxLength": 300000
+        },
+        "start": {
+          "$comment": "push_fix만: 회차를 시작할 때 그 폴더의 커밋. since(PR의 커밋)에 없는 것이면 올리지 않고 사람에게 넘긴다 (2026-12-24)",
+          "type": "string",
+          "maxLength": 64
         }
       }
     },

@@ -12,7 +12,7 @@ import { MergeJob } from './merge.job';
 import { BlindPlan, CancelPlan, ClaimPlans, PlanMerge, StepPlan } from './merge-plans';
 import { ClaimMerges, ConfirmMerge, ReportMerge } from './merges';
 import { ArchiveRepo, CreateRepo, ListRepos, RequestCode, UpdateRepo } from './operations';
-import { TakePull } from './outside-pulls';
+import { KeepTaken, TakePull } from './outside-pulls';
 import { KeepOpened, OpenPullRequest } from './own-pulls';
 import { PlanJob } from './plan.job';
 import { MapRequested } from './project-map';
@@ -91,7 +91,8 @@ export default class CodeGithubPlugin extends BasePlugin {
     // 프로젝트 지도 만들기 (P2): 코어의 요청을 받아 Moda의 코드 작업을 연다
     moida.onEvent('task.project.map_requested', new MapRequested());
     // 바깥 PR의 머지 승인 (2026-12-10): Moda가 MCP로 읽은 PR을 들이고 code.pr.merge를 올린다
-    moida.addOperation(new TakePull());
+    moida.addOperation(new TakePull(forges, moida.own()));
+    moida.addOperation(new KeepTaken());
     // 사람이 웹의 변경 탭에서 여는 PR (O3b 2026-12-22)
     moida.addOperation(new OpenPullRequest(forges, moida.own()));
     moida.addOperation(new KeepOpened());

@@ -14,8 +14,16 @@ export interface HubFolderDesk {
   granted(actor: Actor, hubId: string): Promise<HubFolder[]>;
   /** 그 컴퓨터에 저장소 사본을 more개(기본 하나) 더 둘 수 있는가 (O2). 넘으면 RuleViolation workspace_limit */
   assertCopyRoom(actor: Actor, hubId: string, more?: number): Promise<void>;
-  /** 그 컴퓨터가 켜져 있고 앱이 나눈 일의 사본을 만들고 합칠 줄 아는가 (O4a) */
+  /**
+   * 그 컴퓨터가 켜져 있고 앱이 나눈 일의 사본을 만들고 합칠 줄 아는가 (O4a). 연결을 쥔 서버 프로세스만 안다: 이벤트
+   * 처리기(에이전트 프로세스)에서는 늘 false라 canSplit으로 묻는다
+   */
   splits(hubId: string): boolean;
+  /**
+   * 그 컴퓨터의 앱이 마지막으로 붙었을 때 나눈 일의 사본을 만들고 합칠 줄 안다고 했는가. 꺼져 있어도 답한다 (사본은 다시
+   * 붙을 때 만든다). 아직 알리지 않았으면 null
+   */
+  canSplit(hubId: string): Promise<boolean | null>;
   /** 그 세션의 사본(parentId)에서 갈라진 후보들의 테스트를 돌릴 수 있는가 (O4c). 422 check_unset · shell_not_granted, 409 offline */
   assertChecks(actor: Actor, parentId: string): Promise<void>;
   /** 준비된 사본의 경로 (O2). 만드는 중 · 실패 · 지움이면 null */
@@ -45,6 +53,10 @@ export class HubFolders {
   /** 나눠 맡기기 (O4a 2026-12-23, docs/허브.md 5s) */
   splits(hubId: string): boolean {
     return this.open().splits(hubId);
+  }
+
+  canSplit(hubId: string): Promise<boolean | null> {
+    return this.open().canSplit(hubId);
   }
 
   /** 후보마다 같은 테스트 (O4c 2026-12-23, docs/허브.md 5u) */

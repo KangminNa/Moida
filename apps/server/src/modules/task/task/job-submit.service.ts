@@ -7,6 +7,7 @@ import { JobService } from './job.service';
 import type { SubmitResultInput } from './submit-result.input';
 import { Task } from './task';
 import { TaskRepository } from './task.repository';
+import { TaskRunRepository } from './task-run.repository';
 
 // 러너가 일을 끝낸다 (MCP submit_result, JobService에서 나눔 2026-12-02). 결과 글의 출처 단락은 그 일의 출처 장부와 맞춰
 // 하네스 검사 "출처"를 더한다 (Moida 2 찾기, ClaimCheck). 같은 request_id는 처음 결과를 돌려준다
@@ -14,7 +15,7 @@ import { TaskRepository } from './task.repository';
 export class JobSubmitService extends BaseService {
   private static readonly SUBMIT = 'submit_result';
 
-  /** 끝내기. 살아 있는 임대로만 된다. 같은 request_id는 처음 결과를 돌려준다 */
+  /** 끝내기. 살아 있는 임대를 쥔 지금 실행만 된다. 같은 request_id는 처음 결과를 돌려준다 */
   async submit(actor: Actor, req: SubmitResultInput): Promise<Task> {
     actor.assertCan(Actor.RUN);
     const [spaceId, runnerId] = JobService.runnerAt(actor);
@@ -25,10 +26,13 @@ export class JobSubmitService extends BaseService {
       const before = await once.previous();
       if (before) return tasks.load(spaceId, String(before.taskId));
       const task = await tasks.lock(spaceId, req.taskId);
+      const runs = new TaskRunRepository(tx);
+      await runs.assertCurrent(task, runnerId, req.runId);
       const result =
         req.status === Task.DONE ? await this.sourced(tx, task, req.result, now) : req.result;
       task.submit(runnerId, req.status, result, req.error, now);
       await tasks.save(task);
+      await runs.left(req.runId, req.workTo);
       // 팀원 기다리기: 끝나지 않은 하위 작업을 두고 마무리했으면 그 일은 멈춘다 (먼저 깨어난 뒤).
       // 승인을 기다리는 일은 관리자가 정하게 둔다 (대화의 결과 카드에 실린다). 잠그는 순서는 위 작업 → 아래 작업
       if (task.ended)

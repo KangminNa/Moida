@@ -12,6 +12,7 @@ import {
 } from './progress';
 import type { Redactor } from './redactor';
 import type { RunEnding } from './run-ending';
+import type { RunRef } from './run-ref';
 import { RunUsage } from './run-usage';
 
 // 실행 기록을 모아 report_progress로 보낸다. 한 번에 한 묶음만 보내고,
@@ -30,6 +31,8 @@ export class ProgressReporter {
   /** 아직 보내지 않은 CLI 세션. 한 번만 보낸다 */
   private session: RunSession | null = null;
   private sessionSent = false;
+  /** 아직 보내지 않은, 시작할 때의 커밋 (WorkCommits). 한 번만 보낸다 */
+  private commit: string | null = null;
   private unsent: ProgressBatch | null = null;
   private lease: Date | null;
   /** 이 실행에서 끝난 AI 띄우기들의 쪼갠 사용량 합 · 지금 도는 것의 값 · 마지막으로 보낸 값 (2026-12-01) */
@@ -43,13 +46,13 @@ export class ProgressReporter {
 
   constructor(
     private readonly server: MoidaServer,
-    private readonly taskId: string,
+    private readonly run: RunRef,
     private readonly redactor: Redactor,
     leaseUntil: Date | null,
     private readonly app: AppLive | null = null,
   ) {
     this.lease = leaseUntil;
-    this.live = new LiveDraft((snapshot) => server.live(taskId, snapshot), redactor, app);
+    this.live = new LiveDraft((snapshot) => server.live(run.taskId, snapshot), redactor, app);
   }
 
   /** 일 하나의 보고. tellApp이 있으면(Moida 앱 안의 러너) 앱의 O.D에도 알린다 (V2) */
@@ -60,7 +63,7 @@ export class ProgressReporter {
     tellApp: AppLiveWrite | null,
   ): ProgressReporter {
     const app = tellApp && new AppLive(job, redactor, tellApp);
-    return new ProgressReporter(server, job.taskId, redactor, job.leaseUntil, app);
+    return new ProgressReporter(server, job, redactor, job.leaseUntil, app);
   }
 
   /** 끝을 서버에 알린 뒤: 앱의 O.D에도 */
@@ -110,6 +113,11 @@ export class ProgressReporter {
       this.session = new RunSession(id, resumed);
   }
 
+  /** AI를 띄우기 전 작업 폴더의 커밋. git 저장소가 아니면 null */
+  noteCommit(sha: string | null): void {
+    this.commit = sha;
+  }
+
   /** 보낼 것이 남지 않았는가 (보내지 않은 사용량 합도) */
   get idle(): boolean {
     const usage = this.usageDone.plus(this.usageNow);
@@ -128,7 +136,7 @@ export class ProgressReporter {
   async send(): Promise<ProgressState> {
     const batch = this.unsent ?? this.nextBatch();
     this.unsent = batch;
-    const state = await this.server.report(this.taskId, batch);
+    const state = await this.server.report(this.run, batch);
     this.unsent = null;
     this.lease = state.leaseUntil ?? this.lease;
     return state;
@@ -154,11 +162,14 @@ export class ProgressReporter {
       this.session = null;
       this.sessionSent = true;
     }
+    const commit = this.commit;
+    this.commit = null;
     // 쪼갠 사용량: 지금까지의 합이 바뀌었을 때만 (서버는 덮어쓴다)
     const usage = this.usageDone.plus(this.usageNow);
     const changed = !usage.empty && !usage.same(this.usageSent);
     if (changed) this.usageSent = usage;
     const runUsage = changed ? usage.toJSON(this.method) : null;
-    return ProgressBatch.of(this.queue.splice(0, count), plan, model, session, runUsage);
+    const events = this.queue.splice(0, count);
+    return ProgressBatch.of(events, plan, model, session, runUsage, commit);
   }
 }

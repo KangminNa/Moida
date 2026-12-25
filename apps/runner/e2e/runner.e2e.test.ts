@@ -14,7 +14,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { after, before, beforeEach, describe, mock, test } from 'node:test';
 import { ServerRunnerPolicy } from '../../server/src/modules/account/device/server-runner.policy';
 import { Database, OutboxWorker, PluginRegistry } from '../../server/src/modules/platform';
 import { ApiClient, type ApiResult, type TestUser } from '../../server/src/testing/api-client';
@@ -1315,11 +1315,21 @@ describe('코드 작업 (작업 공간)', () => {
     let repo: Json;
     let merger: Json;
     const worker = () => api.service(OutboxWorker);
-    /** 승인 = 머지 (Moida 2 S2): code-github의 반복 작업 merge를 30초 대신 지금 돌린다 */
+    /**
+     * 승인 = 머지 (Moida 2 S2): code-github의 반복 작업 merge를 30초 대신 지금 돌린다. 방금 올린 커밋은 검사가 뜰 때까지 2분을
+     * 기다리므로 시계를 3분 뒤로 둔다
+     */
     const merges = async () => {
       const registry = api.service(PluginRegistry as unknown as new () => PluginRegistry);
       const job = registry.jobs().find((j) => j.plugin === 'code-github' && j.job.name === 'merge');
-      if (job) await worker().runJob(job);
+      if (!job) return;
+      const now = Date.now;
+      const clock = mock.method(Date, 'now', () => now() + 3 * 60_000);
+      try {
+        await worker().runJob(job);
+      } finally {
+        clock.mock.restore();
+      }
     };
 
     /** 코드 메뉴로 일을 맡기고 생긴 작업을 찾는다 (에이전트가 없어 직접 돌린다) */
@@ -2563,6 +2573,56 @@ describe('러너를 멈춘다', () => {
       assert.ok(events(back).some((e) => e.body === '돌려줌: 러너가 멈춰요'));
     }
     for (const s of seen) assert.equal(existsSync(String(s.cwd)), false);
+  });
+
+  test('승인이 바로 나 다른 자리로 다시 빌린 일: 앞 AI CLI를 끈 뒤 이어 가고, 앞 실행이 새 실행을 끝내지 않는다 (run_id)', async () => {
+    const agent = await newAgent();
+    const runner = RunnerProcess.start(api.baseUrl, { MOIDA_RUNNER_CONCURRENCY: '3' });
+    await runner.logged('동시에 하는 일: 3개까지');
+    const spy = new Spy();
+    const created = await newTask(agent, `${spy.mark} [fake:hang]`);
+    const first = await spy.seen();
+    const id = String(created.id);
+    await until('첫 실행의 CLI 세션', async () => {
+      const [row] = await db.sql`SELECT cli_session FROM task.task_runs WHERE task_id = ${id}`;
+      return row?.cli_session ? true : null;
+    });
+    // 일하는 중인 AI가 승인을 올리고, 관리자는 러너의 다음 보고(3초)보다 먼저 답한다
+    ok(
+      await api.mcp(String(first.runToken), 'tools/call', {
+        name: 'request_approval',
+        arguments: {
+          request_id: randomUUID(),
+          action: 'sns.post.publish',
+          target_kind: 'post',
+          target_id: randomUUID(),
+          target_version: 3,
+          note: '공개해 주세요',
+        },
+      }),
+    );
+    const { approvals } = ok(await api.get('/api/approvals', owner)) as { approvals: Json[] };
+    const approval = approvals.find((a) => a.taskId === created.id) as Json;
+    ok(
+      await api.request('POST', `/api/approvals/${approval.id}/decide`, owner, {
+        version: approval.version,
+        decision: 'revise',
+        note: '제목을 바꿔 주세요',
+      }),
+    );
+    const second = await until('다시 뜬 실행', async () => {
+      const seen = JSON.parse(readFileSync(spy.path, 'utf8')) as Json;
+      return seen.pid === first.pid ? null : seen;
+    });
+    assert.equal(alive(first.pid), false, '새 실행이 뜰 때 앞 AI CLI는 이미 꺼져 있다');
+    assert.ok((second.argv as string[]).includes('--resume'), '앞 CLI 세션을 이어 간다');
+    await runner.logged(`${created.id}: 다른 실행이 이 일을 맡았어요`);
+    // 앞 실행이 새 실행의 일을 끝내거나 돌려주지 않았다
+    const task = await getTask(created.id);
+    assert.equal(task.status, 'running');
+    assert.equal((task.runs as Json[]).length, 2);
+    assert.ok(!events(task).some((e) => String(e.body).startsWith('돌려줌')));
+    assert.equal(await runner.stop('SIGTERM'), 0);
   });
 
   test('일을 기다리다 멈추면 그사이 온 일을 돌려준다', async () => {

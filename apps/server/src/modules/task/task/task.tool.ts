@@ -85,6 +85,7 @@ export class ReportProgressTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       task_id: { type: 'string', format: 'uuid' },
+      run_id: { type: 'string', format: 'uuid' },
       request_id: {
         type: 'string',
         maxLength: 200,
@@ -111,6 +112,8 @@ export class ReportProgressTool extends BaseTool {
       },
       cli_session: { type: 'string', maxLength: ReportProgressInput.CLI_SESSION_MAX },
       resumed: { type: 'boolean' },
+      work_from: { type: 'string', maxLength: 64 },
+      work_to: { type: 'string', maxLength: 64 },
       plan_usage: {
         type: 'array',
         maxItems: ReportProgressInput.PLAN_USAGE_MAX,
@@ -168,6 +171,7 @@ export class SubmitResultTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       task_id: { type: 'string', format: 'uuid' },
+      run_id: { type: 'string', format: 'uuid' },
       request_id: {
         type: 'string',
         maxLength: 200,
@@ -175,6 +179,7 @@ export class SubmitResultTool extends BaseTool {
       status: { type: 'string', enum: ['done', 'failed'] },
       result: { type: 'object' },
       error: { type: 'string', maxLength: 4000 },
+      work_to: { type: 'string', maxLength: 64 },
     },
     required: ['task_id', 'request_id', 'status'],
   };
@@ -197,6 +202,7 @@ export class ReleaseJobTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       task_id: { type: 'string', format: 'uuid' },
+      run_id: { type: 'string', format: 'uuid' },
       reason: { type: 'string', maxLength: 1000 },
     },
     required: ['task_id', 'reason'],

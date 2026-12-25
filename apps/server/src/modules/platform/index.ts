@@ -102,6 +102,7 @@ export {
   type FollowTurn,
   type FollowTurnDesk,
   type FollowTurnState,
+  type FollowWork,
 } from './directory/chat-follows';
 export {
   type ChatTarget,

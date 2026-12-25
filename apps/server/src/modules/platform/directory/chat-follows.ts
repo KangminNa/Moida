@@ -62,6 +62,15 @@ export interface FollowPushAsk {
   readonly repo: string;
 }
 
+/**
+ * 회차가 그 폴더에서 한 일의 처음과 끝 커밋. start가 PR의 커밋이 아니면 사람이 올리지 않은 커밋이 끼어 있는 것이고,
+ * to 뒤의 커밋은 이 회차의 것이 아니다 (2026-12-24)
+ */
+export interface FollowWork {
+  readonly start: string;
+  readonly to: string;
+}
+
 export interface FollowNotice {
   readonly title: string;
   readonly body: string;
@@ -95,6 +104,8 @@ export interface FollowTurnDesk {
     requestId: string,
     reply: FollowReply,
   ): Promise<FollowTurn>;
+  /** turn으로 넣은 회차가 끝난 뒤, 그 회차가 남긴 커밋의 처음과 끝. 옛 앱에서 돌아 적힌 것이 없으면 null */
+  workOf(sql: Sql, spaceId: string, chatId: string, requestId: string): Promise<FollowWork | null>;
   tell(sql: Sql, spaceId: string, chatId: string, notice: FollowNotice): Promise<void>;
 }
 
@@ -106,7 +117,7 @@ export interface FollowPushDesk {
     spaceId: string,
     at: FollowPlace,
     requestId: string,
-    ask: FollowPushAsk,
+    ask: FollowPushAsk & FollowWork,
   ): Promise<FollowPush>;
   /** 아직 올리지 않았으면 올리지 않는다 */
   drop(sql: Sql, spaceId: string, requestId: string): Promise<void>;
@@ -137,6 +148,7 @@ export class ChatFollow {
     return this.turns.heard(this.sql, spaceId, chatId, requestId, reply);
   }
 
+  /** requestId는 그 회차를 넣을 때(turn)의 것. 그 회차가 남긴 커밋만 올린다 */
   async push(
     spaceId: string,
     chatId: string,
@@ -145,7 +157,9 @@ export class ChatFollow {
   ): Promise<FollowPush> {
     const at = await this.turns.placeOf(this.sql, spaceId, chatId);
     if (!at) return { state: 'refused', head: null, reason: 'gone' };
-    return this.pushes.push(this.sql, spaceId, at, requestId, ask);
+    const work = await this.turns.workOf(this.sql, spaceId, chatId, requestId);
+    if (!work) return { state: 'refused', head: null, reason: 'old_app' };
+    return this.pushes.push(this.sql, spaceId, at, requestId, { ...ask, ...work });
   }
 
   drop(spaceId: string, requestId: string): Promise<void> {

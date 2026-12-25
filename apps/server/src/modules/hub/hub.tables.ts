@@ -271,6 +271,7 @@ export interface HubRow {
   updated_at: Date;
   procs: unknown;
   owner_id: string | null;
+  parts: boolean | null;
 }
 export type HubNew = Partial<HubRow> & Pick<HubRow, 'id' | 'space_id' | 'device_id' | 'name' | 'os' | 'arch' | 'app_version'>;
 
@@ -293,6 +294,8 @@ export interface PushRow {
   created_at: Date;
   updated_at: Date;
   version: number;
+  start_sha: string | null;
+  to_sha: string | null;
 }
 export type PushNew = Partial<PushRow> & Pick<PushRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'dir' | 'repo' | 'branch' | 'from_sha'>;
 

@@ -55,10 +55,10 @@ export class PushService extends EntityService<Push> {
 
   /** 앱의 답. 나중에 다시 해 볼 것이면 null */
   private async ask(app: Actor, push: Push): Promise<{ head: string } | { reason: string } | null> {
-    if (!this.links.follows(push.hubId)) return { reason: 'old_app' };
+    const { hubId, dir, ask } = push;
+    if (!ask || !this.links.follows(hubId)) return { reason: 'old_app' };
     try {
-      await this.code.assertIdle(app, push.hubId, push.dir);
-      const { hubId, dir, ask } = push;
+      await this.code.assertIdle(app, hubId, dir);
       const { ship } = await this.code.followPush(app, hubId, dir, ask, PushService.WAIT_MS);
       return ship.head ? { head: ship.head } : { reason: 'failed' };
     } catch (error) {

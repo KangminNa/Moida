@@ -6,9 +6,10 @@ import { SecretMask } from '../secret-mask';
 import { ShellOutput } from './shell-output';
 import { ShellPolicy } from './shell-policy';
 import { ShellProcs } from './shell-procs';
+import { ShellView, type ViewRun } from './shell-view';
 
 // 셸 손 (H3, docs/허브.md 8f장). 동작은 run 하나: argv 배열을 셸 없이 execFile처럼 돌린다 (끼워 넣기 없음).
-// 대상은 cwd(권한 준 폴더 안). 모드는 명령에 따라: ShellPolicy.readOnly면 read, 아니면 write.
+// 대상은 cwd(권한 준 폴더 안). 모드는 명령에 따라: ShellView에 적은 보기 명령이면 read, 아니면 write.
 // 위험한 명령은 그 컴퓨터의 사람에게 먼저 묻고(확인 창에 명령 전체), sudo 같은 것은 막는다.
 // 출력은 앞 8KB + 뒤 24KB에 비밀을 가려 돌려준다. 종료 코드가 0이 아니면 그 출력과 함께 exit_nonzero
 // 오래 도는 명령(H3b): start로 띄워 두고 peek로 출력을 보고 stop으로 끈다 (ShellProcs). start는 run과 같은 검사를 거친다
@@ -33,6 +34,7 @@ export class ShellHand implements HandDriver {
     private readonly paths = new FilePaths(),
     private readonly mask = new SecretMask(),
     readonly procs: ShellProcs = new ShellProcs(mask),
+    private readonly view = new ShellView(),
   ) {
     const known = (mode: 'read' | 'write', run: (id: unknown, args: Args) => unknown): Verb => ({
       mode,
@@ -50,7 +52,7 @@ export class ShellHand implements HandDriver {
     this.verbs = {
       run: {
         mode: 'write',
-        modeOf: (args) => (ShellPolicy.readOnly(ShellHand.argv(args, false)) ? 'read' : 'write'),
+        modeOf: (args) => (ShellView.of(ShellHand.argv(args, false)) ? 'read' : 'write'),
         target: (args) => this.paths.target(args.cwd),
         confirm: (args) => {
           // 돌리지 않을 명령은 묻지 않고 run에서 secure로 끝낸다
@@ -103,8 +105,8 @@ export class ShellHand implements HandDriver {
     const argv = ShellHand.argv(args, true);
     const refused = ShellPolicy.blocked(argv);
     if (refused) throw new HandError('secure', refused);
-    const mode = ShellPolicy.readOnly(argv) ? 'read' : 'write';
-    const cwd = await this.paths.check(args.cwd, ctx, mode, 'shell');
+    const view = ShellView.of(argv);
+    const cwd = await this.paths.check(args.cwd, ctx, view ? 'read' : 'write', 'shell');
     if (!(await stat(cwd).catch(() => null))?.isDirectory())
       throw new HandError('not_found', `cwd 폴더가 없어요: ${cwd}`);
     const seconds = Math.min(
@@ -114,12 +116,17 @@ export class ShellHand implements HandDriver {
     const stdin = typeof args.stdin === 'string' ? args.stdin : null;
     if (stdin !== null && Buffer.byteLength(stdin) > STDIN_MAX)
       throw new HandError('too_large', `stdin은 ${STDIN_MAX}바이트까지예요`);
+    // 읽기 권한뿐이면 경로를 보고 조인 명령으로. 쓰기 권한이 있으면 적힌 그대로
+    const tight = view !== null && !ctx.allows(cwd, 'write', 'shell');
+    const run = tight
+      ? await this.view.safe(argv, view, cwd, ctx)
+      : { argv, cwd, env: process.env };
     const line = this.mask.hide(ShellPolicy.line(argv));
     const started = Date.now();
-    const done = await ShellHand.spawn(argv, cwd, seconds, stdin, ctx.signal);
+    const done = await ShellHand.spawn(run, seconds, stdin, ctx.signal);
     const result = {
       command: line,
-      cwd,
+      cwd: run.cwd,
       exit: done.exit,
       ms: Date.now() - started,
       out: this.mask.hide(done.out),
@@ -160,8 +167,7 @@ export class ShellHand implements HandDriver {
 
   /** 프로세스 하나. 셸 없이, 입력은 stdin이 있을 때만, 시간이 지나거나 멈추면 끈다 */
   private static spawn(
-    argv: readonly string[],
-    cwd: string,
+    { argv, cwd, env }: ViewRun,
     seconds: number,
     stdin: string | null,
     signal: AbortSignal,
@@ -182,7 +188,7 @@ export class ShellHand implements HandDriver {
         shell: false,
         windowsHide: true,
         stdio: [stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
+        env: { ...env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
       });
       const stop = () => child.kill('SIGTERM');
       const timer = setTimeout(() => {

@@ -94,6 +94,20 @@ export class RequestFields {
     return value.toLowerCase();
   }
 
+  /** 없거나 null이면 null, 있으면 UUID */
+  optionalUuid(name: string): string | null {
+    const value = this.source[name];
+    return value === undefined || value === null ? null : this.uuid(name);
+  }
+
+  /** 없거나 null이면 null, 있으면 git 커밋 id */
+  optionalCommit(name: string): string | null {
+    const value = this.optionalText(name, 64);
+    return value === null || /^[0-9a-f]{40,64}$/.test(value)
+      ? value
+      : this.fail(name, '커밋 id여야 해요', null);
+  }
+
   /** 참·거짓 (화면의 켜기·끄기) */
   boolean(name: string): boolean {
     const value = this.source[name];

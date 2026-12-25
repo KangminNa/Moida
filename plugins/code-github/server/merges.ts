@@ -103,15 +103,19 @@ export class ClaimMerges extends Read<Record<string, never>> {
         id: string;
         number: number;
         head_sha: string;
+        head_at: Date;
         merge_asked_at: Date;
         planned: boolean;
         url: string;
+        base: string;
         space_id: string;
       }[]
     >`
-      SELECT p.id, p.number, p.head_sha, p.merge_asked_at, r.url, p.space_id,
-        p.merge_approval_id IS NULL AS planned
+      -- 예약한 머지는 사람이 본 커밋(예약의 head_sha)으로만 한다. 줄의 head는 그사이 다른 길로 바뀔 수 있다
+      SELECT p.id, p.number, coalesce(m.head_sha, p.head_sha) AS head_sha, p.head_at,
+        p.merge_asked_at, r.url, r.base, p.space_id, p.merge_approval_id IS NULL AS planned
       FROM code_github.pulls p JOIN code_github.repos r ON r.id = p.repo_id
+      LEFT JOIN code_github.merge_plans m ON m.pull_id = p.id AND m.status = 'merging'
       WHERE p.status = 'merging' ORDER BY p.merge_asked_at LIMIT 10`;
     return new MergeQueueView(rows);
   }

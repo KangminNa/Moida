@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
-import { ApiClient, TestUser } from '../../../testing/api-client';
+import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { Database } from '../../platform';
 import { ServerRunnerPolicy } from './server-runner.policy';
 
@@ -20,8 +20,9 @@ function pkce(): { verifier: string; challenge: string } {
   return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') };
 }
 
-async function registerClient(name = 'Claude Code'): Promise<string> {
-  const res = await api.request('POST', '/oauth/register', TestUser.visitor, {
+/** on: 등록만 하는 서버. 스스로 등록은 IP당 1시간 20번이라 많이 쓰는 묶음은 새 서버(같은 DB)에서 한다 */
+async function registerClient(name = 'Claude Code', on: ApiClient = api): Promise<string> {
+  const res = await on.request('POST', '/oauth/register', TestUser.visitor, {
     client_name: name,
     redirect_uris: [REDIRECT],
   });
@@ -42,8 +43,11 @@ function authorizePath(clientId: string, challenge: string, state = 'st-1'): str
 }
 
 /** 등록부터 토큰까지. 기기 이름을 정해 연결하고 토큰을 돌려준다 */
-async function connect(name: string): Promise<{ access: string; refresh: string }> {
-  const clientId = await registerClient();
+async function connect(
+  name: string,
+  on: ApiClient = api,
+): Promise<{ access: string; refresh: string }> {
+  const clientId = await registerClient('Claude Code', on);
   const { verifier, challenge } = pkce();
   const begin = await api.get(authorizePath(clientId, challenge));
   const request = new URL(begin.location ?? '').searchParams.get('request') ?? '';
@@ -819,21 +823,29 @@ describe('코드 러너 칸 (칸마다 기기 하나, 서버 러너와 다른 �
   });
 });
 
+/** 갱신 토큰을 내민다 */
+const renew = (refresh: string): Promise<ApiResult> =>
+  api.form('/oauth/token', { grant_type: 'refresh_token', refresh_token: refresh });
+
+/** 갱신 토큰을 그만큼 더 전에 바꾼 것으로 한다 (유예가 지나기를 기다리지 않고) */
+async function age(refresh: string, seconds: number): Promise<void> {
+  const hash = createHash('sha256').update(refresh).digest('hex');
+  const aged = await api.service(Database).sql`
+    UPDATE account.oauth_tokens SET revoked_at = revoked_at - make_interval(secs => ${seconds})
+    WHERE token_hash = ${hash} AND revoked_at IS NOT NULL`;
+  assert.equal(aged.count, 1);
+}
+
 describe('갱신과 끊기', () => {
-  test('갱신하면 새 토큰 한 쌍. 이미 쓴 갱신 토큰이 다시 오면 기기를 끊는다 (도난 감지)', async () => {
+  test('갱신하면 새 토큰 한 쌍. 바뀐 지 90초가 지난 갱신 토큰이 다시 오면 기기를 끊는다 (도난 감지)', async () => {
     const first = await connect('laptop-a');
-    const renewed = await api.form('/oauth/token', {
-      grant_type: 'refresh_token',
-      refresh_token: first.refresh,
-    });
+    const renewed = await renew(first.refresh);
     assert.equal(renewed.status, 200, renewed.text);
     const next = String(renewed.json().access_token);
     assert.notEqual(next, first.access);
     assert.equal((await api.mcp(next, 'tools/list')).status, 200);
-    const replay = await api.form('/oauth/token', {
-      grant_type: 'refresh_token',
-      refresh_token: first.refresh,
-    });
+    await age(first.refresh, 91);
+    const replay = await renew(first.refresh);
     assert.equal(replay.status, 400);
     assert.match(String(replay.json().error_description), /연결을 끊었어요/);
     assert.equal((await api.mcp(next, 'tools/list')).status, 401, '끊긴 기기의 토큰은 바로 무효');
@@ -887,6 +899,61 @@ describe('갱신과 끊기', () => {
       200,
       '없는 토큰도 성공',
     );
+  });
+});
+
+// 앱 하나가 같은 갱신 토큰을 거의 함께 두 번 내거나(연결과 러너), 첫 답을 받지 못해 다시 낼 수 있다
+describe('한꺼번에 갱신하기 (바꾼 뒤 90초 유예)', () => {
+  /** 이 파일의 다른 등록과 세지 않게 등록만 새 서버(같은 DB)에서 한다 */
+  let fresh: ApiClient;
+  before(async () => {
+    fresh = await ApiClient.start();
+  });
+  after(() => fresh.close());
+
+  const pair = (res: ApiResult): { access: string; refresh: string } => {
+    assert.equal(res.status, 200, res.text);
+    return { access: String(res.json().access_token), refresh: String(res.json().refresh_token) };
+  };
+  const status = async (access: string) => (await api.mcp(access, 'tools/list')).status;
+
+  test('바로 뒤에 또 온 갱신 토큰에는 새 한 쌍을 더 주고, 앞에 준 쌍도 모두 쓸 수 있다', async () => {
+    const { refresh } = await connect('grace-again', fresh);
+    const pairs: { access: string; refresh: string }[] = [];
+    for (let i = 0; i < 4; i++) pairs.push(pair(await renew(refresh)));
+    assert.equal(new Set(pairs.map((p) => p.refresh)).size, 4);
+    // 앱의 파일에는 늦게 온 답이 남는다: 어느 쌍이 남아도 다음 갱신이 된다
+    for (const p of pairs) {
+      assert.equal(await status(p.access), 200);
+      assert.equal(await status(pair(await renew(p.refresh)).access), 200);
+    }
+  });
+
+  test('네 곳이 함께 갱신해도 모두 새 한 쌍을 받고 기기는 끊기지 않는다', async () => {
+    const { refresh } = await connect('grace-together', fresh);
+    const pairs = (await Promise.all([0, 1, 2, 3].map(() => renew(refresh)))).map(pair);
+    for (const p of pairs) assert.equal(await status(p.access), 200);
+  });
+
+  test('유예는 처음 바꾼 때부터 세고 늘어나지 않는다. 지나면 기기를 끊는다', async () => {
+    const { refresh } = await connect('grace-over', fresh);
+    const first = pair(await renew(refresh));
+    await age(refresh, 60);
+    pair(await renew(refresh));
+    await age(refresh, 31);
+    const late = await renew(refresh);
+    assert.equal(late.status, 400);
+    assert.match(String(late.json().error_description), /연결을 끊었어요/);
+    assert.equal(await status(first.access), 401);
+  });
+
+  test('버린 토큰에는 유예가 없다: 로그아웃한 앱이 옛 갱신 토큰으로 되살아나지 않는다', async () => {
+    const { refresh } = await connect('grace-out', fresh);
+    const next = pair(await renew(refresh));
+    assert.equal((await api.form('/oauth/revoke', { token: next.refresh })).status, 200);
+    const again = await renew(refresh);
+    assert.equal(again.status, 400);
+    assert.match(String(again.json().error_description), /연결을 끊었어요/);
   });
 });
 

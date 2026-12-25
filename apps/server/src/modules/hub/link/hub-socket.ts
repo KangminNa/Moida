@@ -145,6 +145,7 @@ export class HubSocket implements SocketChannel {
 
   /** 표에서 기다리는 것을 보낸다: 다시 붙었을 때 · 에이전트 프로세스가 알렸을 때 (HubRelay) */
   private async resend(hubId: string): Promise<void> {
+    await this.services.scripts.stopAgain(this.link.actor, hubId);
     await this.services.workspaces.resend(this.link.actor, hubId);
     await this.services.checks.resend(this.link.actor, hubId);
     await this.services.pushes.resend(this.link.actor, hubId);

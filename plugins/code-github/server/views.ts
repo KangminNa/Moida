@@ -132,9 +132,11 @@ export class MergeQueueView {
       id: string;
       number: number;
       head_sha: string;
+      head_at: Date;
       merge_asked_at: Date;
       planned: boolean;
       url: string;
+      base: string;
       space_id: string;
     }[],
   ) {}
@@ -145,9 +147,11 @@ export class MergeQueueView {
         id: r.id,
         number: r.number,
         headSha: r.head_sha,
+        headAt: r.head_at.toISOString(),
         askedAt: r.merge_asked_at.toISOString(),
         planned: r.planned,
         url: r.url,
+        base: r.base,
         spaceId: r.space_id,
       })),
     };

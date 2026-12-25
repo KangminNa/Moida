@@ -1,5 +1,5 @@
 import type { AskedApproval } from './browse-login';
-import { McpClient, ServerUnreachable, ToolRefused } from './mcp-client';
+import { AccessDenied, McpClient, ServerUnreachable, ToolRefused } from './mcp-client';
 import { MoidaServer } from './moida-server';
 import { RunResult } from './progress';
 import type { Redactor } from './redactor';
@@ -23,6 +23,8 @@ export class ApprovalAsk {
       await asAgent.requestApproval(asked);
       return null;
     } catch (error) {
+      // 작업 토큰은 임대가 끝나거나 다른 실행이 맡으면 죽는다(401). 기기 토큰이 아니라서 러너를 멈출 일이 아니다
+      if (error instanceof AccessDenied) return RunEnding.over();
       if (!(error instanceof ToolRefused || error instanceof ServerUnreachable)) throw error;
       const hint =
         error instanceof ToolRefused

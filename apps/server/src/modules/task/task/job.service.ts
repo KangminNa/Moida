@@ -37,6 +37,7 @@ import type { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task
 import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
+import { TaskRunRepository } from './task-run.repository';
 
 // 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(에이전트).
 // 만들기 · 취소 · 위임은 JobService. 한도 초과처럼 작업과 함께 바뀌는 에이전트 · 결재는 같은 트랜잭션에서 쓴다 (객체설계 9장).
@@ -69,9 +70,10 @@ export class JobService extends BaseService {
     actor.assertCan(Actor.RUN);
     const [spaceId, runnerId, sandbox] = JobService.runnerAt(actor);
     const deadline = Date.now() + req.waitSeconds * 1000;
-    // Moida 앱의 러너면 그 컴퓨터(허브): 그 컴퓨터를 대상으로 한 대화의 일만 빌린다 (M2, lockNext의 runsOn)
-    const hubId = await this.hubDevices.hubOf(actor);
     for (;;) {
+      // Moida 앱의 러너면 그 컴퓨터(허브): 그 컴퓨터를 대상으로 한 대화의 일만 빌린다 (M2, lockNext의 runsOn).
+      // 물을 때마다 다시 본다: 처음 로그인한 앱은 컴퓨터를 알리기(hello) 전에 일부터 묻기도 한다
+      const hubId = await this.hubDevices.hubOf(actor);
       const runner = await this.transaction((tx) =>
         new RunnerRepository(tx).seen(
           spaceId,
@@ -82,7 +84,10 @@ export class JobService extends BaseService {
           hubId,
         ),
       );
-      const jobs = runner.accepting ? await this.lease(actor, runner, req) : [];
+      const jobs =
+        runner.accepting && JobService.placed(actor, runner)
+          ? await this.lease(actor, runner, req)
+          : [];
       const left = deadline - Date.now();
       // 러너 메뉴에서 정한 동시 자리도 함께 보낸다: 러너가 다음 빌리기부터 그 수로 바꾼다 (2026-11-20)
       if (jobs.length > 0 || left <= 0 || this.changes.closed)
@@ -107,14 +112,16 @@ export class JobService extends BaseService {
           : new Idempotency(tx, runnerId, req.requestId, JobService.REPORT);
       const repeated = (await once?.previous()) ?? null;
       const task = await tasks.lock(spaceId, req.taskId);
+      const runs = new TaskRunRepository(tx);
       // 다시 보낸 보고도 이 러너가 맡았던 일이어야 한다: 남겨 둔 결과에는 작업 id가 없어서,
-      // 확인하지 않으면 옛 request_id에 남의 작업 id를 붙여 그 작업의 상태를 볼 수 있다
-      task.assertWorkedBy(runnerId);
+      // 확인하지 않으면 옛 request_id에 남의 작업 id를 붙여 그 작업의 상태를 볼 수 있다.
+      // 앞 실행의 보고(over)는 기록과 쓴 토큰만 받는다: 임대는 지금 실행의 것이다
+      const over = await runs.isOver(task, runnerId, req.runId);
       if (repeated === null) {
-        task.acceptReport(runnerId, now);
+        if (!over) task.acceptReport(runnerId, now);
         for (const e of req.events) task.log(e.kind, e.body, e.tokens, now);
         await tasks.saveLease(task);
-        await tasks.noteRun(task.id, runnerId, req);
+        await runs.note(task.id, runnerId, req);
         // 팀원의 일은 팀원의 구독으로 돈다 (O5a): 관리자의 한도 · 구독 사용률에 넣지 않는다
         if (actor.ownerId === null) {
           await this.charge(tx, task, req.tokens, now);
@@ -124,7 +131,7 @@ export class JobService extends BaseService {
       }
       // 일하는 동안에는 next_jobs를 부르지 않으므로 진행 보고로 닿은 때를 남긴다 (잠그는 순서의 맨 뒤)
       await new RunnerRepository(tx).seen(spaceId, runnerId, now, actor.inSandbox());
-      return task.progressView(await this.agentPaused(tx, task));
+      return task.progressView(await this.agentPaused(tx, task), over);
     });
   }
 
@@ -135,6 +142,7 @@ export class JobService extends BaseService {
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const task = await tasks.lock(spaceId, req.taskId);
+      await new TaskRunRepository(tx).assertCurrent(task, runnerId, req.runId);
       task.release(runnerId, req.reason, new Date());
       await tasks.save(task);
       return task;
@@ -254,7 +262,8 @@ export class JobService extends BaseService {
           prompt,
           tooling,
         );
-        jobs.push(view.withRun(record.jobView(await tasks.runBefore(task.addedRun))));
+        const before = await new TaskRunRepository(tx).before(task.addedRun);
+        jobs.push(view.withRun(task.addedRun?.id ?? null, record.jobView(before)));
       }
       return jobs;
     });
@@ -302,7 +311,14 @@ export class JobService extends BaseService {
     const tool = task.toolFor(agentTool);
     if (tool === null) return;
     if (req.runUsage !== null)
-      await new RunUsageRepository(tx).save(task.id, runnerId, tool, req.runUsage.usage, now);
+      await new RunUsageRepository(tx).save(
+        task.id,
+        runnerId,
+        tool,
+        req.runUsage.usage,
+        now,
+        req.runId,
+      );
     if (agentTool === null || !ValueList.has(PLAN_USAGE_TOOL, tool)) return;
     const seen = PlanUsage.WINDOWS.flatMap((window) => {
       const last = req.planUsage.findLast((p) => p.fields.period === window);
@@ -316,7 +332,14 @@ export class JobService extends BaseService {
     return (await new AgentRepository(tx).load(task.spaceId, task.agentId)).paused;
   }
 
-  /** 러너의 공간과 기기 id, 코드 러너 칸인지 (run 권한 기기만 닿는다) */
+  /**
+   * 어느 컴퓨터의 러너인지 아는가. 앱의 기기인데 아직 컴퓨터를 모르면 빌려주지 않는다: 서버 러너로 보고 빌려주면
+   * 방금 로그인한 팀원의 앱이 관리자의 일(지시문 · 작업 토큰)을 받는다 (2026-12-24). 앱이 아닌 팀원의 기기도 맡을 일이 없다
+   */
+  private static placed(actor: Actor, runner: RunnerRow): boolean {
+    return runner.hub_id !== null || (actor.ownerId === null && !HubDevices.isApp(actor));
+  }
+
   /**
    * 서버 브라우저 일(browse)을 받는가: 러너가 붙어 있다고 알리고, 그 기기가 서버 러너(권한 server)일 때만.
    * 러너의 말만 믿으면 내 컴퓨터 러너가 browser: true로 서버 브라우저의 쿠키 · 화면 일을 빌려 간다 (2026-12-12 승인 흐름 검토)
@@ -325,6 +348,7 @@ export class JobService extends BaseService {
     return req.browser && actor.onServer();
   }
 
+  /** 러너의 공간과 기기 id, 코드 러너 칸인지 (run 권한 기기만 닿는다) */
   static runnerAt(actor: Actor): readonly [string, string, boolean] {
     if (!actor.spaceId || !actor.id) throw new Forbidden(Actor.RUN);
     return [actor.spaceId, actor.id, actor.inSandbox()];

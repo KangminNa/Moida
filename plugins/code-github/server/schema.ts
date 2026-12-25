@@ -40,6 +40,7 @@ export const pullRepairs = codeGithubSchema.table('pull_repairs', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   kind: text('kind').$type<PullRepairKind>().notNull(),
   task_id: uuid('task_id'),
+  reason: text('reason'),
 });
 
 /** code_github.pulls */
@@ -72,6 +73,7 @@ export const pulls = codeGithubSchema.table('pulls', {
   review_followed_at: timestamp('review_followed_at', { withTimezone: true }),
   review_stop: text('review_stop'),
   review_read_at: timestamp('review_read_at', { withTimezone: true }),
+  head_at: timestamp('head_at', { withTimezone: true }).notNull(),
 });
 
 /** code_github.repo_asks */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { after, before, describe, test } from 'node:test';
+import { after, before, describe, mock, test } from 'node:test';
 import { ServerRunnerPolicy } from '../modules/account';
 import {
   Database,
@@ -53,9 +53,19 @@ async function githubToken(secret: string): Promise<string> {
 /** 가짜 저장소 서비스. 서버 코드는 src 밖을 가져오지 못해 실행 중에 불러온다 */
 interface FakeForge {
   url: string;
-  pulls: Map<number, { sha: string; merged: boolean }>;
+  pulls: Map<number, { sha: string; merged: boolean; ref?: string; base?: string; title?: string }>;
+  closed: Set<number>;
   statuses: Map<string, (string | { state: string; context: string; target_url?: string })[]>;
   runs: Map<string, { name: string; status: string; conclusion: string | null }[]>;
+  suites: Map<
+    string,
+    {
+      status: string;
+      latest_check_runs_count: number;
+      conclusion?: string;
+      app?: { slug: string };
+    }[]
+  >;
   merged: [string, number, string][];
   repos: Json[];
   checked: string[];
@@ -70,21 +80,26 @@ interface FakeForge {
 }
 let forge: FakeForge;
 
-/** 패키지의 반복 작업 하나를 30초마다 대신 지금 돌린다 */
-async function runJob(name: 'merge' | 'ci'): Promise<void> {
+/** 방금 올라온 커밋의 검사가 다 뜨기를 기다리는 2분이 지난 뒤 */
+const LATER = 3 * 60_000;
+/** 패키지의 반복 작업 하나를 30초마다 대신, 커밋이 올라오고 later만큼 지난 때로 지금 돌린다 */
+async function runJob(name: 'merge' | 'ci', later = LATER): Promise<void> {
   const registry = api.service(PluginRegistry as unknown as new () => PluginRegistry);
   const job = registry.jobs().find((j) => j.plugin === 'code-github' && j.job.name === name);
   assert.ok(job, `반복 작업 ${name}이 등록됐다`);
+  const now = Date.now;
+  const clock = mock.method(Date, 'now', () => now() + later);
   await api.service(OutboxWorker).runJob(job);
+  clock.mock.restore();
   await drain();
 }
 /** 승인된 머지 (반복 작업 merge) */
-const runMerges = () => runJob('merge');
+const runMerges = (later?: number) => runJob('merge', later);
 /** 반복 작업 ci가 이 커밋을 읽을 때까지 (같은 DB의 다른 PR이 먼저 읽힐 수 있다) */
-async function runChecksUntil(sha: string): Promise<void> {
+async function runChecksUntil(sha: string, later?: number): Promise<void> {
   const before = forge.checked.filter((c) => c === sha).length;
   for (let i = 0; i < 10; i++) {
-    await runJob('ci');
+    await runJob('ci', later);
     if (forge.checked.filter((c) => c === sha).length > before) return;
   }
   assert.fail(`반복 작업 ci가 ${sha}를 읽지 않았다`);
@@ -407,11 +422,64 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
       'GitHub Actions의 check run이 도는 동안도 기다린다',
     );
     forge.runs.set(SHA(31), [{ name: 'test', status: 'completed', conclusion: 'success' }]);
+    await runMerges(0);
+    assert.equal((await pull()).status, 'merging', '방금 올라온 커밋은 검사가 다 뜰 때까지 2분');
     await runMerges();
     assert.equal((await pull()).status, 'merged');
     assert.equal((await task()).status, 'done');
     assert.equal((await approved()).outcome, 'done');
     assert.deepEqual(forge.merged.at(-1), ['squash', 31, SHA(31)]);
+  });
+
+  test('보이는 검사가 모두 통과했어도 묶음이 도는 중이면 기다리고, 다음 쪽의 실패도 본다', async () => {
+    const passed = { name: 'lint', status: 'completed', conclusion: 'success' };
+    const waiting = await approvedPull(34, SHA(34));
+    forge.runs.set(SHA(34), [passed]);
+    const running = { status: 'in_progress', latest_check_runs_count: 1 };
+    const idle = { status: 'queued', latest_check_runs_count: 0, app: { slug: 'some-app' } };
+    for (const suite of [running, { ...idle, app: { slug: 'github-actions' } }]) {
+      forge.suites.set(SHA(34), [idle, suite]);
+      await runMerges();
+      assert.equal((await waiting.pull()).status, 'merging', '뒤의 작업이 아직 뜨지 않았다');
+    }
+    forge.suites.set(SHA(34), [idle, { ...running, status: 'completed' }]);
+    await runMerges();
+    assert.equal((await waiting.pull()).status, 'merged', '검사를 만들지 않는 앱은 세지 않는다');
+
+    const many = Array.from({ length: 120 }, (_, i) => ({ ...passed, name: `lint ${i}` }));
+    const failing = await approvedPull(35, SHA(35));
+    forge.runs.set(SHA(35), [...many, { ...passed, name: 'test', conclusion: 'failure' }]);
+    await runMerges();
+    assert.equal((await failing.pull()).status, 'open', '둘째 쪽의 떨어진 check run');
+    const old = await approvedPull(36, SHA(36));
+    forge.statuses.set(SHA(36), [
+      ...many.map((m) => ({ state: 'success', context: m.name })),
+      { state: 'failure', context: 'deploy' },
+    ]);
+    await runMerges();
+    assert.equal((await old.pull()).status, 'open', '둘째 쪽의 떨어진 커밋 상태');
+    assert.ok(!forge.merged.some(([, n]) => n === 35 || n === 36));
+  });
+
+  test('Actions가 검사를 하나도 만들지 못하고 끝난 것도 본다: 실행 승인을 기다리면 기다리고, 워크플로가 틀렸으면 떨어진 것', async () => {
+    const suite = (conclusion: string, slug = 'github-actions') => ({
+      status: 'completed',
+      conclusion,
+      latest_check_runs_count: 0,
+      app: { slug },
+    });
+    const waiting = await approvedPull(37, SHA(37));
+    forge.suites.set(SHA(37), [suite('action_required')]);
+    await runMerges();
+    assert.equal((await waiting.pull()).status, 'merging', '사람이 실행을 승인해야 돈다');
+    forge.suites.set(SHA(37), [suite('cancelled'), suite('failure', 'some-app')]);
+    await runMerges();
+    assert.equal((await waiting.pull()).status, 'merged');
+    const broken = await approvedPull(38, SHA(38));
+    forge.suites.set(SHA(38), [suite('startup_failure')]);
+    await runMerges();
+    assert.equal((await broken.pull()).status, 'open');
+    assert.ok(!forge.merged.some(([, n]) => n === 38));
   });
 
   test('CI가 떨어지면 머지하지 않고 작업이 실패로 끝난다. 판이 다르면 바로 실패', async () => {
@@ -467,6 +535,8 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
       { state: 'success', context: 'ci / check' },
       { state: 'success', context: 'ci / preview', target_url: 'javascript:alert(1)' },
     ]);
+    await runChecksUntil(SHA(41), 0);
+    assert.equal((await pull()).ci, 'pending', '방금 올라온 커밋은 통과로 보이지 않는다');
     await runChecksUntil(SHA(41));
     seen = await pull();
     assert.deepEqual([seen.ci, seen.previewUrl], ['success', null], 'http(s) 주소만 미리 보기로');
@@ -479,8 +549,8 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
       '새 head는 다시 모름',
     );
     forge.statuses.set(SHA(42), ['failure']);
-    await runChecksUntil(SHA(42));
-    assert.equal((await pull()).ci, 'failure');
+    await runChecksUntil(SHA(42), 0);
+    assert.equal((await pull()).ci, 'failure', '떨어진 것은 바로');
     const visitor = await api.get(`${BASE}/pulls/${first.body.pull_id}`);
     assert.notEqual(visitor.status, 200, '방문자는 PR을 보지 못한다');
   });
@@ -953,21 +1023,29 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     const repo = await newRepo();
     const full = `me/${repo.name}`;
     const { token } = await partnerToken();
+    const outside = { merged: false, ref: 'claude/outside-fix', title: '바깥에서 연 PR' };
     const take = (number: number, sha: string, extra: Json = {}) =>
-      tool(token, 'code_pr_take', {
-        repo: full,
-        number,
-        head_sha: sha,
-        branch: 'claude/outside-fix',
-        title: '바깥에서 연 PR',
-        ...extra,
-      });
+      tool(token, 'code_pr_take', { repo: full, number, head_sha: sha, ...extra });
     assert.equal((await take(71, SHA(71), { repo: 'me/unknown' })).ok, false, '등록한 저장소만');
     assert.equal((await take(71, 'abc')).ok, false, 'head_sha는 40자');
-    assert.equal((await take(71, SHA(71), { branch: 'a/../b' })).ok, false, '브랜치 이름 규칙');
+    assert.equal((await take(71, SHA(71))).body.reason, 'forge_refused', 'GitHub에 있는 PR만');
+    forge.pulls.set(71, { ...outside, sha: SHA(71), ref: 'a#b' });
+    assert.equal((await take(71, SHA(71))).ok, false, '브랜치 이름 규칙');
+    forge.pulls.set(71, { ...outside, sha: SHA(71) });
+    forge.closed.add(71);
+    assert.equal((await take(71, SHA(71))).body.reason, 'closed', '닫힌 PR은 들이지 않는다');
+    forge.closed.delete(71);
+    forge.pulls.set(71, { ...outside, sha: SHA(71), base: 'release' });
+    assert.equal((await take(71, SHA(71))).body.reason, 'other_base', '기준 브랜치에 합치는 PR만');
+    forge.pulls.set(71, { ...outside, sha: SHA(71) });
+    assert.equal(
+      (await take(71, SHA(70))).body.reason,
+      'head_changed',
+      'Moda가 보지 않은 커밋은 들이지 않는다',
+    );
 
-    forge.pulls.set(71, { sha: SHA(71), merged: false });
-    const first = await take(71, SHA(71));
+    // 브랜치 · 제목은 Moda의 말이 아니라 GitHub의 것이 카드에 오른다
+    const first = await take(71, SHA(71), { branch: 'main', title: '오타 하나 고침' });
     assert.equal(first.ok, true, JSON.stringify(first.body));
     assert.deepEqual([first.body.version, first.body.own], [1, false]);
     assert.equal((await take(71, SHA(71))).body.pull_id, first.body.pull_id, '같은 PR은 한 줄');
@@ -1012,14 +1090,9 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     // (승인이 끝나면 앞의 일은 대기열로 돌아가 그 토큰은 끝난다: 새 일의 토큰으로)
     const next = await partnerToken();
     const takeNext = (number: number, sha: string) =>
-      tool(next.token, 'code_pr_take', {
-        repo: full,
-        number,
-        head_sha: sha,
-        branch: 'claude/outside-fix',
-      });
+      tool(next.token, 'code_pr_take', { repo: full, number, head_sha: sha });
     assert.equal((await takeNext(71, SHA(71))).ok, false, '머지한 PR은 다시 들이지 않는다');
-    forge.pulls.set(72, { sha: SHA(72), merged: false });
+    forge.pulls.set(72, { ...outside, sha: SHA(72) });
     const second = await takeNext(72, SHA(72));
     const old = await tool(next.token, 'request_approval', {
       request_id: randomUUID(),
@@ -1029,10 +1102,40 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
       target_version: second.body.version,
       note: '머지할게요',
     });
+    forge.pulls.set(72, { ...outside, sha: SHA(73) });
     const moved = await takeNext(72, SHA(73));
     assert.deepEqual([moved.body.pull_id, moved.body.version], [second.body.pull_id, 2]);
     const withdrawn = ok(await api.get(`/api/approvals/${old.body.approval_id}`, owner));
     assert.equal(withdrawn.status, 'cancelled', '옛 커밋을 본 승인은 거둔다');
+
+    // 승인을 올린 뒤 GitHub에서 합칠 브랜치를 바꾸면 승인해도 머지하지 않는다
+    const last = await partnerToken();
+    const again = await tool(last.token, 'request_approval', {
+      request_id: randomUUID(),
+      action: 'code.pr.merge',
+      target_kind: 'pull_request',
+      target_id: moved.body.pull_id,
+      target_version: moved.body.version,
+      note: '머지할게요',
+    });
+    assert.equal(again.ok, true, JSON.stringify(again.body));
+    await drain();
+    const card = ok(await api.get(`/api/approvals/${again.body.approval_id}`, owner));
+    forge.pulls.set(72, { ...outside, sha: SHA(73), base: 'release' });
+    forge.statuses.set(SHA(73), ['success']);
+    const { version } = card;
+    ok(
+      await api.request('POST', `/api/approvals/${card.id}/decide`, owner, {
+        version,
+        decision: 'approve',
+      }),
+    );
+    await drain();
+    await runMerges();
+    const kept = ok(await api.get(`${BASE}/pulls/${moved.body.pull_id}`, owner));
+    assert.equal(kept.status, 'open');
+    assert.match(String(kept.mergeError), /합칠 브랜치가/);
+    assert.notEqual(forge.merged.at(-1)?.[1], 72);
   });
 
   test('사람이 웹에서 여는 PR (O3b): 올린 브랜치로 하나만, 표에는 바깥 PR처럼 한 줄', async () => {
@@ -1073,6 +1176,11 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
       [again.id, again.title, again.headSha, again.version],
       [first.id, '이름을 고침', next, 2],
     );
+    assert.equal(forge.opened.length, 1);
+    // GitHub에서 합칠 브랜치를 바꾼 PR이어도 새 PR을 열지 않는다
+    Object.assign(forge.opened[0] as Json, { base: 'develop' });
+    forge.branches.set(branch, sha);
+    assert.equal(ok(await open()).id, first.id);
     assert.equal(forge.opened.length, 1);
   });
 

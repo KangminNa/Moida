@@ -9,7 +9,7 @@ export type MergePlanStatus = (typeof MERGE_PLAN_STATUS)[number];
 export const MERGE_PLAN_WAIT_FOR = ['checking', 'ci', 'ci_failed', 'opinions', 'fixing'] as const;
 export type MergePlanWaitFor = (typeof MERGE_PLAN_WAIT_FOR)[number];
 /** code_github.merge_plans.reason (값 목록 CHECK) */
-export const MERGE_PLAN_REASON = ['person', 'other_commit', 'held', 'stopped', 'conflict', 'closed', 'refused', 'unreadable', 'expired'] as const;
+export const MERGE_PLAN_REASON = ['person', 'other_commit', 'held', 'stopped', 'conflict', 'closed', 'refused', 'unreadable', 'expired', 'other_base'] as const;
 export type MergePlanReason = (typeof MERGE_PLAN_REASON)[number];
 /** code_github.merge_plans */
 export interface MergePlanRow {
@@ -50,6 +50,7 @@ export interface PullRepairRow {
   updated_at: Date;
   kind: PullRepairKind;
   task_id: string | null;
+  reason: string | null;
 }
 export type PullRepairNew = Partial<PullRepairRow> & Pick<PullRepairRow, 'id' | 'space_id' | 'pull_id' | 'attempt' | 'head_sha' | 'checks'>;
 
@@ -89,6 +90,7 @@ export interface PullRow {
   review_followed_at: Date | null;
   review_stop: string | null;
   review_read_at: Date | null;
+  head_at: Date;
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 

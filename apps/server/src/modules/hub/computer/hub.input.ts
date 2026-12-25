@@ -27,7 +27,7 @@ export class HelloInput extends BaseRequest {
   private constructor(
     readonly columns: Pick<
       Unchecked<HubRow>,
-      'name' | 'os' | 'arch' | 'app_version' | 'hands' | 'l2_ready' | 'l2_model'
+      'name' | 'os' | 'arch' | 'app_version' | 'hands' | 'l2_ready' | 'l2_model' | 'parts'
     >,
     /** 허브가 들고 있는 명령 책의 판 (T8c). 서버의 판과 다르면 commands를 보낸다. 옛 허브 앱은 없음 */
     readonly commandsVersion: string | null = null,
@@ -62,6 +62,7 @@ export class HelloInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => {
       HubMessageInput.only(f, raw, HelloInput.KEYS);
       const l2 = f.nested('l2');
+      const parts = (raw as { parts?: unknown }).parts === undefined ? false : f.boolean('parts');
       return new HelloInput(
         {
           name: f.text('name', 80),
@@ -71,10 +72,12 @@ export class HelloInput extends BaseRequest {
           hands: f.optionalTextList('hands', 4, 20) ?? [],
           l2_ready: l2.boolean('ready'),
           l2_model: l2.optionalText('model', 80),
+          // 표에도 둔다: 이벤트를 처리하는 에이전트 프로세스는 연결을 모른다 (HubQuery.canSplit)
+          parts,
         },
         f.optionalText('commandsVersion', 64),
         f.optionalText('notesVersion', 64),
-        (raw as { parts?: unknown }).parts === undefined ? false : f.boolean('parts'),
+        parts,
         (raw as { checks?: unknown }).checks === undefined ? false : f.boolean('checks'),
         (raw as { shares?: unknown }).shares === undefined ? false : f.boolean('shares'),
         (raw as { takes?: unknown }).takes === undefined ? false : f.boolean('takes'),

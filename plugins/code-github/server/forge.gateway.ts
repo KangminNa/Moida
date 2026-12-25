@@ -44,8 +44,12 @@ export class ForgeGateway extends BaseGateway {
   static readonly FULL_NAME = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
   /** 저장소 목록은 100개씩 이만큼만 (300개) */
   private static readonly PAGES = 3;
+  /** 검사 목록은 100개씩 이만큼 (1000개). 더 있으면 다 끝났다고 보지 않는다 */
+  private static readonly CHECK_PAGES = 10;
   /** check run의 결과 중 통과로 보는 것 */
-  private static readonly PASSED = ['success', 'neutral', 'skipped'];
+  protected static readonly PASSED = ['success', 'neutral', 'skipped'];
+  /** 검사를 만들지 못하고 끝난 묶음의 끝 */
+  private static readonly UNMADE = ['failure', 'startup_failure', 'timed_out'];
 
   constructor(
     protected readonly apiUrl: string,
@@ -54,19 +58,13 @@ export class ForgeGateway extends BaseGateway {
     super();
   }
 
-  /** CI 상태와 미리 보기: 하나라도 떨어지면 failure, 도는 것이 있으면 pending */
+  /** CI 상태와 미리 보기: 하나라도 떨어지면 failure, 도는 것이 있거나 더 나올 것이 있으면 pending */
   async status(repoUrl: string, sha: string): Promise<ForgeStatus> {
-    const repo = this.repoPath(repoUrl);
-    const combined = (await this.request('GET', `${repo}/commits/${sha}/status`)) as Json;
-    const runs = (await this.request(
-      'GET',
-      `${repo}/commits/${sha}/check-runs?per_page=100`,
-    )) as Json;
-    const statuses = (combined.statuses as Json[] | undefined) ?? [];
-    const checkRuns = (runs.check_runs as Json[] | undefined) ?? [];
+    const { statuses, runs, more } = await this.checksAt(this.repoPath(repoUrl), sha);
     const states = [
+      ...(more ? ['pending'] : []),
       ...statuses.map((s) => String(s.state)),
-      ...checkRuns.map((r) =>
+      ...runs.map((r) =>
         r.status !== 'completed'
           ? 'pending'
           : ForgeGateway.PASSED.includes(String(r.conclusion))
@@ -78,7 +76,7 @@ export class ForgeGateway extends BaseGateway {
       ...statuses
         .filter((s) => /preview/i.test(String(s.context ?? '')))
         .map((s) => String(s.target_url ?? '')),
-      ...checkRuns
+      ...runs
         .filter((r) => /preview/i.test(String(r.name ?? '')))
         .map((r) => String(r.details_url ?? '')),
     ].find((u) => /^https?:\/\/\S+$/.test(u) && u.length <= ForgeGateway.URL_MAX);
@@ -93,8 +91,60 @@ export class ForgeGateway extends BaseGateway {
     return new ForgeStatus(checks, preview ?? null);
   }
 
-  /** 승인한 head 그대로인지 보고 squash로 머지한다. 이미 머지됐으면 그대로 끝 */
-  async merge(repoUrl: string, number: number, sha: string): Promise<void> {
+  /**
+   * 커밋 하나의 검사 모두. more면 아직 더 나올 수 있다: 앞 작업이 끝나야 검사로 나타나는 작업(needs)이 있어
+   * 보이는 검사가 모두 끝났어도 묶음(check suite)이 도는 중이면 끝난 것이 아니다. 묶음을 먼저 읽어야
+   * 그 뒤에 읽은 목록이 마지막 목록이다. 검사를 하나도 만들지 않은 앱의 묶음은 늘 queued라 세지 않고,
+   * GitHub Actions의 묶음만은 차례를 기다리는 동안(concurrency) 검사가 없어도 센다. Actions가 검사를 하나도 만들지 못하고 끝난
+   * 묶음도 본다: 워크플로 파일이 틀렸으면 떨어진 검사 하나로, 사람의 실행 승인을 기다리면 아직 도는 것으로.
+   * 묶음에는 어느 워크플로인지가 없어 같은 커밋의 다른 묶음이 통과해도 떨어진 것으로 둔다 (새 커밋이면 풀린다)
+   */
+  protected async checksAt(
+    repo: string,
+    ref: string,
+  ): Promise<{ runs: Json[]; statuses: Json[]; more: boolean }> {
+    const at = `${repo}/commits/${ref}`;
+    const suites = await this.pages(`${at}/check-suites`, 'check_suites');
+    const [runs, statuses] = await Promise.all([
+      this.pages(`${at}/check-runs`, 'check_runs'),
+      this.pages(`${at}/status`, 'statuses'),
+    ]);
+    const actions = (s: Json) => (s.app as Json | undefined)?.slug === 'github-actions';
+    const made = (s: Json) => Number(s.latest_check_runs_count) > 0;
+    const running = suites.rows.some((s) =>
+      s.status === 'completed'
+        ? s.conclusion === 'action_required' && actions(s) && !made(s)
+        : made(s) || actions(s),
+    );
+    const unmade = suites.rows
+      .filter((s) => s.status === 'completed' && actions(s) && !made(s))
+      .filter((s) => ForgeGateway.UNMADE.includes(String(s.conclusion)))
+      .map((s) => ({
+        ...s,
+        name: 'GitHub Actions',
+        conclusion: 'startup_failure',
+        details_url: '',
+      }));
+    const more = running || !(suites.whole && runs.whole && statuses.whole);
+    return { runs: [...runs.rows, ...unmade], statuses: statuses.rows, more };
+  }
+
+  /** 목록을 끝까지 읽는다. whole이 false면 다 읽지 못했다 */
+  private async pages(path: string, key: string): Promise<{ rows: Json[]; whole: boolean }> {
+    const rows: Json[] = [];
+    let total = 0;
+    for (let page = 1; page <= ForgeGateway.CHECK_PAGES; page++) {
+      const answer = (await this.request('GET', `${path}?per_page=100&page=${page}`)) as Json;
+      const found = (answer[key] as Json[] | undefined) ?? [];
+      rows.push(...found);
+      total = Number(answer.total_count ?? rows.length);
+      if (found.length < 100) break;
+    }
+    return { rows, whole: rows.length >= total };
+  }
+
+  /** 승인한 head 그대로이고 여전히 기준 브랜치에 합치는지 보고 squash로 머지한다. 이미 머지됐으면 그대로 끝 */
+  async merge(repoUrl: string, number: number, sha: string, base: string): Promise<void> {
     const repo = this.repoPath(repoUrl);
     const pull = (await this.request('GET', `${repo}/pulls/${number}`)) as Json;
     if (pull.merged === true) return;
@@ -103,6 +153,8 @@ export class ForgeGateway extends BaseGateway {
         '승인한 뒤 PR에 새 커밋이 올라왔어요 (다시 올린 버전을 승인해 주세요)',
       );
     if (pull.state !== 'open') throw new ForgeRefused('닫힌 PR이에요');
+    if (String((pull.base as Json | undefined)?.ref ?? '') !== base)
+      throw new ForgeRefused(`합칠 브랜치가 ${base}에서 바뀌었어요. GitHub에서 확인해 주세요`);
     // sha를 함께 보내 그 사이 head가 바뀌면 GitHub가 409로 거절한다
     await this.request('PUT', `${repo}/pulls/${number}/merge`, {
       merge_method: 'squash',

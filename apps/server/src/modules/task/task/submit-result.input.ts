@@ -10,6 +10,10 @@ export class SubmitResultInput extends BaseRequest {
     readonly status: string,
     readonly result: Readonly<Record<string, unknown>>,
     readonly error: string | null,
+    /** 어느 실행의 결과인가 (next_jobs의 run_id). 옛 러너는 보내지 않는다 */
+    readonly runId: string | null,
+    /** AI가 끝났을 때 작업 폴더의 커밋 (report_progress의 work_from과 짝) */
+    readonly workTo: string | null,
   ) {
     super();
   }
@@ -60,6 +64,8 @@ export class SubmitResultInput extends BaseRequest {
         f.text('status', 20),
         result,
         f.optionalText('error', 4000),
+        f.optionalUuid('run_id'),
+        f.optionalCommit('work_to'),
       );
     });
   }

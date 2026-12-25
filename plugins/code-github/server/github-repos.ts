@@ -32,7 +32,7 @@ async function forgeOf(forges: ForgeSource, spaceId: string) {
 }
 
 /** GitHub의 거절(권한 · 없음)을 까닭과 함께 422로 */
-function refused(error: unknown): never {
+export function refused(error: unknown): never {
   if (error instanceof ForgeRefused)
     throw new RuleViolation(error.message).because('forge_refused');
   throw error;

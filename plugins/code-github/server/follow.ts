@@ -154,9 +154,10 @@ export class StepFollow extends Command<{ pullId: string }> {
       if (repair.kind === 'review') await settleReview(work, pull, repair);
       await keepPull(work, pull.space_id, repo, { ...taken(pull), headSha: done.head });
     } else if (done.state === 'held') {
-      await mark(work, repair, 'held');
-      // 테스트 · CI 설정이 바뀐 것은 예약한 사람이 보지 않았다 (O6c)
-      await tellHeld(work, pull, await endPlan(work, pull.id, 'held'));
+      const why = done.reason ?? 'needs_person';
+      await mark(work, repair, 'held', { reason: why });
+      // 바뀐 테스트 · CI 설정이나 끼어 있는 커밋은 예약한 사람이 보지 않았다 (O6c)
+      await tellHeld(work, pull, why, await endPlan(work, pull.id, 'held'));
     } else if (done.state === 'refused') {
       await stop(work, pull, repair.kind, repair, done.reason ?? 'failed');
     }
