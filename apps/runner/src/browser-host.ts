@@ -30,6 +30,8 @@ export class BrowserHost {
   private opening: Promise<DevToolsSession> | null = null;
   /** 일마다 만든 컨텍스트와 그 나가는 길 (2026-12-06 B5 · 2026-12-25). 탭이 다 닫히면 다음 일을 열 때 치운다 */
   private readonly made: SiteRoutes;
+  /** 만들었지만 아직 탭을 열지 않은 컨텍스트. 치우지 않는다 (sweep) */
+  private readonly making = new Set<string>();
   /** 앞 러너가 남긴 컨텍스트를 이었는가 (처음 붙을 때 한 번) */
   private restored = false;
   /** 로그인하는 탭 (AI가 닿지 않은 탭) */
@@ -128,7 +130,17 @@ export class BrowserHost {
       await route.close();
       throw error;
     }
-    await this.made.add(browserContextId, route);
+    this.making.add(browserContextId);
+    try {
+      await this.made.add(browserContextId, route);
+      return { targetId: await this.fill(browserContextId, origins), contextId: browserContextId };
+    } finally {
+      this.making.delete(browserContextId);
+    }
+  }
+
+  /** 새 컨텍스트에 허용 출처의 쿠키를 넣고 빈 탭을 연다 */
+  private async fill(browserContextId: string, origins: readonly string[]): Promise<string> {
     const { cookies } = (await this.send('Storage.getCookies')) as { cookies?: BrowserCookie[] };
     const carried = JobCookies.pick(cookies ?? [], origins);
     await this.carry(carried, browserContextId);
@@ -137,7 +149,7 @@ export class BrowserHost {
       browserContextId,
     });
     if (typeof targetId !== 'string') throw new BrowserUnavailable('탭을 열지 못했어요');
-    return { targetId, contextId: browserContextId };
+    return targetId;
   }
 
   /** 쿠키를 넣는다. 브라우저가 하나를 거절하면 모두 들어가지 않으므로, 그때는 하나씩 넣고 거절된 것만 뺀다 */
@@ -186,11 +198,14 @@ export class BrowserHost {
     }
   }
 
-  /** 탭이 하나도 남지 않은 일의 컨텍스트를 지운다 */
+  /** 탭이 하나도 남지 않은 일의 컨텍스트를 지운다. 함께 시작한 다른 일이 아직 탭을 열지 않은 것은 둔다 */
   private async sweep(): Promise<void> {
-    if (this.made.ids.length === 0) return;
-    const used = new Set((await this.targets()).map((t) => t.browserContextId));
-    for (const id of this.made.ids) {
+    const old = this.made.ids.filter((id) => !this.making.has(id));
+    if (old.length === 0) return;
+    // Chrome에 딸린 확장의 작업자도 컨텍스트마다 떠서, 탭(page)만 센다
+    const pages = (await this.targets()).filter((t) => t.type === 'page');
+    const used = new Set(pages.map((t) => t.browserContextId));
+    for (const id of old) {
       if (used.has(id)) continue;
       await this.send('Target.disposeBrowserContext', { browserContextId: id }).catch(() => {});
       await this.made.drop(id);
