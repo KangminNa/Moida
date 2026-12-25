@@ -1,6 +1,7 @@
 import type { AppCommands } from '../app-commands';
 import type { AppModa } from '../app-moda';
 import { type HandoffNeeds, openHandoff } from '../handoff/open-handoff';
+import { MaskSwitch } from './mask-switch';
 import { openShare } from './open-share';
 import { ToolMcp } from './tool-mcp';
 
@@ -8,15 +9,17 @@ export interface ToolsNeeds extends HandoffNeeds {
   readonly push: () => Promise<void>;
 }
 
-/** 사람이 쓰던 Claude Code · Codex에 넣는 것 한 벌: 지난 세션 붙이기(F1~F3)와 Moda에게 맡기기(A2). 스위치는 따로다 */
+/** 사람이 쓰던 Claude Code · Codex에 넣는 것 한 벌: 지난 세션 붙이기(F1~F3) · Moda에게 맡기기(A2) · 비밀값 가리기. 스위치는 따로다 */
 export interface OpenTools {
   attach(site: string, device: string): void;
   halt(): void;
   forget(): void;
-  readonly commands: Pick<AppCommands, 'share' | 'shareMark' | 'handoff'>;
+  readonly commands: Pick<AppCommands, 'share' | 'shareMark' | 'handoff' | 'mask'>;
+  /** 화면이 준비된 뒤: 로그인과 상관없는 비밀값 가리기의 지금 모습을 보낸다 */
+  open(): void;
 }
 
-/** 둘 다 앱 안의 러너가 일하므로 러너가 없는 빌드에서는 아무것도 하지 않는다 (화면에도 없다) */
+/** 앞의 둘은 앱 안의 러너가 일하므로 러너가 없는 빌드에서는 아무것도 하지 않는다 (화면에도 없다) */
 export function openTools(
   hubHome: string,
   moda: Pick<AppModa, 'files' | 'context'>,
@@ -35,7 +38,9 @@ export function openTools(
       )
     : null;
   const handoff = moda.files ? openHandoff(hubHome, needs, run) : null;
+  const mask = new MaskSwitch(hubHome, (view) => needs.bridge().mask(view));
   return {
+    open: () => mask.open(),
     attach: (site, device) => {
       share?.attach(site, device);
       handoff?.attach(site, device);
@@ -52,6 +57,7 @@ export function openTools(
       share: (tools) => void share?.set(tools),
       shareMark: (at) => void share?.mark(at),
       handoff: (tools) => void handoff?.set(tools),
+      mask: (on) => mask.set(on),
     },
   };
 }

@@ -164,6 +164,11 @@ export class FilesHand implements HandDriver {
 
   private async write(real: string, args: Args): Promise<unknown> {
     if (typeof args.text !== 'string') throw new HandError('not_found', 'text가 없어요');
+    if (SecretMask.marked(args.text))
+      throw new HandError(
+        'secure',
+        '가려진 비밀값의 이름표가 들어 있어 쓰지 않았어요. 그대로 쓰면 원래 값이 지워져요. 그 줄을 빼고 쓰세요',
+      );
     const mode = args.mode ?? 'create';
     if (mode !== 'append' && mode !== 'create' && mode !== 'replace')
       throw new HandError('not_found', `모르는 mode예요: ${String(mode)}`);

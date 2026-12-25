@@ -36,6 +36,7 @@ const commands: AppCommands = {
   claudeLogin: (token) => log.push(`claudeLogin:${token}`),
   share: () => log.push('share'),
   handoff: (tools) => log.push(`handoff:${tools.join('+')}`),
+  mask: (on) => log.push(`mask:${on}`),
   shareMark: (at) => log.push(`shareMark:${at.mark}`),
   ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
   askNew: () => log.push('askNew'),

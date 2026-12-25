@@ -23,6 +23,7 @@ COPY apps/runner/package.json apps/runner/
 COPY apps/egress/package.json apps/egress/
 COPY packages/cli/package.json packages/cli/
 COPY packages/transcript/package.json packages/transcript/
+COPY packages/secrets/package.json packages/secrets/
 RUN pnpm install --frozen-lockfile
 
 # 개발: 소스 전체 + 감시 모드 실행 (compose에서 src를 마운트해 바로 반영)
@@ -44,10 +45,13 @@ RUN printf '#!/bin/sh\nexec pnpm --silent --filter @moida/server cli "$@"\n' > /
 FROM deps AS server-build
 COPY apps/server apps/server
 COPY packages/transcript packages/transcript
+COPY packages/secrets packages/secrets
 COPY plugins plugins
-# 세션 파서(@moida/transcript)는 TS 소스 패키지라 서버보다 먼저 dist로 빌드하고 main을 dist로 돌린다 (S1b)
+# 세션 파서(@moida/transcript) · 비밀값 가리기(@moida/secrets)는 TS 소스 패키지라 서버보다 먼저 dist로 빌드하고 main을 dist로 돌린다 (S1b)
 RUN pnpm --filter @moida/transcript build \
     && (cd packages/transcript && npm pkg set main=dist/index.js types=dist/index.d.ts) \
+    && pnpm --filter @moida/secrets build \
+    && (cd packages/secrets && npm pkg set main=dist/index.js types=dist/index.d.ts) \
     && pnpm --filter @moida/server build \
     && pnpm --filter @moida/server --prod deploy --legacy /deploy
 
@@ -97,9 +101,12 @@ CMD ["node", "apps/web/server.js"]
 FROM deps AS runner-build
 COPY apps/runner/src apps/runner/src
 COPY apps/runner/tsconfig.json apps/runner/tsconfig.build.json apps/runner/
-RUN pnpm --filter @moida/runner build
+COPY packages/secrets packages/secrets
+RUN pnpm --filter @moida/secrets build \
+    && (cd packages/secrets && npm pkg set main=dist/index.js types=dist/index.d.ts) \
+    && pnpm --filter @moida/runner build
 
-# 운영 러너: 러너는 런타임 의존 패키지가 없어 컴파일한 JS만 둔다. 저장소와 같은 모양이라 스킬은 /app/skills에서 찾는다.
+# 운영 러너: 컴파일한 JS와 비밀값 가리기 패키지(/app/node_modules/@moida/secrets)만 둔다. 저장소와 같은 모양이라 스킬은 /app/skills에서 찾는다.
 # AI CLI(Claude, Codex)는 이 이미지에만 넣고 정확한 버전으로 고정한다 (package.json에 넣지 않는다: 서버와 웹에 딸려 가면 안 된다).
 # Codex는 웹 로그인(codex login --device-auth)과 Codex 에이전트의 일(codex exec, 셸 없이)에 쓴다. 로그인 명령의 PTY는 기본으로 든 script(util-linux)로 만든다.
 # 비밀값은 이미지와 홈에 두지 않는다. 기기 토큰은 환경 변수, AI 토큰은 일마다 서버에서 받아 메모리에만 둔다
@@ -114,8 +121,11 @@ RUN npm install -g @anthropic-ai/claude-code@2.1.302 @openai/codex@0.164.0 @goog
 # 러너의 런타임 의존은 @playwright/mcp 하나 (브라우저 작업의 Playwright MCP, 사이트 도구의 playwright-core는 그 안의 것).
 # 컴파일한 JS가 createRequire로 찾으므로 /app/apps/runner/node_modules에 둔다. 판은 package.json 그대로
 COPY apps/runner/package.json /app/apps/runner/package.json
-RUN npm install --omit=dev --no-package-lock --ignore-scripts --no-audit --no-fund \
+RUN npm pkg delete 'dependencies.@moida/secrets' \
+ && npm install --omit=dev --no-package-lock --ignore-scripts --no-audit --no-fund \
  && npm cache clean --force
+COPY --from=runner-build /repo/packages/secrets/package.json /repo/packages/secrets/gitleaks/LICENSE /app/node_modules/@moida/secrets/
+COPY --from=runner-build /repo/packages/secrets/dist /app/node_modules/@moida/secrets/dist
 COPY skills /app/skills
 COPY --from=runner-build /repo/apps/runner/dist /app/apps/runner/src
 # 서버 브라우저와 함께 보는 내려받기 볼륨의 자리 (docker-compose.browser.yml). 러너가 먼저 붙여도 node가 쓸 수 있게

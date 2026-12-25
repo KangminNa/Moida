@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { AgentUser } from './agent-user';
+import { AiMask } from './ai-mask';
 import { CliCommand } from './cli-command';
 
 /** AI CLI가 끝난 모습 */
@@ -63,7 +64,7 @@ export class AiProcess {
     });
     this.pid = child.pid;
     child.stdin.on('error', () => {});
-    child.stdin.end(prompt);
+    child.stdin.end(AiMask.hide(prompt));
     createInterface({ input: child.stdout, crlfDelay: Number.POSITIVE_INFINITY }).on(
       'line',
       onLine,

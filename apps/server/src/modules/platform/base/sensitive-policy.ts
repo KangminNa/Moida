@@ -1,4 +1,6 @@
+import { SecretScrubber } from '@moida/secrets';
 import { Injectable } from '@nestjs/common';
+import { SecretBox } from './secret-box';
 
 /** 민감정보를 지운 자리 하나. 값은 남기지 않고 어느 칸에서 무엇을 지웠는지만 */
 export class Redaction {
@@ -18,38 +20,18 @@ export class Redaction {
   }
 }
 
-// 2차 민감정보 제거: AI가 보낸 글이 판이 되기 전에 서버가 한 번 더 지운다 (1차는 AI 도구의 스킬).
-// 남긴 글은 고칠 수 없으므로 여기서 놓치면 지울 길이 영구 삭제뿐이다. 그래서 확실한 모양만 지우고,
-// 지운 자리에는 `[지움: 종류]`를 남겨 무엇이 있었는지는 알 수 있게 한다. 값은 어디에도 남기지 않는다.
-// 비밀값의 모양만 보는 판단이라 공통 기반에 둔다: 무엇을 지울지(어느 칸)는 쓰는 모듈이 정한다.
-// 새 종류는 RULES에 한 줄 더한다 (이름, 정규식, 필요하면 값 확인).
+// 남긴 글은 고칠 수 없으므로 넣기 전에 서버가 지운다. 비밀값(토큰 · 키 · 비밀번호)은 러너 · 앱과 함께 쓰는 @moida/secrets가
+// 이름표 `[비밀 3f2a]`로 바꾸고(docs/비밀가리기.md), 개인정보는 `[지움: 종류]`를 남긴다. 값은 어디에도 남기지 않는다.
+// 무엇을 지울지(어느 칸)는 쓰는 모듈이 정한다. 새 비밀값 모양은 packages/secrets의 규칙에 더한다.
 // 개인정보(PERSONAL)는 에이전트 실행의 기록(원문 · 인수인계 메모)에만 건다: 사람이 쓴 글의 연락처까지 지우면 안 되어서다 (기획서 결정 2026-11-17).
 @Injectable()
 export class SensitivePolicy {
-  /** [이름, 정규식, 값 확인]. 정규식에 이름 붙은 그룹 `keep`이 있으면 그 부분(예: `password=`)은 남기고 값만 지운다 */
-  private static readonly RULES: ReadonlyArray<
-    readonly [string, RegExp, ((found: string) => boolean)?]
-  > = [
-    [
-      '개인 키',
-      /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----/g,
-    ],
-    ['GitHub 토큰', /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})/g],
-    ['AWS 키', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g],
-    ['Slack 토큰', /\bxox[abprs]-[A-Za-z0-9-]{10,}/g],
-    ['Slack 웹훅', /https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+/g],
-    ['Anthropic API 키', /\bsk-ant-[A-Za-z0-9_-]{20,}/g],
-    ['OpenAI API 키', /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}/g],
-    ['Google API 키', /\bAIza[0-9A-Za-z_-]{35}\b/g],
-    ['Moida 토큰', /\bmoida_(?:at|rt|dt|run)_[A-Za-z0-9_-]{20,}/g],
-    ['JWT', /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g],
-    // `password=hunter22`처럼 값이 붙은 것만. 코드 속 `password: string`, `token: process.env.X`는 두고,
-    // 숫자가 섞였거나 16자 이상인 값만 지운다
-    [
-      '비밀번호·키 값',
-      /(?<keep>\b(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|client[_-]?secret|token)\b["']?\s*[:=]\s*["']?)(?!\[지움|process\.env|(?:string|number|null|undefined|true|false)\b)(?=[^\s"'`,;]*\d|[^\s"'`,;]{16})[^\s"'`,;]{6,}/gi,
-    ],
-  ];
+  private readonly secrets: SecretScrubber;
+
+  /** 이름표는 서버 키로 만든다: 어느 세션에서든 같은 값은 같은 이름표다 */
+  constructor(box: SecretBox) {
+    this.secrets = new SecretScrubber(box.ready ? box.derive('secret-mark') : undefined);
+  }
 
   /** 개인정보: 모양이 확실한 것만. 주민번호는 생년월일 자리까지, 카드 번호는 Luhn 검사까지 맞아야 지운다 */
   private static readonly PERSONAL: ReadonlyArray<
@@ -74,22 +56,25 @@ export class SensitivePolicy {
     ],
   ];
 
+  /** 비밀값만 가린다 (AI에게 보이는 글) */
+  hide(text: string): string {
+    return this.secrets.scrub(text);
+  }
+
   /**
    * 글 하나에서 지운다. section은 지운 자리를 알리는 칸 이름, personal이면 개인정보도 마스킹한다 (에이전트 기록만).
    * [지운 글, 무엇을 지웠는지]
    */
   scrub(section: string, text: string, personal = false): readonly [string, readonly Redaction[]] {
     const found: Redaction[] = [];
-    let cleaned = text;
-    const rules = personal
-      ? [...SensitivePolicy.RULES, ...SensitivePolicy.PERSONAL]
-      : SensitivePolicy.RULES;
-    for (const [label, pattern, check] of rules) {
-      cleaned = cleaned.replace(pattern, (...args) => {
-        if (check && !check(String(args[0]))) return String(args[0]);
+    let cleaned = this.hide(text);
+    if (cleaned !== text) found.push(new Redaction(section, '비밀값'));
+    if (!personal) return [cleaned, found];
+    for (const [label, pattern, check] of SensitivePolicy.PERSONAL) {
+      cleaned = cleaned.replace(pattern, (hit) => {
+        if (check && !check(hit)) return hit;
         found.push(new Redaction(section, label));
-        const groups = args.at(-1) as Record<string, string | undefined> | undefined;
-        return `${groups?.keep ?? ''}[지움: ${label}]`;
+        return `[지움: ${label}]`;
       });
     }
     return [cleaned, found];

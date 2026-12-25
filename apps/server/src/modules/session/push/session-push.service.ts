@@ -27,7 +27,6 @@ import { SessionTurnPolicy } from './session-turn.policy';
 @Injectable()
 export class SessionPushService extends BaseService {
   static readonly PUSH = 'session_push';
-  private static readonly SECTION = 'session.lines';
 
   constructor(
     db: Database,
@@ -72,7 +71,7 @@ export class SessionPushService extends BaseService {
       );
       const session = await repo.lockFile(fresh, deviceId, tool, input.fileKey);
       session.madeBy(ran?.id ?? null, ran?.chat_id ?? null);
-      session.name(input.title);
+      session.name(input.title && this.sensitive.hide(input.title));
       if (blob === null) {
         // 제목만 바꾼다 (S1e): 원본 자리는 그대로
         await repo.save(session);
@@ -93,7 +92,7 @@ export class SessionPushService extends BaseService {
         const fresh = SessionParsePolicy.fresh(parsed.lines, await repo.seenRefs(session.id, refs));
         const clean = fresh.map((line) => ({
           ...line,
-          text: this.sensitive.scrub(SessionPushService.SECTION, line.text)[0],
+          text: this.sensitive.hide(line.text),
         }));
         await repo.addLines(session.id, session.lineCount, clean);
         // 파서 상태가 세션 정보를 들고 이어 와 meta.cwd는 앞 조각의 것도 담는다
@@ -105,7 +104,9 @@ export class SessionPushService extends BaseService {
         );
         await repo.saveTurns(session.id, turns);
         await repo.addUnknown(session.id, parsed.unknown);
-        session.advance(input.toByte, clean.length, parsed.state, parsed.meta, now);
+        const { title } = parsed.meta;
+        const meta = { ...parsed.meta, title: title && this.sensitive.hide(title) };
+        session.advance(input.toByte, clean.length, parsed.state, meta, now);
         if (parsed.meta.parent)
           session.linkParent(await repo.idBySource(session, deviceId, parsed.meta.parent.sourceId));
         await repo.save(session);

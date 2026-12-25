@@ -94,7 +94,7 @@ test('run: 종료 코드 · 출력 · stdin, 비밀은 가린다', async () => {
   const done = await run({ argv: [NODE, 'echo.js'], stdin: '입력 그대로' });
   assert.equal(done.exit, 0);
   assert.equal(done.out, '입력 그대로');
-  assert.equal(String(done.err).trim(), 'err ***');
+  assert.match(String(done.err).trim(), /^err \[비밀 \w{4}\]$/);
   const failed = await failOf(
     run({ argv: [NODE, '-e', 'console.log("before"); process.exit(3)'] }),
   );

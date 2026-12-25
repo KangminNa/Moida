@@ -24,6 +24,7 @@
         "app/share.js",
         "app/answer.js",
         "app/handoff.js",
+        "app/mask.js",
         "app/own.js",
         "app/bar.js",
         "app/buddy.js",
@@ -39,6 +40,10 @@
       "project": ["src/**/*.js", "test/**/*.js", "e2e/**/*.js"]
     },
     "packages/cli": { "entry": ["src/**/*.test.ts"], "project": ["src/**/*.ts"] },
+    "packages/secrets": {
+      "entry": ["src/**/*.test.ts", "src/mask-hook-main.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "packages/transcript": {
       "entry": ["src/**/*.test.ts"],
       "project": ["src/**/*.ts"]

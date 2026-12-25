@@ -156,6 +156,7 @@ function run(preview: boolean): void {
   const previewMode = new PreviewMode((on, skipped) => bridge.preview(on, skipped));
   previewMode.set(false);
   bridge.skip(tab.skip.view());
+  tools.open();
   if (moda.files) bridge.claude(moda.claudeView());
   const board = new RunBoard({
     thumb: () => hands.thumb(),

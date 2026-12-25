@@ -147,13 +147,23 @@ describe('session_push', () => {
 
   test('비밀값은 정리본에서 지운다 (원본은 그대로 보관)', async () => {
     const secret = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
-    const res = await push(
-      pusher,
-      chunk('c.jsonl', 0, `${say('u1', `토큰은 ${secret}`, 'src-2')}\n`),
-    );
+    const res = await push(pusher, {
+      ...chunk('c.jsonl', 0, `${say('u1', `토큰은 ${secret}`, 'src-2')}\n`),
+      title: secret,
+    });
     const rows = await lines(String(res.body.sessionId));
     assert.equal(rows.length, 1);
-    assert.ok(!String(rows[0]?.text).includes(secret), rows[0]?.text);
+    assert.match(String(rows[0]?.text), /^토큰은 \[비밀 \w{4}\]$/);
+    // 제목에서도. 옛 세션을 다시 만들 때 앞서 받은 제목도 가린다
+    const id = String(res.body.sessionId);
+    const db = api.service(Database);
+    const title = async () =>
+      (await db.sql`SELECT given_title FROM session.sessions WHERE id = ${id}`)[0]?.given_title;
+    const hidden = await title();
+    assert.match(hidden, /^\[비밀 \w{4}\]$/);
+    await db.sql`UPDATE session.sessions SET parse_rev = 0, given_title = ${secret} WHERE id = ${id}`;
+    await api.service(SessionReparseService).reparseStale(new SystemActor());
+    assert.equal(await title(), hidden);
   });
 
   test('옛 판의 세션은 원본에서 정리본을 다시 만든다', async () => {

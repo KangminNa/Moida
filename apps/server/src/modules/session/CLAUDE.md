@@ -15,7 +15,7 @@
   - 원본 조각은 트랜잭션 밖에서 gzip → `SecretBox.sealBytes` → `BlobStore.save` (`SessionRaw`). 서버 키를 바꾸면 `MOIDA_SECRET_KEY_OLD`가 있는 동안 열리고, `pnpm secret:rotate`가 다시 잠근다 (아래)
   - 트랜잭션 안에서 세션 줄을 잠그고(`SessionRepository.lockFile`) 자리를 본다: 이어짐 · 겹침(`duplicate`) · 409 `session_gap`(`expected`)
   - 읽기는 `SessionParsePolicy` 한 곳: 앞 조각의 `parse_state`(파서 상태 + 끊긴 마지막 줄의 꼬리)에서 이어 읽는다. `finish`는 부르지 않는다
-  - 정리본 줄의 글은 `SensitivePolicy`로 비밀값을 지운 뒤 넣는다. 같은 `source_ref`는 한 번만
+  - 정리본 줄의 글과 제목은 `SensitivePolicy`로 비밀값을 지운 뒤 넣는다. 같은 `source_ref`는 한 번만
   - 바깥 제목(S1e): `title`은 `Session.name`이 `given_title`에 둔다(파서가 건드리지 않아 다시 파싱해도 남는다). `data`가 비면 원본 자리는 그대로 제목만 (조각 저장 없음)
   - 회차(C1, 2026-12-21): `SessionTurnPolicy.next`가 열린 마지막 회차(`openTurn`, 대상까지)에 새 줄을 이어 `TurnSplitter`로 나누고, `saveTurns`가 `(session_id, n)`마다 덮어쓰며 그 회차의 대상을 통째로 바꾼다. 다시 파싱은 처음부터 (`clearParsed`가 회차도 지운다)
   - 부모(하위 에이전트 · 포크)는 같은 기기 · 도구에서 `source_id`로 찾고, 부모가 늦게 오면 `adoptChildren`이 잇는다
