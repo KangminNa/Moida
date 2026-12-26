@@ -22,7 +22,7 @@ export function HubRow({
 }) {
   const team = useTeam();
   const owner = team.ownerOf(hub.ownerId);
-  const working = hub.online && !hub.paused && hub.now !== null;
+  const working = hub.online && !hub.paused && hub.busy;
   const dot = working ? 'hub-dot work' : hub.online ? 'hub-dot on' : 'hub-dot';
 
   const stop = () => {
@@ -53,7 +53,7 @@ export function HubRow({
         </span>
       </Link>
       {!owner && hub.asks.length > 0 && <span className="pill on">요청 {hub.asks.length}</span>}
-      {working && !owner && (
+      {working && hub.now && !owner && (
         <button
           type="button"
           className="ghost small"

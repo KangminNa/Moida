@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTeam } from '../../_account/team';
 import { hubLine } from '../../_hub/labels';
-import type { Hub } from '../../_hub/types';
+import type { Hub, HubOther } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { CHAT_STATE } from '../../_task/labels';
@@ -33,11 +33,14 @@ const OTHERS: readonly Tab[] = ['now', 'log'];
 export function WorkComputer({
   chat,
   hubs,
+  others,
   reload,
   fallback = null,
 }: {
   chat: ChatSummary | null;
   hubs: readonly Hub[];
+  /** 허락받지 않은 남의 컴퓨터 (이름과 주인만) */
+  others: readonly HubOther[];
   reload: () => unknown;
   /** 세션을 고르기 전에 보일 허브 (허브 앱에서 연 콘솔의 ?pc=, 허브.md 5f) */
   fallback?: string | null;
@@ -84,6 +87,20 @@ export function WorkComputer({
       </section>
     );
 
+  const other = hub ? null : others.find((h) => h.id === hubId);
+  if (other)
+    return (
+      <section className="work-pc-box" aria-label="컴퓨터">
+        <h2>
+          {other.name}
+          <span className="work-chip">{team.ownerOf(other.ownerId)}</span>
+        </h2>
+        <p className="note">허락받지 않은 컴퓨터라 이름만 보여요</p>
+        <Link className="ghost small fit" href={`${HUBS_HREF}?hub=${other.id}`}>
+          요청하기
+        </Link>
+      </section>
+    );
   if (!hub)
     return (
       <section className="work-pc-box" aria-label="컴퓨터">
@@ -146,7 +163,9 @@ export function WorkComputer({
     <section className="work-pc-box" aria-label="컴퓨터">
       <h2>
         <span
-          className={hub.online && hub.now ? 'hub-dot work' : hub.online ? 'hub-dot on' : 'hub-dot'}
+          className={
+            hub.online && hub.busy ? 'hub-dot work' : hub.online ? 'hub-dot on' : 'hub-dot'
+          }
           aria-hidden
         />
         <Link href={`${HUBS_HREF}?hub=${hub.id}`}>{hub.name}</Link>

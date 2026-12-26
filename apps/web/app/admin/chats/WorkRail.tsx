@@ -2,11 +2,17 @@
 
 import { useState } from 'react';
 import { useTeam } from '../../_account/team';
-import type { Hub } from '../../_hub/types';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
 import { WorkRow } from './WorkRow';
-import { computerName, type RailBy, railFind, railGroups, railShown } from './work-rail';
+import {
+  computerName,
+  type RailBy,
+  railFind,
+  railGroups,
+  railShown,
+  type WorkPlace,
+} from './work-rail';
 
 // 작업 화면의 왼쪽 세션 목록 (C2 2026-12-18, O1 2026-12-22): 찾기 · 새 세션 아래에 컴퓨터 › 프로젝트 › 세션.
 // 상태로 묶을 수도 있다. 끝난 세션은 묶음마다 몇 개만 펴 두고 나머지는 "더 보기".
@@ -24,7 +30,7 @@ export function WorkRail({
   first = null,
 }: {
   chats: readonly ChatSummary[] | null;
-  hubs: readonly Hub[];
+  hubs: readonly WorkPlace[];
   projects: ProjectList['items'];
   at: string | null;
   open: readonly string[];

@@ -30,7 +30,7 @@ export function ShareForm({
   busy,
   onSubmit,
 }: {
-  hub: Hub;
+  hub: Pick<Hub, 'id' | 'grants'>;
   /** 단추의 말 */
   label: string;
   /** 허락할 사람을 고른다 (주인이 먼저 허락할 때) */

@@ -13,7 +13,11 @@ export function HubNow({ hub }: { hub: Hub }) {
   if (!hub.now)
     return (
       <p className="note rows-empty">
-        {hub.paused ? '멈춤 · Moda가 새로 맡기지 못해요' : '쉬는 중 · 맡은 일 없음'}
+        {hub.paused
+          ? '멈춤 · Moda가 새로 맡기지 못해요'
+          : hub.busy
+            ? '다른 일을 하는 중'
+            : '쉬는 중 · 맡은 일 없음'}
       </p>
     );
   return <HubNowSteps hubId={hub.id} now={hub.now} />;

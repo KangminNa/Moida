@@ -39,6 +39,7 @@ export function hubLine(hub: Hub): string {
   if (hub.paused) return '멈춤';
   if (hub.now?.status === 'escalated') return `Moda에게 묻는 중 · ${hub.now.goal}`;
   if (hub.now) return `일하는 중 · ${hub.now.goal}`;
+  if (hub.busy) return '일하는 중';
   return hub.lastSeenAt ? `쉬는 중 · ${ago(hub.lastSeenAt)}` : '쉬는 중';
 }
 

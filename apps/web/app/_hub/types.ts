@@ -39,6 +39,8 @@ import type { ChatFolderListView } from '../../../server/src/modules/task/chat/c
 
 export type Hub = ReturnType<HubView['toJSON']>;
 export type HubList = ReturnType<HubListView['toJSON']>;
+/** 허락받지 않은 다른 사람의 컴퓨터: 이름 · 주인 · 내가 보낸 요청만 */
+export type HubOther = HubList['others'][number];
 export type HubGrant = Hub['grants'][number];
 /** 다른 사람에게 준 허락 · 답을 기다리는 요청 (O5b) */
 export type HubShare = Hub['shares'][number];

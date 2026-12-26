@@ -81,6 +81,9 @@ export function folderName(path: string | null): string | null {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 }
 
+/** 세션 옆에 이름을 적는 컴퓨터. 허락받지 않은 남의 컴퓨터는 이름과 주인만 있다 */
+export type WorkPlace = Pick<Hub, 'id' | 'name' | 'ownerId'> & { now?: Hub['now'] };
+
 /** 세션의 컴퓨터 이름 (없는 허브면 "없는 컴퓨터") */
 export function computerName(targetHubId: string | null, hubs: readonly Named[]): string {
   if (!targetHubId) return '서버';

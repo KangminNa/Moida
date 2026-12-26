@@ -25,12 +25,16 @@ export class HubView {
     private readonly now: Readonly<ScriptRow> | null,
     /** 그 컴퓨터의 사람이 1분 안에 손댔는가 (메모리, 모르면 null, 5i) */
     private readonly inUse: boolean | null,
+    /** 다 보이는가. 아니면 허락받은 남의 컴퓨터라 권한 · 도는 명령 · 남이 시킨 일은 뺀다 (2026-12-26, docs/팀.md 1장) */
+    private readonly whole: boolean,
   ) {}
 
   toJSON() {
     const r = this.row;
+    const given = this.whole ? this.given : [];
+    const now = this.whole || this.isMine(this.now) ? this.now : null;
     const [grants, waits] = [true, false].map((on) =>
-      this.given.filter((g) => (g.confirmed_at !== null) === on),
+      given.filter((g) => (g.confirmed_at !== null) === on),
     ) as [Readonly<GrantRow>[], Readonly<GrantRow>[]];
     return {
       id: r.id,
@@ -54,28 +58,28 @@ export class HubView {
       lastSeenAt: r.last_seen_at?.toISOString() ?? null,
       version: r.version,
       /** 허브에서 도는 오래 도는 명령 (shell.start, H3b). 멈추기는 POST api/hubs/:id/procs/:procId/stop */
-      procs: (Array.isArray(r.procs) ? r.procs : []) as {
+      procs: (this.whole && Array.isArray(r.procs) ? r.procs : []) as {
         id: string;
         name: string;
         command: string;
         startedAt: string;
       }[],
       /** 지금 하는 일. 없으면 쉬는 중 (H1d) */
-      now: this.now && {
-        scriptId: this.now.id,
-        goal: this.now.goal,
+      now: now && {
+        scriptId: now.id,
+        goal: now.goal,
         /** sent · running · escalated(Moda에게 묻는 중) */
-        status: this.now.status,
-        dryRun: this.now.dry_run,
+        status: now.status,
+        dryRun: now.dry_run,
         /** server · local(앱 안의 Moda가 pc_*로 바로, M3) */
-        origin: this.now.origin,
+        origin: now.origin,
         /** 주인이 아닌 사람이 허락받아 시킨 일이면 그 사람 (O5b) */
-        guest: this.now.guest
-          ? { personId: this.now.asked_by, name: this.names.nameOf(this.now.asked_by) }
-          : null,
-        waiting: this.now.waiting,
-        startedAt: this.now.started_at?.toISOString() ?? null,
+        guest: now.guest ? { personId: now.asked_by, name: this.names.nameOf(now.asked_by) } : null,
+        waiting: now.waiting,
+        startedAt: now.started_at?.toISOString() ?? null,
       },
+      /** 끝나지 않은 일이 있다. now가 null인데 true면 남이 시킨 일이라 내용은 보이지 않는다 */
+      busy: this.now !== null,
       grants: grants.map((g) => ({
         id: g.id,
         hand: g.hand,
@@ -104,24 +108,56 @@ export class HubView {
         mode: s.mode,
         until: s.expires_at?.toISOString() ?? null,
       })),
-      asks: this.asks.map((a) => ({
-        id: a.id,
-        name: this.names.nameOf(a.person_id),
-        hand: a.hand,
-        target: a.target,
-        mode: a.mode,
-        term: a.term,
-        reason: a.reason,
-      })),
+      asks: this.asks.map((a) => askOf(a, this.names)),
+    };
+  }
+
+  /** 내가 허락받아 시킨 일인가 */
+  private isMine(script: Readonly<ScriptRow> | null): boolean {
+    return script?.guest === true && script.asked_by === this.me;
+  }
+}
+
+/** 주인의 답을 기다리는 요청 한 줄 */
+function askOf(a: Readonly<ShareRequestRow>, names: PersonNames) {
+  return {
+    id: a.id,
+    name: names.nameOf(a.person_id),
+    hand: a.hand,
+    target: a.target,
+    mode: a.mode,
+    term: a.term,
+    reason: a.reason,
+  };
+}
+
+/** 허락받지 않은 남의 컴퓨터: 요청할 수 있게 이름과 주인, 내가 보낸 요청만 (2026-12-26) */
+export class HubOtherView {
+  constructor(
+    private readonly row: Readonly<Pick<HubRow, 'id' | 'name' | 'owner_id'>>,
+    private readonly asks: readonly Readonly<ShareRequestRow>[],
+    private readonly names: PersonNames,
+  ) {}
+
+  toJSON() {
+    return {
+      id: this.row.id,
+      name: this.row.name,
+      ownerId: this.row.owner_id,
+      ownerName: this.names.nameOf(this.row.owner_id),
+      asks: this.asks.map((a) => askOf(a, this.names)),
     };
   }
 }
 
-/** 허브 목록 */
+/** 허브 목록. others는 허락받지 않은 남의 컴퓨터 (관리자에게는 늘 빈 목록) */
 export class HubListView {
-  constructor(private readonly hubs: readonly HubView[]) {}
+  constructor(
+    private readonly hubs: readonly HubView[],
+    private readonly others: readonly HubOtherView[],
+  ) {}
 
   toJSON() {
-    return { hubs: this.hubs.map((h) => h.toJSON()) };
+    return { hubs: this.hubs.map((h) => h.toJSON()), others: this.others.map((h) => h.toJSON()) };
   }
 }

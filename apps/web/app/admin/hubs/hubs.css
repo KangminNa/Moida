@@ -178,6 +178,10 @@
   margin-top: 16px;
 }
 
+.hub-more > .hub-list {
+  margin-top: 8px;
+}
+
 .hub-more summary {
   cursor: pointer;
   color: var(--muted);

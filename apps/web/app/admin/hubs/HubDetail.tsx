@@ -91,7 +91,7 @@ export function HubDetail({
       )}
 
       <details className="hub-more">
-        <summary>최근 일</summary>
+        <summary>{mine || team.admin ? '최근 일' : '내가 시킨 일'}</summary>
         <HubScripts hubId={hub.id} action={action} readOnly={!mine} />
       </details>
       <details className="hub-more">
