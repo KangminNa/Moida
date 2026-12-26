@@ -12,7 +12,7 @@ import { PageLost, type PageWire } from './page-wire';
 // Chrome 직접 연결로 할 수 있으면 하고, 아니면 null을 돌려줘 화면을 보는 길이 처음부터 한다 (docs/허브.md 8n장).
 // 하다가 막히거나 탭이 닫히면 거기까지 한 것을 돌려주고 화면을 보는 길이 잇는다
 
-/** Chrome이 묻는 창에 사람이 답하기를 기다리는 시간 (ms) */
+/** 붙기를 기다리는 시간. 앱이 허용을 누르지 못하면 이 안에 사람이 누른다 (ms) */
 const ALLOW_MS = 60_000;
 
 /** 화면을 보는 모델(Eyes)과 나란한 것: 이 컴퓨터의 claude로 글을 읽는다 */
@@ -27,7 +27,7 @@ export class PageWay {
     private readonly mind: PageMind,
   ) {}
 
-  /** 스위치가 켜져 있다 (사람이 허용하지 않았으면 다시 묻지 않는다) */
+  /** 스위치가 켜져 있다 (붙지 못했으면 그 사람이 다시 누를 때까지 아니다) */
   get willing(): boolean {
     return this.link.willing;
   }
@@ -86,7 +86,7 @@ export class PageWay {
     const stop = new Promise<null>((resolve) =>
       ctx.signal.addEventListener('abort', () => resolve(null), { once: true }),
     );
-    return Promise.race([this.link.connect(ALLOW_MS), stop]);
+    return Promise.race([this.link.connect(ALLOW_MS, false), stop]);
   }
 
   /** 화면을 보는 길이 이을 수 있는 까닭. 아니면 null */

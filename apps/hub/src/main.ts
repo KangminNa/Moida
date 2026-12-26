@@ -305,7 +305,7 @@ function run(preview: boolean): void {
     ...tab.commands,
     claudeLogin: (value) => void setup.use(value),
     setup: models.step,
-    page: (on) => page?.set(on),
+    page: (on) => page?.set(on, board.run !== null),
     ...tools.commands,
     ...ask.commands,
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)

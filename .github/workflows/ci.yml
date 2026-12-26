@@ -72,7 +72,7 @@ jobs:
           if [ "$ON_MAIN" = true ]; then base="$BEFORE"; else base=$(git merge-base origin/main HEAD || true); fi
           desk=true
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            if git diff --quiet "$base" HEAD -- apps/hub/desk apps/hub/src/desktop apps/hub/src/setup apps/hub/src/shell apps/runner/src/signin-terminal.ts apps/runner/src/cli-command.ts .github/workflows/ci.yml; then desk=false; fi
+            if git diff --quiet "$base" HEAD -- apps/hub/desk apps/hub/src/desktop apps/hub/src/page/chrome-*.ts apps/hub/src/setup apps/hub/src/shell apps/runner/src/signin-terminal.ts apps/runner/src/cli-command.ts .github/workflows/ci.yml; then desk=false; fi
           fi
           echo "desk=$desk" >> "$GITHUB_OUTPUT"
 
@@ -125,7 +125,7 @@ jobs:
         env:
           MOIDA_FENCE_SMOKE: '1'
       - name: 진짜 창 시험
-        run: node --test -r @swc-node/register src/desktop/desk-smoke.test.ts
+        run: node --test --test-concurrency=1 -r @swc-node/register src/desktop/desk-smoke.test.ts src/page/chrome-help-smoke.test.ts
         working-directory: apps/hub
         shell: bash
         env:
