@@ -124,12 +124,16 @@ export class DeskChromeHelp implements ChromeHelp {
 
   /** 지금 떠 있는 묻는 창들과 그 허용 단추 */
   private async asking(): Promise<{ window: string; ref: string }[]> {
-    const found = [];
-    for (const { window } of (await this.windows()).slice(0, WINDOWS)) {
+    const own: { window: string; ref: string }[] = [];
+    const within: typeof own = [];
+    for (const { window, title } of (await this.windows()).slice(0, WINDOWS)) {
       const ref = await this.sure(window);
-      if (ref !== null) found.push({ window, ref });
+      if (ref === null) continue;
+      const named = ALLOW_WORDS.some(([words]) => words === plain(title));
+      (named ? own : within).push({ window, ref });
     }
-    return found;
+    // Windows에서는 묻는 창 하나가 제 창으로도, 그것을 띄운 Chrome 창 안으로도 보인다: 둘로 세지 않는다
+    return own.length >= within.length ? own : within;
   }
 
   private async sure(window: string): Promise<string | null> {

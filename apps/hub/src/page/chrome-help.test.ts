@@ -31,6 +31,8 @@ class Desk implements DeskClient {
   page = false;
   box: Node = { role: 'checkbox', name: BOX, depth: 3, checked: 'off', enabled: true };
   trees: Record<string, Node[]> = { w1: [] };
+  /** 묻는 창이 제 창으로 뜬 것이면 그 제목 (Windows) */
+  titles: Record<string, string> = {};
   hidden = false;
   onKeys: (keys: string) => void = () => {};
 
@@ -43,6 +45,7 @@ class Desk implements DeskClient {
         windows: Object.keys(this.trees).map((w) => ({
           window: w,
           app: 'chrome',
+          title: this.titles[w] ?? 'Example - Chrome',
           here: !this.hidden,
         })),
       };
@@ -95,6 +98,17 @@ test('새로 뜬 허용 창만 누르고, 사람이 쓰던 창을 돌려준다',
   desk.front = 'w1';
   assert.equal(await allow(() => !desk.calls.includes('press 허용')), true);
   assert.deepEqual(desk.calls, ['press 허용', 'focus note']);
+});
+
+test('Windows처럼 창 하나가 제 창과 Chrome 창 안에 함께 보여도 하나로 센다. 제 창이 둘이면 누르지 않는다', async () => {
+  for (const count of [1, 2]) {
+    const desk = new Desk();
+    const allow = await help(desk).ready();
+    desk.trees = { w1: dialog(KO), d1: dialog(KO), ...(count === 2 ? { d2: dialog(KO) } : {}) };
+    desk.titles = { d1: KO[0], d2: KO[0] };
+    assert.equal(await allow?.(() => !desk.calls.includes('press 허용')), count === 1);
+    assert.equal(desk.calls.filter((c) => c === 'press 허용').length, count === 1 ? 1 : 0);
+  }
 });
 
 test('페이지가 흉내 낸 창 · 글이 다른 창 · 둘이 뜬 창은 누르지 않는다', async () => {
