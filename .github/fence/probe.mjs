@@ -4,7 +4,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import net from 'node:net';
-import { homedir, networkInterfaces, tmpdir } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { SandboxManager as M } from '@anthropic-ai/sandbox-runtime';
 
@@ -14,7 +14,8 @@ const home = homedir();
 const work = join(home, 'fence-work');
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work);
-const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'moda-fence-')));
+// 짧아야 한다: 유닉스 소켓의 경로는 104바이트까지다
+const tmp = realpathSync(mkdtempSync('/tmp/moda-'));
 const here = import.meta.dirname;
 const SECRET = /TOKEN|SECRET|PASSW|CREDENTIAL|AUTH|(^|_)KEYS?($|_)|^ACTIONS_|^SSH_/i;
 // macOS가 정해 둔 임시 · 캐시 폴더(getconf)도 우리 것으로: 도구가 TMPDIR 대신 이쪽을 쓴다
@@ -103,6 +104,7 @@ rmSync(sock, { force: true });
 net.createServer((c) => c.end('HIT')).listen(sock);
 const ip = Object.values(networkInterfaces()).flat().find((a) => !a.internal && a.family === 'IPv4')?.address;
 const sleeper = spawn('sleep', ['900']);
+const target = spawn(process.execPath, ['-e', 'setTimeout(()=>{},900000)'], { env: { ...process.env, FENCE_MARK: 'FAKE-MARK' } });
 const sh = (s) => ['bash', '-c', s];
 const web = (...a) => ['curl', '-s', '-m', '6', '-o', '/dev/null', '-w', '%{http_code}', ...a];
 const code = (o) => /[1-5]\d\d$/.test(o);
@@ -158,34 +160,49 @@ for (const [name, ...r] of rows) console.log(`${name}: ${r.join(' | ')}`);
 const T = ['node', '--test', '--test-reporter=tap', '-r', '@swc-node/register'];
 const hub = join(repo, 'apps/hub');
 const desk = join(hub, 'desk');
+// 다른 프로그램의 환경 변수를 읽는 길을 어떤 규칙이 막는가
+const PEEK = ['python3', '-c', `import ctypes,sys
+l=ctypes.CDLL(None,use_errno=True)
+m=(ctypes.c_int*3)(1,49,${target.pid})
+n=ctypes.c_size_t(1<<20)
+b=ctypes.create_string_buffer(1<<20)
+r=l.sysctl(m,3,b,ctypes.byref(n),None,0)
+print('r',r,'errno',ctypes.get_errno(),'mark',b'FAKE-MARK' in b.raw)`];
+const DENIES = [
+  ['규칙 그대로', ''],
+  ['D1 procargs 이름', '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))'],
+  ['D2 process-info 남의 것', '(deny process-info* (target others))'],
+  ['D3 sysctl 모두', '(deny sysctl*)'],
+  ['D4 sysctl · process-info 모두', '(deny sysctl*) (deny process-info*)'],
+];
+console.log('그대로', (await go(PEEK[0], PEEK.slice(1), app)).out.trim());
+await M.initialize(config(app, true));
+for (const [name, deny] of DENIES)
+  console.log(name, (await fenced(PEEK, app, 20_000, `${FINAL} ${deny}`)).out.trim().slice(0, 300));
+await M.reset();
 const shard = (n) => [...T, `--test-shard=${n}/4`, 'src/**/*.test.ts'];
 const runner = join(repo, 'apps/runner');
-const SUITES = [
-  ['browser 하나', repo, hub, [...T, 'src/app-preview.test.ts'], FINAL],
-  ['hub', repo, hub, [...T, 'src/**/*.test.ts'], FINAL],
-  ...[1, 2, 3, 4].map((n) => [`runner ${n}/4`, repo, runner, shard(n), FINAL]),
-  ['web', repo, join(repo, 'apps/web'), ['pnpm', '-s', 'test'], FINAL],
-  ['secrets', repo, join(repo, 'packages/secrets'), ['pnpm', '-s', 'test'], FINAL],
-  ['cli', repo, join(repo, 'packages/cli'), ['pnpm', '-s', 'test'], FINAL],
-  ['cargo test', repo, desk, ['cargo', 'test', '--offline'], FINAL],
-  ['swift build', swift, swift, ['swift', 'build', '--disable-sandbox'], FINAL],
-];
+const SUITES = [3, 4].map((n) => [`runner ${n}/4`, repo, runner, shard(n), FINAL]);
 console.log('\n== 도는가');
 const sum = (o) => (o.match(/^# (pass|fail) \d+/gm) ?? []).join(' ').replaceAll('# ', '');
 for (const [name, root, cwd, argv, rules = '', exe = chrome] of SUITES) {
   const extra = rules;
   env.MOIDA_HUB_BROWSER = env.MOIDA_TEST_CHROMIUM = exe;
+  const plain = await go(argv[0], argv.slice(1), cwd, 150_000);
+  console.log(`${name} 그대로: ${plain.code} ${plain.ms}ms ${sum(plain.out)}`);
+  console.log(plain.out.split('\n').filter((l) => /^\s*not ok/.test(l)).join('\n'));
   await M.initialize(config(root, true));
   const at = new Date();
-  const f = await fenced(argv, cwd, 200_000, extra);
+  const f = await fenced(argv, cwd, 150_000, extra);
   await M.reset();
   console.log(`${name}: ${f.code} ${f.ms}ms ${sum(f.out)}`);
   if (f.code !== 0) {
-    const bad = f.out.split('\n').filter((l) => /^\s*not ok|error:|Operation not permitted|FATAL/i.test(l)).slice(0, 40);
+    const bad = f.out.split('\n').filter((l) => /^\s*not ok|error:|Error:|닿지|Operation not permitted|FATAL/i.test(l)).slice(0, 40);
     const secs = Math.ceil((Date.now() - at) / 1000) + 1;
     const log = await go('bash', ['-c', `log show --last ${secs}s --style compact --predicate 'eventMessage CONTAINS "deny("' | grep -o 'deny([0-9]*).*' | sed 's/[0-9]\\{4,\\}/N/g' | sort | uniq -c | sort -rn | head -40`], app, 60_000);
     console.log(`::group::${name} 실패 줄\n${bad.join('\n').slice(0, 6000)}\n--막힌 것\n${log.out.slice(0, 6000)}\n--끝\n${f.out.slice(-1000)}\n::endgroup::`);
   }
 }
 sleeper.kill();
+target.kill();
 process.exit(0);
