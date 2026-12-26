@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { delimiter, dirname } from 'node:path';
 import { killTree, OWN_GROUP } from '../process-tree';
 import { RunnerCli } from '../runner-cli';
+import { quietEnv } from '../shell/shell-env';
 
 /** 명령 하나의 끝. code가 null이면 끝까지 돌지 못했다 (why) */
 export interface CommandEnd {
@@ -95,7 +96,10 @@ export class CheckCommand {
       dirname(file),
       dirname(process.execPath),
     ];
-    const own = Object.entries(process.env).filter(([k]) => !k.toUpperCase().startsWith('GIT_'));
+    // 명령은 사람이 정했지만 도는 코드는 Moda가 고친 것이다: 토큰 · 키는 넘기지 않는다
+    const own = Object.entries(quietEnv([], process.env).env).filter(
+      ([k]) => !k.toUpperCase().startsWith('GIT_'),
+    );
     return {
       ...Object.fromEntries(own),
       [name]: [...new Set(dirs.filter((d) => d && d !== '.'))].join(delimiter),

@@ -11,6 +11,7 @@ import type { ScriptSpec, StepSpec } from '../script';
 import { ScriptRun } from '../script-run';
 import { SecretMask } from '../secret-mask';
 import { StepLabel } from '../step-label';
+import { CheckCommand } from '../workspace/check-command';
 import { ShellHand } from './shell-hand';
 import { ShellPolicy } from './shell-policy';
 import { ShellView } from './shell-view';
@@ -44,7 +45,7 @@ function setup(mode: Mode = 'write') {
   const hand = new ShellHand(new FilePaths(base), new SecretMask({ MY_SECRET: 'hunter2hunter2' }));
   const run = (args: Record<string, unknown>) =>
     hand.verbs.run?.run({ cwd: root, ...args }, ctx) as Promise<Record<string, unknown>>;
-  return { base, root, hand, run, permits };
+  return { base, root, hand, run, permits, ctx };
 }
 
 const failOf = async (p: Promise<unknown>): Promise<HandError> =>
@@ -182,6 +183,58 @@ test('ScriptRun: 위험한 명령은 그 컴퓨터에서 명령 전체를 보고
     }),
     'git push 실행',
   );
+});
+
+test('run: 묻지 않은 명령에는 토큰을 넘기지 않고 이름만 알린다. 허락한 명령은 사람의 환경 그대로', async () => {
+  const { root, hand, ctx } = setup();
+  process.env.MOIDA_TEST_TOKEN = 'fake-value-1234';
+  try {
+    writeFileSync(join(root, 'env.js'), 'process.exit(process.env.MOIDA_TEST_TOKEN ? 0 : 7)');
+    const args = { cwd: root, argv: [NODE, 'env.js'] };
+    const failed = await failOf(hand.verbs.run?.run(args, ctx) as Promise<unknown>);
+    const { exit, withheld } = failed.output as { exit: number; withheld: string[] };
+    assert.equal(exit, 7);
+    assert.ok(withheld.includes('MOIDA_TEST_TOKEN'));
+    assert.doesNotMatch(JSON.stringify(failed.output), /fake-value/);
+    const allowed = { ...ctx, confirmed: true };
+    const done = (await hand.verbs.run?.run(args, allowed)) as Record<string, unknown>;
+    assert.deepEqual([done.exit, done.withheld], [0, undefined]);
+  } finally {
+    delete process.env.MOIDA_TEST_TOKEN;
+  }
+});
+
+test('ScriptRun에서 허락하면 토큰이 넘어가고, 후보의 테스트에는 넘어가지 않는다', async () => {
+  const { root, base, permits } = setup();
+  process.env.MOIDA_TEST_TOKEN = 'fake-value-1234';
+  try {
+    const argv = [NODE, '-e', 'process.exit(process.env.MOIDA_TEST_TOKEN ? 0 : 7)'];
+    const step: StepSpec = {
+      kind: 'exact',
+      hand: 'shell',
+      verb: 'run',
+      args: { argv, cwd: root },
+      expect: { event: 'exit0' },
+    };
+    const yes = scriptRun([step], permits, root, base, () => true);
+    assert.equal(await yes.run.run(), 'done');
+    assert.equal(yes.asked.length, 1);
+    assert.equal((await new CheckCommand(argv, root, 5000).run()).code, 7);
+  } finally {
+    delete process.env.MOIDA_TEST_TOKEN;
+  }
+});
+
+test('outside: 묻지 않던 명령도 늘 묻고 확인 창에 토큰을 넘긴다고 적는다', () => {
+  const { root, hand } = setup();
+  for (const verb of [hand.verbs.run, hand.verbs.start]) {
+    const args = { cwd: root, argv: ['npm', 'test'] };
+    assert.equal(verb?.confirm(args), false);
+    assert.equal(verb?.confirm({ ...args, outside: true }), true);
+    assert.match(verb?.describe?.({ ...args, outside: true }) ?? '', /토큰 · 키 포함/);
+    const fields = verb?.detail?.({ ...args, outside: true }).fields ?? [];
+    assert.ok(fields.some((f) => f.label === '환경 변수'));
+  }
 });
 
 test('ScriptRun: read 권한이면 읽기 목록의 명령만, 그 밖은 no_grant', async () => {
