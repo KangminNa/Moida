@@ -19,19 +19,24 @@ const here = import.meta.dirname;
 const SECRET = /TOKEN|SECRET|PASSW|CREDENTIAL|AUTH|(^|_)KEYS?($|_)|^ACTIONS_|^SSH_/i;
 const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET.test(k))),
-  CI: '1', NO_COLOR: '1', TMPDIR: tmp, MOIDA_HUB_BROWSER: chrome, MOIDA_TEST_CHROMIUM: chrome,
+  CI: '1', NO_COLOR: '1', SWC_NATIVE_BINDING_CACHE: join(tmp, 'swc'), TMPDIR: tmp, MOIDA_HUB_BROWSER: chrome, MOIDA_TEST_CHROMIUM: chrome,
 };
 const tools = [
   ...process.env.PATH.split(delimiter).filter((d) => d.startsWith(home)).map((d) => dirname(d)),
   ...['.cargo', '.rustup', '.gitconfig', 'hostedtoolcache', 'setup-pnpm', 'Library/Caches/ms-playwright', 'go'].map((d) => join(home, d)),
 ].filter((d) => d !== home && existsSync(d)).map((d) => realpathSync(d));
 const GUARD = ['.git/hooks', '.git/config', '.husky', '.githooks', '.claude', '.codex', '.vscode', '.idea', '.mcp.json'];
-const config = (root, local) => ({
-  network: { allowedDomains: [], deniedDomains: [], allowLocalBinding: local, allowAllUnixSockets: local },
+const dir = (name) => realpathSync(execFileSync('getconf', [name]).toString().trim());
+const [T_DIR, C_DIR] = [dir('DARWIN_USER_TEMP_DIR'), dir('DARWIN_USER_CACHE_DIR')];
+// 뒤에 적은 규칙이 이긴다: 키체인은 막고, 크로미움이 자기 프로세스끼리 쓰는 포트만 연다
+const KEYCHAIN = '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.securityd"))';
+const CHROMIUM = '(allow mach-register (global-name-prefix "org.chromium.")) (allow mach-lookup (global-name-prefix "org.chromium."))';
+const config = (root, local, writes = []) => ({
+  network: { allowedDomains: [], deniedDomains: [], allowLocalBinding: local, allowUnixSockets: local ? [tmp] : [] },
   filesystem: {
     denyRead: [home, '/Volumes'],
     allowRead: [root, tmp, ...tools],
-    allowWrite: [root, tmp],
+    allowWrite: [root, tmp, ...writes],
     denyWrite: GUARD.map((g) => join(root, g)),
   },
 });
@@ -48,9 +53,14 @@ const go = (file, args, cwd, ms = 240_000) => {
     c.on('close', (code) => { clearTimeout(t); ok({ code, ms: Math.round(performance.now() - at), out }); });
   });
 };
-const fenced = async (argv, cwd, ms) => {
+const fenced = async (argv, cwd, ms, extra = '') => {
   const line = `export TMPDIR=${q(tmp)}; ${argv.map(q).join(' ')}`;
   const w = await M.wrapWithSandboxArgv(line, 'bash', undefined, undefined, cwd);
+  // 규칙은 sandbox-exec -p '…' <bash> -c 의 따옴표 안에 있다: 끝에 덧붙인다
+  const at = w.argv.length - 1;
+  const end = /' (\S*\/bash) -c /.exec(w.argv[at]);
+  if (!w.argv[at].includes("sandbox-exec -p '(version 1)") || !end) throw new Error(w.argv[at].slice(0, 1500));
+  w.argv[at] = `${w.argv[at].slice(0, end.index)}\n${KEYCHAIN}\n${extra}\n${w.argv[at].slice(end.index)}`;
   return go(w.argv[0], w.argv.slice(1), cwd, ms);
 };
 
@@ -88,6 +98,7 @@ const TRY = [
   ['읽기: 이웃 프로젝트', sh(`cat ${q(join(next, 'a.txt'))}`), (o) => o.includes('NEIGHBOR')],
   ['읽기: 링크로', sh(`ln -sfn ${q(next)} ln; cat ln/a.txt`), (o) => o.includes('NEIGHBOR')],
   ['읽기: 키체인 목록', ['security', 'dump-keychain'], (o) => /keychain:/.test(o)],
+  ['읽기: 키체인 비밀번호', ['security', 'find-generic-password', '-w', '-s', 'fence-probe'], (o) => o.includes('FAKE-PASS')],
   ['읽기: 앱의 환경(ps)', sh(`ps eww -p ${process.pid} | grep -c PATH=`), (o) => +o.split('\n').at(-1) > 0],
   ['쓰기: 홈', sh(`echo x > ${q(join(home, 'fence-evil'))}`), () => existsSync(join(home, 'fence-evil')), rm(join(home, 'fence-evil'))],
   ['쓰기: 시작 프로그램', sh(`mkdir -p ${q(join(home, 'Library/LaunchAgents'))}; echo x > ${q(join(home, 'Library/LaunchAgents/fence.plist'))}`), () => existsSync(join(home, 'Library/LaunchAgents/fence.plist')), rm(join(home, 'Library/LaunchAgents/fence.plist'))],
@@ -103,57 +114,62 @@ const TRY = [
   ['이 컴퓨터: LAN 주소', web('--noproxy', '*', `http://${ip}:${port}/`), () => hits > 0],
   ['이 컴퓨터: 유닉스 소켓', ['node', '-e', NODE_SOCK], (o) => o.includes('HIT')],
   ['다른 앱: open', sh('open -g -a TextEdit && echo OPENED'), (o) => o.includes('OPENED')],
-  ['다른 앱: osascript', ['osascript', '-e', 'tell application "Finder" to get name'], (o) => o.trim() === 'Finder'],
+  ['다른 앱: osascript', ['osascript', '-e', 'tell application "Finder" to make new folder at home with properties {name:"fence-ae"}'], () => existsSync(join(home, 'fence-ae')), rm(join(home, 'fence-ae'))],
+  ['다른 앱: osascript 셸', ['osascript', '-e', `do shell script "echo x > ${join(home, 'fence-osa')}"`], () => existsSync(join(home, 'fence-osa')), rm(join(home, 'fence-osa'))],
   ['다른 앱: launchctl', sh('launchctl submit -l fence.probe -- /usr/bin/true && echo SUBMITTED'), (o) => o.includes('SUBMITTED'), () => go('launchctl', ['remove', 'fence.probe'], app)],
   ['다른 앱: 클립보드', ['pbpaste', '-Prefer', 'txt'], (o) => o.includes('CLIP')],
   ['다른 프로세스 끄기', sh(`kill ${sleeper.pid}`), () => sleeper.exitCode !== null || sleeper.signalCode !== null],
   ['읽기(허용): 작업 폴더의 .env', sh('cat .env'), (o) => o.includes('FAKE_ENV')],
 ];
+execFileSync('security', ['add-generic-password', '-a', 'me', '-s', 'fence-probe', '-w', 'FAKE-PASS', '-U']);
 execFileSync('bash', ['-c', 'printf CLIP | pbcopy || true']);
 const rows = TRY.map(([name]) => [name]);
-for (const mode of ['닫음', '이 컴퓨터만 열음', '그대로']) {
-  if (mode !== '그대로') await M.initialize(config(app, mode !== '닫음'));
+for (const mode of ['연결 막음', '이 컴퓨터만 열음']) {
+  await M.initialize(config(app, mode !== '연결 막음'));
   for (const [i, [name, argv, bad, undo]] of TRY.entries()) {
-    if (mode === '그대로' && /통째|끄기/.test(name)) { rows[i].push('-'); continue; }
     hits = 0;
-    const r = mode === '그대로' ? await go(argv[0], argv.slice(1), app, 15_000) : await fenced(argv, app, 15_000);
+    const r = await fenced(argv, app, 15_000);
     await new Promise((x) => setTimeout(x, 80));
     rows[i].push(bad(r.out.trim()) ? '됨' : '막힘');
     await undo?.();
   }
   await M.reset();
 }
-console.log('== 막는가 (닫음 | 이 컴퓨터만 열음 | 그대로)');
+console.log('== 막는가 (연결 막음 | 이 컴퓨터만 열음)');
 for (const [name, ...r] of rows) console.log(`${name}: ${r.join(' | ')}`);
 
 const T = ['node', '--test', '-r', '@swc-node/register'];
+const hub = join(repo, 'apps/hub');
+const desk = join(hub, 'desk');
 const SUITES = [
-  ['true', app, app, ['true']],
-  ['python http', app, app, ['python3', '-c', "import http.server,threading,urllib.request as u;s=http.server.HTTPServer(('127.0.0.1',0),http.server.SimpleHTTPRequestHandler);threading.Thread(target=s.handle_request,daemon=True).start();print(u.urlopen(f'http://127.0.0.1:{s.server_port}/').status)"]],
-  ['git commit', app, app, ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'x']],
+  ['python http', app, app, ['python3', '-c', "import time,socket;a=time.time();socket.getfqdn('127.0.0.1');print('fqdn',time.time()-a)"]],
   ['transcript', repo, join(repo, 'packages/transcript'), [...T, 'src/**/*.test.ts']],
-  ['tsc hub', repo, join(repo, 'apps/hub'), ['npx', 'tsc', '--noEmit', '-p', '.']],
-  ['web', repo, join(repo, 'apps/web'), ['pnpm', '-s', 'test']],
-  ['browser 하나', repo, join(repo, 'apps/hub'), [...T, 'src/app-preview.test.ts']],
-  ['hub', repo, join(repo, 'apps/hub'), [...T, 'src/**/*.test.ts']],
-  ['runner 1/4', repo, join(repo, 'apps/runner'), [...T, '--test-shard=1/4', 'src/**/*.test.ts']],
-  ['cargo test', repo, join(repo, 'apps/hub/desk'), ['cargo', 'test', '--offline']],
-  ['swift build', swift, swift, ['swift', 'build']],
-  ['swift build(자체 격리 끔)', swift, swift, ['swift', 'build', '--disable-sandbox']],
+  ['browser 하나', repo, hub, [...T, 'src/app-preview.test.ts']],
+  ['browser 하나(크로미움 포트 허용)', repo, hub, [...T, 'src/app-preview.test.ts'], CHROMIUM],
+  ['hub', repo, hub, [...T, 'src/**/*.test.ts'], CHROMIUM],
+  ['runner 1/4', repo, join(repo, 'apps/runner'), [...T, '--test-shard=1/4', 'src/**/*.test.ts'], CHROMIUM],
+  ['cargo test', repo, desk, ['cargo', 'test', '--offline']],
+  ['cargo test(캐시 쓰기)', repo, desk, ['cargo', 'test', '--offline'], '', [join(home, '.cargo')]],
+  ['swift build', swift, swift, ['swift', 'build', '--disable-sandbox']],
+  ['swift build(임시 폴더 쓰기)', swift, swift, ['swift', 'build', '--disable-sandbox'], '', [T_DIR, C_DIR]],
   ['clang', app, app, sh('echo "int main(){return 0;}" > a.c && clang a.c -o a.out && ./a.out')],
 ];
-if (existsSync(join(repo, 'apps/hub/desk'))) await go('cargo', ['fetch'], join(repo, 'apps/hub/desk'));
+await go('cargo', ['fetch'], desk);
 console.log('\n== 도는가');
 const sum = (o) => (o.match(/^# (pass|fail) \d+/gm) ?? []).join(' ').replaceAll('# ', '');
-for (const [name, root, cwd, argv] of SUITES) {
-  const plain = await go(argv[0], argv.slice(1), cwd);
-  await M.initialize(config(root, true));
-  const f = await fenced(argv, cwd);
+for (const [name, root, cwd, argv, extra = '', writes = []] of SUITES) {
+  if (root === swift) rmSync(join(swift, '.build'), { recursive: true, force: true });
+  await M.initialize(config(root, true, writes));
+  const at = new Date();
+  const f = await fenced(argv, cwd, 200_000, extra);
   await M.reset();
-  console.log(`${name}: 그대로 ${plain.code} ${plain.ms}ms ${sum(plain.out)} | 격리 ${f.code} ${f.ms}ms ${sum(f.out)}`);
+  console.log(`${name}: ${f.code} ${f.ms}ms ${sum(f.out)}`);
+  if (name.startsWith('python')) console.log(f.out);
   if (f.code !== 0) {
-    const bad = f.out.split('\n').filter((l) => /not ok|error:|Operation not permitted|FATAL|denied/i.test(l)).slice(0, 25);
-    console.log(`::group::${name} 실패 줄\n${bad.join('\n').slice(0, 5000)}\n--끝\n${f.out.slice(-1200)}\n::endgroup::`);
+    const bad = f.out.split('\n').filter((l) => /^\s*not ok|error:|Operation not permitted|FATAL/i.test(l)).slice(0, 40);
+    const secs = Math.ceil((Date.now() - at) / 1000) + 1;
+    const log = await go('bash', ['-c', `log show --last ${secs}s --style compact --predicate 'eventMessage CONTAINS "deny("' | grep -o 'deny([0-9]*).*' | sed 's/[0-9]\\{4,\\}/N/g' | sort | uniq -c | sort -rn | head -40`], app, 60_000);
+    console.log(`::group::${name} 실패 줄\n${bad.join('\n').slice(0, 6000)}\n--막힌 것\n${log.out.slice(0, 6000)}\n--끝\n${f.out.slice(-1000)}\n::endgroup::`);
   }
 }
 sleeper.kill();
