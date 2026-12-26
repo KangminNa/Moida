@@ -5,17 +5,35 @@ use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use objc2::rc::Retained;
-use objc2::{MainThreadMarker, MainThreadOnly};
+use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSApplication, NSApplicationPresentationOptions, NSBackingStoreType, NSColor, NSPanel,
-    NSScreen, NSStatusWindowLevel, NSView, NSWindowCollectionBehavior, NSWindowSharingType,
-    NSWindowStyleMask,
+    NSResponder, NSScreen, NSStatusWindowLevel, NSView, NSWindow, NSWindowCollectionBehavior,
+    NSWindowSharingType, NSWindowStyleMask,
 };
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
 use tauri::{AppHandle, WebviewWindow};
 
 use crate::buddy::{HEIGHT, WIDTH};
 use crate::glide::{Area, Rect};
+
+/** 대화창이 열려 있어 키보드를 받아도 되나 */
+static KEYS: AtomicBool = AtomicBool::new(false);
+
+define_class!(
+    /** 테두리 없는 패널은 키보드를 받지 못하는 것이 기본이다. 대화창이 열려 있는 동안만 받는다 (앱은 앞으로 나오지 않는다) */
+    #[unsafe(super(NSPanel, NSWindow, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "MoidaBuddyPanel"]
+    struct BuddyPanel;
+
+    impl BuddyPanel {
+        #[unsafe(method(canBecomeKeyWindow))]
+        fn can_become_key(&self) -> bool {
+            KEYS.load(Ordering::SeqCst)
+        }
+    }
+);
 
 thread_local! {
     /** 창 스레드에만 산다 */
@@ -69,13 +87,19 @@ fn with_panel(act: impl FnOnce(&NSPanel, MainThreadMarker)) {
 
 fn panel(mtm: MainThreadMarker) -> Retained<NSPanel> {
     let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(WIDTH, HEIGHT));
-    let p = NSPanel::initWithContentRect_styleMask_backing_defer(
-        NSPanel::alloc(mtm),
-        frame,
-        NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel,
-        NSBackingStoreType::Buffered,
-        false,
-    );
+    let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
+    let new = BuddyPanel::alloc(mtm).set_ivars(());
+    // NSWindow의 지정 초기화 메서드. 창 스레드에서 한 번만 만든다
+    let p: Retained<BuddyPanel> = unsafe {
+        msg_send![
+            super(new),
+            initWithContentRect: frame,
+            styleMask: style,
+            backing: NSBackingStoreType::Buffered,
+            defer: false
+        ]
+    };
+    let p = p.into_super();
     p.setFloatingPanel(true);
     p.setBecomesKeyOnlyIfNeeded(true);
     p.setHidesOnDeactivate(false);
@@ -129,6 +153,30 @@ pub fn show(win: &WebviewWindow) {
 
 pub fn hide(_win: &WebviewWindow) {
     with_panel(|p, _| p.orderOut(None));
+}
+
+pub fn take_keys(win: &WebviewWindow) {
+    KEYS.store(true, Ordering::SeqCst);
+    let _ = win.with_webview(|w| {
+        let Some(view) = (unsafe { (w.inner() as *mut NSView).as_ref() }) else {
+            return;
+        };
+        with_panel(|p, _| {
+            p.makeKeyAndOrderFront(None);
+            p.makeFirstResponder(Some(view));
+        });
+    });
+}
+
+/** 앞의 앱은 그대로이므로 패널을 한 번 내렸다 올리면 그 앱의 창이 다시 키보드를 받는다 */
+pub fn give_back(_win: &WebviewWindow, open: bool) {
+    KEYS.store(open, Ordering::SeqCst);
+    with_panel(|p, _| {
+        if p.isKeyWindow() {
+            p.orderOut(None);
+            p.orderFrontRegardless();
+        }
+    });
 }
 
 pub fn ignore(_win: &WebviewWindow, on: bool) {

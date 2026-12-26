@@ -184,7 +184,11 @@ function take(line) {
   if (msg.type === 'skip') state.skip = msg;
   if (msg.type === 'claude') state.claude = msg;
   if (msg.type === 'buddyPrefs')
-    state.buddyPrefs = { show: msg.show === true, thoughts: msg.thoughts === true };
+    state.buddyPrefs = {
+      show: msg.show === true,
+      thoughts: msg.thoughts === true,
+      stay: msg.stay === true,
+    };
   if (msg.type === 'ready') state.ready = msg;
   if (msg.type === 'talk') state.talk = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];

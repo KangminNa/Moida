@@ -1,13 +1,15 @@
 import type { RunView } from '../run-board';
+import type { BuddyChoice } from './buddy-prefs';
 
 // 따라다니는 O.D가 보일 것 (V2, docs/허브.md 5p장). 자리와 움직임은 껍데기(tauri/src/buddy.rs)가, 그리기는 app/buddy.js가 한다.
 // 재료는 셋이다:
 //   앱 안의 Moda가 알리는 줄 live{taskId, chatId, title, doing, thought, state} (러너의 AppLive)
 //   이 컴퓨터에서 도는 스크립트 (RunBoard). 서버의 Moda가 시킨 것도 여기에 걸린다
 //   서버의 상태판: 끝났거나 기다리는 대화가 사람의 답 · 승인을 기다리는지 (board)
+// 일이 없으면 쉬는 모습(idle)으로 남아 누르면 바로 말할 수 있다 (5p-2). 로그인했고 설정이 켜져 있고 사람이 숨기지 않았을 때만
 // O.D는 하나다. 답을 기다리는 대화 → 막 끝난 일(8초) → 손대는 일 → 생각하는 일 → 실패 차례로 하나를 보이고 나머지는 +N
 
-export type BuddyMood = 'work' | 'hand' | 'wait' | 'done' | 'fail' | 'halt';
+export type BuddyMood = 'idle' | 'work' | 'hand' | 'wait' | 'done' | 'fail' | 'halt';
 
 export interface BuddyView {
   readonly mood: BuddyMood | null;
@@ -40,9 +42,12 @@ export interface BuddyOptions {
   readonly show: (view: BuddyView) => void;
   /** 대화의 지금 모습. 모르면(옛 서버 · 끊김) null */
   readonly board: (chatId: string) => Promise<ChatStanding | null>;
+  /** 말을 걸 수 있나 (서버에 로그인했나) */
+  readonly ready: () => boolean;
 }
 
 const NONE: BuddyView = { mood: null, title: '', doing: '', thought: '', more: 0, chatId: null };
+const IDLE: BuddyView = { ...NONE, mood: 'idle' };
 
 export class Buddy {
   static readonly DONE_MS = 8_000;
@@ -65,6 +70,9 @@ export class Buddy {
   private haltedUntil = 0;
   /** 사람이 숨긴 일들. 여기 없는 일이 생기면 다시 보인다 */
   private muted: Set<string> | null = null;
+  /** 사람이 숨겼다: 새 일이 보일 때까지 쉬는 모습도 두지 않는다 */
+  private away = false;
+  private stay = true;
   private thoughts = true;
   private on = true;
   private last = JSON.stringify(NONE);
@@ -73,9 +81,15 @@ export class Buddy {
 
   constructor(private readonly options: BuddyOptions) {}
 
-  set(on: boolean, thoughts: boolean): void {
-    this.on = on;
-    this.thoughts = thoughts;
+  set(choice: BuddyChoice): void {
+    this.on = choice.show;
+    this.thoughts = choice.thoughts;
+    this.stay = choice.stay;
+    this.draw();
+  }
+
+  /** 로그인 · 로그아웃: 쉬는 모습을 다시 본다 */
+  here(): void {
     this.draw();
   }
 
@@ -172,6 +186,7 @@ export class Buddy {
     for (const i of [...this.items.values()])
       if (i.mood === 'done' || i.mood === 'fail') this.items.delete(i.key);
     this.muted = new Set(this.items.keys());
+    this.away = true;
     this.draw();
   }
 
@@ -192,6 +207,13 @@ export class Buddy {
   }
 
   view(): BuddyView {
+    const now = this.now();
+    if (now.mood !== null || !this.on || !this.stay || this.away) return now;
+    return this.options.ready() ? IDLE : NONE;
+  }
+
+  /** 하는 일의 모습. 없으면 NONE */
+  private now(): BuddyView {
     if (!this.on) return NONE;
     if (Date.now() < this.haltedUntil) return { ...NONE, mood: 'halt', doing: '멈췄어요' };
     // 같은 차례면 나중에 시작한 것부터 (줄이 올 때마다 바뀌지 않게 시작한 차례로)
@@ -242,6 +264,7 @@ export class Buddy {
       if (i.until !== null && i.until <= now) this.items.delete(i.key);
     if (this.trail && this.trail.until <= now) this.trail = null;
     this.unmute();
+    if (this.now().mood !== null) this.away = false;
     const view = this.view();
     const key = JSON.stringify(view);
     if (key !== this.last) {

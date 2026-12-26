@@ -28,7 +28,7 @@
         "app/own.js",
         "app/setup.js",
         "app/steps.js",
-        "app/bar.js",
+        "app/buddy-chat.js",
         "app/buddy.js",
         "app/od.js",
         "app/people.js",

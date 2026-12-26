@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 import type { RunView } from '../run-board';
 import { Buddy, type BuddyView, type ChatStanding } from './buddy';
-import { BuddyPrefs } from './buddy-prefs';
+import { BuddyPrefs, readChoice } from './buddy-prefs';
 
 // 따라다니는 O.D가 무엇을 보일지 (V2, docs/허브.md 5p장)
 const flush = async () => {
@@ -20,7 +20,7 @@ const RUN = {
   ],
 } as unknown as RunView;
 
-function make() {
+function make(ready = false) {
   const views: BuddyView[] = [];
   const standing = new Map<string, ChatStanding>();
   const asked: string[] = [];
@@ -30,6 +30,7 @@ function make() {
       asked.push(id);
       return standing.get(id) ?? null;
     },
+    ready: () => ready,
   });
   const live = (taskId: string, state: string, more: object = {}) =>
     buddy.heard(
@@ -163,14 +164,33 @@ describe('따라다니는 O.D', () => {
   test('멈추면 2초 알리고 사라진다. 설정으로 끄거나 생각만 뺄 수 있다', () => {
     const { buddy, live, last } = make();
     live('a', 'work', { thought: '생각.' });
-    buddy.set(true, false);
+    buddy.set({ show: true, thoughts: false, stay: true });
     assert.equal(last()?.thought, '');
-    buddy.set(false, true);
+    buddy.set({ show: false, thoughts: true, stay: true });
     assert.equal(last()?.mood, null);
-    buddy.set(true, true);
+    buddy.set({ show: true, thoughts: true, stay: true });
     buddy.halted();
     assert.deepEqual([last()?.mood, last()?.doing], ['halt', '멈췄어요']);
     mock.timers.tick(Buddy.HALT_MS + 1);
+    assert.equal(last()?.mood, null);
+  });
+
+  test('로그인했으면 일이 없을 때도 남는다. 숨기면 새 일이 끝난 뒤에 다시', () => {
+    const { buddy, live, last } = make(true);
+    buddy.here();
+    assert.deepEqual([last()?.mood, last()?.doing, last()?.chatId], ['idle', '', null]);
+    buddy.hide();
+    assert.equal(last()?.mood, null);
+    mock.timers.tick(Buddy.QUIET_MS * 2);
+    buddy.here();
+    assert.equal(last()?.mood, null, '시간이 지나도 숨은 채로');
+    live('a', 'work');
+    assert.equal(last()?.mood, 'work');
+    live('a', 'gone');
+    assert.equal(last()?.mood, 'idle');
+    buddy.set({ show: true, thoughts: true, stay: false });
+    assert.equal(last()?.mood, null);
+    buddy.set({ show: false, thoughts: true, stay: true });
     assert.equal(last()?.mood, null);
   });
 
@@ -181,12 +201,13 @@ describe('따라다니는 O.D', () => {
   });
 });
 
-test('설정: 읽지 못하면 둘 다 켬, 쓴 것을 다시 읽는다', () => {
+test('설정: 읽지 못하면 모두 켬, 쓴 것을 다시 읽는다', () => {
   const path = join(mkdtempSync(join(tmpdir(), 'od-')), 'a', 'hub-buddy.json');
   const prefs = new BuddyPrefs(path);
-  assert.deepEqual(prefs.read(), { show: true, thoughts: true });
-  prefs.write({ show: false, thoughts: true });
-  assert.deepEqual(prefs.read(), { show: false, thoughts: true });
+  assert.deepEqual(prefs.read(), { show: true, thoughts: true, stay: true });
+  prefs.write({ show: false, thoughts: true, stay: false });
+  assert.deepEqual(prefs.read(), { show: false, thoughts: true, stay: false });
+  assert.deepEqual(readChoice({ type: 'buddyPrefs', stay: true, show: 'x' }), { stay: true });
   writeFileSync(path, '{');
-  assert.deepEqual(prefs.read(), { show: true, thoughts: true });
+  assert.deepEqual(prefs.read(), { show: true, thoughts: true, stay: true });
 });

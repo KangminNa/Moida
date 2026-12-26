@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "buddy",
-  "description": "따라다니는 O.D(V2)가 쓰는 것: core 소식 듣기 · 멈춤과 세션 열기 한 줄 보내기 · 말풍선 자리 알리기 · 끌기",
+  "description": "따라다니는 O.D(V2)가 쓰는 것: core 소식 듣기 · 멈춤과 세션 열기 한 줄 보내기 · 말풍선 자리 알리기 · 끌기 · 대화창 열고 닫기(5p-2)",
   "windows": ["buddy"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-hub-send",
     "allow-buddy-box",
-    "allow-buddy-grab"
+    "allow-buddy-grab",
+    "allow-buddy-chat"
   ]
 }

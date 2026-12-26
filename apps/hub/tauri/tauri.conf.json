@@ -42,8 +42,8 @@
         "label": "buddy",
         "title": "O.D",
         "url": "buddy.html",
-        "width": 600,
-        "height": 400,
+        "width": 680,
+        "height": 980,
         "visible": false,
         "transparent": true,
         "decorations": false,
@@ -89,20 +89,6 @@
         "shadow": false,
         "contentProtected": true,
         "visibleOnAllWorkspaces": true
-      },
-      {
-        "label": "bar",
-        "title": "Moda에게 맡기기",
-        "url": "bar.html",
-        "width": 664,
-        "height": 176,
-        "visible": false,
-        "transparent": true,
-        "decorations": false,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "resizable": false,
-        "shadow": false
       }
     ],
     "security": {

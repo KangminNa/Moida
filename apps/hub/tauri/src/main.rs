@@ -36,9 +36,9 @@ const HALT_ACCEL: &str = "Cmd+Shift+.";
 #[cfg(not(target_os = "macos"))]
 const HALT_ACCEL: &str = "Ctrl+Shift+.";
 #[cfg(target_os = "macos")]
-const BAR_ACCEL: &str = "Alt+Cmd+Space";
+const CHAT_ACCEL: &str = "Alt+Cmd+Space";
 #[cfg(not(target_os = "macos"))]
-const BAR_ACCEL: &str = "Ctrl+Alt+Space";
+const CHAT_ACCEL: &str = "Ctrl+Alt+Space";
 /** core 기록 파일이 이보다 크면 hub.log.1로 밀어낸다 */
 const MAX_LOG: u64 = 1024 * 1024;
 
@@ -373,7 +373,7 @@ fn on_line(app: &AppHandle, core: &Arc<Core>, line: &str) {
         Some("run") => acting(app, core, v.get("run").is_some_and(|r| r.is_object())),
         Some("mark") => mark(app, core, &v),
         Some("markOff") => mark_off(app, core),
-        Some("buddy") => buddy::show(app, core, v.get("mood").is_some_and(|m| m.is_string())),
+        Some("buddy") => buddy::show(app, core, v.get("mood").and_then(|m| m.as_str())),
         Some("aside") => buddy::aside(app, core, &v),
         Some("console") => {
             // 1회용 입장권이 든 주소: 콘솔 창만 연다 (화면 웹뷰는 무시한다)
@@ -438,7 +438,7 @@ fn supervise(app: AppHandle, core: Arc<Core>) {
                     *core.child.lock().unwrap() = None;
                     *core.stdin.lock().unwrap() = None;
                     acting(&app, &core, false);
-                    buddy::show(&app, &core, false);
+                    buddy::show(&app, &core, None);
                     log_line(&log, "[앱] core가 멈춤");
                 }
                 Err(e) => log_line(&log, &format!("[앱] core를 띄우지 못함: {e}")),
@@ -506,14 +506,14 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "이 컴퓨터 상태", true, None::<&str>)?;
     // 멈추기 (H4h): 단축키를 잡지 못해도 여기서 같은 일을 한다
     let halt = MenuItem::with_id(app, "halt", "멈추기", true, Some(HALT_ACCEL))?;
-    let bar = MenuItem::with_id(app, "bar", "Moda에게 맡기기", true, Some(BAR_ACCEL))?;
+    let chat = MenuItem::with_id(app, "chat", "Moda와 대화", true, Some(CHAT_ACCEL))?;
     let logout = MenuItem::with_id(app, "logout", "로그아웃", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
     let gap = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
-        &[&web, &open, &gap, &bar, &halt, &line, &logout, &quit_item],
+        &[&web, &open, &gap, &chat, &halt, &line, &logout, &quit_item],
     )?;
     let builder = TrayIconBuilder::with_id("main");
     // macOS는 메뉴 막대 색을 따르는 검은 O.D, 나머지는 어두운 바탕 앱 아이콘 (어두운 작업 표시줄에서도 보이게)
@@ -530,7 +530,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             match event.id.as_ref() {
                 "open" => show(app),
                 "halt" => keys::halt(&core, "tray"),
-                "bar" => keys::toggle_bar(app),
+                "chat" => buddy::toggle_chat(app, &core),
                 "web" => front(app, &core),
                 "logout" => {
                     let _ = core.write(r#"{"type":"logout"}"#);
@@ -572,6 +572,7 @@ fn main() {
             hub_console,
             buddy::buddy_box,
             buddy::buddy_grab,
+            buddy::buddy_chat,
         ])
         .setup(move |app| {
             tray(app.handle())?;
