@@ -56,12 +56,16 @@ export class ChatReader {
   }
 
   /** 이 컴퓨터의 claude. 물을 때마다 새로 연다: 앞의 사진을 쌓아 두지 않는다 */
-  static claude(model: string, command = 'claude'): ChatEyes {
+  static claude(
+    model: string,
+    command = 'claude',
+    env: () => NodeJS.ProcessEnv = () => ({}),
+  ): ChatEyes {
     return async (photos, signal) => {
       const talk = new ClaudeTalk(
         model,
         ClaudeTalk.prompt('watch-prompt.md', 'prompts-hub-watch.md', 'hub-watch'),
-        { command, args: ['--effort', 'low'] },
+        { command, args: ['--effort', 'low'], env: env() },
       );
       try {
         const content = photos.flatMap((jpeg, i) => [

@@ -1,0 +1,64 @@
+import type { AppBridge } from '../app-bridge';
+import type { AppModa } from '../app-moda';
+import type { HubReady } from '../app-shapes';
+import type { HubLink } from '../hub-link';
+import { ClaudeL2, type L2, NO_L2 } from '../l2';
+import { PreferLocalL2, ServerL2 } from '../server-l2';
+import { ClaudeSetup } from './claude-setup';
+
+/** 이 컴퓨터의 claude와 그 준비 한 벌: 처음 준비 · 빠른 모델 · 앱의 준비 카드를 잇는다 */
+export function openModels(needs: {
+  /** claude 모델 이름. off면 L2 없이 exact 단계만 */
+  readonly model: string;
+  readonly desktop: boolean;
+  readonly moda: AppModa;
+  readonly bridge: AppBridge;
+  readonly link: () => HubLink | null;
+}): {
+  readonly setup: ClaudeSetup;
+  readonly l2: L2;
+  readonly serverL2: ServerL2;
+  /** 이 컴퓨터의 claude가 떠 있는가 */
+  readonly here: () => boolean;
+  /** 준비 카드 (T4): 연결 · 빠른 모델이 바뀔 때마다 앱 화면에 */
+  readonly ready: () => void;
+  readonly stop: () => void;
+} {
+  const { model, moda, bridge } = needs;
+  const ready = (): void => {
+    const where: HubReady['l2'] = local?.ready ? 'local' : serverL2.ready ? 'server' : 'none';
+    bridge.ready({ desktop: needs.desktop, l2: where });
+  };
+  const changed = () => {
+    needs.link()?.l2Changed();
+    ready();
+  };
+  // 빠른 모델 (T2 2026-12-18): 이 컴퓨터의 claude가 있으면 그것, 없으면 서버 러너가 대신 푼다
+  const local =
+    model === 'off' ? null : new ClaudeL2(model, 'claude', changed, () => moda.claudeEnv());
+  const serverL2 = new ServerL2();
+  ready();
+  const setup = new ClaudeSetup({
+    own: moda,
+    show: (view) => moda.files && bridge.claude(view),
+    // 로그인하지 않은 claude로는 켜지 않는다: 물을 때마다 실패한다
+    changed: (usable, installed) => {
+      local?.stop();
+      if (usable) local?.start();
+      else changed();
+      if (installed) moda.renew();
+    },
+  });
+  void setup.open();
+  return {
+    setup,
+    l2: local ? new PreferLocalL2(local, serverL2) : NO_L2,
+    serverL2,
+    here: () => local?.ready === true,
+    ready,
+    stop: () => {
+      setup.stop();
+      local?.stop();
+    },
+  };
+}

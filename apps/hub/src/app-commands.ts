@@ -1,5 +1,6 @@
 import type { Tool } from '@moida/transcript';
 import type { BuddyChoice } from './buddy/buddy-prefs';
+import type { SetupStep } from './setup/setup-step';
 import type { ShareMark } from './share/share-book';
 
 /** 앱 화면에서 사람이 누를 수 있는 것 (앱 → core). 메시지 모양은 app-bridge.ts */
@@ -36,6 +37,8 @@ export interface AppCommands {
   skipFolder(path: string, on: boolean): void;
   /** 내 Claude 로그인 (O5a): claude setup-token의 토큰. null이면 지운다 */
   claudeLogin(token: string | null): void;
+  /** 처음 준비 (2026-12-26): Claude Code 설치 · 로그인 · 확인 · 취소. 모양이 틀린 것은 null */
+  setup(step: SetupStep | null): void;
   /** 지난 세션을 붙일 도구 고르기 (F1). 비면 끈다 */
   share(tools: Tool[]): void;
   /** Moda에게 맡길 도구 고르기 (A2). 비면 끈다 */

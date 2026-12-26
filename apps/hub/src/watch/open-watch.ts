@@ -12,6 +12,7 @@ const CONSENT_MS = 120_000;
 export function openWatch(needs: {
   readonly desk: DeskClient | null;
   readonly model: string;
+  readonly env: () => NodeJS.ProcessEnv;
   readonly ready: () => boolean;
   readonly bridge: AppBridge;
   readonly buddy: Buddy;
@@ -25,7 +26,7 @@ export function openWatch(needs: {
   let shown = '';
   const watches = new ReplyWatches({
     desk,
-    reader: new ChatReader(desk, ChatReader.claude(needs.model)),
+    reader: new ChatReader(desk, ChatReader.claude(needs.model, 'claude', needs.env)),
     ready: needs.ready,
     siteOf: async (w) => {
       const url = await browser.url(w, AbortSignal.timeout(5000));

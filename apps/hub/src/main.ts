@@ -7,7 +7,6 @@ import { AppBridge } from './app-bridge';
 import type { AppCommands } from './app-commands';
 import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
-import type { HubReady } from './app-shapes';
 import { HubTalk } from './ask/hub-talk';
 import { openBuddy } from './buddy/open-buddy';
 import { MarkLinger } from './desktop/desk-aim';
@@ -21,14 +20,13 @@ import { Hands } from './hands';
 import { HubBooks } from './hub-books';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
-import { ClaudeL2, type L2, NO_L2 } from './l2';
 import { loginCommand } from './login-command';
 import { OwnClaude } from './own-claude';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
-import { PreferLocalL2, ServerL2 } from './server-l2';
 import { HubMcp } from './sessions/hub-mcp';
 import { openSessions } from './sessions/open-sessions';
+import { openModels } from './setup/open-models';
 import { openTools } from './share/open-tools';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
@@ -120,7 +118,8 @@ function run(preview: boolean): void {
   const desk = AsideDesk.open((on, ms) => bridge.aside(on, ms));
   // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
   // 화면의 흐름을 보고 다루는 모델 (V1): 빠른 모델이 두 번 막히면 sonnet. 이 컴퓨터의 claude가 있을 때만
-  const eyes = new ClaudeEyes([model, 'sonnet'], () => local?.ready === true);
+  const own = () => moda.claudeEnv();
+  const eyes = new ClaudeEyes([model, 'sonnet'], () => models.here(), 'claude', own);
   const marks = new MarkLinger((m) => bridge.mark(m));
   const desktop = desk
     ? new DesktopHand(
@@ -152,12 +151,18 @@ function run(preview: boolean): void {
     hubId: () => hubId,
   });
   // 답장을 기다리는 대화창 (V5b, 5z-3): 이 컴퓨터의 claude가 있을 때만
-  const watch = openWatch({ desk, model, ready: () => eyes.ready, bridge, buddy: od.buddy });
+  const watch = openWatch({
+    desk,
+    model,
+    env: own,
+    ready: () => eyes.ready,
+    bridge,
+    buddy: od.buddy,
+  });
   const previewMode = new PreviewMode((on, skipped) => bridge.preview(on, skipped));
   previewMode.set(false);
   bridge.skip(tab.skip.view());
   tools.open();
-  if (moda.files) bridge.claude(moda.claudeView());
   const board = new RunBoard({
     thumb: () => hands.thumb(),
     changed: (what) => (what === 'run' ? od.ran(board.run) : bridge.today(board.today)),
@@ -180,23 +185,8 @@ function run(preview: boolean): void {
     desk?.close();
   };
   process.on('exit', putAway);
-  // 빠른 모델 (T2 2026-12-18): 이 컴퓨터의 claude가 있으면 그것, 없으면 서버 러너가 대신 푼다
-  // 준비 카드 (T4): 연결 · 빠른 모델이 바뀔 때마다 앱 화면에
-  const ready = (): void => {
-    const where: HubReady['l2'] = local?.ready ? 'local' : serverL2.ready ? 'server' : 'none';
-    bridge.ready({ desktop: desk !== null, l2: where });
-  };
-  const local =
-    model === 'off'
-      ? null
-      : new ClaudeL2(model, 'claude', () => {
-          link?.l2Changed();
-          ready();
-        });
-  local?.start();
-  const serverL2 = new ServerL2();
-  const l2: L2 = local ? new PreferLocalL2(local, serverL2) : NO_L2;
-  ready();
+  const models = openModels({ model, desktop: desk !== null, moda, bridge, link: () => link });
+  const { setup, serverL2, ready } = models;
 
   const os =
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
@@ -217,7 +207,7 @@ function run(preview: boolean): void {
       token: key,
       identity: { name, os, arch: process.arch, appVersion: pkg.version },
       hands,
-      l2,
+      l2: models.l2,
       confirm: bridge,
       asksGrants: true,
       onStatus: (status) => {
@@ -260,7 +250,7 @@ function run(preview: boolean): void {
       permit?.stop();
       putAway();
       link?.close();
-      local?.stop();
+      models.stop();
       setTimeout(() => process.exit(0), 200);
     },
     login: (site) => {
@@ -270,7 +260,10 @@ function run(preview: boolean): void {
       login
         .login(site, name, (line) => console.error(line))
         .then(
-          (c) => start(c.site, () => login.token()),
+          (c) => {
+            start(c.site, () => login.token());
+            if (setup.missing) bridge.answerReady();
+          },
           (error: Error) => bridge.login('needed', null, error.message),
         )
         .finally(() => {
@@ -289,7 +282,8 @@ function run(preview: boolean): void {
       auto.halt();
       talk.stop();
       login.forget();
-      bridge.claude(moda.useClaude(null));
+      setup.stop();
+      void setup.use(null);
       bridge.login('needed');
     },
     procStop: (procId) => {
@@ -302,7 +296,8 @@ function run(preview: boolean): void {
     osPermReset: () => void permit?.reset(),
     osPermOpen: (pane) => permit?.open(pane),
     ...tab.commands,
-    claudeLogin: (value) => bridge.claude(moda.useClaude(value)),
+    claudeLogin: (value) => void setup.use(value),
+    setup: (step) => void setup.step(step),
     ...tools.commands,
     ask: (text, redirect) => void talk.send(text, redirect),
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)

@@ -11,18 +11,27 @@ export interface FoundCli {
 
 // 함께 실은 러너의 CLI 찾기를 빌려 쓴다: Windows의 npm은 claude.cmd · pnpm.cmd를 깔아 이름만으로는 못 띄우고,
 // 앱으로 켜면 PATH에 Homebrew 같은 폴더가 빠진다 (runner/cli-command.ts)
-// biome-ignore lint/complexity/noStaticOnlyClass: 찾기 하나뿐인 자리
+// biome-ignore lint/complexity/noStaticOnlyClass: 러너의 파일을 빌리는 자리
 export class RunnerCli {
   static find(name: string): FoundCli | null {
-    const places = [
-      join(__dirname, '../runner/cli-command.js'),
-      join(__dirname, '../../runner/src/cli-command.ts'),
-    ];
-    const at = places.find((p) => existsSync(p));
-    if (!at) return null;
-    const { CliCommand } = require(at) as {
+    if (!RunnerCli.at('cli-command')) return null;
+    const { CliCommand } = RunnerCli.part<{
       CliCommand: { find(name: string): FoundCli | null };
-    };
+    }>('cli-command');
     return CliCommand.find(name);
+  }
+
+  /** 러너의 파일 하나 (이름은 이 앱의 코드만 준다) */
+  static part<T>(name: string): T {
+    const at = RunnerCli.at(name);
+    if (!at) throw new Error(`앱에 러너가 없어요 (${name})`);
+    return require(at) as T;
+  }
+
+  private static at(name: string): string | undefined {
+    return [
+      join(__dirname, `../runner/${name}.js`),
+      join(__dirname, `../../runner/src/${name}.ts`),
+    ].find((p) => existsSync(p));
   }
 }

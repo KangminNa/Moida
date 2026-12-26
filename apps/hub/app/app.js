@@ -477,6 +477,7 @@ function nowView() {
     h(
       'div',
       { class: 'body' },
+      setupPending() && setupView(),
       answerCards(),
       waitCards(),
       askCards(),
@@ -591,17 +592,20 @@ function readyView() {
     ],
     ['shell', '빠른 모델', l2 ?? '확인 중', r.l2 !== 'none'],
   ];
-  const ask = [autoAskView(), claudeView()];
+  const ask = [autoAskView(), ...(setupPending() ? [] : setupView())];
+  // Claude Code가 없으면 준비됐다고 하지 않는다 (맨 위의 처음 준비가 대신 보인다)
+  const lacking = state.claude && state.claude.cli !== 'ready';
   if (rows.every((x) => x[3]))
     return [
       ask[0] ??
-        h(
-          'div',
-          { class: 'hint' },
-          icon('check', 14),
-          '준비됨: 화면 손(브라우저 포함) · 빠른 모델',
-        ),
-      ask[1],
+        (!lacking &&
+          h(
+            'div',
+            { class: 'hint' },
+            icon('check', 14),
+            '준비됨: 화면 손(브라우저 포함) · 빠른 모델',
+          )),
+      ...ask.slice(1),
     ];
   return [
     ...ask,
@@ -1018,7 +1022,7 @@ function render() {
   // 새 화면을 만들며 칸이 옮겨지면 포커스가 빠지므로 만들기 전에 적어 둔다
   const focused = document.activeElement;
   const range =
-    focused?.tagName === 'TEXTAREA' || focused === claudeInput
+    focused?.tagName === 'TEXTAREA' || setupTyping(focused)
       ? [focused.selectionStart, focused.selectionEnd]
       : null;
   const confirm = [...state.confirms.values()][0] ?? null;

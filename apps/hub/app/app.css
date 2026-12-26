@@ -792,6 +792,9 @@ button.chip:focus-visible {
 .hint + .grants {
   margin-top: 12px;
 }
+.card.setup {
+  margin-bottom: 10px;
+}
 .own-in {
   display: grid;
   gap: 8px;

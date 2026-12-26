@@ -14,10 +14,11 @@ import type { HandoffView } from './handoff/handoff';
 import type { HandoffAnswer, HandoffQuestion } from './handoff/handoff-consent';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
 import type { HubStatus } from './hub-status';
-import type { OwnClaudeView } from './own-claude';
 import type { RunView, TodayItem } from './run-board';
 import type { SessionsScreen } from './sessions/session-auto';
 import type { SkipView } from './sessions/session-skip';
+import type { ClaudeSetupView } from './setup/claude-setup';
+import { readStep } from './setup/setup-step';
 import type { MaskView } from './share/mask-switch';
 import type { ShareView } from './share/session-share';
 import type { ProcInfo } from './shell/shell-procs';
@@ -32,7 +33,7 @@ import type { WatchView } from './watch/reply-watches';
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
 //             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) · mask{on, error}(Claude Code 비밀값 가리기) ·
-//             skip{folders, seen}(모으지 않을 폴더) · claude{on, error}(내 Claude 로그인, O5a) ·
+//             skip{folders, seen}(모으지 않을 폴더) · claude{on, error, cli, version, installError, installLine, signin, check}(처음 준비 · 내 Claude 로그인) ·
 //             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김) · buddyPrefs{show, thoughts} · aside{on, id}(누르기 전에 비키기, V2)
 //             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다)
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
@@ -40,7 +41,7 @@ import type { WatchView } from './watch/reply-watches';
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
-//             skipLook(고를 폴더 찾기) · skipFolder{path, on} · claudeLogin{token|null}(O5a) ·
+//             skipLook(고를 폴더 찾기) · skipFolder{path, on} · claudeLogin{token|null}(O5a) · setup{do, code?}(처음 준비) ·
 //             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?} · console{chatId?}(V2)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
@@ -144,8 +145,8 @@ export class AppBridge implements Confirm {
     this.post({ type: 'skip', ...view });
   }
 
-  /** 내 Claude 로그인이 있는지만 (O5a). 토큰은 싣지 않는다 */
-  claude(view: OwnClaudeView): void {
+  /** 처음 준비: Claude Code의 설치 · 로그인. 토큰은 싣지 않는다 */
+  claude(view: ClaudeSetupView): void {
     this.post({ type: 'claude', ...view });
   }
 
@@ -322,6 +323,7 @@ export class AppBridge implements Confirm {
     if (msg.type === 'skipFolder' && path && on !== null) commands.skipFolder(path, on);
     const token = str('token');
     if (msg.type === 'claudeLogin' && (token || msg.token === null)) commands.claudeLogin(token);
+    if (msg.type === 'setup') commands.setup(readStep(msg));
     if (msg.type === 'share' && tools) commands.share(tools);
     if (msg.type === 'handoff' && tools) commands.handoff(tools);
     if (msg.type === 'mask' && on !== null) commands.mask(on);

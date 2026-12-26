@@ -24,6 +24,8 @@ export class ClaudeTalk {
       readonly command?: string;
       readonly args?: readonly string[];
       readonly onExit?: () => void;
+      /** 이 컴퓨터 사람의 로그인 (OwnClaude). 없으면 claude 자신의 로그인 */
+      readonly env?: NodeJS.ProcessEnv;
     } = {},
   ) {
     const command = options.command ?? 'claude';
@@ -47,9 +49,10 @@ export class ClaudeTalk {
       ...(options.args ?? []),
     ];
     const cli = RunnerCli.find(command);
+    const env = { ...process.env, ...options.env };
     const child = spawn(cli?.bin ?? command, cli ? cli.args(args) : args, {
       cwd: tmpdir(),
-      env: cli ? { ...process.env, PATH: cli.pathFor(process.env.PATH) } : process.env,
+      env: cli ? { ...env, PATH: cli.pathFor(process.env.PATH) } : env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });

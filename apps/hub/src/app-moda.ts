@@ -33,6 +33,15 @@ export class AppModa {
     return this.claude.view();
   }
 
+  claudeEnv(): NodeJS.ProcessEnv {
+    return this.claude.env();
+  }
+
+  /** 방금 Claude Code를 설치했다: 러너는 켤 때 한 번만 찾으므로 다시 띄운다 */
+  renew(): void {
+    this.again?.();
+  }
+
   claudeView(): OwnClaudeView {
     return this.claude.view();
   }
