@@ -1,5 +1,5 @@
-// O.D 옆의 대화창 (5p-2, docs/허브.md). core의 talk{chatId, state, lines, error, message}를 그리고
-// ask{text, redirect?} · askNew · halt · console{chatId?}를 보낸다. 승인은 콘솔에서만.
+// O.D 옆의 대화창 (5p-2, docs/허브.md). core의 talk{chatId, state, lines, error, message, live}를 그리고
+// ask{text, redirect?} · askNew · halt · web{chatId?}를 보낸다. 승인은 웹에서만.
 // 여닫기와 키보드는 껍데기의 buddy_chat{open, keys}: 보내면 키보드를 쓰던 앱에 돌려주고 창은 열어 둔다.
 // 쓰는 동안 typing을 알린다 (글은 싣지 않는다): Moda가 손대기를 기다려, 쓰던 글자가 다른 앱으로 들어가지 않는다.
 // 글은 textContent로만 넣는다. buddy.js보다 먼저 읽힌다
@@ -27,14 +27,14 @@ let talk = null;
 /** 지금 O.D가 보이는 일 (buddy.js가 준다) */
 let shown = null;
 let opened = false;
-/** 한 줄 알림을 누르면 콘솔에서 열 세션 */
+/** 한 줄 알림을 누르면 웹에서 열 세션 */
 let elsewhere = null;
 /** 막 보낸 글: 서버가 받지 못하면 입력 칸에 되돌린다 */
 let sent = '';
 let typedAt = 0;
 
 const openChat = (open) => invoke('buddy_chat', { open, keys: open });
-const toConsole = (chatId) => send({ type: 'console', ...(chatId ? { chatId } : {}) });
+const toWeb = (chatId) => send({ type: 'web', ...(chatId ? { chatId } : {}) });
 const working = () => talk?.chatId && talk.state === 'working';
 
 // biome-ignore lint/correctness/noUnusedVariables: buddy.js가 부른다
@@ -71,21 +71,21 @@ function drawTalk() {
   const lines = Array.isArray(talk?.lines) ? talk.lines : [];
   const mine = shown?.chatId && shown.chatId === talk?.chatId;
   $('state').textContent =
-    working() && mine && shown.doing ? shown.doing : (STATE[talk?.state] ?? '');
+    working() && (talk.live?.doing || (mine && shown.doing))
+      ? talk.live?.doing || shown.doing
+      : (STATE[talk?.state] ?? '');
   $('fresh').hidden = !talk?.chatId;
   $('fresh').disabled = talk?.state === 'sending';
-  // O.D가 다른 세션을 보이는 중이면 (답을 기다림 · 실패 · 다른 일) 한 줄로 알리고, 누르면 콘솔에서 연다
+  // O.D가 다른 세션을 보이는 중이면 (답을 기다림 · 실패 · 다른 일) 한 줄로 알리고, 누르면 웹에서 연다
   // 이 대화가 승인을 기다리면 그것부터
   const other = shown?.chatId && !mine ? shown : null;
   elsewhere = talk?.state === 'approval' ? talk.chatId : (other?.chatId ?? null);
   $('other').hidden = elsewhere === null;
   $('other').textContent =
-    talk?.state === 'approval'
-      ? '콘솔에서 승인하기'
-      : other
-        ? `${other.title} · ${other.doing}`
-        : '';
-  const key = JSON.stringify(lines);
+    talk?.state === 'approval' ? '웹에서 승인하기' : other ? `${other.title} · ${other.doing}` : '';
+  // 이 컴퓨터의 Moda가 쓰는 중인 답
+  const live = working() && talk.live?.text ? [{ kind: 'live', text: talk.live.text }] : [];
+  const key = JSON.stringify([lines, live]);
   if (key !== drawn) {
     drawn = key;
     // 새 줄이 오면 끝으로. 사람이 위를 읽고 있으면 그대로 둔다 (내가 방금 말했으면 끝으로)
@@ -93,7 +93,7 @@ function drawTalk() {
     const end =
       lines.at(-1)?.kind === 'me' || list.scrollHeight - list.scrollTop - list.clientHeight < 60;
     list.replaceChildren(
-      ...lines.map((l) => {
+      ...[...lines, ...live].map((l) => {
         const li = document.createElement('li');
         li.className = String(l.kind);
         li.textContent = String(l.text ?? '');
@@ -163,6 +163,6 @@ $('fresh').addEventListener('click', () => {
   input.focus();
   openChat(true);
 });
-$('web').addEventListener('click', () => toConsole(talk?.chatId));
-$('other').addEventListener('click', () => toConsole(elsewhere));
+$('web').addEventListener('click', () => toWeb(talk?.chatId));
+$('other').addEventListener('click', () => toWeb(elsewhere));
 $('close').addEventListener('click', () => openChat(false));

@@ -9,12 +9,13 @@ export type AppLiveWrite = (line: string) => void;
 export type AppLiveState = 'work' | 'waiting' | 'done' | 'failed' | 'gone';
 
 // 앱의 따라다니는 O.D(V2, docs/허브.md 5p장)에 지금 하는 일과 생각 한 줄을 알린다. Moida 앱 안의 러너만 쓴다.
-//   live {"taskId","chatId","title","doing","thought","state"}
+//   live {"taskId","chatId","title","doing","thought","text","state"}. text는 쓰는 중인 답의 끝 1500자 (대화의 회차만)
 // 서버에 보내는 실시간 보기(run_live)와 같은 글에서 뽑고, 일마다 1초에 한 줄을 넘지 않는다. AI를 더 부르지 않는다.
 // 생각은 마지막 문장만 80자까지. 토큰은 이미 지운 글을 받는다 (LiveDraft.snapshot)
 export class AppLive {
   static readonly EVERY_MS = 300;
   static readonly THOUGHT_MAX = 80;
+  static readonly TEXT_MAX = 1_500;
   private static readonly DOING_MAX = 80;
   private static readonly TITLE_MAX = 60;
 
@@ -37,7 +38,8 @@ export class AppLive {
       this.timer = null;
       this.lastAt = Date.now();
       const now = look();
-      this.say('work', now.doing, AppLive.lastThought(now.thinking));
+      const text = this.job.chat ? now.text.slice(-AppLive.TEXT_MAX) : '';
+      this.say('work', now.doing, AppLive.lastThought(now.thinking), text);
     }, wait);
     this.timer.unref?.();
   }
@@ -51,13 +53,14 @@ export class AppLive {
     this.say(state, AppLive.firstLine(text), '');
   }
 
-  private say(state: AppLiveState, doing: string, thought: string): void {
+  private say(state: AppLiveState, doing: string, thought: string, text = ''): void {
     const line = `live ${JSON.stringify({
       taskId: this.job.taskId,
       chatId: this.job.chat?.chatId ?? null,
       title: AppLive.cut(this.redactor.clean(this.job.title), AppLive.TITLE_MAX),
       doing: AppLive.cut(this.redactor.clean(doing), AppLive.DOING_MAX),
       thought,
+      text,
       state,
     })}\n`;
     if (line === this.last) return;

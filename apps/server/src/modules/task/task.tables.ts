@@ -253,7 +253,7 @@ export type ChatEffort = (typeof CHAT_EFFORT)[number];
 export const CHAT_STOP_MODE = ['all', 'confirm', 'end'] as const;
 export type ChatStopMode = (typeof CHAT_STOP_MODE)[number];
 /** task.chats.asked_from (값 목록 CHECK) */
-export const CHAT_ASKED_FROM = ['claude_code', 'codex'] as const;
+export const CHAT_ASKED_FROM = ['claude_code', 'codex', 'app'] as const;
 export type ChatAskedFrom = (typeof CHAT_ASKED_FROM)[number];
 /** task.chats */
 export interface ChatRow {

@@ -1,24 +1,37 @@
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { HubFastPick, type HubPickCalls } from './hub-fast-pick';
+import { FastChoice } from './fast-choice';
+import { HubFastPick } from './hub-fast-pick';
+import type { HubPickCalls } from './hub-pick-calls';
 import { Job } from './job';
 import { Json } from './json';
 import { PromptPack } from './prompt-pack';
 
-// 빠른 고르기 (T8d): 대상 컴퓨터가 있는 새 회차에서 짧은 동작 하나면 명령 하나로 끝내고,
-// 결과물을 만드는 일은 고르지 않아 Moda에게 둔다. 실패하면 그 사정을 단락으로 Moda에게 넘긴다
+// 빠른 길 (T8d · 네 갈래 2026-12-26): 바로 답 · 명령 3개까지 · 화면 일 하나 · Moda에게.
+// 보내기 · 지우기는 모델도 부르지 않고 Moda에게 가고, 실패하면 그 사정을 단락으로 넘긴다
 const skills = join(__dirname, '../../../skills');
 const HUB = 'aaaaaaaa-0000-4000-8000-000000000001';
+const line = (name: string, summary: string, param: string, hand = 'files') => ({
+  name,
+  summary,
+  params: [{ name: param }],
+  hands: [hand],
+});
 const BOOK = [
-  { name: 'folder_list', summary: '폴더 보기', params: [{ name: 'path' }] },
-  { name: 'file_read', summary: '글 파일 읽기', params: [{ name: 'path' }] },
-  { name: 'app_open', summary: '앱 열기', params: [{ name: 'app' }] },
+  line('folder_list', '폴더 보기', 'path'),
+  line('file_read', '글 파일 읽기', 'path'),
+  line('app_open', '앱 열기', 'app', 'desktop'),
+  line('app_press', '이름으로 누르기', 'target', 'desktop'),
+  line('app_do', '화면을 보며 하기', 'task', 'desktop'),
+  line('git_status', '저장소 상태', 'repo', 'shell'),
+  line('shell_run', '명령 하나 돌리기', 'argv', 'shell'),
 ];
+const CHAT = { chatId: 'c', turn: 1, targetHubId: HUB };
 
-const job = (chat: object, instruction = '다운로드 폴더에 든 것 좀 볼까'): Job =>
+const job = (chat: object = CHAT, instruction = '다운로드 폴더에 든 것 좀 볼까'): Job =>
   Job.from(
     Json.of({
       task: { id: 'task-1', kind: 'general', title: '대화', payload: { chat } },
@@ -28,12 +41,24 @@ const job = (chat: object, instruction = '다운로드 폴더에 든 것 좀 볼
     }),
   );
 
-function fakeClaude(answer: string): string {
+/** 부를 때마다 다음 답을 내는 claude. 받은 물음은 ask<n>에 남는다 */
+function fakeClaude(answers: readonly string[]): { bin: string; asked: () => string[] } {
   const dir = mkdtempSync(join(tmpdir(), 'fake-claude-'));
   const bin = join(dir, 'claude');
-  writeFileSync(bin, `#!/bin/sh\ncat > /dev/null\necho '${answer}'\n`);
+  answers.forEach((a, i) => {
+    writeFileSync(join(dir, `answer${i + 1}`), a);
+  });
+  writeFileSync(
+    bin,
+    `#!/bin/sh\nn=1; while [ -f '${dir}'/ask$n ]; do n=$((n+1)); done\ncat > '${dir}'/ask$n\ncat '${dir}'/answer$n\n`,
+  );
   chmodSync(bin, 0o755);
-  return bin;
+  const asked = () =>
+    readdirSync(dir)
+      .filter((f) => f.startsWith('ask'))
+      .sort()
+      .map((f) => readFileSync(join(dir, f), 'utf8'));
+  return { bin, asked };
 }
 
 const LISTED = {
@@ -42,55 +67,166 @@ const LISTED = {
 
 /** 스크립트의 요약은 무엇을 했든 "마쳤어요"다 (앱의 ScriptRun) */
 function calls(status: string, ran: string[], more: object = LISTED, os = 'macos'): HubPickCalls {
+  const script = () => {
+    const summary = status === 'done' ? '마쳤어요' : '경로가 없어요';
+    return Json.of({ id: 's1', status, summary, ...more });
+  };
   return {
     book: async () => ({ os, lines: BOOK }),
-    run: async (input: { name: string; args: object }) => {
-      ran.push(`${input.name} ${JSON.stringify(input.args)}`);
-      const summary = status === 'done' ? '마쳤어요' : '경로가 없어요';
-      return Json.of({ id: 's1', status, summary, ...more });
+    run: async (input: { name: string; args: object; requestId: string }) => {
+      ran.push(`${input.requestId} ${input.name} ${JSON.stringify(input.args)}`);
+      return script();
+    },
+    screen: async (input: { goal: string; app: string | null }) => {
+      ran.push(`screen ${input.app} ${input.goal}`);
+      return script();
+    },
+    tell: async (text: string) => {
+      ran.push(`tell ${text}`);
     },
   } as unknown as HubPickCalls;
 }
 
 const server = { aiLogin: async () => ({ token: 't', version: null, method: 'subscription' }) };
 const lines: string[] = [];
-const pick = (answer: string) =>
-  new HubFastPick(
+function pick(...answers: string[]) {
+  const claude = fakeClaude(answers);
+  const fast = new HubFastPick(
     server as never,
     PromptPack.read(skills),
-    { info: (line) => lines.push(line) },
-    fakeClaude(answer),
+    { info: (l) => lines.push(l) },
+    claude.bin,
   );
+  const go = (given: Job, by: HubPickCalls) =>
+    fast.attempt(given, by, new AbortController().signal);
+  return { go, asked: claude.asked };
+}
+const run = (steps: object[], read = false) => JSON.stringify({ do: 'run', steps, read });
+const LIST = { name: 'folder_list', args: { path: '~/Downloads' } };
 
 test('대상 컴퓨터가 있는 새 회차만 해 본다', () => {
-  assert.equal(HubFastPick.applies(job({ chatId: 'c', turn: 1, targetHubId: HUB })), true);
+  assert.equal(HubFastPick.applies(job()), true);
   assert.equal(HubFastPick.applies(job({ chatId: 'c', turn: 1 })), false);
-  assert.equal(
-    HubFastPick.applies(job({ chatId: 'c', turn: 1, targetHubId: HUB, reply: true })),
-    false,
+  assert.equal(HubFastPick.applies(job({ ...CHAT, reply: true })), false);
+});
+
+test('바로 답할 말은 컴퓨터를 건드리지 않고 답한다. 앞 대화를 함께 본다', async () => {
+  const ran: string[] = [];
+  const p = pick('{"do":"answer","text":"아까 옮긴 파일은 12개예요"}');
+  const history = [
+    { from: 'owner', text: 'PDF 정리해줘' },
+    { from: 'agent', text: 'PDF 12개를 옮겼어요' },
+  ];
+  const out = await p.go(job({ ...CHAT, history }, '몇 개 옮겼다고?'), calls('done', ran));
+  assert.deepEqual(out, { answer: '아까 옮긴 파일은 12개예요', brief: null });
+  assert.deepEqual(ran, []);
+  const asked = JSON.parse(p.asked()[0] ?? '{}');
+  assert.deepEqual(asked.before.at(-1), ['agent', 'PDF 12개를 옮겼어요']);
+  assert.deepEqual(
+    asked.book.map((c: { name: string }) => c.name),
+    ['folder_list', 'file_read', 'app_open', 'app_press', 'git_status'],
+    '아무 명령이나 돌리는 셸 · 화면 일 명령은 보이지 않는다',
   );
 });
 
-test('짧은 동작이면 명령 하나로 끝내고 결과로 만든 한 줄이 답이다', async () => {
+test('보여 주기만 하면 되는 명령은 결과로 만든 한 줄이 답이다 (모델 한 번)', async () => {
   const ran: string[] = [];
-  const out = await pick('{"pick":"folder_list","args":{"path":"~/Downloads"}}').attempt(
-    job({ chatId: 'c', turn: 1, targetHubId: HUB }),
-    calls('done', ran),
-    new AbortController().signal,
-  );
-  assert.deepEqual(ran, ['folder_list {"path":"~/Downloads"}']);
+  const p = pick(run([LIST]));
+  const out = await p.go(job(), calls('done', ran));
+  assert.deepEqual(ran, ['task-1:fast folder_list {"path":"~/Downloads"}']);
   assert.deepEqual(out, { answer: 'Downloads: 1개 있어요\n\n- a.pdf', brief: null });
+  assert.equal(p.asked().length, 1);
   assert.match(
     lines.at(-1) ?? '',
-    /바로 실행 folder_list \(빠른 모델\) · 고르기 \d+ms · 실행 \d+ms · 끝/,
+    /빠른 길 run folder_list \(빠른 모델\) · 고르기 \d+ms · 실행 \d+ms · 답 \d+ms · 끝/,
   );
+});
+
+test('읽어야 답할 수 있으면 빠른 모델이 결과를 읽고 짧게 답한다', async () => {
+  const p = pick(run([LIST], true), '{"say":"a.pdf가 제일 커요"}');
+  const out = await p.go(job(CHAT, '제일 큰 파일 뭐야?'), calls('done', []));
+  assert.equal(out.answer, 'a.pdf가 제일 커요');
+  assert.match(p.asked()[1] ?? '', /"did":\[\{"name":"folder_list"[\s\S]*a\.pdf/);
+
+  const blank = await pick(run([LIST], true), '{"say":""}').go(job(), calls('done', []));
+  assert.equal(blank.answer, null);
+  assert.match(blank.brief ?? '', /상태 done/);
+
+  const long = { result: { outputs: [{ path: '/a', text: '글'.repeat(9_000) }] } };
+  const q = pick(run([LIST], true));
+  assert.equal((await q.go(job(), calls('done', [], long))).answer, null);
+  assert.equal(q.asked().length, 1, '다 싣지 못하면 잘린 것으로 답하지 않는다');
+});
+
+test('명령은 셋까지 차례로, 막히면 거기서 멈추고 한 것과 막힌 것을 넘긴다', async () => {
+  const ran: string[] = [];
+  const two = [LIST, { name: 'app_open', args: { app: 'Notes' } }];
+  const out = await pick(run(two), '{"say":"폴더를 보고 메모를 열었어요"}').go(
+    job(),
+    calls('done', ran),
+  );
+  assert.deepEqual(ran, [
+    'task-1:fast folder_list {"path":"~/Downloads"}',
+    'task-1:fast2 app_open {"app":"Notes"}',
+  ]);
+  assert.equal(out.answer, '폴더를 보고 메모를 열었어요');
+
+  const stuck: string[] = [];
+  const failed = await pick(run(two)).go(job(), calls('failed', stuck));
+  assert.equal(stuck.length, 1);
+  assert.equal(failed.answer, null);
+  assert.match(failed.brief ?? '', /folder_list[\s\S]*상태 failed · 경로가 없어요/);
+  assert.match(failed.brief ?? '', /같은 것을 되풀이하지 말고/);
+});
+
+test('화면 일은 바로 시작하고, 덜 끝나면 남은 것을 Moda가 잇는다', async () => {
+  const way = '{"do":"screen","app":"Spotify","goal":"재생 단추를 누른다"}';
+  const ran: string[] = [];
+  const done = { result: { outputs: [{ app: 'Spotify', done: true }] } };
+  const out = await pick(way, '{"say":"음악을 틀었어요"}').go(
+    job(CHAT, '음악 틀어줘'),
+    calls('done', ran, done),
+  );
+  assert.deepEqual(ran, ['screen Spotify 재생 단추를 누른다']);
+  assert.equal(out.answer, '음악을 틀었어요');
+
+  const half = { result: { outputs: [{ done: false, stuck: '단추가 없어요' }] } };
+  const left = await pick(way).go(job(CHAT, '음악 틀어줘'), calls('done', [], half));
+  assert.equal(left.answer, null);
+  assert.match(left.brief ?? '', /상태 unfinished/);
+});
+
+test('큰 일은 한 줄 먼저 알리고 Moda에게 그대로 둔다', async () => {
+  const ran: string[] = [];
+  const out = await pick('{"do":"big"}').go(
+    job(CHAT, '이 폴더 견적서로 비교표 만들어줘'),
+    calls('done', ran),
+  );
+  assert.deepEqual(out, { answer: null, brief: null });
+  assert.deepEqual(ran, ['tell 자료부터 모을게요']);
+});
+
+test('보내기 · 지우기는 모델도 부르지 않고 Moda에게. 짧은 대답은 앞의 말까지 본다', async () => {
+  const history = [{ from: 'agent', text: '민지에게 이 글을 보낼까요?' }];
+  for (const given of [
+    job(CHAT, '다운로드 폴더의 옛 파일 지워줘'),
+    job(CHAT, '이 파일 메일로 보내줘'),
+    job({ ...CHAT, history }, '응 그렇게 해'),
+  ]) {
+    const p = pick(run([LIST]));
+    assert.deepEqual(await p.go(given, calls('done', [])), { answer: null, brief: null });
+    assert.deepEqual(p.asked(), []);
+  }
+  const press = run([{ name: 'app_press', args: { app: 'Mail', target: '보내기' } }]);
+  assert.deepEqual(FastChoice.read(press, BOOK), { do: 'big' });
+  assert.deepEqual(FastChoice.read('{"do":"screen","goal":"글을 전송한다"}', BOOK), { do: 'big' });
 });
 
 test('정해 둔 말은 모델도 로그인도 없이 그 OS의 앱 이름으로 연다', async () => {
   const noModel = new HubFastPick(
     { aiLogin: () => assert.fail('로그인을 받지 않는다') } as never,
     PromptPack.read(skills),
-    { info: (line) => lines.push(line) },
+    { info: (l) => lines.push(l) },
     '/없는/claude',
   );
   const opened = { result: { outputs: [{ app: 'google chrome', title: '새 탭' }] } };
@@ -100,56 +236,35 @@ test('정해 둔 말은 모델도 로그인도 없이 그 OS의 앱 이름으로
   ] as const) {
     const ran: string[] = [];
     const out = await noModel.attempt(
-      job({ chatId: 'c', turn: 1, targetHubId: HUB }, '크롬 열어줘'),
+      job(CHAT, '크롬 열어줘'),
       calls('done', ran, opened, os),
       new AbortController().signal,
     );
-    assert.deepEqual(ran, [`app_open {"app":"${app}"}`]);
+    assert.deepEqual(ran, [`task-1:fast app_open {"app":"${app}"}`]);
     assert.deepEqual(out, { answer: '크롬을 열었어요', brief: null });
   }
   assert.match(lines.at(-1) ?? '', /정해 둔 말/);
 });
 
-test('끝까지 못 한 화면 일 · 읽어서 답할 결과는 답하지 않고 Moda에게 넘긴다', async () => {
-  const hand = async (name: string, more: object) =>
-    pick(`{"pick":"${name}","args":{}}`).attempt(
-      job({ chatId: 'c', turn: 1, targetHubId: HUB }),
-      calls('done', [], more),
-      new AbortController().signal,
-    );
-  const half = await hand('folder_list', { ...LISTED, did: { done: false, why: 'not_found' } });
-  assert.equal(half.answer, null);
-  assert.match(half.brief ?? '', /상태 unfinished/);
-  const read = await hand('file_read', { result: { outputs: [{ path: '/a.txt', text: '글' }] } });
-  assert.equal(read.answer, null);
-  assert.match(read.brief ?? '', /상태 done[\s\S]*다시 하지 말고 hub_status로/);
+test('미리 보기가 켜진 컴퓨터는 했다고 말하지 않는다', async () => {
+  const more = { result: { previewed: [{ verb: 'open' }], outputs: [] } };
+  const out = await pick(run([LIST], true)).go(job(), calls('done', [], more));
+  assert.match(out.answer ?? '', /실제로 하지 않았어요/);
 });
 
-test('고르지 않으면 Moda 그대로, 실패하면 사정을 단락으로 넘긴다', async () => {
-  const none: string[] = [];
-  const skipped = await pick('{"pick":null}').attempt(
-    job({ chatId: 'c', turn: 1, targetHubId: HUB }, '다운로드 폴더를 정리해서 보고서로 만들어줘'),
-    calls('done', none),
-    new AbortController().signal,
-  );
-  assert.deepEqual(skipped, { answer: null, brief: null });
-  assert.deepEqual(none, []);
-
-  const failed = await pick('{"pick":"folder_list","args":{"path":"~/없음"}}').attempt(
-    job({ chatId: 'c', turn: 1, targetHubId: HUB }),
-    calls('failed', []),
-    new AbortController().signal,
-  );
-  assert.equal(failed.answer, null);
-  assert.match(failed.brief ?? '', /folder_list/);
-  assert.match(failed.brief ?? '', /같은 명령을 되풀이하지 말고/);
-});
-
-test('책에 없는 이름 · 모양이 틀린 답은 고르지 않은 것', () => {
-  assert.equal(HubFastPick.read('{"pick":"rm_all","args":{}}', BOOK), null);
-  assert.equal(HubFastPick.read('모르겠어요', BOOK), null);
-  assert.deepEqual(HubFastPick.read('답: {"pick":"folder_list"}', BOOK), {
-    name: 'folder_list',
-    args: {},
+test('모양이 틀린 답 · 책에 없는 이름 · 넷 이상은 Moda에게', () => {
+  for (const bad of [
+    '모르겠어요',
+    '{"do":"run","steps":[]}',
+    run([{ name: 'rm_all', args: {} }]),
+    run([LIST, LIST, LIST, LIST]),
+    '{"do":"answer","text":""}',
+    '{"do":"screen"}',
+  ])
+    assert.deepEqual(FastChoice.read(bad, BOOK), { do: 'big' }, bad);
+  assert.deepEqual(FastChoice.read('답: {"do":"run","steps":[{"name":"folder_list"}]}', BOOK), {
+    do: 'run',
+    steps: [{ name: 'folder_list', args: {} }],
+    read: false,
   });
 });

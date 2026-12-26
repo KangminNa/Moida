@@ -59,16 +59,19 @@ export class QuickReplies {
   static readonly PREVIEWED =
     '미리 보기가 켜져 있어 실제로 하지 않았어요. Moida 앱에서 미리 보기를 끄고 다시 시켜 주세요';
 
+  static previewed(script: Json): boolean {
+    return script.child('result').list('previewed').length > 0;
+  }
+
   /** 화면을 보며 한 일은 끝까지 못 했어도 스크립트가 done으로 끝난다 (did.done) */
   static unfinished(script: Json): boolean {
     return script.child('did').field('done') === false;
   }
 
-  /** 대화의 답 한 줄. null이면 결과를 읽고 답할 것이 있다 (Moda에게) */
+  /** 대화의 답 한 줄. null이면 결과를 읽고 답할 것이 있다 */
   static of(name: string, args: object, script: Json, label: string | null = null): string | null {
-    const result = script.child('result');
-    if (result.list('previewed').length > 0) return QuickReplies.PREVIEWED;
-    const out = result.list('outputs')[0] ?? Json.of({});
+    if (QuickReplies.previewed(script)) return QuickReplies.PREVIEWED;
+    const out = script.child('result').list('outputs')[0] ?? Json.of({});
     const told = Object.hasOwn(TOLD, name) ? TOLD[name] : undefined;
     return told?.(Json.of(args), out, label) ?? null;
   }

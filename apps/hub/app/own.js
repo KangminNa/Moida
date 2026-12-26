@@ -17,7 +17,7 @@ function folderRow(path, note, button) {
   );
 }
 
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 세션 탭이 부른다
+// biome-ignore lint/correctness/noUnusedVariables: links.js가 부른다
 function skipView() {
   const s = state.skip;
   if (!s) return null;

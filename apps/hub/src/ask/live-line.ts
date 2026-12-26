@@ -1,0 +1,33 @@
+/** 러너가 알리는 지금 하는 일 한 줄 (apps/runner AppLive) */
+export interface LiveLine {
+  readonly taskId: string;
+  readonly chatId: string | null;
+  readonly title: string;
+  readonly doing: string;
+  readonly thought: string;
+  /** 쓰는 중인 답의 끝부분 */
+  readonly text: string;
+  readonly state: string;
+}
+
+/** 모양이 틀리면 null */
+export function readLive(body: string): LiveLine | null {
+  let got: Record<string, unknown> | null;
+  try {
+    got = JSON.parse(body) as Record<string, unknown> | null;
+  } catch {
+    return null;
+  }
+  const text = (k: string) => (typeof got?.[k] === 'string' ? (got[k] as string) : '');
+  const taskId = text('taskId');
+  if (!taskId) return null;
+  return {
+    taskId,
+    chatId: text('chatId') || null,
+    title: text('title'),
+    doing: text('doing'),
+    thought: text('thought'),
+    text: text('text'),
+    state: text('state'),
+  };
+}

@@ -24,6 +24,8 @@
         "app/share.js",
         "app/answer.js",
         "app/handoff.js",
+        "app/works.js",
+        "app/links.js",
         "app/mask.js",
         "app/own.js",
         "app/setup.js",

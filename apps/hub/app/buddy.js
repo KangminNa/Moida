@@ -126,7 +126,7 @@ od.addEventListener('click', () => {
   if (!dragged) openChat(!pose.chat);
   dragged = false;
 });
-$('see').addEventListener('click', () => toConsole(view?.chatId));
+$('see').addEventListener('click', () => toWeb(view?.chatId));
 $('stop').addEventListener('click', () => send({ type: 'halt', reason: 'tray' }));
 $('hide').addEventListener('click', () => send({ type: 'buddyHide' }));
 

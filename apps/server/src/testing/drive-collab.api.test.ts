@@ -103,13 +103,9 @@ describe('문서 같이 쓰기 (drive:<파일 id>)', () => {
 
   test('로그아웃하면 열어 둔 문서도 닫힌다', async () => {
     const doc = await newDoc(`나갈 문서 ${mark}`);
-    const token = await api.connectDevice(owner, `collab 노트북 ${mark}`, 'hub');
-    const { ticket } = ok(
-      await api.request('POST', '/api/auth/enter-tickets', TestUser.visitor, undefined, {
-        authorization: `Bearer ${token}`,
-      }),
+    const signed = new TestUser(
+      (await api.login(ApiClient.OWNER_LOGIN, ApiClient.OWNER_PASSWORD)).cookies(),
     );
-    const signed = new TestUser((await api.get(`/api/auth/enter?ticket=${ticket}`)).cookies());
     process.env.MOIDA_SOCKET_PING_MS = '100';
     try {
       const { provider, result } = await join(signed, `drive:${doc.id}`);

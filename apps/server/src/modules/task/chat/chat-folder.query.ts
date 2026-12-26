@@ -10,7 +10,8 @@ import {
 } from '../../platform';
 import { RunnerRepository } from '../runner/runner.repository';
 import { TaskEngine } from '../task/task-engine.policy';
-import type { AskAgentInput, CreateChatInput, SendChatInput } from './chat.input';
+import type { CreateChatInput, SendChatInput } from './chat.input';
+import type { AskAgentInput } from './chat-ask.input';
 import type { HubFoldersInput } from './chat-folder.input';
 import { ChatFolderListView, ChatFolderView } from './chat-folder.view';
 import { type ChatCopy, ChatPlace } from './chat-place.policy';

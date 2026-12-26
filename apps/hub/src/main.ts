@@ -7,7 +7,8 @@ import { AppBridge } from './app-bridge';
 import type { AppCommands } from './app-commands';
 import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
-import { HubTalk } from './ask/hub-talk';
+import { readLive } from './ask/live-line';
+import { openAsk } from './ask/open-ask';
 import { openBuddy } from './buddy/open-buddy';
 import { MarkLinger } from './desktop/desk-aim';
 import { AsideDesk } from './desktop/desk-aside';
@@ -32,6 +33,7 @@ import { openTools } from './share/open-tools';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
 import { openWatch } from './watch/open-watch';
+import { webLink } from './web-link';
 import { Workspaces } from './workspace/workspaces';
 
 // 허브 core의 시작점. 허브 앱(Tauri, apps/hub/tauri)이 옆 프로세스로 띄운다 (H1b).
@@ -69,7 +71,13 @@ function run(preview: boolean): void {
   let loggingIn = false;
   let token: (() => Promise<string>) | null = null;
   const moda = new AppModa(
-    (body) => (body === null ? od.buddy.clear() : od.buddy.heard(body)),
+    (body) => {
+      const line = body === null ? null : readLive(body);
+      if (body === null) od.buddy.clear();
+      if (!line) return;
+      od.buddy.heard(line);
+      ask.heard(line);
+    },
     new OwnClaude(join(hubHome, 'hub-claude.json')),
     new OwnCodex(join(hubHome, 'hub-codex.json')),
   );
@@ -103,12 +111,6 @@ function run(preview: boolean): void {
     status: () => link?.status ?? null,
     working: () => od.buddy.working || shell.procs.list().length > 0,
   });
-  // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
-  const talk = new HubTalk(
-    mcp,
-    () => token !== null,
-    (view) => bridge.talk(view),
-  );
   let hubId: string | null = null;
   const at = () => server;
   const shell = new ShellHand();
@@ -137,12 +139,13 @@ function run(preview: boolean): void {
     }, 15_000).unref();
   const bridge: AppBridge = new AppBridge({
     thumb: () => hands.thumb(),
-    web: (id) => `${(server ?? '').replace(/\/+$/, '')}/admin?pc=${id}`,
+    web: (id) => webLink(server, id) ?? '',
   });
+  // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
+  const ask = openAsk(mcp, () => token !== null, bridge);
   // 따라다니는 O.D (V2, 5p): 지금 하는 일 · 생각 · 답을 기다리는 세션
   const od = openBuddy(hubHome, mcp, bridge, {
     server: at,
-    token: key,
     hubId: () => hubId,
   });
   // 답장을 기다리는 대화창 (V5b, 5z-3): 이 컴퓨터의 claude가 있을 때만
@@ -284,7 +287,7 @@ function run(preview: boolean): void {
       token = null;
       pushed = null;
       auto.halt();
-      talk.stop();
+      ask.stop();
       od.buddy.here();
       login.forget();
       models.forget();
@@ -304,7 +307,7 @@ function run(preview: boolean): void {
     claudeLogin: (value) => void setup.use(value),
     setup: models.step,
     ...tools.commands,
-    ask: (text, redirect) => void talk.send(text, redirect),
+    ...ask.commands,
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
     halt: (reason) => {
       link?.halt(reason);
@@ -314,7 +317,6 @@ function run(preview: boolean): void {
       od.buddy.halted();
     },
     preview: (on) => previewMode.set(on),
-    askNew: () => talk.reset(),
     ...od.commands,
     ...watch.commands,
   };

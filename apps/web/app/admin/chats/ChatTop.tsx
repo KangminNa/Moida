@@ -26,6 +26,7 @@ function asksMe(d: ChatDetail): boolean {
 /** 기기가 연 대화의 표시: 쓰던 도구에서 맡겼으면 그 이름 (A2) */
 function askedFrom(tool: string | null): string {
   if (tool === null) return '기기에서';
+  if (tool === 'app') return '앱에서 맡김';
   return `${tool === 'codex' ? 'Codex' : 'Claude Code'}에서 맡김`;
 }
 

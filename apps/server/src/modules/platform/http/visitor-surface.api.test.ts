@@ -42,8 +42,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/auth/login/:method/start': 404,
   'GET /api/auth/login/:method/callback': 400,
   'GET /api/connect': 400,
-  // 허브 앱의 콘솔 입장권: 없는 입장권은 로그인 화면으로
-  'GET /api/auth/enter': 302,
   // 주인만
   'GET /api/auth/me': 401,
   'GET /api/agents': 403,

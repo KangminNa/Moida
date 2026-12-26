@@ -15,6 +15,11 @@ export class JobContext implements JobNote {
   /** 세션 1,500개에서 2.5초쯤 걸린다 (2026-12-25). 짧으면 세션이 쌓인 뒤로 지난 세션이 말없이 붙지 않는다 */
   static readonly WAIT_MS = 6000;
 
+  /** 빠른 모델이 없는 러너 (claude가 없다): 서버가 점수로 고른다 */
+  static readonly PLAIN = {
+    context: (job: Job, mcpUrl: string, stop: AbortSignal) => JobContext.before(job, mcpUrl, stop),
+  };
+
   private constructor(private readonly text: string) {}
 
   /** 붙일 것이 있으면 단락을 더한 같은 일, 아니면 그대로 */

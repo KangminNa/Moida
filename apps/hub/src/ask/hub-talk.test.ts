@@ -162,3 +162,33 @@ test('바꾸기(H4h): 대화가 있을 때만 redirect를 싣는다', async () =
   assert.equal(asks[1]?.args.redirect, true);
   assert.equal(asks[1]?.args.chat_id, 'chat-1');
 });
+
+test('이 컴퓨터의 Moda가 쓰는 중인 글을 바로 보이고, 답이 오면 걷는다. 다른 대화의 줄은 보지 않는다', async () => {
+  const server = new FakeServer();
+  let finish: (reply: PushReply) => void = () => {};
+  const { talk, last } = talkWith(server);
+  const call = server.call.bind(server);
+  server.call = (tool, args) =>
+    tool === 'agent_updates' ? new Promise((done) => (finish = done)) : call(tool, args);
+  await talk.send('표 만들어줘');
+  const line = (more: object) =>
+    ({
+      taskId: 't',
+      chatId: 'chat-1',
+      title: '',
+      doing: '',
+      thought: '',
+      text: '',
+      ...more,
+    }) as never;
+  talk.heard(line({ state: 'work', chatId: 'chat-2', text: '남의 글' }));
+  assert.equal(last().live, null);
+  talk.heard(line({ state: 'work', doing: '쓰는 중', text: '세 곳 중' }));
+  assert.deepEqual(last().live, { doing: '쓰는 중', text: '세 곳 중' });
+  talk.heard(line({ state: 'done', doing: '세 곳 중' }));
+  assert.deepEqual(last().live, { doing: '', text: '세 곳 중' }, '답이 올 때까지 둔다');
+  finish(updates('done', [news(1, 'final', '세 곳 중 B가 싸요')]));
+  await settle();
+  assert.equal(last().live, null);
+  assert.equal(last().lines.at(-1)?.text, '세 곳 중 B가 싸요');
+});

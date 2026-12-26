@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
-import type { Tool } from '@moida/transcript';
 import type { AppCommands } from './app-commands';
+import { AppMessage } from './app-message';
 import type { AppBridgeOptions, HubReady, LoginState } from './app-shapes';
 import type { TalkView } from './ask/hub-talk';
+import type { WorksView } from './ask/hub-works';
 import type { BuddyView } from './buddy/buddy';
 import { type BuddyChoice, readChoice } from './buddy/buddy-prefs';
 import type { BookCommand } from './command-book';
@@ -29,7 +30,7 @@ import type { WatchView } from './watch/reply-watches';
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
 //             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last, auto}(T6 · B1) ·
-//             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
+//             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message, live{doing, text}}(Moda에게 맡기기, T7) · works{items, loaded, error}(Moda 일) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
 //             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) · mask{on, error}(Claude Code 비밀값 가리기) ·
@@ -39,10 +40,10 @@ import type { WatchView } from './watch/reply-watches';
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
 //   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
-//             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
+//             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · works{open} · workStop{chatId}(Moda 일) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
 //             skipLook(고를 폴더 찾기) · skipFolder{path, on} · claudeLogin{token|null}(O5a) · setup{do, code?}(처음 준비) ·
-//             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?, stay?} · console{chatId?}(V2) · typing(O.D 대화창에 쓰는 중, 글은 싣지 않는다)
+//             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?, stay?} · web{chatId?}(웹에서 보기, V2. 답은 web{url}) · typing(O.D 대화창에 쓰는 중, 글은 싣지 않는다)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
@@ -98,9 +99,9 @@ export class AppBridge implements Confirm {
     if (this.lines.fresh(s.waits)) this.send({ type: 'grantAsk' });
   }
 
-  /** 웹 콘솔을 열 주소 (5f): 1회용 입장권이 든 주소라 기억하지 않고 한 번만 보낸다 */
-  consoleAt(url: string): void {
-    this.send({ type: 'console', url });
+  /** 사람의 브라우저로 열 주소 (5f): 한 번만 보낸다 */
+  webAt(url: string): void {
+    this.send({ type: 'web', url });
   }
 
   /** 로그인 상태 (H1b). site는 붙은 서버, error는 막 실패한 까닭 한 줄 */
@@ -137,6 +138,10 @@ export class AppBridge implements Confirm {
 
   talk(view: TalkView): void {
     this.post({ type: 'talk', ...view });
+  }
+
+  works(view: WorksView): void {
+    this.post({ type: 'works', ...view });
   }
 
   sessions(view: SessionsScreen): void {
@@ -277,15 +282,9 @@ export class AppBridge implements Confirm {
 
   /** 앱 화면이 보낸 한 줄. 모양이 틀리면 버린다 */
   receive(line: string, commands: AppCommands): void {
-    let msg: Record<string, unknown>;
-    try {
-      msg = JSON.parse(line);
-    } catch {
-      return;
-    }
-    if (typeof msg !== 'object' || msg === null) return;
-    const str = (k: string) => (typeof msg[k] === 'string' ? (msg[k] as string) : null);
-    const bool = (k: string) => (typeof msg[k] === 'boolean' ? (msg[k] as boolean) : null);
+    const got = AppMessage.read(line);
+    if (!got) return;
+    const { msg, str, bool } = got;
     const id = str('id');
     const grantId = str('grantId');
     const scriptId = str('scriptId');
@@ -318,9 +317,7 @@ export class AppBridge implements Confirm {
       commands.osPermOpen(pane);
     if (msg.type === 'sessionsScan') commands.sessionsScan();
     if (msg.type === 'sessionsImport') commands.sessionsImport();
-    const tools = Array.isArray(msg.tools)
-      ? msg.tools.filter((t): t is Tool => t === 'claude_code' || t === 'codex')
-      : null;
+    const { tools } = got;
     if (msg.type === 'sessionsAuto' && on !== null) {
       const from = msg.from === 'now' || msg.from === 'all' ? msg.from : null;
       commands.sessionsAuto(on, from, tools);
@@ -345,9 +342,10 @@ export class AppBridge implements Confirm {
     if (msg.type === 'halt') commands.halt(msg.reason === 'tray' ? 'tray' : 'hotkey');
     if (msg.type === 'preview' && on !== null) commands.preview(on);
     if (msg.type === 'askNew') commands.askNew();
-    const chatId = str('chatId');
-    if (msg.type === 'console')
-      commands.console(chatId && /^[0-9a-f-]{36}$/.test(chatId) ? chatId : null);
+    const chatId = got.uuid('chatId');
+    if (msg.type === 'web') commands.web(chatId);
+    if (msg.type === 'works' && open !== null) commands.works(open);
+    if (msg.type === 'workStop' && chatId) commands.workStop(chatId);
     if (msg.type === 'asideDone' && typeof msg.id === 'number') this.cleared(msg.id, true);
     if (msg.type === 'buddyHide') commands.buddyHide();
     if (msg.type === 'buddyPrefs') commands.buddyPrefs(readChoice(msg));

@@ -2,8 +2,8 @@ import { join } from 'node:path';
 import type { PushCaller } from '@moida/transcript';
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
-import { ConsoleEntry } from '../console-entry';
 import type { RunView } from '../run-board';
+import { webLink } from '../web-link';
 import { Buddy, type ChatStanding } from './buddy';
 import { type BuddyChoice, BuddyPrefs } from './buddy-prefs';
 
@@ -12,24 +12,22 @@ export interface OpenBuddy {
   readonly buddy: Buddy;
   /** 지금 도는 스크립트: 앱 화면과 O.D에 함께 */
   ran(run: RunView | null): void;
-  readonly commands: Pick<AppCommands, 'buddyHide' | 'buddyPrefs' | 'console'>;
+  readonly commands: Pick<AppCommands, 'buddyHide' | 'buddyPrefs' | 'web'>;
 }
 
-/** 웹 콘솔을 로그인한 채로 열 때 쓰는 것 (5f) */
-export interface ConsoleNeeds {
+/** 웹에서 볼 주소를 만들 때 쓰는 것 (5f) */
+export interface WebNeeds {
   readonly server: () => string | null;
-  readonly token: () => Promise<string>;
   readonly hubId: () => string | null;
 }
 
-/** 따라다니는 O.D 한 벌 (V2): 설정 파일 · 서버의 상태판 · 앱 화면을 잇는다. 그 세션을 콘솔에서 여는 것도 (5f) */
+/** 따라다니는 O.D 한 벌 (V2): 설정 파일 · 서버의 상태판 · 앱 화면을 잇는다. 그 세션을 웹에서 여는 것도 (5f) */
 export function openBuddy(
   home: string,
   mcp: PushCaller,
   bridge: AppBridge,
-  site: ConsoleNeeds,
+  site: WebNeeds,
 ): OpenBuddy {
-  const entry = new ConsoleEntry(site.server, site.token, site.hubId);
   const prefs = new BuddyPrefs(join(home, 'hub-buddy.json'));
   const buddy = new Buddy({
     show: (view) => bridge.buddy(view),
@@ -48,11 +46,10 @@ export function openBuddy(
       buddy.ran(run);
     },
     commands: {
-      console: (chatId) => {
+      web: (chatId) => {
         buddy.opened(chatId);
-        void entry.url(chatId).then((url) => {
-          if (url) bridge.consoleAt(url);
-        });
+        const url = webLink(site.server(), site.hubId(), chatId);
+        if (url) bridge.webAt(url);
       },
       buddyHide: () => buddy.hide(),
       buddyPrefs: (part) => {
