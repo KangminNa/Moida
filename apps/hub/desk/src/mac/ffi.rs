@@ -113,6 +113,7 @@ extern "C" {
         settable: *mut u8,
     ) -> AXError;
     pub fn AXUIElementPerformAction(el: AXUIElementRef, action: CFStringRef) -> AXError;
+    pub fn AXUIElementCopyActionNames(el: AXUIElementRef, names: *mut CFArrayRef) -> AXError;
     pub fn AXUIElementGetPid(el: AXUIElementRef, pid: *mut i32) -> AXError;
     pub fn AXUIElementCopyElementAtPosition(
         application: AXUIElementRef,

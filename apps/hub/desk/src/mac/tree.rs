@@ -59,6 +59,8 @@ pub struct Walk {
     pub cut: bool,
     /** 아이가 없는 웹 영역을 봤다 (Chromium · Electron이 접근성을 아직 켜지 않았다) */
     pub web_empty: bool,
+    /** 웹 영역을 봤다 */
+    pub web: bool,
     /** 지금 걷는 것이 창 밖의 메뉴인가 */
     popup: bool,
     /** 지금 걷는 요소의 조상들 (자기 조상을 아이로 주는 앱이 있다) */
@@ -78,6 +80,7 @@ impl Walk {
             refs: Vec::new(),
             cut: false,
             web_empty: false,
+            web: false,
             popup: false,
             path: Vec::new(),
             deadline: Instant::now() + WALK_MAX,
@@ -205,11 +208,14 @@ impl Walk {
                     .or_else(|| ffi::flag(v).map(i64::from))
             });
             if matches!(role, "checkbox" | "radio") || subrole == "AXSwitch" {
-                node["checked"] = json!(match on {
-                    Some(1) => "on",
-                    Some(2) => "mixed",
-                    _ => "off",
-                });
+                // 값을 주지 않는 앱도 있다 (간단히만 켠 Chrome의 웹): 꺼짐으로 적지 않고 비워 둔다
+                if let Some(on) = on {
+                    node["checked"] = json!(match on {
+                        1 => "on",
+                        2 => "mixed",
+                        _ => "off",
+                    });
+                }
             }
             if selected || (role == "tab" && on == Some(1)) {
                 node["selected"] = json!(true);
@@ -242,6 +248,7 @@ impl Walk {
         if self.popup && role == "menuitem" && !selected {
             return;
         }
+        self.web |= ax_role == "AXWebArea";
         if ax_role == "AXWebArea" && get(9).map(ffi::items).is_none_or(|c| c.is_empty()) {
             self.web_empty = true;
         }

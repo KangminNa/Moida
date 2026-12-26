@@ -2,13 +2,16 @@
 
 const CHROME_SETTING = 'chrome://inspect/#remote-debugging';
 const PAGE_NOTE = {
-  off: '개발자용이에요. 켜면 Chrome 페이지를 사진 대신 글로 읽어 더 빨라요',
-  setup: '아래 설정을 켠 뒤 연결을 눌러 주세요',
-  idle: '연결을 누르면 Chrome이 허용할지 물어요',
+  off: '켜면 Chrome 페이지를 사진 대신 글로 읽어 더 빨라요. Chrome 설정과 허용은 앱이 대신 눌러요',
+  setup: 'Chrome을 켜고 연결을 눌러 주세요',
+  idle: 'Chrome 일을 맡기면 알아서 연결해요',
+  linking: 'Chrome에서 대신 누르는 중이에요. 잠깐 손을 떼 주세요',
   asking: 'Chrome 창에서 허용을 눌러 주세요',
-  on: '연결됐어요. 30분 쓰지 않으면 끊어요',
-  refused: '허용하지 않아서 화면을 보며 해요',
+  on: '연결됐어요. 30분 쓰지 않으면 끊고 다음 일에 다시 연결해요',
+  refused: '연결하지 못해서 화면을 보며 해요',
 };
+const PAGE_RISK =
+  '켜 두면 이 컴퓨터의 다른 프로그램도 Chrome에 연결을 물을 수 있어요. 연결되면 로그인된 탭을 모두 볼 수 있어요';
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js가 부른다
 function pageView() {
@@ -25,7 +28,11 @@ function pageView() {
         'div',
         { class: 'w' },
         h('div', null, 'Chrome 직접 연결'),
-        h('div', { class: 'long', role: 'status' }, PAGE_NOTE[s.state] ?? ''),
+        h(
+          'div',
+          { class: 'long', role: 'status' },
+          s.left ? 'Chrome 설정은 아직 켜져 있어요' : (PAGE_NOTE[s.state] ?? ''),
+        ),
       ),
       ['setup', 'idle', 'refused'].includes(s.state) &&
         h(
@@ -46,16 +53,23 @@ function pageView() {
         onclick: () => send({ type: 'page', on: !s.on }),
       }),
     ),
-    s.state === 'setup' && pageSetup(),
+    s.state === 'off' && !s.left && h('div', { class: 'pageset' }, PAGE_RISK),
+    (s.state === 'setup' || s.left) && pageSetup(s.on),
   );
 }
 
-/** 처음 한 번: Chrome의 설정. Chrome이 바깥에서 여는 것을 막아 사람이 주소를 넣는다 */
-function pageSetup() {
+/** 앱이 Chrome의 설정을 바꾸지 못했을 때 그 사람이 하는 길 */
+function pageSetup(on) {
   return h(
     'div',
     { class: 'pageset' },
-    h('div', null, 'Chrome 주소창에 이 주소를 넣고 Allow remote debugging을 켜 주세요'),
+    h(
+      'div',
+      null,
+      on
+        ? 'Chrome이 켜져 있는데도 안 되면 주소창에 아래 주소를 넣고 Allow remote debugging을 켜 주세요'
+        : '주소창에 아래 주소를 넣고 Allow remote debugging을 꺼 주세요',
+    ),
     h('input', {
       class: 'field',
       readonly: true,
@@ -63,6 +77,6 @@ function pageSetup() {
       'aria-label': 'Chrome 설정 주소',
       onfocus: (e) => e.target.select(),
     }),
-    h('div', null, '켜 두면 이 컴퓨터의 다른 프로그램도 Chrome에 연결을 물을 수 있어요'),
+    h('div', null, PAGE_RISK),
   );
 }

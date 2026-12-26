@@ -30,7 +30,7 @@ export function openDesktop(
   const eyes = new ClaudeEyes([claude.model, 'sonnet'], claude.here, 'claude', claude.env);
   const marks = new MarkLinger((m) => bridge().mark(m));
   const hand = desk ? new DesktopHand(desk, undefined, (m) => marks.mark(m), eyes, server) : null;
-  const page = openPage(hubHome, claude.model, hand, claude.env, (view) =>
+  const page = openPage(hubHome, claude.model, desk, hand, claude.env, (view) =>
     bridge().tell('page', view),
   );
   return { eyes, hand, page };
