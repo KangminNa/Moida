@@ -89,6 +89,8 @@ export interface StartOptions {
   readonly guest?: Guest;
   /** 사람이 이미 글과 상대를 보고 누른 보내기인가 (V5b). true면 보낼 때 다시 묻지 않는다 */
   readonly sends?: RunDeps['sends'];
+  /** 시킨 대화 */
+  readonly chat?: RunDeps['chat'];
 }
 
 // 이 컴퓨터에서 도는 스크립트들 (HubLink에서 나눔, M3 2026-12-20). 스크립트는 id마다 한 번만 돈다.
@@ -181,6 +183,7 @@ export class HubRuns {
       permits: guest ? () => guest.permits : (opts.permits ?? deps.permits),
       guest: guest?.name,
       sends: opts.sends,
+      chat: opts.chat,
       preview: () => deps.preview?.on ?? false,
       emit: (kind, plain, result) => {
         const data = did.mark(kind, plain, result);

@@ -30,10 +30,11 @@ import { HubMcp } from './sessions/hub-mcp';
 import { openSessions } from './sessions/open-sessions';
 import { openModels } from './setup/open-models';
 import { openTools } from './share/open-tools';
-import { ShellHand } from './shell/shell-hand';
+import { openShell } from './shell/open-shell';
 import { HubTransfers } from './transfers';
 import { openWatch } from './watch/open-watch';
 import { webLink } from './web-link';
+import { CheckFence } from './workspace/check-fence';
 import { Workspaces } from './workspace/workspaces';
 
 // 허브 core의 시작점. 허브 앱(Tauri, apps/hub/tauri)이 옆 프로세스로 띄운다 (H1b).
@@ -113,12 +114,15 @@ function run(preview: boolean): void {
   });
   let hubId: string | null = null;
   const at = () => server;
-  const shell = new ShellHand();
+  const opened = openShell(hubHome);
+  const { shell } = opened;
   // 저장소의 사본 (O2, 5n): 새 사본이 준비되면 러너가 일할 폴더도 늘린다
-  const workspaces = new Workspaces(hubHome, undo, () => {
+  const tests = new CheckFence(opened.fence, () => bridge);
+  const folders = () => {
     const now = link?.status;
     if (now) moda.useFolders(workspaces.folders(now.paused, now.grants));
-  });
+  };
+  const workspaces = new Workspaces(hubHome, undo, folders, undefined, undefined, tests);
   // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
   const desk = AsideDesk.open(() => bridge);
   // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
@@ -166,10 +170,7 @@ function run(preview: boolean): void {
     changed: (what) => (what === 'run' ? od.ran(board.run) : bridge.today(board.today)),
   });
   // 오래 도는 명령 · 되돌리기 목록 (H3b): 바뀌면 앱 화면과 서버에
-  shell.procs.onChange(() => {
-    bridge.procs(shell.procs.list());
-    link?.procsChanged();
-  });
+  opened.show(bridge, () => link?.procsChanged());
   // macOS 권한 (H4b): 지금 모습만 알리고, 묻는 창은 앱에서 사람이 누를 때만
   const permit =
     desk && process.platform === 'darwin' ? new DeskPermit(desk, (p) => bridge.osPerm(p)) : null;
@@ -178,7 +179,7 @@ function run(preview: boolean): void {
   undo.onChange(undos);
   undos();
   const putAway = () => {
-    shell.procs.stopAll();
+    opened.close();
     workspaces.quit();
     desk?.close();
   };

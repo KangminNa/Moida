@@ -1,3 +1,4 @@
+import { readLive } from './ask/live-line';
 import type { LocalScripts } from './local/local-scripts';
 import { PcMcp } from './local/pc-mcp';
 import { PcTools } from './local/pc-tools';
@@ -111,13 +112,11 @@ export class AppModa {
       scripts.left(null);
       return;
     }
-    try {
-      const { taskId, state } = JSON.parse(body) as { taskId?: unknown; state?: unknown };
-      const over = state === 'done' || state === 'failed' || state === 'gone';
-      if (over && typeof taskId === 'string') scripts.left(taskId);
-    } catch {
-      // 읽지 못한 한 줄은 넘긴다 (앱과 함께 묶인 러너라 모양은 같다)
-    }
+    // 읽지 못한 한 줄은 넘긴다 (앱과 함께 묶인 러너라 모양은 같다)
+    const line = readLive(body);
+    if (!line) return;
+    if (line.chatId) scripts.heard(line.taskId, line.chatId);
+    if (['done', 'failed', 'gone'].includes(line.state)) scripts.left(line.taskId);
   }
 
   stop(): void {

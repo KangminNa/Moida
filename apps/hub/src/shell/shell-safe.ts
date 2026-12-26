@@ -49,6 +49,21 @@ const GH: Readonly<Record<string, readonly string[]>> = {
   release: ['view', 'list'],
 };
 
+/** git 뒤의 말에서 어떤 하위 명령에도 붙는 옵션을 뗀다. dir은 -C의 폴더 */
+export function gitWords(given: readonly string[]): {
+  readonly dir: string | null;
+  readonly args: readonly string[];
+} {
+  let args = given;
+  for (;;) {
+    if (/^--no-(pager|optional-locks)$/.test(args[0] ?? '')) args = args.slice(1);
+    else if (args[0] === '-c' && /^core\.quotepath=(off|false)$/i.test(args[1] ?? ''))
+      args = args.slice(2);
+    else break;
+  }
+  return args[0] === '-C' ? { dir: args[1] ?? '..', args: args.slice(2) } : { dir: null, args };
+}
+
 // biome-ignore lint/complexity/noStaticOnlyClass: 묻지 않는 명령의 문 하나 (ShellHand)
 export class ShellSafe {
   /** 그 컴퓨터의 사람에게 물어야 하는가 */
@@ -107,17 +122,8 @@ export class ShellSafe {
   }
 
   private static git(given: readonly string[], words: ShellWords): boolean {
-    let args = given;
-    for (;;) {
-      if (/^--no-(pager|optional-locks)$/.test(args[0] ?? '')) args = args.slice(1);
-      else if (args[0] === '-c' && /^core\.quotepath=(off|false)$/i.test(args[1] ?? ''))
-        args = args.slice(2);
-      else break;
-    }
-    if (args[0] === '-C') {
-      if (!words.near(args[1] ?? '..')) return false;
-      args = args.slice(2);
-    }
+    const { dir, args } = gitWords(given);
+    if (dir !== null && !words.near(dir)) return false;
     // 보기 목록은 폴더 하나만 보는 --follow를 받지 않는다
     const view = args[0] === 'log' ? args.filter((a) => a !== '--follow') : args;
     return ShellView.of(['git', ...view]) !== null || gitCommand(args, words);

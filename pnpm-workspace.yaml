@@ -12,6 +12,8 @@ onlyBuiltDependencies:
 # 위의 패키지(@nestjs/platform-express · @modelcontextprotocol/sdk)가 새 버전을 따라오면 지운다.
 # zod는 MCP SDK의 짝(peer) 패키지라 여기가 아니라 apps/server에 직접 고정한다 (4.6.6 이상)
 overrides:
+  # zod 메모리 고갈 (GHSA-mrhx-c7xc-m3w5, high, 2026-12-26): 격리 라이브러리가 3.25를 쓴다. 4.6.6에도 같은 zod/v3 진입점이 있다
+  "@anthropic-ai/sandbox-runtime>zod": 4.6.6
   body-parser: ^2.4.0
   # cross-spawn Windows 명령 주입 (GHSA-ghv9-86vm-4v8m, critical, 2026-12-01): @modelcontextprotocol/sdk가 7.0.x를 쓴다. 7.1.0에서 고쳐졌다
   cross-spawn: ^7.1.0

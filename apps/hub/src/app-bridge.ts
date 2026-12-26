@@ -22,6 +22,7 @@ import type { SetupView } from './setup/open-models';
 import { readStep } from './setup/setup-step';
 import type { MaskView } from './share/mask-switch';
 import type { ShareView } from './share/session-share';
+import type { FenceState } from './shell/fence';
 import type { ProcInfo } from './shell/shell-procs';
 import { StatusLines } from './status-lines';
 import type { WatchView } from './watch/reply-watches';
@@ -29,7 +30,7 @@ import type { WatchView } from './watch/reply-watches';
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
-//             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last, auto}(T6 · B1) ·
+//             osPerm{accessibility, events, screen}(macOS, H4b) · fence{on, why}(빌드 · 테스트 격리, 8f-2장) · sessions{tools, recent, busy, last, auto}(T6 · B1) ·
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message, live{doing, text}}(Moda에게 맡기기, T7) · works{items, loaded, error}(Moda 일) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
@@ -225,6 +226,10 @@ export class AppBridge implements Confirm {
 
   osPerm(perm: OsPerm): void {
     this.post({ type: 'osPerm', ...perm });
+  }
+
+  fence(state: FenceState): void {
+    this.post({ type: 'fence', ...state });
   }
 
   get waitMs(): number {

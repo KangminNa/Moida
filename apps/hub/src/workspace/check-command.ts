@@ -2,7 +2,11 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { delimiter, dirname } from 'node:path';
 import { killTree, OWN_GROUP } from '../process-tree';
 import { RunnerCli } from '../runner-cli';
+import type { FencedRun } from '../shell/fence';
 import { quietEnv } from '../shell/shell-env';
+
+/** 명령을 격리로 감싼다 */
+export type Wrap = (argv: readonly string[], env: NodeJS.ProcessEnv) => Promise<FencedRun>;
 
 /** 명령 하나의 끝. code가 null이면 끝까지 돌지 못했다 (why) */
 export interface CommandEnd {
@@ -25,20 +29,32 @@ export class CheckCommand {
     private readonly argv: readonly string[],
     private readonly cwd: string,
     private readonly maxMs: number,
+    private readonly wrap: Wrap | null = null,
   ) {}
 
-  run(): Promise<CommandEnd> {
-    if (this.why !== null) return Promise.resolve({ code: null, why: this.why, out: '' });
+  async run(): Promise<CommandEnd> {
     const found = RunnerCli.find(this.argv[0] ?? '');
-    if (found === null) return Promise.resolve({ code: null, why: 'missing', out: '' });
+    if (found === null) return { code: null, why: 'missing', out: '' };
+    const argv = [found.bin, ...found.args(this.argv.slice(1))];
+    const env = CheckCommand.env(found.file);
+    const run = (await this.wrap?.(argv, env)) ?? { argv, env, done: () => [] };
+    try {
+      if (this.why !== null) return { code: null, why: this.why, out: '' };
+      return await this.spawn(run);
+    } finally {
+      run.done();
+    }
+  }
+
+  private spawn({ argv: [bin = '', ...args], env }: FencedRun): Promise<CommandEnd> {
     return new Promise((resolve) => {
-      const child = spawn(found.bin, found.args(this.argv.slice(1)), {
+      const child = spawn(bin, args, {
         cwd: this.cwd,
         shell: false,
         windowsHide: true,
         detached: OWN_GROUP,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: CheckCommand.env(found.file),
+        env,
       });
       this.child = child;
       const take = (chunk: Buffer) => {

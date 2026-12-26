@@ -225,12 +225,12 @@ test('ScriptRun에서 허락하면 토큰이 넘어가고, 후보의 테스트�
   }
 });
 
-test('outside: 묻지 않던 명령도 늘 묻고 확인 창에 토큰을 넘긴다고 적는다', () => {
+test('outside: 묻지 않던 명령도 늘 묻고 확인 창에 토큰을 넘긴다고 적는다', async () => {
   const { root, hand } = setup();
   for (const verb of [hand.verbs.run, hand.verbs.start]) {
     const args = { cwd: root, argv: ['npm', 'test'] };
-    assert.equal(verb?.confirm(args), false);
-    assert.equal(verb?.confirm({ ...args, outside: true }), true);
+    assert.equal(await verb?.confirm(args), false);
+    assert.equal(await verb?.confirm({ ...args, outside: true }), true);
     assert.match(verb?.describe?.({ ...args, outside: true }) ?? '', /토큰 · 키 포함/);
     const fields = verb?.detail?.({ ...args, outside: true }).fields ?? [];
     assert.ok(fields.some((f) => f.label === '환경 변수'));
