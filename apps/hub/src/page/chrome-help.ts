@@ -28,7 +28,8 @@ const NODES = 600;
 const WINDOWS = 8;
 const LOOK_MS = 400;
 /** 설정 화면이 뜨기를 · 묻는 창이 뜨기를 보는 횟수 */
-const PAGE_TRIES = 15;
+const PAGE_TRIES = 20;
+const PRESS_LOOKS = 4;
 const ASK_TRIES = 25;
 
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -100,21 +101,37 @@ export class DeskChromeHelp implements ChromeHelp {
     await this.keys(window, 'enter');
     let seen = false;
     let done = false;
-    for (let i = 0, pressed = false; i < PAGE_TRIES && !done; i++) {
+    for (let i = 0, presses = 0, next = 0; i < PAGE_TRIES && !done; i++) {
       await this.wait(LOOK_MS);
-      const box = (await this.inner(window)) ? await this.box(window) : null;
+      // 화면이 바뀌는 중에는 읽기가 실패하기도 한다: 다음에 다시 본다
+      const box = await this.shownBox(window).catch(() => null);
       if (box) seen = true;
       // 막 열렸을 때는 눌리지 않는 상자다. 회사 정책으로 막은 Chrome은 계속 그렇다
       if (!box?.enabled) continue;
       if ((box.checked === 'on') === on) done = true;
-      else if (!pressed) {
-        await this.desk.call('act', { ref: box.ref, do: 'invoke', quiet: true });
-        pressed = true;
+      else if (i >= next) {
+        await this.flick(window, box.ref, presses++ % 2 === 1).catch(() => null);
+        // 누른 것이 화면에 보일 때까지 기다린다: 두 번 눌러 되돌리지 않게
+        next = i + PRESS_LOOKS;
       }
     }
     // 우리가 연 탭인 것을 본 때만 닫는다
     if (seen) await this.keys(window, `${this.mod}+w`);
     return done;
+  }
+
+  /** 상자 누르기. 접근성으로 눌러 안 됐으면 키보드(초점 → 스페이스)로 */
+  private async flick(window: string, ref: string, keyboard: boolean): Promise<void> {
+    if (!keyboard) {
+      await this.desk.call('act', { ref, do: 'invoke', quiet: true });
+      return;
+    }
+    await this.desk.call('act', { ref, do: 'focus' });
+    await this.keys(window, 'space');
+  }
+
+  private async shownBox(window: string): Promise<DeskNode | null> {
+    return (await this.inner(window)) ? this.box(window) : null;
   }
 
   private async box(window: string): Promise<DeskNode | null> {

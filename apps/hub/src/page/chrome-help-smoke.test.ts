@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { DeskProcess } from '../desktop/desk-client';
+import { type DeskClient, DeskProcess } from '../desktop/desk-client';
 import { ChromeDoor } from './chrome-door';
 import { DeskChromeHelp } from './chrome-help';
 import { ChromeLink, type LinkState } from './chrome-link';
@@ -19,6 +19,22 @@ const EXE =
     ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
     : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const APP = process.platform === 'win32' ? 'chrome' : 'google chrome';
+
+/** 무엇을 했고 무엇이 실패했는지 기록에 남긴다 (읽기는 실패한 것만) */
+const told = (desk: DeskClient): DeskClient => ({
+  close: () => desk.close(),
+  call: async (op, args) => {
+    const quiet = ['tree', 'windows', 'front', 'url', 'tabs'].includes(op);
+    try {
+      const out = await desk.call(op, args);
+      if (!quiet) console.log('did', op, JSON.stringify(args), JSON.stringify(out).slice(0, 200));
+      return out;
+    } catch (e) {
+      console.log('fail', op, JSON.stringify(args), String(e));
+      throw e;
+    }
+  },
+});
 
 for (const lang of ['en-US', 'ko'])
   test(`실제 Chrome(${lang}): 스위치 하나로 붙고, 끄면 되돌린다`, {
@@ -46,7 +62,7 @@ for (const lang of ['en-US', 'ko'])
         console.log('state', v.state);
       },
       undefined,
-      new DeskChromeHelp(desk),
+      new DeskChromeHelp(told(desk)),
     );
     /** 안 됐을 때 까닭을 보게 창들의 나무를 적는다 */
     const show = async () => {
