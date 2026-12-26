@@ -59,6 +59,8 @@ pub struct Walk {
     pub cut: bool,
     /** 아이가 없는 웹 영역을 봤다 (Chromium · Electron이 접근성을 아직 켜지 않았다) */
     pub web_empty: bool,
+    /** 웹 영역을 봤다 */
+    pub web: bool,
     /** 지금 걷는 것이 창 밖의 메뉴인가 */
     popup: bool,
     /** 지금 걷는 요소의 조상들 (자기 조상을 아이로 주는 앱이 있다) */
@@ -78,6 +80,7 @@ impl Walk {
             refs: Vec::new(),
             cut: false,
             web_empty: false,
+            web: false,
             popup: false,
             path: Vec::new(),
             deadline: Instant::now() + WALK_MAX,
@@ -242,6 +245,7 @@ impl Walk {
         if self.popup && role == "menuitem" && !selected {
             return;
         }
+        self.web |= ax_role == "AXWebArea";
         if ax_role == "AXWebArea" && get(9).map(ffi::items).is_none_or(|c| c.is_empty()) {
             self.web_empty = true;
         }

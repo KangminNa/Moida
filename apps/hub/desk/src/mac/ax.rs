@@ -3,6 +3,7 @@
 // 비밀 칸은 값을 넣지 않는다 (원칙 8). 값 넣기(fill) · 누르기 · 굴리기는 press.rs, 손대기 전의 확인은 guard.rs
 
 use std::collections::{HashMap, HashSet};
+use std::time::Duration;
 
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
@@ -17,11 +18,14 @@ use super::tree::Walk;
 use super::Win;
 use crate::proto::{self, DeskError, DeskResult};
 
+/** 깨운 뒤 다시 보기까지 기다리는 시간들 */
+const WAKE_MS: [u64; 3] = [200, 450, 700];
+
 #[derive(Default)]
 pub struct Ax {
     /** 마지막 나무의 ref → (요소, 비밀 칸인가) */
     refs: HashMap<String, (CFType, bool)>,
-    /** AXManualAccessibility를 켠 앱 (Electron · Chromium은 켜야 나무를 낸다). pid는 다시 쓰이므로 앱 이름과 함께 */
+    /** 접근성을 켜 달라고 한 앱 (wake). pid는 다시 쓰이므로 앱 이름과 함께 */
     woke: HashSet<(i32, String)>,
 }
 
@@ -64,17 +68,29 @@ impl Ax {
         let window = window_of(w)
             .ok_or_else(|| DeskError::new("not_found", "창의 접근성 나무를 열지 못했어요"))?;
         let mut found = web_url(&window);
-        let key = (w.pid, w.app.clone());
-        if found.is_none()
-            && !self.woke.contains(&key)
-            && set(&app(w.pid), "AXManualAccessibility", yes()).is_ok()
-        {
-            self.woke.insert(key);
-            std::thread::sleep(std::time::Duration::from_millis(350));
-            found = web_url(&window);
+        if found.is_none() && self.wake(w) {
+            for wait in WAKE_MS {
+                std::thread::sleep(Duration::from_millis(wait));
+                found = web_url(&window);
+                if found.is_some() {
+                    break;
+                }
+            }
         }
         let url = found.as_ref().filter(|u| proto::web_url(u));
         Ok(json!({ "url": url, "inner": url.is_none() && found.is_some() }))
+    }
+
+    /** 잠든 웹 영역을 깨운다. 앱마다 한 번만 하고, 했으면 true.
+     * Chrome은 앱 요소의 AXRole을 물으면(Apple이 권한 길), Electron은 AXManualAccessibility를 켜면 페이지의 나무를 낸다 */
+    fn wake(&mut self, w: &Win) -> bool {
+        if !self.woke.insert((w.pid, w.app.clone())) {
+            return false;
+        }
+        let app = app(w.pid);
+        let asked = attr(&app, "AXRole").is_ok();
+        let manual = set(&app, "AXManualAccessibility", yes()).is_ok();
+        manual || (asked && proto::chromium(&w.app))
     }
 
     /** 창의 나무. menus면(앞에 있는 앱) 메뉴 막대도 뒤에 붙인다 */
@@ -84,16 +100,12 @@ impl Ax {
             .ok_or_else(|| DeskError::new("not_found", "창의 접근성 나무를 열지 못했어요"))?;
         let mut walk = Walk::new(max, w.bounds);
         walk.visit(&window, 0);
-        // 나무가 비었거나 웹 영역이 비어 있으면 접근성을 켜 달라고 하고 다시 걷는다 (켜지는 데 시간이 걸려 두 번까지)
-        let sparse = |walk: &Walk| walk.nodes.len() < 5 || walk.web_empty;
-        let key = (w.pid, w.app.clone());
-        if sparse(&walk)
-            && !self.woke.contains(&key)
-            && set(&app(w.pid), "AXManualAccessibility", yes()).is_ok()
-        {
-            self.woke.insert(key);
-            for wait in [200, 450] {
-                std::thread::sleep(std::time::Duration::from_millis(wait));
+        // 나무가 비었거나 웹 영역이 비었거나 브라우저인데 웹 영역이 없으면 접근성을 켜 달라고 하고 다시 걷는다 (켜지는 데 시간이 걸린다)
+        let browser = proto::chromium(&w.app);
+        let sparse = |walk: &Walk| walk.nodes.len() < 5 || walk.web_empty || (browser && !walk.web);
+        if sparse(&walk) && self.wake(w) {
+            for wait in WAKE_MS {
+                std::thread::sleep(Duration::from_millis(wait));
                 walk = Walk::new(max, w.bounds);
                 walk.visit(&window, 0);
                 if !sparse(&walk) {

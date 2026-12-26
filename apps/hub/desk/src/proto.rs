@@ -91,6 +91,26 @@ pub fn web_url(url: &str) -> bool {
             .any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '\'')
 }
 
+/** Chromium으로 만든 브라우저인가 (macOS의 앱 이름, 소문자) */
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn chromium(app: &str) -> bool {
+    [
+        "google chrome",
+        "google chrome beta",
+        "google chrome canary",
+        "google chrome dev",
+        "chromium",
+        "microsoft edge",
+        "brave browser",
+        "vivaldi",
+        "opera",
+        "arc",
+        "whale",
+        "naver whale",
+    ]
+    .contains(&app)
+}
+
 /** 칸 url (없으면 None, 웹 주소가 아니면 out_of_scope). 앱을 띄우며 넘기는 인자다 */
 pub fn url_arg(args: &Value) -> Result<Option<&str>, DeskError> {
     match args.get("url").and_then(Value::as_str) {
@@ -161,6 +181,13 @@ mod tests {
         assert!(!web_url("javascript:alert(1)"));
         assert!(url_arg(&json!({})).unwrap().is_none());
         assert!(url_arg(&json!({"url": "chrome://settings"})).is_err());
+    }
+
+    #[test]
+    fn knows_chromium_browsers() {
+        assert!(chromium("google chrome"));
+        assert!(!chromium("safari"));
+        assert!(!chromium("textedit"));
     }
 
     #[test]
