@@ -47,11 +47,13 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
   /** 새 세션의 컴퓨터 ("server"나 허브 id) */
   const [newTarget, setNewTarget] = useState(pc ?? 'server');
   const starting = useAction();
-  const hubList = hubs.data?.hubs ?? [];
+  const { hubs: hubList = [], others = [] } = hubs.data ?? {};
+  /** 세션 옆에 이름을 적을 컴퓨터 (허락받지 않은 것도 이름은 안다) */
+  const places = [...hubList, ...others];
   const list = chats.data?.chats ?? null;
   const team = useTeam();
   const mine = hubList.filter((h) => team.mine(h.ownerId));
-  const order = railOrder(list ?? [], by, hubList, projects, pc, team.people).map((c) => c.id);
+  const order = railOrder(list ?? [], by, places, projects, pc, team.people).map((c) => c.id);
   const current = list?.find((c) => c.id === tabs.at) ?? null;
   const beside = besideOf(tabs);
 
@@ -171,7 +173,7 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
     >
       <WorkRail
         chats={list}
-        hubs={hubList}
+        hubs={places}
         projects={projects}
         at={tabs.board ? null : tabs.at}
         open={tabs.open}
@@ -241,7 +243,7 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
         {starting.problem && <p className="error">{starting.problem}</p>}
         <div className={beside ? 'work-panes two' : 'work-panes'}>
           {tabs.board ? (
-            <WorkBoard chats={list} hubs={hubList} projects={projects} onPick={pick} />
+            <WorkBoard chats={list} hubs={places} projects={projects} onPick={pick} />
           ) : tabs.at ? (
             [tabs.at, beside]
               .filter((id): id is string => id !== null)
@@ -291,7 +293,13 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
             }
           />
         )}
-        <WorkComputer chat={current} hubs={hubList} reload={hubs.reload} fallback={pc} />
+        <WorkComputer
+          chat={current}
+          hubs={hubList}
+          others={others}
+          reload={hubs.reload}
+          fallback={pc}
+        />
       </aside>
       <WorkStatus hubs={hubList} waiting={waiting} />
       <nav className="work-switch" aria-label="칸 바꾸기">
@@ -309,7 +317,7 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
       {palette && (
         <WorkPalette
           chats={list ?? []}
-          hubs={hubList}
+          hubs={places}
           onSession={pick}
           onComputer={computer}
           onClose={() => setPalette(false)}

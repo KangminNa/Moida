@@ -8,7 +8,7 @@
 스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8), workspaces(O2), check_commands · checks(O4c), pushes(O6a)
 
 ## 데이터 묶음
-- 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자 · Moda는 공간의 허브, 허브 앱은 자기 허브만) · `hub_list` · `api/hubs`
+- 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자와 그 Moda는 공간의 허브, 팀원과 그 Moda는 자기 것 · 허락받은 것이고 나머지는 `others`에 이름과 주인만, 허브 앱은 자기 허브만. 거르는 곳은 `whole` · `sharedWith`와 `HubView`의 `whole`이고, 허브에 칸을 더하면 허락받은 사람에게 보일지 먼저 정한다) · `hub_list` · `api/hubs`
   - 이름은 웹에서 바꾼 것이 남는다 (`greet`는 이름을 덮지 않는다). 멈춤은 웹(관리자)과 허브 둘 다
   - 앱이 일을 나눌 줄 아는지(hello의 `parts`)는 `hubs.parts`에 적고 `HubQuery.canSplit`이 true · false(옛 앱) · null(아직 알리지 않음)로 답한다 (2026-12-24, platform `HubFolders`로 task가 묻는다). 묻는 쪽은 연결이 없는 worker이기도 해서 `HubLinks`로 답하지 않는다
 - 권한 (`grant/`): `HubGrant`(`targetOf`가 대상을 다듬는다: 호스트 · 절대 경로 · 앱 이름) · `HubGrantService`(주기 · 거두기 · 다시 켜기는 관리자만, `localOff`는 그 허브 앱만). 같은 손 · 대상을 다시 주면 앞의 것을 거둔다. 새 권한은 그 컴퓨터의 앱에서 허용(`answer`)해야 켜진다(`confirmed_at`, 5z-4): 켜진 권한은 `HubQuery.liveGrants`나 `HubGrant.allows`로만 본다. 기다리는 것은 `HubView`의 `waits` 앱의 사람이 처음 준비에서 직접 주는 것은 `give`(grant.give, 화면 · 파일만, 바로 켜짐)

@@ -2,11 +2,17 @@
 
 import { useState } from 'react';
 import { useTeam } from '../../_account/team';
-import type { Hub } from '../../_hub/types';
 import { ago } from '../../_lib/time-ago';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { WorkDot, WorkKids } from './WorkRow';
-import { computerName, projectOf, railShown, WORK_COLUMNS, workState } from './work-rail';
+import {
+  computerName,
+  projectOf,
+  railShown,
+  WORK_COLUMNS,
+  type WorkPlace,
+  workState,
+} from './work-rail';
 
 /** 끝남 칸에 펴 두는 수 */
 const ENDED = 12;
@@ -20,7 +26,7 @@ export function WorkBoard({
   onPick,
 }: {
   chats: readonly ChatSummary[] | null;
-  hubs: readonly Hub[];
+  hubs: readonly WorkPlace[];
   projects: ProjectList['items'];
   onPick: (id: string) => void;
 }) {

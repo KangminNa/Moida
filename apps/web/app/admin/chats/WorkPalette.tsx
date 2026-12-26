@@ -2,10 +2,9 @@
 
 import { type KeyboardEvent, useState } from 'react';
 import { useTeam } from '../../_account/team';
-import type { Hub } from '../../_hub/types';
 import type { ChatSummary } from '../../_task/types';
 import { HomeFind } from './HomeFind';
-import { computerName } from './work-rail';
+import { computerName, type WorkPlace } from './work-rail';
 
 /** 세션 · 컴퓨터는 몇 개까지 보이나 */
 const SHOWN = 8;
@@ -22,7 +21,7 @@ export function WorkPalette({
   onClose,
 }: {
   chats: readonly ChatSummary[];
-  hubs: readonly Hub[];
+  hubs: readonly WorkPlace[];
   onSession: (id: string) => void;
   onComputer: (target: string) => void;
   onClose: () => void;

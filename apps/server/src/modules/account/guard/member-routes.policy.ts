@@ -43,7 +43,7 @@ export class MemberRoutes {
     'GET /api/takeover',
     'GET /api/takeover/links',
     'GET /api/outputs/:id/file',
-    // 컴퓨터: 보기는 팀 전체, 바꾸기 · 코드는 자기 것
+    // 컴퓨터: 보기는 자기 것과 허락받은 것(서버가 거른다), 바꾸기 · 코드는 자기 것
     'GET /api/hubs',
     'GET /api/hubs/:id',
     'GET /api/hubs/:id/scripts',

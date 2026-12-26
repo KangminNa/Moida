@@ -277,10 +277,12 @@ describe('팀의 세션 · 컴퓨터', () => {
     assert.ok((folders as Json[]).some((f) => f.cwd === '/w/minji' && f.sessions === 1));
   });
 
-  test('컴퓨터는 서로 보이지만 권한 · 이름 · 멈춤 · 파일은 주인만', async () => {
-    const list = ok(await api.get('/api/hubs', member)).hubs as Json[];
-    assert.equal(list.find((h) => h.id === hubs.owner.id)?.ownerId, null);
-    assert.equal(list.find((h) => h.id === hubs.member.id)?.ownerId, memberId);
+  test('팀원에게는 자기 컴퓨터만 보이고, 권한 · 이름 · 멈춤 · 파일은 주인만', async () => {
+    const list = ok(await api.get('/api/hubs', member));
+    const ownerOf = (rows: Json[], id: string) => rows.find((h) => h.id === id)?.ownerId;
+    assert.equal(ownerOf(list.hubs, hubs.member.id), memberId);
+    assert.equal(ownerOf(list.hubs, hubs.owner.id), undefined);
+    assert.equal(ownerOf(list.others, hubs.owner.id), null);
     const grant = { hand: 'files', target: '/Users/me', mode: 'write' };
     for (const [who, id] of [
       [member, hubs.owner.id],

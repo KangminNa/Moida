@@ -14,13 +14,16 @@ export function HubBorrow({
   hub,
   action,
   reload,
+  open = false,
 }: {
-  hub: Hub;
+  hub: Pick<Hub, 'id' | 'ownerId' | 'grants' | 'shares' | 'asks'>;
   action: Action;
   reload: () => unknown;
+  /** 요청하는 칸을 펴 둔다 (보낸 요청이 없을 때) */
+  open?: boolean;
 }) {
   const team = useTeam();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(open && hub.asks.length === 0);
   const busy = action.busy?.startsWith(hub.id) === true;
   const owner = team.ownerOf(hub.ownerId);
 
