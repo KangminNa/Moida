@@ -4,7 +4,7 @@ import { ChildExit } from './ai-process';
 // 로그인 명령 하나를 가짜 터미널(PTY) 안에서 돌린다. 로그인 화면(Ink)은 터미널이 아니면 뜨지 않는다.
 // PTY는 util-linux의 script로 만든다: 러너 이미지에 python3도 node-pty(네이티브 빌드)도 없고, script는 기본으로 들어 있다.
 //   리눅스: script -q -e -c "<명령>" /dev/null   (-e: 명령의 종료 코드를 그대로)
-//   macOS:  script -q /dev/null /bin/sh -c "<명령>"
+//   macOS:  script -q /dev/null /bin/sh -c "<명령>". 표준 입력이 소켓(Node의 pipe)이면 script가 바로 죽어 FIFO로 이어 준다
 // 명령 줄에는 사람이나 서버가 준 값을 넣지 않는다: 실행 파일은 환경 변수로 넘기고, 인자는 이 코드의 고정된 낱말뿐이다.
 // 화면 폭을 넓혀(stty) 긴 로그인 주소가 줄바꿈으로 잘리지 않게 한다.
 export class SigninTerminal {
@@ -13,6 +13,17 @@ export class SigninTerminal {
   private static readonly BIN_ENV = 'MOIDA_SIGNIN_BIN';
   private static readonly WORD = /^(?:--)?[a-z][a-z-]*$/;
   private static readonly KILL_GRACE_MS = 3_000;
+  private static readonly MAC = [
+    'd=$(mktemp -d) || exit 1',
+    `trap 'rm -rf "$d"' EXIT`,
+    'mkfifo -m 600 "$d/in" || exit 1',
+    'exec 3<&0',
+    'cat <&3 >"$d/in" &',
+    'script -q /dev/null /bin/sh -c "$1" <"$d/in"',
+    'code=$?',
+    'kill $! 2>/dev/null',
+    'exit $code',
+  ].join('\n');
 
   /** 끝나면 풀린다 */
   readonly exited: Promise<ChildExit>;
@@ -72,8 +83,7 @@ export class SigninTerminal {
   }
 
   private static commandLine(command: string, limitSeconds: number): string[] {
-    if (process.platform === 'darwin')
-      return ['script', '-q', '/dev/null', '/bin/sh', '-c', command];
+    if (process.platform === 'darwin') return ['/bin/sh', '-c', SigninTerminal.MAC, 'sh', command];
     const limit = String(Math.max(1, Math.ceil(limitSeconds)));
     return ['timeout', '-k', '5', limit, 'script', '-q', '-e', '-c', command, '/dev/null'];
   }

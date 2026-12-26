@@ -34,6 +34,7 @@ const commands: AppCommands = {
   skipLook: () => log.push('skipLook'),
   skipFolder: (path, on) => log.push(`skipFolder:${path}:${on}`),
   claudeLogin: (token) => log.push(`claudeLogin:${token}`),
+  setup: (step) => log.push(`setup:${JSON.stringify(step)}`),
   share: () => log.push('share'),
   handoff: (tools) => log.push(`handoff:${tools.join('+')}`),
   mask: (on) => log.push(`mask:${on}`),

@@ -61,6 +61,7 @@ export class ClaudeEyes implements Eyes {
     readonly models: readonly string[],
     private readonly on: () => boolean,
     private readonly command = 'claude',
+    private readonly env: () => NodeJS.ProcessEnv = () => ({}),
   ) {}
 
   get ready(): boolean {
@@ -71,7 +72,7 @@ export class ClaudeEyes implements Eyes {
     const talk = new ClaudeTalk(
       model,
       ClaudeTalk.prompt('pilot-prompt.md', 'prompts-hub-pilot.md', 'hub-pilot'),
-      { command: this.command, args: ['--effort', 'low'] },
+      { command: this.command, args: ['--effort', 'low'], env: this.env() },
     );
     return {
       look: (text, scenes, now, signal, close) =>

@@ -78,6 +78,7 @@ export class ClaudeL2 implements L2 {
     readonly model: string,
     private readonly command = 'claude',
     private readonly onState: (ready: boolean) => void = () => {},
+    private readonly env: () => NodeJS.ProcessEnv = () => ({}),
   ) {}
 
   get ready(): boolean {
@@ -89,13 +90,14 @@ export class ClaudeL2 implements L2 {
     this.talk = new ClaudeTalk(
       this.model,
       ClaudeTalk.prompt('l2-prompt.md', 'prompts-hub-l2.md', 'hub-l2'),
-      { command: this.command, onExit: () => this.onState(false) },
+      { command: this.command, onExit: () => this.onState(false), env: this.env() },
     );
     this.onState(true);
   }
 
   stop(): void {
     this.talk?.close();
+    this.talk = null;
   }
 
   async next(ask: L2Ask, signal: AbortSignal): Promise<L2Answer> {

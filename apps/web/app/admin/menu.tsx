@@ -37,7 +37,7 @@ export const MEMBERS_HREF = '/admin/members';
 /** 세션: 모인 세션 찾기 (팀원의 설정은 여기서 시작한다) */
 const SESSIONS_HREF = '/admin/sessions';
 const ACCOUNT_HREF = '/admin/account';
-/** 설정 › AI 계정 */
+/** 설정 › 서버의 AI 계정 */
 export const AI_HREF = '/admin/ai';
 
 /** 옆 칸(설정 메뉴)을 접어 둔 것을 기억하는 쿠키. 콘솔 틀(layout)이 서버에서 읽어 처음부터 그 모양으로 그린다 */
@@ -168,7 +168,12 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
   {
     label: '연결',
     items: [
-      { href: AI_HREF, name: 'AI 계정', icon: 'key', hint: 'Claude Codex Gemini 구독 API 키' },
+      {
+        href: AI_HREF,
+        name: '서버의 AI 계정',
+        icon: 'key',
+        hint: 'Claude Codex Gemini 구독 API 키',
+      },
       { href: '/admin/external-tools', name: 'MCP', icon: 'plug', hint: 'MCP API 만든 도구' },
     ],
   },

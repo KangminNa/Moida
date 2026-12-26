@@ -48,8 +48,12 @@ export function AiPanel() {
   return (
     <>
       <header className="page-head">
-        <h1>AI 계정</h1>
+        <h1>서버의 AI 계정</h1>
       </header>
+      <p className="note">
+        서버에서 하는 일에 쓰는 로그인이에요. 각 컴퓨터의 Claude는 그 컴퓨터의 Moida 앱 › 지금에서
+        설치하고 로그인해요
+      </p>
       {tools.error && <p className="error">{tools.error}</p>}
       {tools.data
         ? tools.data.tools.map((tool) => <ToolCard key={tool.tool} tool={tool} reload={reload} />)
