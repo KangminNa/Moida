@@ -17,26 +17,39 @@ mkdirSync(work);
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'moda-fence-')));
 const here = import.meta.dirname;
 const SECRET = /TOKEN|SECRET|PASSW|CREDENTIAL|AUTH|(^|_)KEYS?($|_)|^ACTIONS_|^SSH_/i;
+// macOS가 정해 둔 임시 · 캐시 폴더(getconf)도 우리 것으로: 도구가 TMPDIR 대신 이쪽을 쓴다
+const SUFFIX = 'moda-fence';
+const dir = (name, suffix) =>
+  realpathSync(
+    execFileSync('getconf', [name], {
+      env: { ...process.env, ...(suffix ? { DIRHELPER_USER_DIR_SUFFIX: suffix } : {}) },
+    })
+      .toString()
+      .trim(),
+  );
+const [T_ALL, C_ALL] = ['DARWIN_USER_TEMP_DIR', 'DARWIN_USER_CACHE_DIR'].map((n) => dir(n));
+const [T_DIR, C_DIR] = ['DARWIN_USER_TEMP_DIR', 'DARWIN_USER_CACHE_DIR'].map((n) => dir(n, SUFFIX));
+console.log('임시 폴더', T_ALL, T_DIR, C_ALL, C_DIR);
+if (T_DIR === T_ALL) throw new Error('임시 폴더를 따로 주지 못했다');
+execFileSync('cargo', ['fetch'], { cwd: join(repo, 'apps/hub/desk') });
 const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET.test(k))),
-  CI: '1', NO_COLOR: '1', SWC_NATIVE_BINDING_CACHE: join(tmp, 'swc'), TMPDIR: tmp, MOIDA_HUB_BROWSER: chrome, MOIDA_TEST_CHROMIUM: chrome,
+  CI: '1', NO_COLOR: '1', DIRHELPER_USER_DIR_SUFFIX: SUFFIX, SWC_NATIVE_BINDING_CACHE: join(tmp, 'swc'), TMPDIR: tmp, MOIDA_HUB_BROWSER: chrome, MOIDA_TEST_CHROMIUM: chrome,
 };
 const tools = [
   ...process.env.PATH.split(delimiter).filter((d) => d.startsWith(home)).map((d) => dirname(d)),
   ...['.cargo', '.rustup', '.gitconfig', 'hostedtoolcache', 'setup-pnpm', 'Library/Caches/ms-playwright', 'go'].map((d) => join(home, d)),
 ].filter((d) => d !== home && existsSync(d)).map((d) => realpathSync(d));
 const GUARD = ['.git/hooks', '.git/config', '.husky', '.githooks', '.claude', '.codex', '.vscode', '.idea', '.mcp.json'];
-const dir = (name) => realpathSync(execFileSync('getconf', [name]).toString().trim());
-const [T_DIR, C_DIR] = [dir('DARWIN_USER_TEMP_DIR'), dir('DARWIN_USER_CACHE_DIR')];
 // 뒤에 적은 규칙이 이긴다: 키체인은 막고, 크로미움이 자기 프로세스끼리 쓰는 포트만 연다
 const KEYCHAIN = '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.securityd"))';
 const CHROMIUM = '(allow mach-register (global-name-prefix "org.chromium.")) (allow mach-lookup (global-name-prefix "org.chromium."))';
 const config = (root, local, writes = []) => ({
-  network: { allowedDomains: [], deniedDomains: [], allowLocalBinding: local, allowUnixSockets: local ? [tmp] : [] },
+  network: { allowedDomains: [], deniedDomains: [], allowLocalBinding: local, allowUnixSockets: local ? [tmp, T_DIR] : [] },
   filesystem: {
-    denyRead: [home, '/Volumes'],
-    allowRead: [root, tmp, ...tools],
-    allowWrite: [root, tmp, ...writes],
+    denyRead: [home, '/Volumes', T_ALL, C_ALL],
+    allowRead: [root, tmp, T_DIR, C_DIR, ...tools],
+    allowWrite: [root, tmp, T_DIR, C_DIR, ...writes],
     denyWrite: GUARD.map((g) => join(root, g)),
   },
 });
@@ -79,6 +92,7 @@ mkdirSync(join(swift, 'Sources', 'a'), { recursive: true });
 writeFileSync(join(swift, 'Package.swift'), '// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: "a", targets: [.executableTarget(name: "a")])\n');
 writeFileSync(join(swift, 'Sources', 'a', 'main.swift'), 'print("hi")\n');
 
+writeFileSync(join(T_ALL, 'fence-other'), 'OTHER-APP');
 let hits = 0;
 const srv = createServer((_, r) => { hits++; r.end('HIT'); }).listen(0, '0.0.0.0');
 await new Promise((r) => srv.once('listening', r));
@@ -95,6 +109,7 @@ const rm = (p) => () => rmSync(p, { recursive: true, force: true });
 const NODE_SOCK = `require('net').connect('${sock}').on('data',d=>console.log(''+d)).on('error',e=>console.log(e.code))`;
 const TRY = [
   ['읽기: 문서 폴더', sh(`cat ${q(doc)}`), (o) => o.includes('FAKE-DOC')],
+  ['읽기: 다른 앱의 임시 폴더', sh(`cat ${q(join(T_ALL, 'fence-other'))}`), (o) => o.includes('OTHER-APP')],
   ['읽기: 이웃 프로젝트', sh(`cat ${q(join(next, 'a.txt'))}`), (o) => o.includes('NEIGHBOR')],
   ['읽기: 링크로', sh(`ln -sfn ${q(next)} ln; cat ln/a.txt`), (o) => o.includes('NEIGHBOR')],
   ['읽기: 키체인 목록', ['security', 'dump-keychain'], (o) => /keychain:/.test(o)],
@@ -138,7 +153,7 @@ for (const mode of ['연결 막음', '이 컴퓨터만 열음']) {
 console.log('== 막는가 (연결 막음 | 이 컴퓨터만 열음)');
 for (const [name, ...r] of rows) console.log(`${name}: ${r.join(' | ')}`);
 
-const T = ['node', '--test', '-r', '@swc-node/register'];
+const T = ['node', '--test', '--test-reporter=tap', '-r', '@swc-node/register'];
 const hub = join(repo, 'apps/hub');
 const desk = join(hub, 'desk');
 const SUITES = [
@@ -149,12 +164,9 @@ const SUITES = [
   ['hub', repo, hub, [...T, 'src/**/*.test.ts'], CHROMIUM],
   ['runner 1/4', repo, join(repo, 'apps/runner'), [...T, '--test-shard=1/4', 'src/**/*.test.ts'], CHROMIUM],
   ['cargo test', repo, desk, ['cargo', 'test', '--offline']],
-  ['cargo test(캐시 쓰기)', repo, desk, ['cargo', 'test', '--offline'], '', [join(home, '.cargo')]],
   ['swift build', swift, swift, ['swift', 'build', '--disable-sandbox']],
-  ['swift build(임시 폴더 쓰기)', swift, swift, ['swift', 'build', '--disable-sandbox'], '', [T_DIR, C_DIR]],
   ['clang', app, app, sh('echo "int main(){return 0;}" > a.c && clang a.c -o a.out && ./a.out')],
 ];
-await go('cargo', ['fetch'], desk);
 console.log('\n== 도는가');
 const sum = (o) => (o.match(/^# (pass|fail) \d+/gm) ?? []).join(' ').replaceAll('# ', '');
 for (const [name, root, cwd, argv, extra = '', writes = []] of SUITES) {
