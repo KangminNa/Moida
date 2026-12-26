@@ -180,6 +180,19 @@ test('do: 사진의 좌표를 화면의 자리로 바꿔 누르고, 보내기는
   assert.ok(!JSON.stringify(out.log).includes('안녕'), '친 글은 기록에 싣지 않는다');
 });
 
+test('do: 치지 않은 글은 한 번 되돌리고, 이미 들어 있다고 다시 보내면 그 사실을 함께 묻는다', async () => {
+  const SEND = { say: '보내기', do: [{ send: 'Enter', to: '김민수', text: '안녕' }] };
+  const { desk, run, asked, seen } = setup(
+    [SEND, SEND, ZOOM, { ...DONE, sent: '안녕' }],
+    // 미리 허락한 보내기여도 치지 않은 글은 묻는다
+    { sends: () => true },
+  );
+  await run('do', { goal: '김민수에게 인사', app: 'kakaotalk' });
+  assert.match(String(seen[1]?.text), /방금 친 글이 없어 보내지 않았습니다/);
+  assert.deepEqual(asked, ['김민수에 보내기: 안녕 (앱이 친 글이 아니에요. 칸의 글을 확인하세요)']);
+  assert.deepEqual(desk.did('keys'), [{ keys: 'enter' }]);
+});
+
 test('do: 동작 사이에 바뀐 장면을 시간 순으로 함께 보낸다', async () => {
   const { seen, run } = setup([
     { say: '1', do: [{ click: [1, 1] }, { type: 'a' }, { type: 'b' }] },
