@@ -61,7 +61,13 @@ export class ShellProcs {
     return typeof id === 'string' ? (this.procs.get(id)?.cwd ?? null) : null;
   }
 
-  start(argv: readonly string[], cwd: string, name: string, line: string): ProcInfo {
+  start(
+    argv: readonly string[],
+    cwd: string,
+    name: string,
+    line: string,
+    env: NodeJS.ProcessEnv,
+  ): ProcInfo {
     if (this.list().length >= this.limit)
       throw new HandError('proc_limit', `오래 도는 명령은 ${this.limit}개까지예요. 하나를 끄세요`);
     const child = spawn(argv[0] as string, argv.slice(1), {
@@ -70,7 +76,7 @@ export class ShellProcs {
       windowsHide: true,
       detached: OWN_GROUP,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
+      env: { ...env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
     });
     const id = `p${randomBytes(6).toString('hex')}`;
     const proc: Proc = {

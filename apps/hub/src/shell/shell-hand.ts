@@ -11,6 +11,7 @@ import {
 } from '../hands';
 import { killTree, OWN_GROUP } from '../process-tree';
 import { SecretMask } from '../secret-mask';
+import { quietEnv } from './shell-env';
 import { ShellOutput } from './shell-output';
 import { ShellPolicy } from './shell-policy';
 import { ShellProcs } from './shell-procs';
@@ -33,6 +34,8 @@ const ARGV_MAX = 100;
 const ARG_MAX = 4000;
 const STDIN_MAX = 32_768;
 const DESCRIBE_MAX = 200;
+/** 결과에 싣는, 넘기지 않은 환경 변수의 이름 */
+const WITHHELD_MAX = 20;
 
 export class ShellHand implements HandDriver {
   readonly name = 'shell' as const;
@@ -88,12 +91,14 @@ export class ShellHand implements HandDriver {
   private static asks(this: void, args: Args): boolean {
     const argv = ShellHand.argv(args, false);
     if (argv.length === 0 || ShellPolicy.blocked(argv) !== null) return false;
+    if (args.outside === true) return true;
     return ShellSafe.asks(argv, typeof args.cwd === 'string' ? args.cwd : '/');
   }
 
   /** 서버에도 가는 짧은 한 줄. 잘렸으면 표시한다 */
   private describe(title: string, args: Args): string {
-    const line = this.mask.hide(`${title}: ${ShellPolicy.line(ShellHand.argv(args, false))}`);
+    const how = args.outside === true ? `${title} (토큰 · 키 포함)` : title;
+    const line = this.mask.hide(`${how}: ${ShellPolicy.line(ShellHand.argv(args, false))}`);
     return line.length > DESCRIBE_MAX ? `${line.slice(0, DESCRIBE_MAX - 1)}…` : line;
   }
 
@@ -108,6 +113,8 @@ export class ShellHand implements HandDriver {
     );
     const fields = [{ label: '명령', value: show(line) }];
     if (stdin) fields.push({ label: '입력', value: show(stdin) });
+    if (args.outside === true)
+      fields.push({ label: '환경 변수', value: '이 컴퓨터의 토큰 · 키도 함께 넘겨요' });
     return { title, fields };
   }
 
@@ -145,9 +152,11 @@ export class ShellHand implements HandDriver {
       throw new HandError('too_large', `stdin은 ${STDIN_MAX}바이트까지예요`);
     // 읽기 권한뿐이면 경로를 보고 조인 명령으로. 쓰기 권한이 있으면 적힌 그대로
     const tight = view !== null && !ctx.allows(cwd, 'write', 'shell');
-    const run = tight
+    const plain = tight
       ? await this.view.safe(argv, view, cwd, ctx)
       : { argv, cwd, env: process.env };
+    const quiet = ctx.confirmed ? null : quietEnv(argv, plain.env);
+    const run = { ...plain, env: quiet?.env ?? plain.env };
     const line = this.mask.hide(ShellPolicy.line(argv));
     const started = Date.now();
     const done = await ShellHand.spawn(run, seconds, stdin, ctx.signal);
@@ -167,11 +176,10 @@ export class ShellHand implements HandDriver {
     if (done.timedOut)
       throw new HandError('timeout', `${seconds}초가 지나 멈췄어요: ${line}`, result);
     if (done.exit !== 0)
-      throw new HandError(
-        'exit_nonzero',
-        `종료 코드 ${done.exit}: ${result.err.slice(-300)}`,
-        result,
-      );
+      throw new HandError('exit_nonzero', `종료 코드 ${done.exit}: ${result.err.slice(-300)}`, {
+        ...result,
+        ...(quiet?.withheld.length ? { withheld: quiet.withheld.slice(0, WITHHELD_MAX) } : {}),
+      });
     return result;
   }
 
@@ -187,9 +195,18 @@ export class ShellHand implements HandDriver {
       typeof args.name === 'string' && args.name.trim()
         ? args.name.trim()
         : ShellPolicy.program(argv);
-    const proc = this.procs.start(argv, cwd, this.mask.hide(name), line);
+    const quiet = ctx.confirmed ? null : quietEnv(argv, process.env);
+    const env = quiet?.env ?? process.env;
+    const proc = this.procs.start(argv, cwd, this.mask.hide(name), line, env);
     this.lastLine = line;
-    return { procId: proc.id, name: proc.name, command: proc.command, cwd };
+    const withheld = quiet?.withheld.slice(0, WITHHELD_MAX) ?? [];
+    return {
+      procId: proc.id,
+      name: proc.name,
+      command: proc.command,
+      cwd,
+      ...(withheld.length ? { withheld } : {}),
+    };
   }
 
   /** 프로세스 하나. 셸 없이, 입력은 stdin이 있을 때만, 시간이 지나거나 멈추면 자식까지 함께 끈다 */

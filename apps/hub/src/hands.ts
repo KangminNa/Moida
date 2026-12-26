@@ -46,6 +46,8 @@ export interface VerbContext {
   readonly signal: AbortSignal;
   /** 이 동작을 돌리는 스크립트 (올리기가 서버에 어느 일의 파일인지 밝힐 때, H3b) */
   readonly scriptId: string;
+  /** 이 동작을 그 컴퓨터의 사람이 확인 창에서 허락했다 (묻지 않고 도는 동작이면 없다) */
+  readonly confirmed?: boolean;
   /**
    * 이 대상(사이트 · 경로 · 앱)으로 가도 되는가: 스크립트 범위와 권한 둘 다 (동작 중에 생긴 이동 · 새 창 ·
    * 링크를 따라간 실제 경로 · 옮길 곳). 손을 안 주면 이 동작의 손, 모드를 안 주면 read

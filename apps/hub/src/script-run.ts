@@ -247,6 +247,7 @@ export class ScriptRun {
       const out = await verb.run(args, {
         signal: this.abort.signal,
         scriptId: this.id,
+        confirmed: must,
         allows: (to, mode = 'read', hand = step.hand) =>
           this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
         site: (url) => Permits.siteIn(this.script.scope, url),
