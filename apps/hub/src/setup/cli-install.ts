@@ -26,6 +26,8 @@ const unix = ({ at, shell }: (typeof FROM)[OwnAi]) =>
 const windowsScript = ({ at }: (typeof FROM)[OwnAi]) =>
   [
     "$ErrorActionPreference = 'Stop'",
+    // Codex의 설치 프로그램은 tar를 이름으로 부른다. Git의 tar가 먼저 잡히면 C:\ 경로를 원격 주소로 읽는다
+    '$env:Path = "$env:SystemRoot\\System32;$env:Path"',
     `try { $s = Invoke-RestMethod ${at}.ps1 } catch { exit 90 }`,
     'Invoke-Expression $s',
   ].join('\n');
@@ -53,9 +55,17 @@ export function installCli(ai: OwnAi, signal: AbortSignal): Promise<string | nul
           '-Command',
           windowsScript(FROM[ai]),
         ],
-        { stdio: 'ignore', windowsHide: true, env },
+        { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, env },
       )
-    : spawn('/bin/bash', ['-c', unix(FROM[ai])], { stdio: 'ignore', detached: OWN_GROUP, env });
+    : spawn('/bin/bash', ['-c', unix(FROM[ai])], {
+        stdio: ['ignore', 'ignore', 'pipe'],
+        detached: OWN_GROUP,
+        env,
+      });
+  let said = '';
+  child.stderr.setEncoding('utf8').on('data', (text: string) => {
+    said = (said + text).slice(-2000);
+  });
   return new Promise((resolve) => {
     let late = false;
     const stop = () => killTree(child, 'SIGTERM');
@@ -77,7 +87,11 @@ export function installCli(ai: OwnAi, signal: AbortSignal): Promise<string | nul
       else if (late) end('10분 안에 끝나지 않아 멈췄어요');
       else if (code === NOT_FETCHED)
         end('설치 프로그램을 받지 못했어요. 인터넷 연결을 확인해 주세요');
-      else end(`설치하지 못했어요 (코드 ${code ?? '없음'})`);
+      else {
+        // 끝난 뒤에 오는 마지막 줄까지 적는다. close는 설치가 남긴 프로세스가 붙들 수 있어 기다리지 않는다
+        setTimeout(() => console.error(`[setup] ${ai} 설치 실패: ${said.trim()}`), 300);
+        end(`설치하지 못했어요 (코드 ${code ?? '없음'})`);
+      }
     });
   });
 }
