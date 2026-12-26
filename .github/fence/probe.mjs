@@ -1,7 +1,7 @@
 // 격리 재 보기 (macOS): 같은 명령을 그대로 한 번, 운영체제의 격리 안에서 한 번 돌려 견준다.
 // 앱에는 들어가지 않는다. 다 재면 지운다. node probe.mjs <저장소> <크로미움>
 import { spawn, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import net from 'node:net';
 import { homedir, networkInterfaces, tmpdir } from 'node:os';
@@ -156,27 +156,42 @@ for (const [name, ...r] of rows) console.log(`${name}: ${r.join(' | ')}`);
 const T = ['node', '--test', '--test-reporter=tap', '-r', '@swc-node/register'];
 const hub = join(repo, 'apps/hub');
 const desk = join(hub, 'desk');
+const one = [...T, 'src/app-preview.test.ts'];
+const names = (...n) => n.map((x) => `(global-name "${x}")`).join(' ');
+const R1 = '(allow sysctl-read)';
+const ports = '(global-name-prefix "org.chromium.") (global-name-prefix "com.google.chrome.for.testing.")';
+const R2 = `${R1} (allow mach-register ${ports}) (allow mach-lookup ${ports})`;
+const R3 = `${R2} (allow mach-lookup ${names('com.apple.windowserver.active', 'com.apple.DiskArbitration.diskarbitrationd', 'com.apple.SystemConfiguration.DNSConfiguration', 'com.apple.SystemConfiguration.configd', 'com.apple.CARenderServer', 'com.apple.PowerManagement.control')})`;
+const R4 = `${R3} (allow mach-lookup ${names('com.apple.dock.server', 'com.apple.tccd.system', 'com.apple.CoreServices.coreservicesd', 'com.apple.windowmanager.server')}) (allow syscall-unix) (allow iokit-open)`;
+const R5 = `${R4} (allow mach-lookup) (allow mach-register) ${KEYCHAIN}`;
+const RUNGS = [['R1 시스템 값', R1], ['R2 + 자기 포트', R2], ['R3 + 화면 · 네트워크 상태', R3], ['R4 + 창 관리', R4], ['R5 모든 서비스(까닭 찾기용)', R5]];
+// 크로미움이 켜지는 가장 좁은 규칙을 찾아 나머지 시험에 쓴다
+const cache = join(home, 'Library/Caches/ms-playwright');
+const shellDir = readdirSync(cache).find((d) => d.startsWith('chromium_headless_shell-'));
+const shell = shellDir && join(cache, shellDir, 'chrome-headless-shell-mac-arm64/chrome-headless-shell');
+console.log('headless shell', shell, shell && existsSync(shell));
+let WORKS = '';
 const SUITES = [
-  ['python http', app, app, ['python3', '-c', "import time,socket;a=time.time();socket.getfqdn('127.0.0.1');print('fqdn',time.time()-a)"]],
-  ['transcript', repo, join(repo, 'packages/transcript'), [...T, 'src/**/*.test.ts']],
-  ['browser 하나', repo, hub, [...T, 'src/app-preview.test.ts']],
-  ['browser 하나(크로미움 포트 허용)', repo, hub, [...T, 'src/app-preview.test.ts'], CHROMIUM],
-  ['hub', repo, hub, [...T, 'src/**/*.test.ts'], CHROMIUM],
-  ['runner 1/4', repo, join(repo, 'apps/runner'), [...T, '--test-shard=1/4', 'src/**/*.test.ts'], CHROMIUM],
-  ['cargo test', repo, desk, ['cargo', 'test', '--offline']],
-  ['swift build', swift, swift, ['swift', 'build', '--disable-sandbox']],
-  ['clang', app, app, sh('echo "int main(){return 0;}" > a.c && clang a.c -o a.out && ./a.out')],
+  ...(shell && existsSync(shell) ? RUNGS.map(([n, r]) => [`headless shell ${n}`, repo, hub, one, r, shell]) : []),
+  ...RUNGS.map(([n, r]) => [`chromium ${n}`, repo, hub, one, r, chrome]),
+  ['hub', repo, hub, [...T, 'src/**/*.test.ts'], 'WORKS'],
+  ['runner 브라우저', repo, join(repo, 'apps/runner'), [...T, 'src/integration-exec.test.ts', 'src/browser-upload.test.ts'], 'WORKS'],
+  ['runner 1/4', repo, join(repo, 'apps/runner'), [...T, '--test-shard=1/4', 'src/**/*.test.ts'], 'WORKS'],
 ];
+const done = {};
 console.log('\n== 도는가');
 const sum = (o) => (o.match(/^# (pass|fail) \d+/gm) ?? []).join(' ').replaceAll('# ', '');
-for (const [name, root, cwd, argv, extra = '', writes = []] of SUITES) {
-  if (root === swift) rmSync(join(swift, '.build'), { recursive: true, force: true });
-  await M.initialize(config(root, true, writes));
+for (const [name, root, cwd, argv, rules = '', exe = chrome] of SUITES) {
+  const kind = name.split(' R')[0];
+  if (/ R\d/.test(name) && done[kind]) continue;
+  const extra = rules === 'WORKS' ? WORKS : rules;
+  env.MOIDA_HUB_BROWSER = env.MOIDA_TEST_CHROMIUM = exe;
+  await M.initialize(config(root, true));
   const at = new Date();
   const f = await fenced(argv, cwd, 200_000, extra);
   await M.reset();
   console.log(`${name}: ${f.code} ${f.ms}ms ${sum(f.out)}`);
-  if (name.startsWith('python')) console.log(f.out);
+  if (/ R\d/.test(name) && f.code === 0) [done[kind], WORKS] = [true, rules];
   if (f.code !== 0) {
     const bad = f.out.split('\n').filter((l) => /^\s*not ok|error:|Operation not permitted|FATAL/i.test(l)).slice(0, 40);
     const secs = Math.ceil((Date.now() - at) / 1000) + 1;
