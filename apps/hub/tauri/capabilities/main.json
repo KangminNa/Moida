@@ -1,13 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "앱 화면(app/)이 쓰는 것: core에 한 줄 보내기 · http(s) 주소 열기 · 콘솔 창 열기 · core 소식 듣기. 프로그램 실행 · 파일 · 셸 권한은 주지 않는다",
+  "description": "앱 화면(app/)이 쓰는 것: core에 한 줄 보내기 · http(s) 주소 열기 · core 소식 듣기. 프로그램 실행 · 파일 · 셸 권한은 주지 않는다",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-hub-send",
-    "allow-hub-open",
-    "allow-hub-console"
+    "allow-hub-open"
   ]
 }

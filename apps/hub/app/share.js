@@ -96,7 +96,7 @@ function sharePick(item, p) {
 }
 
 /** 최근에 붙인 것 (F3): 질문을 누르면 붙인 회차가 펼쳐진다 */
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 세션 탭이 부른다
+// biome-ignore lint/correctness/noUnusedVariables: links.js가 부른다
 function sharedView() {
   const s = state.share;
   const items = s?.on ? s.book?.items : null;
@@ -143,7 +143,7 @@ function sharedView() {
   ];
 }
 
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 세션 탭이 부른다
+// biome-ignore lint/correctness/noUnusedVariables: links.js가 부른다
 function shareView() {
   const s = state.share;
   if (!s) return null;

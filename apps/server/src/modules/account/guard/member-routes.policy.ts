@@ -11,7 +11,6 @@ export class MemberRoutes {
     'POST /api/auth/sessions/:id/end',
     'POST /api/auth/sessions/end-others',
     'PUT /api/auth/password',
-    'GET /api/auth/enter',
     'GET /api/members',
     'GET /api/join/*',
     'POST /api/join/*',

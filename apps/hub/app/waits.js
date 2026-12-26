@@ -1,8 +1,8 @@
 // 웹에서 준 새 권한을 이 컴퓨터에서 허용 · 거절 (docs/허브.md 5z-4장). app.js의 h · icon · send · state를 쓴다 (함께 읽힌다).
 // Moda는 이 앱의 창을 다루지 못하므로 여기서 누른 것은 이 컴퓨터 앞의 사람이 누른 것이다
 
-/** 지금 · 권한 탭 맨 위의 카드. 답을 보내면 서버가 다시 보내는 목록에서 빠진다 */
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 지금 · 권한 탭이 부른다
+/** 대화 · 권한 탭 맨 위의 카드. 답을 보내면 서버가 다시 보내는 목록에서 빠진다 */
+// biome-ignore lint/correctness/noUnusedVariables: talk.js · app.js가 부른다
 function waitCards() {
   return state.waits.map((g) => {
     const answer = (ok) => () => {

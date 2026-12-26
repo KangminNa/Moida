@@ -33,17 +33,16 @@ function make(ready = false) {
     ready: () => ready,
   });
   const live = (taskId: string, state: string, more: object = {}) =>
-    buddy.heard(
-      JSON.stringify({
-        taskId,
-        chatId: `c-${taskId}`,
-        title: `일 ${taskId}`,
-        doing: '읽는 중',
-        thought: '',
-        state,
-        ...more,
-      }),
-    );
+    buddy.heard({
+      taskId,
+      chatId: `c-${taskId}`,
+      title: `일 ${taskId}`,
+      doing: '읽는 중',
+      thought: '',
+      text: '',
+      state,
+      ...more,
+    });
   const last = () => views.at(-1);
   return { buddy, views, standing, asked, live, last };
 }
@@ -192,12 +191,6 @@ describe('따라다니는 O.D', () => {
     assert.equal(last()?.mood, null);
     buddy.set({ show: false, thoughts: true, stay: true });
     assert.equal(last()?.mood, null);
-  });
-
-  test('틀린 줄은 버린다', () => {
-    const { buddy, views } = make();
-    for (const bad of ['{', 'null', '[]', '{"title":"x"}']) buddy.heard(bad);
-    assert.equal(views.length, 0);
   });
 });
 

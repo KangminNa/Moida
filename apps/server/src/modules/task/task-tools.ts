@@ -8,7 +8,7 @@ import {
   ProposeApiTool,
 } from './api-connector/api-connector.tool';
 import { RequestApprovalTool } from './approval/approval.tool';
-import { AskAgentTool } from './chat/chat.tool';
+import { AskAgentTool, StopAgentTool } from './chat/chat.tool';
 import { OfferDraftsTool } from './chat/chat-drafts.tool';
 import { ChatReadTool } from './chat/chat-read.tool';
 import {
@@ -73,6 +73,7 @@ export class TaskTools {
     GetOutputTool,
     ReadUrlTool,
     AskAgentTool,
+    StopAgentTool,
     InboxTool,
     AgentUpdatesTool,
     PostUpdateTool,
@@ -126,6 +127,7 @@ export class TaskTools {
     getOutput: GetOutputTool,
     readUrl: ReadUrlTool,
     askAgent: AskAgentTool,
+    stopAgent: StopAgentTool,
     inbox: InboxTool,
     agentUpdates: AgentUpdatesTool,
     postUpdate: PostUpdateTool,
@@ -175,6 +177,7 @@ export class TaskTools {
       getOutput,
       readUrl,
       askAgent,
+      stopAgent,
       inbox,
       agentUpdates,
       postUpdate,

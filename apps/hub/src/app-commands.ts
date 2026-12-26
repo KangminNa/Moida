@@ -55,8 +55,12 @@ export interface AppCommands {
   preview(on: boolean): void;
   /** 새 대화로 시작 (T7) */
   askNew(): void;
-  /** 웹 콘솔을 로그인한 채로 열 주소를 만들어 달라 (5f). 답은 consoleAt. chatId면 그 세션을 연다 (V2) */
-  console(chatId: string | null): void;
+  /** Moda 일 탭이 보이는가 */
+  works(open: boolean): void;
+  /** 대화 하나의 도는 일 멈추기 */
+  workStop(chatId: string): void;
+  /** 웹에서 보기 (5f): 사람이 쓰는 브라우저로 연다. chatId면 그 세션을 (V2) */
+  web(chatId: string | null): void;
   /** 지켜보는 대화의 답 (V5b): 보내기 · 보내지 않기. text면 고쳐서 */
   answer(draftId: string, send: boolean, text: string | null): void;
   /** 지켜보기 그만두기 (V5b) */

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { Chat } from './chat';
-import { AskAgentInput } from './chat.input';
+import { AskAgentInput, StopAgentInput } from './chat-ask.input';
 import { ChatAskService } from './chat-ask.service';
-import type { AskedView } from './chat-update.view';
+import type { AskedView, StoppedAgentView } from './chat-update.view';
 
 // 내 컴퓨터의 AI 도구가 서버 팀에 일을 맡기는 MCP 도구 (기기 권한 delegate, 관리자가 기기 메뉴에서 켠다, 2026-11-14).
 // 메시지 하나 = 콘솔의 대화와 같은 회차 작업 하나 (일하는 중이면 덧붙인 말). 받는 쪽은 늘 대표 (O-2).
@@ -46,5 +46,26 @@ export class AskAgentTool extends BaseTool {
 
   handle(actor: Actor, raw: unknown): Promise<AskedView> {
     return this.asks.askWaiting(actor, AskAgentInput.from(raw));
+  }
+}
+
+/** stop_agent: 맡긴 대화 하나의 도는 일을 멈춘다 (앱의 멈춤 단추) */
+@Injectable()
+export class StopAgentTool extends BaseTool {
+  readonly name = 'stop_agent';
+  override readonly team = true;
+  readonly scope = Actor.DELEGATE;
+  readonly readOnly = false;
+  readonly inputSchema = {
+    properties: { chat_id: { type: 'string', format: 'uuid' } },
+    required: ['chat_id'],
+  };
+
+  constructor(private readonly asks: ChatAskService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<StoppedAgentView> {
+    return this.asks.stop(actor, StopAgentInput.from(raw).chatId);
   }
 }

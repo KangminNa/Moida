@@ -1,6 +1,6 @@
 // Claude Code 비밀값 가리기 (docs/비밀가리기.md). core의 mask{on, error}. app.js보다 먼저 읽힌다
 
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 세션 탭이 부른다
+// biome-ignore lint/correctness/noUnusedVariables: links.js가 부른다
 function maskView() {
   const s = state.mask;
   if (!s) return null;

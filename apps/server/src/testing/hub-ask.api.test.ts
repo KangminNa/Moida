@@ -150,15 +150,24 @@ describe('허브 앱에서 Moda에게 맡기기 (T7)', () => {
     assert.equal(row?.chat_id, mine);
     assert.equal(row?.state, 'working');
     assert.equal(row?.ask, null);
+    assert.equal(row?.asked_from, null, '웹에서 연 대화');
+    assert.equal(row?.progress, null);
+    assert.equal(row?.last_text, '바탕화면 정리');
     assert.deepEqual(await board(hubToken, server), []);
 
     const otherToken = await TestHub.device(api, owner, 'ask 다른 노트북');
     const other = await TestHub.ready(api, otherToken, { name: '다른 노트북' });
     try {
       assert.deepEqual(await board(otherToken, mine), []);
+      assert.equal((await tool(otherToken, 'stop_agent', { chat_id: mine })).ok, false);
     } finally {
       other.close();
     }
+    // 앱의 멈춤: 그 컴퓨터를 향한 대화 하나만
+    assert.equal((await tool(hubToken, 'stop_agent', { chat_id: server })).ok, false);
+    const stopped = await tool(hubToken, 'stop_agent', { chat_id: mine });
+    assert.deepEqual(stopped.body, { chat_id: mine, stopped: true });
+    assert.equal((await board(hubToken, mine))[0]?.state, 'failed');
   });
 
   test('Claude Code에서 맡긴 일 (A2): 허락한 폴더의 사본에서 하고, 도구가 남고, 다시 보내면 처음 것', async () => {

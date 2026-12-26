@@ -17,7 +17,7 @@ function untilText(until) {
 }
 
 /** 답을 기다리는 요청: 답은 웹에서 */
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 지금 · 권한 탭이 부른다
+// biome-ignore lint/correctness/noUnusedVariables: talk.js · app.js가 부른다
 function askCards() {
   return state.asks.map((a) =>
     h(

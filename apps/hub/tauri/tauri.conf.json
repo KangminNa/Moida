@@ -14,9 +14,11 @@
       {
         "label": "main",
         "title": "Moida",
-        "width": 380,
-        "height": 640,
-        "resizable": false,
+        "width": 420,
+        "height": 700,
+        "minWidth": 360,
+        "minHeight": 520,
+        "resizable": true,
         "maximizable": false,
         "visible": false,
         "center": true

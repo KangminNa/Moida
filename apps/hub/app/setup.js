@@ -81,7 +81,7 @@ function codexRow(c) {
       ? row('로그인했지만 답을 받지 못했어요', login, true)
       : row(
           x.check === 'ok' ? '답을 받았어요. 준비됐어요' : '이 컴퓨터의 Moda가 써요',
-          setupButton('지우기', codexStep('forget')),
+          setupButton('로그아웃', codexStep('forget')),
         );
   const why = x.installError ?? x.error;
   return row(
@@ -123,7 +123,7 @@ function loginRow(c) {
       'lock',
       'Claude 로그인',
       '이 컴퓨터의 Moda가 써요',
-      setupButton('지우기', () => send({ type: 'claudeLogin', token: null })),
+      setupButton('로그아웃', () => send({ type: 'claudeLogin', token: null })),
     );
   if (c.cli === 'installing')
     return setupRow(
@@ -254,16 +254,19 @@ function permRow() {
   );
 }
 
-/** 로그인 전이거나 방금 확인했다: 지금 탭의 맨 위에 보인다 */
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 지금 탭이 부른다
+/** 로그인 전이거나 방금 확인했다: 대화 탭의 맨 위에 보인다 */
+// biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function setupPending() {
   const c = state.claude;
   if (!c || c.cli === 'checking' || c.codex?.cli === 'checking') return false;
-  const going = (x) => Boolean(x && (x.signin || x.check || x.cli === 'installing'));
+  // 확인이 끝났다는 줄은 말을 시작하면 걷는다 (연결 탭에 남는다)
+  const talked = Boolean(state.talk?.lines?.length);
+  const checked = (x) => x.check && !(x.check === 'ok' && talked);
+  const going = (x) => Boolean(x && (x.signin || checked(x) || x.cli === 'installing'));
   return !aiOn(c) || going(c) || going(c.codex);
 }
 
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 지금 탭이 부른다
+// biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function setupView() {
   const c = state.claude;
   if (!c || c.cli === 'checking') return [];

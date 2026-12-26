@@ -21,8 +21,6 @@ import { OAuthController } from './device/oauth.api';
 import { ServerRunnerGateway } from './device/server-runner.gateway';
 import { ServerRunnerPolicy } from './device/server-runner.policy';
 import { ActorGuard } from './guard/actor.guard';
-import { EnterTicketController } from './owner/enter-ticket.api';
-import { EnterTicketService } from './owner/enter-ticket.service';
 import { ExternalLoginController } from './owner/external-login.api';
 import { ExternalLoginQuery } from './owner/external-login.query';
 import { LoginController } from './owner/login.api';
@@ -76,7 +74,6 @@ import { SpaceService } from './space/space.service';
     OwnerQuery,
     ExternalLoginQuery,
     OwnerService,
-    EnterTicketService,
     MemberQuery,
     MemberService,
     OwnerMailService,
@@ -95,7 +92,6 @@ import { SpaceService } from './space/space.service';
     MemberController,
     OwnerMailController,
     ExternalLoginController,
-    EnterTicketController,
     OAuthController,
     DeviceController,
   ],

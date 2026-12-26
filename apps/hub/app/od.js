@@ -1,5 +1,5 @@
 // 앱 화면의 O.D 설정 (V2): 보이기 · 일이 없을 때도 두기 · 생각 보이기. app.js의 h · send · state를 쓴다 (함께 읽힌다)
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 지금 탭이 부른다
+// biome-ignore lint/correctness/noUnusedVariables: links.js가 부른다
 function buddyCard() {
   const p = state.buddyPrefs;
   if (!p) return null;

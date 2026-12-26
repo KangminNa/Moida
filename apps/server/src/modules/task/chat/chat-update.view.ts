@@ -11,6 +11,8 @@ type BoardLine = ChatRow & {
   state: string;
   active: number;
   ask: string | null;
+  kids: { title: string; status: string }[] | null;
+  last_text: string | null;
 };
 
 export class ChatUpdateView {
@@ -48,6 +50,13 @@ export class ChatBoardView {
       /** 끝난 회차가 사람에게 물은 것 (목표 확인 · 시안 고르기 …). 없으면 null */
       ask: r.ask,
       active: Number(r.active),
+      /** 맡긴 곳 (claude_code · codex · app). 웹에서 열었으면 null */
+      asked_from: r.asked_from,
+      /** 나눈 일의 진행. 나누지 않았으면 null */
+      progress: r.kids
+        ? { done: r.kids.filter((k) => k.status === 'done').length, total: r.kids.length }
+        : null,
+      last_text: r.last_text,
       turns: r.turns,
       updated_at: r.updated_at.toISOString(),
     };
@@ -83,6 +92,15 @@ export class AskedView {
 
   toJSON() {
     return { ...this.chat.toJSON(), answer: this.answer?.toJSON() ?? null };
+  }
+}
+
+/** stop_agent의 답 */
+export class StoppedAgentView {
+  constructor(private readonly chatId: string) {}
+
+  toJSON() {
+    return { chat_id: this.chatId, stopped: true as const };
   }
 }
 

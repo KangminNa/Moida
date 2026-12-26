@@ -1,9 +1,9 @@
 // Moida 허브 앱 껍데기 (H1b, docs/허브.md 8h장).
 // 하는 일: 트레이 O.D · 창 하나(app/) · core(함께 실은 Node + core/src/main.js) 띄우기 · 둘 사이 줄 나르기,
-// 그리고 작업 중 표시(테두리, T4) · 커서 고리(H4e) · 따라다니는 O.D(V2, buddy.rs)와 콘솔 창(서버의 웹 콘솔, T4).
+// 그리고 작업 중 표시(테두리, T4) · 커서 고리(H4e) · 따라다니는 O.D(V2, buddy.rs).
 // 판단은 core와 서버에 있다. 여기서 읽는 JSON 칸은 type과 창을 놓고 켜고 끄는 데 드는 칸뿐이다. 글은 읽지 않는다.
-// 웹뷰는 hub_send(core에 한 줄) · hub_open(http(s) 주소 열기) · hub_console(콘솔 창) · buddy_*(O.D 창의 자리)만 부른다. 프로그램 실행 · 파일 · 셸 권한은 웹뷰에 없다.
-// 콘솔 창은 서버의 페이지라 어느 capability에도 넣지 않는다: 그 페이지는 위 명령도 부르지 못한다.
+// 웹뷰는 hub_send(core에 한 줄) · hub_open(http(s) 주소 열기) · buddy_*(O.D 창의 자리)만 부른다. 프로그램 실행 · 파일 · 셸 권한은 웹뷰에 없다.
+// 웹 콘솔은 앱에서 열지 않는다 (2026-12-26): 결과 · 승인은 사람이 쓰는 브라우저에서 본다 (core의 web{url}).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod buddy;
@@ -24,7 +24,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
-    RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    RunEvent, State, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
 
@@ -46,7 +46,6 @@ const MAX_LOG: u64 = 1024 * 1024;
 struct Core {
     stdin: Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
-    web: Mutex<Option<String>>,
     quitting: AtomicBool,
     /** 작업 중 표시가 떠 있나 (run이 올 때마다 다시 놓지 않게) */
     acting: AtomicBool,
@@ -54,7 +53,7 @@ struct Core {
     following: AtomicBool,
     /** 누를 곳 표시(H4g)의 차례. 새 표시가 오면 늘어, 옛 표시의 끄기 타이머가 새 것을 끄지 않게 한다 */
     marks: AtomicU64,
-    /** 이번 실행에서 콘솔을 한 번 열었나 (서버에 붙으면 앱의 첫 화면이 콘솔이다, 5f) */
+    /** 이번 실행에서 앱 창을 한 번 열었나 (서버에 붙으면 대화가 먼저 보인다, 5f) */
     opened: AtomicBool,
     /** 전역 단축키를 잡지 못했나 (H4h, 앱 화면에 알린다) */
     keys_failed: AtomicBool,
@@ -109,22 +108,6 @@ fn show(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
-    }
-}
-
-/**
- * 앱의 첫 화면 (5f): 서버에 붙어 있으면 콘솔 작업 화면, 아니면(로그인 전 · core 없음) 작은 상태 창.
- * 트레이 누르기 · 독 아이콘 · 두 번째 실행이 모두 여기로 온다
- */
-fn front(app: &AppHandle, core: &Core) {
-    if let Some(w) = app.get_webview_window("console") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-        return;
-    }
-    if core.web.lock().unwrap().is_none() || console(app, core).is_err() {
-        show(app);
     }
 }
 
@@ -277,90 +260,6 @@ fn mark_off(app: &AppHandle, core: &Core) {
     }
 }
 
-/**
- * 콘솔 창 (T4 · 5f): core가 돌고 있으면 1회용 입장권 주소를 만들어 달라고 하고(답은 on_line의 console),
- * core가 없으면 마지막으로 받은 콘솔 주소를 그대로 연다 (로그인은 그 창이 묻는다)
- */
-fn console(app: &AppHandle, core: &Core) -> Result<(), String> {
-    if core.running() && core.write(r#"{"type":"console"}"#).is_ok() {
-        return Ok(());
-    }
-    let url = core
-        .web
-        .lock()
-        .unwrap()
-        .clone()
-        .ok_or("서버에 붙기 전이에요")?;
-    open_console(app, &url)
-}
-
-/** 콘솔 창을 그 주소로 (이미 있으면 그 창을 옮기고 앞으로) */
-fn open_console(app: &AppHandle, url: &str) -> Result<(), String> {
-    if !is_web(url) {
-        return Err("받지 않는 주소".into());
-    }
-    let url: tauri::Url = url.parse().map_err(|_| "받지 않는 주소")?;
-    if let Some(w) = app.get_webview_window("console") {
-        let _ = w.navigate(url);
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-        return Ok(());
-    }
-    // 큰 작업 창 (L1 2026-12-20): 960×640 아래로 줄지 않고, 지난 크기 · 자리를 기억한다
-    let mut builder = WebviewWindowBuilder::new(app, "console", WebviewUrl::External(url))
-        .title("Moida")
-        .inner_size(1280.0, 860.0)
-        .min_inner_size(960.0, 640.0);
-    match console_bounds(app) {
-        Some([x, y, w, h]) => builder = builder.position(x, y).inner_size(w, h),
-        None => builder = builder.center(),
-    }
-    builder.build().map(|_| ()).map_err(|e| e.to_string())
-}
-
-/** 지난 콘솔 창의 자리 · 크기 (논리 단위 [x, y, 너비, 높이]). 지금 붙은 화면 밖이면 버린다 */
-fn console_bounds(app: &AppHandle) -> Option<[f64; 4]> {
-    let text = fs::read_to_string(hub_home(app).join("console-window.json")).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let n = |k: &str| v.get(k).and_then(|x| x.as_f64());
-    let b = [
-        n("x")?,
-        n("y")?,
-        n("width")?.max(960.0),
-        n("height")?.max(640.0),
-    ];
-    let seen = app.available_monitors().ok()?.into_iter().any(|m| {
-        let s = m.scale_factor();
-        let (p, z) = (m.position(), m.size());
-        let (mx, my) = (p.x as f64 / s, p.y as f64 / s);
-        b[0] + 80.0 > mx
-            && b[0] < mx + z.width as f64 / s
-            && b[1] + 40.0 > my
-            && b[1] < my + z.height as f64 / s
-    });
-    seen.then_some(b)
-}
-
-/** 콘솔 창을 닫을 때 · 끝낼 때 자리 · 크기를 남긴다 */
-fn keep_console_bounds(window: &tauri::Window) {
-    let s = window.scale_factor().unwrap_or(1.0);
-    let (Ok(p), Ok(z)) = (window.outer_position(), window.inner_size()) else {
-        return;
-    };
-    if window.is_minimized().unwrap_or(false) || window.is_maximized().unwrap_or(false) {
-        return;
-    }
-    let json = serde_json::json!({
-        "x": p.x as f64 / s, "y": p.y as f64 / s,
-        "width": z.width as f64 / s, "height": z.height as f64 / s,
-    });
-    let _ = fs::write(
-        hub_home(window.app_handle()).join("console-window.json"),
-        json.to_string(),
-    );
-}
-
 /** core의 한 줄: 화면에 그대로 넘기고, 사람이 봐야 하는 때만 창을 띄운다 */
 fn on_line(app: &AppHandle, core: &Arc<Core>, line: &str) {
     let _ = app.emit("hub", line);
@@ -375,24 +274,18 @@ fn on_line(app: &AppHandle, core: &Arc<Core>, line: &str) {
         Some("markOff") => mark_off(app, core),
         Some("buddy") => buddy::show(app, core, v.get("mood").and_then(|m| m.as_str())),
         Some("aside") => buddy::aside(app, core, &v),
-        Some("console") => {
-            // 1회용 입장권이 든 주소: 콘솔 창만 연다 (화면 웹뷰는 무시한다)
-            if let Some(url) = v.get("url").and_then(|u| u.as_str()) {
-                if open_console(app, url).is_err() {
-                    show(app);
-                }
+        // 결과 · 승인은 웹에서 본다: 사람이 쓰는 브라우저로 연다 (앱은 대신 로그인하지 않는다)
+        Some("web") => {
+            if let Some(url) = v.get("url").and_then(|u| u.as_str()).filter(|u| is_web(u)) {
+                let _ = app.opener().open_url(url, None::<&str>);
             }
         }
-        Some("status") => {
-            let web = v.get("web").and_then(|w| w.as_str()).filter(|w| is_web(w));
-            *core.web.lock().unwrap() = web.map(str::to_string);
-            // 처음 서버에 붙으면 콘솔을 연다: 앱을 켜면 웹 콘솔과 같은 작업 화면이 첫 화면
-            if web.is_some() && !core.opened.swap(true, Ordering::SeqCst) {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.hide();
-                }
-                let _ = console(app, core);
-            }
+        // 처음 서버에 붙으면 대화가 있는 앱 창을 연다
+        Some("status")
+            if v.get("web").is_some_and(|w| w.is_string())
+                && !core.opened.swap(true, Ordering::SeqCst) =>
+        {
+            show(app);
         }
         _ => {}
     }
@@ -496,14 +389,8 @@ fn hub_open(url: String, app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-fn hub_console(app: AppHandle, core: State<'_, Arc<Core>>) -> Result<(), String> {
-    console(&app, &core)
-}
-
 fn tray(app: &AppHandle) -> tauri::Result<()> {
-    let web = MenuItem::with_id(app, "web", "Moida 콘솔", true, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "이 컴퓨터 상태", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Moida 열기", true, None::<&str>)?;
     // 멈추기 (H4h): 단축키를 잡지 못해도 여기서 같은 일을 한다
     let halt = MenuItem::with_id(app, "halt", "멈추기", true, Some(HALT_ACCEL))?;
     let chat = MenuItem::with_id(app, "chat", "Moda와 대화", true, Some(CHAT_ACCEL))?;
@@ -513,7 +400,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let gap = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
-        &[&web, &open, &gap, &chat, &halt, &line, &logout, &quit_item],
+        &[&open, &gap, &chat, &halt, &line, &logout, &quit_item],
     )?;
     let builder = TrayIconBuilder::with_id("main");
     // macOS는 메뉴 막대 색을 따르는 검은 O.D, 나머지는 어두운 바탕 앱 아이콘 (어두운 작업 표시줄에서도 보이게)
@@ -531,7 +418,6 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                 "open" => show(app),
                 "halt" => keys::halt(&core, "tray"),
                 "chat" => buddy::toggle_chat(app, &core),
-                "web" => front(app, &core),
                 "logout" => {
                     let _ = core.write(r#"{"type":"logout"}"#);
                     show(app);
@@ -547,9 +433,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
-                let app = tray.app_handle();
-                let core = app.state::<Arc<Core>>().inner().clone();
-                front(app, &core);
+                show(tray.app_handle());
             }
         })
         .build(app)?;
@@ -560,8 +444,7 @@ fn main() {
     let core = Arc::new(Core::default());
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            let core = app.state::<Arc<Core>>().inner().clone();
-            front(app, &core);
+            show(app);
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(keys::plugin())
@@ -569,7 +452,6 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             hub_send,
             hub_open,
-            hub_console,
             buddy::buddy_box,
             buddy::buddy_grab,
             buddy::buddy_chat,
@@ -583,9 +465,6 @@ fn main() {
         .on_window_event(|window, event| {
             // 창을 닫아도 트레이에 남는다. 끝내기는 트레이의 "종료"
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "console" {
-                    keep_console_bounds(window);
-                }
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -596,18 +475,10 @@ fn main() {
         // macOS 독 아이콘을 누르면 (창이 모두 숨어 있어도) 첫 화면을 앞으로
         #[cfg(target_os = "macos")]
         if let RunEvent::Reopen { .. } = event {
-            let core = app.state::<Arc<Core>>().inner().clone();
-            front(app, &core);
+            show(app);
             return;
         }
         if let RunEvent::ExitRequested { api, code, .. } = event {
-            // 끝낼 때 열린 콘솔 창의 자리 · 크기를 남긴다
-            if let Some(w) = app
-                .get_webview_window("console")
-                .filter(|w| w.is_visible().unwrap_or(false))
-            {
-                keep_console_bounds(&w.as_ref().window());
-            }
             // 창이 모두 숨어도 끝내지 않는다. 종료(app.exit)만 끝낸다
             if code.is_none() && !app.state::<Arc<Core>>().quitting.load(Ordering::SeqCst) {
                 api.prevent_exit();

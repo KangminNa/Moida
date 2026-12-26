@@ -17,8 +17,8 @@ const WATCH_PAUSED = {
   paused: '이 컴퓨터가 멈춰 있어요',
 };
 
-/** 지금 탭 맨 위: 답마다 카드 하나, 그 아래 지켜보는 대화들 */
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 지금 탭이 부른다
+/** 대화 탭 맨 위: 답마다 카드 하나, 그 아래 지켜보는 대화들 */
+// biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function answerCards() {
   if (state.watches.length === 0) return null;
   return [

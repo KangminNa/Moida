@@ -43,7 +43,9 @@ const commands: AppCommands = {
   askNew: () => log.push('askNew'),
   halt: (reason) => log.push(`halt:${reason}`),
   preview: (on) => log.push(`preview:${on}`),
-  console: (chatId) => log.push(chatId ? `console:${chatId}` : 'console'),
+  web: (chatId) => log.push(chatId ? `web:${chatId}` : 'web'),
+  works: (open) => log.push(`works:${open}`),
+  workStop: (chatId) => log.push(`workStop:${chatId}`),
   answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
   watchOff: (id) => log.push(`watchOff:${id}`),
   buddyHide: () => log.push('buddyHide'),
@@ -159,9 +161,11 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
       { at: new Date().toISOString(), goal: '영수증 정리', by: null, outcome: 'done' },
     ]);
     await page.goto(url);
+    await page.getByRole('tab', { name: 'Moda 일' }).click();
     await page.getByText('경비 보고 보내기').waitFor();
     await page.getByText('일하는 중', { exact: false }).first().waitFor();
     assert.ok(await page.getByText('영수증 정리').isVisible());
+    assert.ok(log.includes('works:true'), '탭이 보이는 동안만 서버에 묻는다');
 
     const answer = bridge.ask({
       hand: 'browser',
@@ -195,6 +199,7 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
       until: new Date(Date.now() + 3_600_000).toISOString(),
       draft: { id: 'd1', text: '내일 드릴게요', error: null, said: ['자료 언제 돼요?'] },
     };
+    await page.getByRole('tab', { name: '대화' }).click();
     bridge.watches([watch]);
     const input = page.getByLabel('보낼 답');
     await input.waitFor();
@@ -204,7 +209,7 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
     await page.getByRole('alert').waitFor();
     assert.equal(await input.inputValue(), '내일 오전에 드릴게요');
     if (process.env.HUB_SHOT) await page.screenshot({ path: process.env.HUB_SHOT });
-    await page.getByRole('button', { name: '보내기', exact: true }).click();
+    await page.locator('.card.ask').getByRole('button', { name: '보내기', exact: true }).click();
     for (let i = 0; i < 20 && !log.some((l) => l.startsWith('answer:')); i++)
       await page.waitForTimeout(50);
     assert.ok(log.includes('answer:d1:true:내일 오전에 드릴게요'));
@@ -212,14 +217,14 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
     await input.waitFor({ state: 'detached' });
 
     await page.getByRole('tab', { name: '권한' }).click();
-    await page.getByRole('switch').click();
+    await page.getByRole('switch').first().click();
     await page.waitForFunction(() => true);
     for (let i = 0; i < 20 && !log.includes(`grantOff:${GRANT}`); i++)
       await page.waitForTimeout(50);
     assert.ok(log.includes(`grantOff:${GRANT}`));
 
-    await page.getByRole('tab', { name: '지금' }).click();
-    await page.getByRole('button', { name: '멈추기' }).click();
+    await page.getByRole('tab', { name: 'Moda 일' }).click();
+    await page.getByRole('button', { name: '이 컴퓨터에서 손 떼기' }).click();
     for (let i = 0; i < 20 && !log.includes('stop:s1'); i++) await page.waitForTimeout(50);
     assert.ok(log.includes('stop:s1'));
     assert.ok(log.includes('watch:true'));

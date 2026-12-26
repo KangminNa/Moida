@@ -1,3 +1,4 @@
+import type { LiveLine } from '../ask/live-line';
 import type { RunView } from '../run-board';
 import type { BuddyChoice } from './buddy-prefs';
 
@@ -98,19 +99,9 @@ export class Buddy {
     return this.run !== null || [...this.items.values()].some((i) => i.mood === 'work');
   }
 
-  /** 러너의 live 줄. 모양이 틀리면 버린다 */
-  heard(body: string): void {
-    let got: Record<string, unknown>;
-    try {
-      got = JSON.parse(body) as Record<string, unknown>;
-    } catch {
-      return;
-    }
-    const text = (k: string) => (typeof got?.[k] === 'string' ? (got[k] as string) : '');
-    const key = text('taskId');
-    if (!key) return;
-    const chatId = text('chatId') || null;
-    const state = text('state');
+  /** 러너의 live 줄 */
+  heard(line: LiveLine): void {
+    const { taskId: key, chatId, state } = line;
     // 같은 대화의 앞 회차는 새 회차가 대신한다
     if (chatId)
       for (const old of [...this.items.values()])
@@ -120,9 +111,9 @@ export class Buddy {
       const item: Item = {
         key,
         chatId,
-        title: text('title'),
-        doing: text('doing'),
-        thought: text('thought') || (this.items.get(key)?.thought ?? ''),
+        title: line.title,
+        doing: line.doing,
+        thought: line.thought || (this.items.get(key)?.thought ?? ''),
         mood: 'work',
         until: null,
       };

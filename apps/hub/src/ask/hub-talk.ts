@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { PushCaller } from '@moida/transcript';
+import type { LiveLine } from './live-line';
 
 // 허브 앱에서 바로 시키기 (T7 2026-12-18, docs/허브.md 8d장).
 // 앱 입력창의 말을 서버의 Moda에게 맡기고(MCP ask_agent), 그 대화의 소식을 긴 기다림으로 이어 받는다(agent_updates).
-// 허브가 연 대화는 서버가 이 컴퓨터를 대상으로 정한다. 승인은 웹(콘솔 창)에서만. 대화는 메모리에 하나
+// 허브가 연 대화는 서버가 이 컴퓨터를 대상으로 정한다. 승인은 웹에서만. 대화는 메모리에 하나.
+// 이 컴퓨터의 Moda가 쓰는 중인 답은 서버를 거치지 않고 러너의 live 줄로 바로 보인다 (heard, 2026-12-26)
 
 export type TalkState =
   | 'idle'
@@ -28,6 +30,13 @@ export interface TalkView {
   readonly error: TalkError | null;
   /** 거절의 까닭 한 줄 (refused) */
   readonly message: string | null;
+  /** 이 컴퓨터의 Moda가 지금 하는 일과 쓰는 중인 글. 없으면 null */
+  readonly live: TalkLive | null;
+}
+
+export interface TalkLive {
+  readonly doing: string;
+  readonly text: string;
 }
 
 interface News {
@@ -72,6 +81,7 @@ export class HubTalk {
   private lines: TalkLine[] = [];
   private error: TalkError | null = null;
   private message: string | null = null;
+  private live: TalkLive | null = null;
   private cursor: number | null = null;
   /** 지금 따라가는 대화 (바뀌면 이전 고리는 멈춘다) */
   private following: string | null = null;
@@ -91,6 +101,7 @@ export class HubTalk {
       lines: this.lines,
       error: this.error,
       message: this.message,
+      live: this.live,
     };
   }
 
@@ -136,6 +147,16 @@ export class HubTalk {
     void this.follow();
   }
 
+  /** 러너의 live 줄 (AppLive). 이 대화의 것만 */
+  heard(line: LiveLine): void {
+    if (!this.chatId || line.chatId !== this.chatId) return;
+    if (line.state === 'work') this.live = { doing: line.doing, text: line.text };
+    // 끝: 서버의 답이 올 때까지 쓰던 글을 둔다
+    else if (line.state === 'done') this.live = this.live && { doing: '', text: this.live.text };
+    else this.live = null;
+    this.emit();
+  }
+
   /** 새 대화로 시작 (보내는 중이 아니면) */
   reset(): void {
     if (this.state === 'sending') return;
@@ -146,6 +167,7 @@ export class HubTalk {
     this.state = 'idle';
     this.error = null;
     this.message = null;
+    this.live = null;
     this.emit();
   }
 
@@ -193,6 +215,7 @@ export class HubTalk {
       if (n.chat_id !== chatId) continue;
       const kind = HubTalk.SHOWN[n.kind];
       if (kind) this.push({ kind, text: n.text, at: n.created_at });
+      if (kind === 'final' || kind === 'failed') this.live = null;
     }
     if (typeof value.cursor === 'number') this.cursor = value.cursor;
     const board = ((Array.isArray(value.board) ? value.board : []) as Board[]).find(
@@ -201,6 +224,7 @@ export class HubTalk {
     const last = this.lines.at(-1);
     const state = board ? (HubTalk.STATES[board.state] ?? 'working') : this.state;
     this.state = state === 'working' && last?.kind === 'question' ? 'question' : state;
+    if (this.state !== 'working') this.live = null;
     this.error = null;
     this.emit();
     return this.state === 'done' || this.state === 'failed';

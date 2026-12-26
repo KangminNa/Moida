@@ -32,16 +32,6 @@ export const devices = accountSchema.table('devices', {
   last_ip: inet('last_ip'),
 });
 
-/** account.enter_tickets */
-export const enterTickets = accountSchema.table('enter_tickets', {
-  ticket_hash: text('ticket_hash').notNull(),
-  device_id: uuid('device_id').notNull(),
-  user_id: uuid('user_id').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
-  used_at: timestamp('used_at', { withTimezone: true }),
-});
-
 /** account.invites */
 export const invites = accountSchema.table('invites', {
   id: uuid('id').notNull(),
@@ -149,5 +139,4 @@ export const webSessions = accountSchema.table('web_sessions', {
   revoked_at: timestamp('revoked_at', { withTimezone: true }),
   last_seen_at: timestamp('last_seen_at', { withTimezone: true }),
   last_ip: inet('last_ip'),
-  device_id: uuid('device_id'),
 });

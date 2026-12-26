@@ -2,14 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { Actor, BaseService, Database, Forbidden, HubDevices } from '../../platform';
 import { TaskRefs } from '../task/task-refs.policy';
 import { Chat } from './chat';
-import type { AskAgentInput } from './chat.input';
 import { ChatRepository } from './chat.repository';
+import type { AskAgentInput } from './chat-ask.input';
 import { ChatFolderQuery } from './chat-folder.query';
 import { ChatProject } from './chat-project.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatTalk } from './chat-talk';
 import { ChatUpdateQuery } from './chat-update.query';
-import { AskedView } from './chat-update.view';
+import { AskedView, StoppedAgentView } from './chat-update.view';
+import { ChatWithdraw } from './chat-withdraw';
 
 // 기기가 Moda에게 맡기기 (MCP ask_agent): "에이전트에게 맡기기"(delegate) 권한을 받은 기기가 새 대화를 열거나 자기가 연 대화에 잇는다.
 // Moida 앱의 기기가 연 대화는 그 컴퓨터에서 하고 (T7), 사람의 Claude Code · Codex가 앱을 거쳐 맡긴 일은 그 폴더나 사본에서 한다 (A2, docs/허브.md 5v).
@@ -35,6 +36,22 @@ export class ChatAskService extends BaseService {
     const answer =
       after === null ? null : await this.updates.answer(actor, chat.id, after, req.waitSeconds);
     return new AskedView(chat.view(), answer);
+  }
+
+  /** 앱의 멈춤 (MCP stop_agent, 허브.md 8d): 그 기기가 연 대화나 그 컴퓨터를 향한 대화 하나의 도는 일을 거둔다 */
+  async stop(actor: Actor, chatId: string): Promise<StoppedAgentView> {
+    actor.assertCan(Actor.DELEGATE);
+    if (actor.kind !== 'device' || !actor.id) throw new Forbidden(Actor.DELEGATE);
+    const deviceId = actor.id;
+    const spaceId = actor.requireSpace();
+    const hubId = await this.hubDevices.hubOf(actor);
+    return this.transaction(async (tx) => {
+      const chat = await new ChatRepository(tx).lock(spaceId, chatId);
+      chat.assertSender(deviceId, hubId);
+      const how = { approvals: 'pending', card: true } as const;
+      await new ChatWithdraw(tx).openWork(spaceId, chat.id, how, new Date());
+      return new StoppedAgentView(chat.id);
+    });
   }
 
   private async ask(actor: Actor, req: AskAgentInput): Promise<Chat> {
@@ -68,7 +85,8 @@ export class ChatAskService extends BaseService {
         goal: req.goal,
         project: ChatProject.of(req.project),
         deliver: ChatResult.deliverOf(req.deliver),
-        asked_from: req.from,
+        // 도구를 거치지 않고 앱에서 바로 한 말
+        asked_from: req.from ?? (hubId === null ? null : 'app'),
       });
       chat.aimAt(undefined, place.workDir, now, place.copy);
       return new ChatTalk(tx).open(chat, now);

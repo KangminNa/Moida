@@ -37,9 +37,7 @@ export class OwnerRepository extends BaseRepository<Owner> {
   async findBySession(tokenHash: string): Promise<Owner | null> {
     const [session] = await this.sql<WebSessionRow[]>`
       SELECT * FROM account.web_sessions
-      WHERE token_hash = ${tokenHash} AND revoked_at IS NULL AND expires_at > now()
-        AND (device_id IS NULL OR EXISTS (
-          SELECT 1 FROM account.devices d WHERE d.id = device_id AND d.revoked_at IS NULL))`;
+      WHERE token_hash = ${tokenHash} AND revoked_at IS NULL AND expires_at > now()`;
     if (!session) return null;
     const [row] = await this.sql<LoadedOwner[]>`${this.owners} WHERE u.id = ${session.user_id}`;
     return row ? Owner.restore(row, [WebSession.restore(session)]) : null;

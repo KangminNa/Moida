@@ -30,7 +30,6 @@ function sessionRow(id: string, token: string, ended = false): WebSessionRow {
     revoked_at: ended ? NOW : null,
     last_seen_at: null,
     last_ip: null,
-    device_id: null,
   };
 }
 

@@ -40,6 +40,7 @@ describe('앱에 알리는 지금 하는 일', () => {
         title: '보고서 정리',
         doing: '생각하는 중',
         thought: '[지움: 토큰]은 뺀다.',
+        text: '',
         state: 'work',
       });
       mock.timers.tick(1);
@@ -49,6 +50,27 @@ describe('앱에 알리는 지금 하는 일', () => {
       mock.timers.tick(1_000);
       assert.equal(said()[2].doing, '하는 중 · 표.md 고침');
       assert.ok(lines.every((l) => l.endsWith('\n') && l.indexOf('\n') === l.length - 1));
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  test('쓰는 중인 답은 끝 1500자만, 나눈 일의 글은 싣지 않는다', () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+    try {
+      const { app, said } = live();
+      const look = () => ({ text: `${'가'.repeat(2_000)}끝`, thinking: '', doing: '쓰는 중' });
+      app.changed(look);
+      mock.timers.tick(0);
+      assert.equal(said()[0].text.length, AppLive.TEXT_MAX);
+      assert.ok(said()[0].text.endsWith('끝'));
+      const part: string[] = [];
+      const none = new AppLive({ ...JOB, chat: null } as Job, new Redactor([]), (l) =>
+        part.push(l),
+      );
+      none.changed(look);
+      mock.timers.tick(0);
+      assert.equal(JSON.parse(part[0]?.slice('live '.length) ?? '{}').text, '');
     } finally {
       mock.timers.reset();
     }

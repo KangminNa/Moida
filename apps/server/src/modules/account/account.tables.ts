@@ -33,17 +33,6 @@ export interface DeviceRow {
 }
 export type DeviceNew = Partial<DeviceRow> & Pick<DeviceRow, 'id' | 'space_id' | 'name'>;
 
-/** account.enter_tickets */
-export interface EnterTicketRow {
-  ticket_hash: string;
-  device_id: string;
-  user_id: string;
-  created_at: Date;
-  expires_at: Date;
-  used_at: Date | null;
-}
-export type EnterTicketNew = Partial<EnterTicketRow> & Pick<EnterTicketRow, 'ticket_hash' | 'device_id' | 'user_id' | 'expires_at'>;
-
 /** account.invites */
 export interface InviteRow {
   id: string;
@@ -166,6 +155,5 @@ export interface WebSessionRow {
   revoked_at: Date | null;
   last_seen_at: Date | null;
   last_ip: string | null;
-  device_id: string | null;
 }
 export type WebSessionNew = Partial<WebSessionRow> & Pick<WebSessionRow, 'id' | 'user_id' | 'token_hash' | 'expires_at'>;

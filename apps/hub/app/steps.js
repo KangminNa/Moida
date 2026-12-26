@@ -102,7 +102,7 @@ function callRows(first) {
   const s = state.handoff;
   const connect = (tool) => () => send({ type: 'handoff', tools: [...(s?.tools ?? []), tool] });
   return [
-    setupRow('chat', 'Moida 앱', '이 창이나 콘솔에서 바로 맡겨요', done('준비됨')),
+    setupRow('chat', 'Moida 앱', '이 창에서 바로 말해요', done('준비됨')),
     s &&
       CALL_TOOLS.filter(([tool]) => first.tools.includes(tool)).map(([tool, name]) => {
         const on = s.tools.includes(tool);

@@ -368,6 +368,16 @@ body {
   color: var(--soft);
   font-size: 0.8125rem;
 }
+/* 이 컴퓨터의 Moda가 쓰는 중인 답 */
+#lines .live::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--moda);
+}
 #lines .failed,
 #error {
   color: var(--danger);

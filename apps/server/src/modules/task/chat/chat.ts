@@ -150,10 +150,11 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
 
   /**
    * 보내는 쪽이 이 대화에 말할 수 있는가. 관리자(deviceId null)는 모든 대화에, 기기는 자기가 연 대화에만:
-   * 관리자의 대화를 이어 쓰면 앞 대화(비공개일 수 있다)가 그 기기의 회차에 실린다. 남의 대화는 없는 것처럼 (404)
+   * 앱이 멈출 때는 그 컴퓨터(hubId)를 향한 대화도 자기 것이다. 관리자의 대화를 이어 쓰면 앞 대화(비공개일 수 있다)가 그 기기의 회차에 실린다. 남의 대화는 없는 것처럼 (404)
    */
-  assertSender(deviceId: string | null): void {
-    if (this.trashed || (deviceId !== null && this.row.device_id !== deviceId))
+  assertSender(deviceId: string | null, hubId: string | null = null): void {
+    const here = hubId !== null && this.row.target_hub_id === hubId;
+    if (this.trashed || (deviceId !== null && this.row.device_id !== deviceId && !here))
       throw new NotFound('대화를 찾을 수 없어요');
   }
 

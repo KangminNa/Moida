@@ -4,7 +4,6 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "hub_send",
             "hub_open",
-            "hub_console",
             "buddy_box",
             "buddy_grab",
             "buddy_chat",

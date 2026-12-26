@@ -47,14 +47,7 @@ export class WebSession extends TableEntity<WebSessionRow, WebSessionNew> {
     super(row, token !== null);
   }
 
-  /** deviceId: 허브 기기의 입장권으로 연 로그인이면 그 기기 (끊으면 이 로그인도 통하지 않는다) */
-  static start(
-    userId: string,
-    ip: string,
-    userAgent: string,
-    now: Date,
-    deviceId: string | null = null,
-  ): WebSession {
+  static start(userId: string, ip: string, userAgent: string, now: Date): WebSession {
     const token = randomBytes(32).toString('base64url');
     return new WebSession(
       {
@@ -63,7 +56,6 @@ export class WebSession extends TableEntity<WebSessionRow, WebSessionNew> {
         token_hash: WebSession.hash(token),
         ip: ip || null,
         user_agent: userAgent,
-        device_id: deviceId,
         expires_at: WebSession.expiresFrom(now),
       },
       token,
@@ -267,9 +259,8 @@ export class Owner extends TableEntity<UserRow, UserNew> {
     now: Date,
     method = 'password',
     knownIps: readonly string[] | null = null,
-    deviceId: string | null = null,
   ): WebSession {
-    const session = WebSession.start(this.id, ip, userAgent, now, deviceId);
+    const session = WebSession.start(this.id, ip, userAgent, now);
     this.sessions.push(session);
     const place = ip ? AttemptLimiter.place(ip) : null;
     // 새 곳 알림은 관리자의 로그인만: 팀원의 것은 보안 기록에만 남는다

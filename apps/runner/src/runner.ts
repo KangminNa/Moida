@@ -303,7 +303,7 @@ export class Runner {
     if (job.isToolCheck)
       return new ToolCheckRun(job, this.server, this.redactor, this.log, stop.signal).perform();
     if (this.ability.tools.includes('claude')) {
-      // 한 번에 끝나는 짧은 동작이면 명령 하나로 끝낸다. 아니면 Moda가 생각하고 계획한다 (막힌 사정을 단락으로 받는다)
+      // 짧은 말 · 작은 일이면 빠른 모델이 끝낸다. 아니면 Moda가 생각하고 계획한다 (막힌 사정을 단락으로 받는다)
       this.quick ??= new QuickModels(this.server, this.logins, this.config.skillsDir, this.log);
       const fast = await this.quick.fastPick.before(job, this.config.mcpUrl, stop.signal);
       if (stop.replaced) return;
@@ -346,7 +346,7 @@ export class Runner {
     }
     const login = await this.logins.forJob(job);
     await new JobRun(
-      await JobContext.before(job, this.config.mcpUrl, stop.signal, this.quick?.chooser),
+      await (this.quick ?? JobContext.PLAIN).context(job, this.config.mcpUrl, stop.signal),
       login,
       this.server,
       this.config,

@@ -58,7 +58,9 @@ function commands(log: string[]): AppCommands {
     askNew: () => log.push('askNew'),
     halt: (reason) => log.push(`halt:${reason}`),
     preview: (on) => log.push(`preview:${on}`),
-    console: (chatId) => log.push(chatId ? `console:${chatId}` : 'console'),
+    web: (chatId) => log.push(chatId ? `web:${chatId}` : 'web'),
+    works: (open) => log.push(`works:${open}`),
+    workStop: (chatId) => log.push(`workStop:${chatId}`),
     answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
     watchOff: (id) => log.push(`watchOff:${id}`),
     buddyHide: () => log.push('buddyHide'),
@@ -155,7 +157,10 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"halt","reason":"tray"}', c);
   bridge.receive('{"type":"preview","on":true}', c);
   bridge.receive('{"type":"preview","on":"yes"}', c);
-  bridge.receive('{"type":"console"}', c);
+  bridge.receive('{"type":"web"}', c);
+  bridge.receive('{"type":"works","open":true}', c);
+  bridge.receive('{"type":"workStop","chatId":"나쁜 값"}', c);
+  bridge.receive('{"type":"workStop","chatId":"0193e000-0000-7000-8000-0000000000a1"}', c);
   assert.deepEqual(log, [
     'login:https://moida.test',
     'logout',
@@ -181,7 +186,9 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'halt:hotkey',
     'halt:tray',
     'preview:true',
-    'console',
+    'web',
+    'works:true',
+    'workStop:0193e000-0000-7000-8000-0000000000a1',
   ]);
 
   bridge.login('needed', null, `실패 ${'x'.repeat(400)}`);
