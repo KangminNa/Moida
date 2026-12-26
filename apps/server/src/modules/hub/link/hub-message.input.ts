@@ -12,6 +12,7 @@ export class HubMessageInput extends BaseRequest {
     'halt',
     'grant.off',
     'grant.answer',
+    'grant.give',
     'share.off',
     'state',
     'l2.ask',

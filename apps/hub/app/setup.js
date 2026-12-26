@@ -155,6 +155,22 @@ function signinHelp(c) {
   );
 }
 
+/** 로그인 줄과 그 아래의 도움 · 확인 */
+function loginRows(c) {
+  return [
+    loginRow(c),
+    c.installError &&
+      h(
+        'div',
+        { class: 'own-in' },
+        '계속 안 되면 터미널에서 직접 설치하고 앱을 다시 켜 주세요',
+        h('code', null, c.installLine),
+      ),
+    !c.on && signinHelp(c),
+    c.on && c.check && checkRow(c),
+  ];
+}
+
 /** macOS: 꺼진 권한이 있으면 권한 탭으로 */
 function permRow() {
   const p = state.osPerm;
@@ -184,21 +200,7 @@ function setupView() {
   const first = !c.on || c.cli !== 'ready';
   return [
     first && h('div', { class: 'lab' }, '처음 준비'),
-    h(
-      'div',
-      { class: 'card grants setup' },
-      loginRow(c),
-      c.installError &&
-        h(
-          'div',
-          { class: 'own-in' },
-          '계속 안 되면 터미널에서 직접 설치하고 앱을 다시 켜 주세요',
-          h('code', null, c.installLine),
-        ),
-      !c.on && signinHelp(c),
-      c.on && c.check && checkRow(c),
-      permRow(),
-    ),
+    h('div', { class: 'card grants setup' }, loginRows(c), permRow()),
   ];
 }
 

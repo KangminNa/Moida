@@ -6,7 +6,7 @@ import { DomainError } from '../../platform';
 import { CheckStateInput } from '../check/check.input';
 import { CodeStateInput } from '../code/code.input';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
-import { GrantAnswerInput, GrantIdInput } from '../grant/hub-grant.input';
+import { GrantAnswerInput, GrantIdInput, GrantInput } from '../grant/hub-grant.input';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import { AppTrailInput } from '../note/app-note.input';
 import { ScriptEventInput, ScriptLocalInput } from '../script/script.input';
@@ -39,6 +39,7 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'halt') HubHaltInput.from(HUB, msg.data);
   if (msg.type === 'grant.off') GrantIdInput.fromHub(msg.data);
   if (msg.type === 'grant.answer') GrantAnswerInput.fromHub(msg.data);
+  if (msg.type === 'grant.give') GrantInput.fromHub(HUB, msg.data);
   if (msg.type === 'share.off') ShareIdInput.fromHub(msg.data);
   if (msg.type === 'state') HubStateInput.from(msg.data);
   if (msg.type === 'l2.ask') HubL2AskInput.from(msg.data);

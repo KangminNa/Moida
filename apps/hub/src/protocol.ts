@@ -40,6 +40,7 @@ export type UpType =
   | 'halt'
   | 'grant.off'
   | 'grant.answer'
+  | 'grant.give'
   | 'share.off'
   | 'state'
   | 'l2.ask'

@@ -70,6 +70,8 @@ const state = {
   /** 미리 보기 (H4h): 쓰기를 하지 않고 누를 곳만 보여 준다. skipped는 미리 본 동작 수 */
   preview: { on: false, skipped: 0 },
   buddyPrefs: null,
+  /** 처음 준비에서 보고 있는 단계 (2 · 3) */
+  step: 2,
   /** 멈춤 단축키를 잡지 못했으면 true (H4h) */
   keysFailed: false,
   confirms: new Map(),
@@ -162,7 +164,10 @@ function take(line) {
   if (msg.type === 'today') state.today = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'confirm') state.confirms.set(msg.id, msg);
   if (msg.type === 'confirmDone') state.confirms.delete(msg.id);
-  if (msg.type === 'login') state.login = msg;
+  if (msg.type === 'login') {
+    if (msg.state === 'waiting') state.step = 2;
+    state.login = msg;
+  }
   if (msg.type === 'procs') state.procs = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'undos') state.undos = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'osPerm') state.osPerm = msg;
@@ -238,7 +243,8 @@ function loginView() {
       h(
         'div',
         { class: 'card' },
-        h('div', { class: 'h2' }, waiting ? '브라우저에서 승인 기다리는 중' : '서버에 연결'),
+        stepMark(1),
+        h('div', { class: 'h2' }, waiting ? '브라우저에서 승인 기다리는 중' : 'Moida에 연결'),
         h(
           'div',
           { class: 'note' },
@@ -1032,6 +1038,7 @@ function render() {
   const out = (state.login && state.login.state !== 'done') || state.status?.refused === 'login';
   if (out) kids.push(...loginView());
   else if (confirm) kids.push(...confirmView(confirm));
+  else if (state.claude?.first?.open) kids.push(...stepsView());
   else {
     kids.push(
       h(

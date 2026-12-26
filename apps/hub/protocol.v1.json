@@ -166,6 +166,17 @@
         "ok": { "type": "boolean" }
       }
     },
+    "grant.give": {
+      "$comment": "그 컴퓨터의 사람이 앱에서 직접 권한을 줬다 (처음 준비). 바로 켜진다",
+      "type": "object",
+      "required": ["hand", "target", "mode"],
+      "additionalProperties": false,
+      "properties": {
+        "hand": { "enum": ["desktop", "files"] },
+        "target": { "type": "string", "maxLength": 500 },
+        "mode": { "enum": ["write"] }
+      }
+    },
     "share.off": {
       "$comment": "그 컴퓨터의 사람이 팀 사람의 허락 하나를 거뒀다 (O5b)",
       "type": "object",
@@ -2045,6 +2056,18 @@
         "data": {
           "grantId": "0193e000-0000-7000-8000-0000000000f2",
           "ok": true
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "grant.give",
+        "id": "0193e000-0000-7000-8000-0000000000f4",
+        "data": {
+          "hand": "files",
+          "target": "/Users/me/code",
+          "mode": "write"
         }
       }
     },

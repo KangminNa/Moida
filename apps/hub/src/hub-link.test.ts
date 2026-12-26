@@ -405,6 +405,17 @@ test('도는 중에 거두거나 기한이 지나면 멈춘다. 주인의 일은
   await rest();
 });
 
+test('앱에서 직접 준 권한은 이어져 있을 때만 서버에 보낸다 (처음 준비)', () => {
+  const { link, socket } = setup(undefined, undefined, true);
+  link.grantGive('desktop', '');
+  socket.deliver('welcome', { hubId: HUB });
+  link.grantGive('files', '/Users/me/code');
+  assert.deepEqual(
+    socket.sent.filter((m) => m.type === 'grant.give').map((m) => m.data),
+    [{ hand: 'files', target: '/Users/me/code', mode: 'write' }],
+  );
+});
+
 test('새 권한은 허용하기 전까지 꺼져 있고, 기다리는 것에만 답을 보낸다 (5z-4)', () => {
   assert.equal(setup().socket.sent[0]?.data.confirms, undefined);
   const { link, socket } = setup(undefined, undefined, true);

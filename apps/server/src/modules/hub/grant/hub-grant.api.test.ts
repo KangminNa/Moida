@@ -72,6 +72,33 @@ describe('허브 권한 (api/hubs/:id/grants, api/hub-grants)', () => {
     assert.equal((await grant({ hand: 'mouse', mode: 'read' })).status, 422);
   });
 
+  test('앱의 사람이 직접 주면(grant.give) 다시 묻지 않고 켜진다. 자기 컴퓨터에만 닿는다', async () => {
+    const pc = await TestHub.ready(api, await TestHub.device(api, owner, 'give 노트북'), {
+      name: '직접 주는 노트북',
+      confirms: true,
+    });
+    try {
+      pc.send('grant.give', { hand: 'files', target: '/Users/me/work/', mode: 'write' });
+      const { data } = await pc.next('grants');
+      assert.deepEqual(
+        [data.grants.map((g: Json) => [g.hand, g.target, g.mode]), data.waits],
+        [[['files', '/Users/me/work', 'write']], []],
+      );
+      const { hubs } = ok(await api.get('/api/hubs', owner));
+      const other = (hubs as Json[]).find((h) => h.id === hubId);
+      assert.ok(!other?.grants.some((g: Json) => g.target === '/Users/me/work'));
+      for (const bad of [
+        { hand: 'files', target: '../etc', mode: 'write' },
+        { hand: 'shell', target: '', mode: 'write' },
+      ]) {
+        pc.send('grant.give', bad);
+        assert.notEqual((await pc.next('error')).data.code, 'internal');
+      }
+    } finally {
+      pc.close();
+    }
+  });
+
   test('같은 손 · 대상을 다시 주면 하나만 남는다', async () => {
     const view = ok(await grant({ hand: 'desktop', target: 'chrome', mode: 'read' }), 201);
     await hub.next('grants');

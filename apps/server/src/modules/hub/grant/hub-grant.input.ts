@@ -23,6 +23,18 @@ export class GrantInput extends BaseRequest {
       );
     });
   }
+
+  /** 앱의 grant.give: 허브는 연결에서 온다. 화면 · 파일의 조작만 받는다 (셸은 웹에서) */
+  static fromHub(hubId: string, raw: unknown): GrantInput {
+    return BaseRequest.read({ ...(raw as object), hubId }, (f) => {
+      const hand = f.text('hand', 20);
+      const mode = f.text('mode', 10);
+      if (hand !== 'desktop' && hand !== 'files')
+        f.reject('hand', 'desktop · files만 줄 수 있어요');
+      if (mode !== 'write') f.reject('mode', 'write여야 해요');
+      return new GrantInput(f.uuid('hubId'), hand, f.optionalText('target', 500) ?? '', mode);
+    });
+  }
 }
 
 /** 권한 하나: 웹의 POST api/hub-grants/:id/revoke · restore, 허브의 grant.off { grantId } */

@@ -6,7 +6,7 @@ import { CodeStateInput } from '../code/code.input';
 import type { CommandQuery } from '../command/command.query';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import type { HubService } from '../computer/hub.service';
-import { GrantAnswerInput, GrantIdInput } from '../grant/hub-grant.input';
+import { GrantAnswerInput, GrantIdInput, GrantInput } from '../grant/hub-grant.input';
 import type { HubGrantService } from '../grant/hub-grant.service';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import type { HubL2Service } from '../l2/hub-l2.service';
@@ -170,6 +170,9 @@ export class HubSocket implements SocketChannel {
         return;
       case 'grant.answer':
         await grants.answer(actor, hubId, GrantAnswerInput.fromHub(msg.data));
+        return;
+      case 'grant.give':
+        await grants.give(actor, GrantInput.fromHub(hubId, msg.data));
         return;
       case 'share.off':
         return this.services.shares.localOff(actor, hubId, ShareIdInput.fromHub(msg.data));
