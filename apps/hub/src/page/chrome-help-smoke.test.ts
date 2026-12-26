@@ -77,7 +77,7 @@ for (const lang of ['en-US', 'ko'])
         console.log('state', v.state);
       },
       undefined,
-      new DeskChromeHelp(told(desk, home)),
+      new DeskChromeHelp(told(desk, home), new ChromeDoor(home)),
     );
     /** 안 됐을 때 까닭을 보게 창들의 나무를 적는다 */
     const show = async () => {

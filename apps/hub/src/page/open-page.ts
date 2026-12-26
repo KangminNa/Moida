@@ -29,8 +29,8 @@ export function openPage(
 ): OpenPage | null {
   if (!desk || !desktop) return null;
   const file = join(hubHome, 'hub-page.json');
-  const help = new DeskChromeHelp(desk);
-  const link = new ChromeLink(file, new ChromeDoor(), changed, undefined, help);
+  const door = new ChromeDoor();
+  const link = new ChromeLink(file, door, changed, undefined, new DeskChromeHelp(desk, door));
   const open = () =>
     new ClaudeTalk(model, ClaudeTalk.prompt('page-prompt.md', 'prompts-hub-page.md', 'hub-page'), {
       args: ['--effort', 'low'],

@@ -324,26 +324,47 @@ fn press(el: &CFType) -> DeskResult {
     perform(el, "AXPress").map_err(fail).map(done)
 }
 
-/** 누르기: AXPress → AXConfirm → AXPick → AXOpen → 마우스 */
-pub(super) fn invoke(el: &CFType) -> DeskResult {
+/** 받는다고 적은 동작들. 읽지 못하면 비어 있다 */
+fn actions(el: &CFType) -> Vec<String> {
+    let mut raw = std::ptr::null();
+    let error = unsafe { ffi::AXUIElementCopyActionNames(el.as_CFTypeRef(), &mut raw) };
+    if error != 0 || raw.is_null() {
+        return Vec::new();
+    }
+    let names = unsafe { CFType::wrap_under_create_rule(raw as _) };
+    ffi::items(&names).iter().filter_map(ffi::text).collect()
+}
+
+/** 접근성 동작으로 누르기. 받는 동작이 없으면 false.
+ * Chrome은 접근성을 간단히만 켰을 때 웹의 단추 · 상자를 누르지 않고도 됐다고 답한다 (AXPress를 목록에서 뺀다):
+ * 목록이 있으면 거기 있는 동작만 한다 */
+fn act(el: &CFType) -> Result<bool, DeskError> {
+    let offered = actions(el);
     for action in ["AXPress", "AXConfirm", "AXPick", "AXOpen"] {
+        if !offered.is_empty() && !offered.iter().any(|o| o == action) {
+            continue;
+        }
         match perform(el, action) {
-            Ok(()) => return Ok(json!({})),
+            Ok(()) => return Ok(true),
             Err(ffi::AX_ERR_INVALID) => return Err(fail(ffi::AX_ERR_INVALID)),
             Err(_) => {}
         }
+    }
+    Ok(false)
+}
+
+/** 누르기: AXPress → AXConfirm → AXPick → AXOpen → 마우스 */
+pub(super) fn invoke(el: &CFType) -> DeskResult {
+    if act(el)? {
+        return Ok(json!({}));
     }
     click(el)
 }
 
 /** 배경 창 모드의 누르기: AX 동작만. 마우스가 있어야 하면 needs_front */
 pub(super) fn invoke_quiet(el: &CFType) -> DeskResult {
-    for action in ["AXPress", "AXConfirm", "AXPick", "AXOpen"] {
-        match perform(el, action) {
-            Ok(()) => return Ok(json!({})),
-            Err(ffi::AX_ERR_INVALID) => return Err(fail(ffi::AX_ERR_INVALID)),
-            Err(_) => {}
-        }
+    if act(el)? {
+        return Ok(json!({}));
     }
     Err(needs_front())
 }

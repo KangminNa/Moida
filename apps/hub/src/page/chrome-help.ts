@@ -1,6 +1,7 @@
 import type { DeskClient } from '../desktop/desk-client';
 import type { DeskNode } from '../desktop/desk-tree';
 import type { DeskWindow } from '../desktop/desk-watch';
+import type { Door } from './chrome-door';
 import { ALLOW_WORDS } from './chrome-words';
 
 // "Chrome 직접 연결"을 켠 사람 대신 Chrome의 설정을 켜고, 허용할지 묻는 창에서 허용을 누른다 (docs/허브.md 8n장).
@@ -40,6 +41,7 @@ export class DeskChromeHelp implements ChromeHelp {
 
   constructor(
     private readonly desk: DeskClient,
+    private readonly door: Door,
     mac = process.platform === 'darwin',
     private readonly wait = (ms: number): Promise<unknown> => new Promise((r) => setTimeout(r, ms)),
   ) {
@@ -108,7 +110,7 @@ export class DeskChromeHelp implements ChromeHelp {
       if (box) seen = true;
       // 막 열렸을 때는 눌리지 않는 상자다. 회사 정책으로 막은 Chrome은 계속 그렇다
       if (!box?.enabled) continue;
-      if ((box.checked === 'on') === on) done = true;
+      if ((await this.isOn(box)) === on) done = true;
       else if (i >= next) {
         await this.flick(window, box.ref, presses++ % 2 === 1).catch(() => null);
         // 누른 것이 화면에 보일 때까지 기다린다: 두 번 눌러 되돌리지 않게
@@ -120,10 +122,17 @@ export class DeskChromeHelp implements ChromeHelp {
     return done;
   }
 
-  /** 상자 누르기. 접근성으로 눌러 안 됐으면 키보드(초점 → 스페이스)로 */
+  /** 켜져 있나. macOS의 Chrome은 상자의 값을 주지 않을 때가 있다: 그때는 연결할 주소가 열렸는지로 안다 */
+  private async isOn(box: DeskNode): Promise<boolean> {
+    if (box.checked) return box.checked === 'on';
+    return (await this.door.address()) !== null;
+  }
+
+  /** 상자 누르기 (접근성 동작, 받지 않으면 마우스). 안 됐으면 키보드(초점 → 스페이스)로 */
   private async flick(window: string, ref: string, keyboard: boolean): Promise<void> {
+    if (!(await this.isFront(window))) return;
     if (!keyboard) {
-      await this.desk.call('act', { ref, do: 'invoke', quiet: true });
+      await this.desk.call('act', { ref, do: 'invoke' });
       return;
     }
     await this.desk.call('act', { ref, do: 'focus' });

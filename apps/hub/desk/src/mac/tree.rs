@@ -208,11 +208,14 @@ impl Walk {
                     .or_else(|| ffi::flag(v).map(i64::from))
             });
             if matches!(role, "checkbox" | "radio") || subrole == "AXSwitch" {
-                node["checked"] = json!(match on {
-                    Some(1) => "on",
-                    Some(2) => "mixed",
-                    _ => "off",
-                });
+                // 값을 주지 않는 앱도 있다 (간단히만 켠 Chrome의 웹): 꺼짐으로 적지 않고 비워 둔다
+                if let Some(on) = on {
+                    node["checked"] = json!(match on {
+                        1 => "on",
+                        2 => "mixed",
+                        _ => "off",
+                    });
+                }
             }
             if selected || (role == "tab" && on == Some(1)) {
                 node["selected"] = json!(true);

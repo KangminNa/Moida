@@ -34,6 +34,10 @@ class Desk implements DeskClient {
   /** 묻는 창이 제 창으로 뜬 것이면 그 제목 (Windows) */
   titles: Record<string, string> = {};
   hidden = false;
+  /** 설정이 실제로 켜져 있다 */
+  on = false;
+  /** 상자가 값을 주지 않는다 (macOS의 Chrome) */
+  mute = false;
   onKeys: (keys: string) => void = () => {};
 
   async call(op: string, args: Readonly<Record<string, unknown>> = {}): Promise<unknown> {
@@ -78,9 +82,10 @@ class Desk implements DeskClient {
       const { nodes } = (await this.call('tree', { window: w })) as { nodes: Node[] };
       const name = nodes[Number(at)]?.name ?? '';
       this.calls.push(`press ${name}`);
-      if (name === BOX)
-        this.box = { ...this.box, checked: this.box.checked === 'on' ? 'off' : 'on' };
-      else this.trees[w] = [];
+      if (name === BOX) {
+        this.on = !this.on;
+        this.box = { ...this.box, checked: this.mute ? undefined : this.on ? 'on' : 'off' };
+      } else this.trees[w] = [];
     }
     return {};
   }
@@ -88,7 +93,12 @@ class Desk implements DeskClient {
 }
 
 const help = (desk: Desk, tick: () => void = () => {}) =>
-  new DeskChromeHelp(desk, false, async () => tick());
+  new DeskChromeHelp(
+    desk,
+    { address: async () => (desk.on ? 'ws://door' : null) },
+    false,
+    async () => tick(),
+  );
 
 test('새로 뜬 허용 창만 누르고, 사람이 쓰던 창을 돌려준다', async () => {
   const desk = new Desk();
@@ -154,6 +164,18 @@ test('Chrome 설정: 새 탭에 열어 켜고 닫은 뒤 쓰던 창으로. 이�
   desk.calls.length = 0;
   assert.equal(await help(desk).setting(true), 'done');
   assert.deepEqual(desk.calls, [...open, ...close]);
+});
+
+test('상자가 켜졌는지 알려 주지 않으면 연결할 주소가 열렸는지로 알고 한 번만 누른다', async () => {
+  const desk = new Desk();
+  desk.mute = true;
+  desk.box = { ...desk.box, checked: undefined };
+  for (const on of [true, false]) {
+    desk.calls.length = 0;
+    assert.equal(await help(desk).setting(on), 'done');
+    assert.equal(desk.on, on);
+    assert.equal(desk.calls.filter((c) => c === `press ${BOX}`).length, 1);
+  }
 });
 
 test('회사 정책으로 막혔으면 켜지 않고, 창이 없으면 아무것도 열지 않는다', async () => {
