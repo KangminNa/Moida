@@ -1,5 +1,5 @@
 // 허브 core를 앱에 실을 꼴로 만든다 (H1b, docs/허브.md 8h장).
-// dist/ = 컴파일한 JS + l2-prompt.md · pilot-prompt.md · watch-prompt.md + node_modules/@moida/transcript(세션 찾기 · 보내기, T6) · secrets(비밀값 가리기) + 빌드 · 테스트 격리 라이브러리(8f-2장). 앱 껍데기가 dist/를 core/로 싣는다
+// dist/ = 컴파일한 JS + l2-prompt.md · pilot-prompt.md · page-prompt.md · watch-prompt.md + node_modules/@moida/transcript(세션 찾기 · 보내기, T6) · secrets(비밀값 가리기) + 빌드 · 테스트 격리 라이브러리(8f-2장). 앱 껍데기가 dist/를 core/로 싣는다
 import { execFileSync } from 'node:child_process';
 import { cpSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,6 +25,11 @@ cpSync(
 cpSync(
   join(root, '../../skills/moida-runner/references/prompts-hub-pilot.md'),
   join(dist, 'pilot-prompt.md'),
+);
+// Chrome 직접 연결: 페이지를 글로 보며 다루는 모델의 지시문 (docs/허브.md 8n장)
+cpSync(
+  join(root, '../../skills/moida-runner/references/prompts-hub-page.md'),
+  join(dist, 'page-prompt.md'),
 );
 // 지켜보는 메신저 창을 읽는 지시문 (V5b, docs/허브.md 5z-3장)
 cpSync(

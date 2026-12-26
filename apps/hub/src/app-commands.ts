@@ -45,6 +45,8 @@ export interface AppCommands {
   handoff(tools: Tool[]): void;
   /** Claude Code 비밀값 가리기 켜기 · 끄기 */
   mask(on: boolean): void;
+  /** Chrome 직접 연결 켜기 · 끄기. null이면 지금 연결 (8n장) */
+  page(on: boolean | null): void;
   /** 붙인 회차 고치기 (F3): 안 맞음 · 다시 보내지 않기. 되돌리기는 웹에서만 */
   shareMark(at: ShareMark): void;
   /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서, redirect면 하던 차례를 바꿔서 (H4h) */

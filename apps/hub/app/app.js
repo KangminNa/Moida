@@ -56,6 +56,7 @@ const state = {
   handoffAsk: null,
   /** Claude Code 비밀값 가리기 {on, error} */
   mask: null,
+  page: null,
   /** 최근에 붙인 것에서 펼친 질문 · 빼기를 누른 회차 (F3) */
   shareOpen: null,
   shareDrop: null,
@@ -183,6 +184,7 @@ function take(line) {
   if (msg.type === 'share') state.share = msg;
   if (msg.type === 'handoff') state.handoff = msg;
   if (msg.type === 'mask') state.mask = msg;
+  if (msg.type === 'page') state.page = msg;
   if (msg.type === 'watches') {
     state.watches = Array.isArray(msg.items) ? msg.items : [];
     const live = new Set(state.watches.map((w) => w.draft?.id));
@@ -583,6 +585,7 @@ function grantsView() {
       fenceView(),
       shareRows(),
       readyView(),
+      pageView(),
       previewCard(),
       // 멈춤 단축키를 잡지 못했으면 (H4h) 트레이로 멈추는 길을 알린다
       state.keysFailed &&

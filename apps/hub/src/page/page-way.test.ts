@@ -1,0 +1,382 @@
+import assert from 'node:assert/strict';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { DeskClient } from '../desktop/desk-client';
+import type { Eyes } from '../desktop/desk-eyes';
+import { DesktopHand } from '../desktop/desktop-hand';
+import { HandError, type VerbContext } from '../hands';
+import { ChromeLink } from './chrome-link';
+import { PageWay } from './page-way';
+
+// Chrome 직접 연결 (docs/허브.md 8n장): 실제 Chromium의 페이지를 글로 보며 다룬다. 모델과 화면 손가락은 테스트용이다.
+// 브라우저가 없는 곳에서는 건너뛴다
+
+const exe = process.env.MOIDA_HUB_BROWSER ?? '/opt/pw-browsers/chromium';
+const skip = existsSync(exe) ? false : '브라우저가 없어요';
+
+const HTML = (body: string, title = '주문') =>
+  `<!doctype html><meta charset="utf-8"><title>${title}</title>${body}`;
+const PAGES: Readonly<Record<string, string>> = {
+  '/form': HTML(`
+    <label>받는 분 <input id="who" value="옛 이름"></label>
+    <label>날짜 <input id="day" type="date"></label>
+    <label>비밀번호 <input id="pw" type="password" value="hunter2-secret"></label>
+    <select id="size" aria-label="크기" onchange="out.textContent='크기 '+this.value">
+      <option>작게</option><option>크게</option></select>
+    <button onclick="out.textContent=who.value+' '+day.value+' '+size.value">담기</button>
+    <button onclick="out.textContent='보냈어요'">보내기</button>
+    <div style="height:3000px"></div>
+    <div id="deep" style="cursor:pointer" onclick="out.textContent='아래 누름'">맨 아래</div>
+    <p id="out"></p>`),
+  '/ask': HTML(`
+    <button onclick="out.textContent=confirm('목록을 비울까요?')?'비움':'그대로'">비우기</button>
+    <a href="/next" target="_blank">새 탭 보기</a>
+    <button onclick="setTimeout(()=>location='/form',50)">폼으로</button>
+    <button id="del" onclick="out.textContent='지웠어요'">삭제하기</button>
+    <script>setInterval(async()=>{if((await(await fetch('/swapped')).text())==='y')del.textContent='전체 삭제'},60)</script>
+    <p id="out"></p>`),
+  '/next': HTML(
+    `<h1>새 탭</h1><button onclick="out.textContent='새 탭에서 누름'">여기</button><p id="out"></p>`,
+    '다음',
+  ),
+  '/frame': HTML(`<iframe src="/form" width="600" height="400"></iframe>`, '틀'),
+  '/cover': HTML(`<button>아래 단추</button>
+    <div style="position:fixed;inset:0;background:#fff">잠시만요</div>`),
+};
+
+let server: Server;
+let chrome: ChildProcess;
+let base = '';
+let address = '';
+let swapped = false;
+const home = mkdtempSync(join(tmpdir(), 'page-way-'));
+
+before(async () => {
+  if (skip) return;
+  server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html; charset=utf-8');
+    if (req.url === '/swap') swapped = true;
+    if (req.url === '/swapped') return res.end(swapped ? 'y' : 'n');
+    res.end(PAGES[req.url ?? ''] ?? HTML('없음'));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const profile = join(home, 'profile');
+  chrome = spawn(
+    exe,
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--no-first-run',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${profile}`,
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  );
+  const file = join(profile, 'DevToolsActivePort');
+  for (let i = 0; i < 200 && !address; i++) {
+    await sleep(100);
+    const [port, path] = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : [];
+    if (port && path) address = `ws://127.0.0.1:${port}${path}`;
+  }
+  assert.ok(address, '브라우저가 켜지지 않았어요');
+});
+
+after(async () => {
+  if (skip) return;
+  const gone = new Promise((done) => chrome.once('exit', done));
+  chrome.kill('SIGKILL');
+  await gone;
+  server.close();
+  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+});
+
+type Args = Readonly<Record<string, unknown>>;
+type Reply = object | ((text: string) => object);
+
+/** 앞에 Chrome 창 하나가 떠 있는 화면 */
+class Screen implements DeskClient {
+  readonly ops: string[] = [];
+  app = 'chrome';
+  constructor(readonly url: string) {}
+  async call(op: string, _args: Args = {}): Promise<unknown> {
+    this.ops.push(op);
+    const w = { window: 'w1', app: this.app, title: '주문 - Google Chrome' };
+    if (op === 'windows') return { windows: [{ ...w, front: true }] };
+    if (op === 'front') return w;
+    if (op === 'focus') return { front: true };
+    if (op === 'url') return { url: this.url };
+    if (op === 'thumb') return { gray: Buffer.alloc(96 * 60, 9).toString('base64') };
+    if (op === 'cursor') return { x: 0, y: 0 };
+    if (op === 'screen')
+      return {
+        type: 'image/jpeg',
+        image: 'shot',
+        width: 1000,
+        height: 500,
+        monitor: { n: 1, x: 0, y: 0, w: 1000, h: 500 },
+      };
+    return {};
+  }
+  close(): void {}
+}
+
+/** 페이지 하나를 열고, 정한 답을 내는 모델로 일을 시킨다 */
+async function setup(
+  path: string,
+  page: Reply[],
+  screen: object[] = [],
+  over: Partial<VerbContext> = {},
+) {
+  const { port } = new URL(address);
+  const url = `${base}${path}?${Math.random()}`.replace(/\?.*$/, '');
+  const made = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURI(url)}`, {
+    method: 'PUT',
+  });
+  const { id } = (await made.json()) as { id: string };
+  await sleep(400);
+  const told: string[] = [];
+  const looked: string[] = [];
+  const asked: string[] = [];
+  const desk = new Screen(url);
+  const eyes: Eyes = {
+    ready: true,
+    models: ['fast'],
+    open: () => ({
+      look: async (text) => {
+        looked.push(text);
+        return JSON.stringify(screen.shift() ?? { do: [], stuck: '화면으로도 못 했어요' });
+      },
+      close: () => {},
+    }),
+  };
+  const hand = new DesktopHand(
+    desk,
+    (ms) => sleep(Math.min(ms, 600)),
+    () => {},
+    eyes,
+    () => 'https://moida.example',
+  );
+  const link = new ChromeLink(join(home, `${id}.json`), { address: async () => address }, () => {});
+  await link.set(true);
+  const talk = {
+    ask: async (text: string) => {
+      told.push(text);
+      const a = page.shift() ?? { do: [], stuck: '답이 없어요' };
+      return JSON.stringify(typeof a === 'function' ? a(text) : a);
+    },
+    close: () => {},
+  };
+  hand.whole.direct(new PageWay(link, { model: 'words', open: () => talk }));
+  const ctx: VerbContext = {
+    scriptId: 's',
+    signal: new AbortController().signal,
+    allows: () => true,
+    site: () => true,
+    ask: async (what) => {
+      asked.push(what);
+      return true;
+    },
+    ...over,
+  };
+  const run = async () => {
+    try {
+      const verb = hand.verbs.do;
+      assert.ok(verb);
+      return (await verb.run({ goal: '주문하기' }, ctx)) as Record<string, unknown>;
+    } finally {
+      link.close();
+      const list = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
+        id: string;
+        type: string;
+      }[];
+      for (const t of list)
+        if (t.type === 'page') await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`);
+    }
+  };
+  return { run, told, looked, asked, desk };
+}
+
+/** 받은 글에서 그 이름의 번호 */
+const n = (text: string, name: string): number => {
+  const found = text.match(new RegExp(`\\[(\\d+)\\][^"\\[]*"${name}`));
+  assert.ok(found, `${name}이(가) 없어요:\n${text}`);
+  return Number(found[1]);
+};
+const DONE = { say: '확인', do: [], done: true };
+const code = (e: unknown) => (e instanceof HandError ? e.code : String(e));
+
+test('칸 채우기 · 고르기 · 누르기를 사진 없이 하고, 바뀐 줄로 끝을 본다', { skip }, async () => {
+  const { run, told, looked, asked } = await setup('/form', [
+    (t) => ({
+      say: '채우기',
+      do: [
+        {
+          fill: [
+            { n: n(t, '받는 분'), text: '김민수' },
+            { n: n(t, '날짜'), text: '2026-12-31' },
+          ],
+        },
+        { choose: { n: n(t, '크기'), text: '크게' } },
+        { press: n(t, '담기') },
+      ],
+    }),
+    DONE,
+  ]);
+  const out = await run();
+  assert.equal(out.done, true, JSON.stringify(out));
+  assert.equal(out.way, 'page');
+  assert.equal(out.model, 'words');
+  assert.equal(out.turns, 2);
+  assert.match(told[1] ?? '', /김민수 2026-12-31 크게/);
+  assert.deepEqual(looked, [], '화면을 보는 모델은 부르지 않는다');
+  assert.deepEqual(asked, []);
+  assert.ok(!told.join('\n').includes('hunter2'), '비밀 칸의 값은 보내지 않는다');
+  assert.match(told[0] ?? '', /비밀 칸/);
+  assert.ok(!JSON.stringify(out.log).includes('김민수'), '쓴 글은 기록에 싣지 않는다');
+});
+
+test('화면 밖의 글을 눌러도 굴려서 누른다', { skip }, async () => {
+  const { run, told } = await setup('/form', [{ say: '아래', do: [{ press: '맨 아래' }] }, DONE]);
+  assert.equal((await run()).done, true);
+  assert.match(told[1] ?? '', /아래 누름/);
+});
+
+test('보내기는 쓴 글과 함께 묻고, 거절하면 거기서 끝난다', { skip }, async () => {
+  const asked: string[] = [];
+  const { run } = await setup(
+    '/form',
+    [
+      (t) => ({ say: '쓰기', do: [{ fill: [{ n: n(t, '받는 분'), text: '김민수' }] }] }),
+      (t) => ({ say: '보내기', do: [{ press: t.includes('보내기') ? n(t, '보내기') : '보내기' }] }),
+    ],
+    [],
+    {
+      ask: async (what) => {
+        asked.push(what);
+        return false;
+      },
+    },
+  );
+  await assert.rejects(run, (e) => code(e) === 'declined');
+  assert.equal(asked.length, 1);
+  assert.match(asked[0] ?? '', /"보내기" 누르기 · 쓴 글: .*김민수/);
+});
+
+test('비밀번호 칸에는 쓰지 않고 끝낸다', { skip }, async () => {
+  const { run } = await setup('/form', [
+    (t) => ({ say: '비밀번호', do: [{ fill: [{ n: n(t, '비밀번호'), text: 'x' }] }] }),
+  ]);
+  await assert.rejects(run, (e) => code(e) === 'secure');
+});
+
+test('확인 창을 모델에게 보이고 답한 대로 누른다', { skip }, async () => {
+  const { run, told } = await setup('/ask', [
+    (t) => ({ say: '비우기', do: [{ press: n(t, '비우기') }] }),
+    { say: '확인', do: [{ dialog: true }] },
+    DONE,
+  ]);
+  assert.equal((await run()).done, true);
+  assert.match(told[1] ?? '', /목록을 비울까요/);
+  assert.match(told[2] ?? '', /비움/);
+});
+
+test('여기서 열린 새 탭과 다른 페이지로 이어 간다', { skip }, async () => {
+  const { run, told } = await setup('/ask', [
+    (t) => ({ say: '새 탭', do: [{ press: n(t, '새 탭 보기') }] }),
+    (t) => ({ say: '여기', do: [{ press: n(t, '여기') }] }),
+    DONE,
+  ]);
+  assert.equal((await run()).done, true);
+  assert.match(told[2] ?? '', /새 탭에서 누름/);
+  const moved = await setup('/ask', [
+    (t) => ({ say: '폼', do: [{ press: n(t, '폼으로') }] }),
+    (t) => (t.includes('받는 분') ? DONE : { say: '기다림', do: [{ wait: 500 }] }),
+    DONE,
+  ]);
+  assert.equal((await moved.run()).done, true);
+  assert.match(moved.told.slice(1).join('\n'), /받는 분/);
+});
+
+test('같은 사이트의 틀 안도 다룬다', { skip }, async () => {
+  const { run, told } = await setup('/frame', [
+    (t) => ({ say: '담기', do: [{ press: n(t, '담기') }] }),
+    DONE,
+  ]);
+  assert.equal((await run()).done, true);
+  assert.match(told[1] ?? '', /옛 이름/);
+});
+
+test('막히면 화면을 보는 모델이 한 일을 받아 잇는다. 가려진 것은 누르지 않는다', {
+  skip,
+}, async () => {
+  const { run, told, looked } = await setup(
+    '/cover',
+    [
+      (t) => ({ say: '누르기', do: [{ press: n(t, '아래 단추') }] }),
+      { say: '모르겠음', do: [], stuck: '가려져 있어요' },
+    ],
+    [DONE],
+  );
+  const out = await run();
+  assert.equal(out.done, true);
+  assert.equal(out.way, 'both');
+  assert.equal(out.turns, 3);
+  assert.match(told[1] ?? '', /못 함: .*덮고/);
+  assert.match(looked[0] ?? '', /가려져 있어요/);
+  assert.match(looked[0] ?? '', /누르기/);
+});
+
+test('글로 보이지 않는 모습은 화면으로 확인한다', { skip }, async () => {
+  const { run, looked } = await setup('/form', [{ ...DONE, see: true }], [DONE]);
+  const out = await run();
+  assert.deepEqual([out.done, out.way, looked.length], [true, 'both', 1]);
+});
+
+test('Chrome이 아니거나, 어느 탭인지 모르거나, 범위 밖이면 처음부터 화면으로 한다', {
+  skip,
+}, async () => {
+  const other = await setup('/form', [], [DONE]);
+  other.desk.app = 'msedge';
+  const edge = await other.run();
+  assert.deepEqual([edge.done, edge.way, other.told.length], [true, undefined, 0]);
+
+  const lost = await setup('/form', [], [DONE]);
+  Object.assign(lost.desk, { url: `${base}/none` });
+  assert.equal((await lost.run()).way, undefined);
+  assert.equal(lost.told.length, 0);
+
+  const out = await setup('/form', [], [DONE], { site: () => false });
+  await out.run().catch(() => null);
+  assert.equal(out.told.length, 0, '범위 밖 페이지의 글을 모델에게 보내지 않는다');
+});
+
+test('사람이 답하는 사이 바뀐 단추는 누르지 않는다', { skip }, async () => {
+  const one = await setup(
+    '/ask',
+    [
+      { say: '삭제', do: [{ press: '삭제하기' }] },
+      { say: '끝', do: [], stuck: '바뀌었어요' },
+    ],
+    [DONE],
+    {
+      ask: async () => {
+        // 사람이 답하는 사이 그 단추가 다른 것이 된다
+        await fetch(`${base}/swap`);
+        await sleep(400);
+        return true;
+      },
+    },
+  );
+  const out = await one.run();
+  assert.match(one.told[1] ?? '', /바뀌었습니다/);
+  assert.doesNotMatch(one.told[1] ?? '', /지웠어요/);
+  assert.equal(out.way, 'both');
+});

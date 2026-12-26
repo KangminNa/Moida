@@ -72,12 +72,18 @@ export class DeskBrowser {
     return out?.inner === true ? 'inner' : null;
   }
 
-  private check(url: string, ctx: VerbContext): void {
+  /** 이 주소에 손대도 되는가: Moida의 화면이 아니고 스크립트의 sites 안 */
+  check(url: string, ctx: VerbContext): void {
+    this.console(url);
+    if (!ctx.site(url))
+      throw new HandError('out_of_scope', `${new URL(url).hostname}은 범위 밖의 사이트예요`);
+  }
+
+  /** Moida의 화면이면 실패 */
+  console(url: string): void {
     const server = this.server();
     if (server && DeskBrowser.host(url) === DeskBrowser.host(server))
       throw new HandError('own_console', 'Moida 화면은 사람이 직접 눌러요');
-    if (!ctx.site(url))
-      throw new HandError('out_of_scope', `${new URL(url).hostname}은 범위 밖의 사이트예요`);
   }
 
   /** 호스트 · 포트 (http와 https의 기본 포트는 같은 것으로, 끝의 점은 뺀다) */

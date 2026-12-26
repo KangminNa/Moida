@@ -3,14 +3,16 @@ import type { Eyes } from './desk-eyes';
 import type { FlightNotes } from './desk-notes';
 import { DeskOverview } from './desk-overview';
 import { DeskSight, type Photo } from './desk-sight';
+import type { DeskWindow } from './desk-watch';
 import { FlightActs, type FlightParts } from './flight-acts';
 import { FlightPace } from './flight-pace';
-import { FlightReport } from './flight-report';
+import type { FlightReport } from './flight-report';
 import type { FlightRoutine } from './flight-routine';
+import type { FlightRun } from './flight-run';
 import type { PilotAct, PilotAnswer } from './pilot-answer';
 import { actLabel, NO_ANSWER, readPilot, TIME_UP, UNREADABLE } from './pilot-answer';
-import { PilotReading } from './pilot-reading';
-import { PilotSteps } from './pilot-steps';
+import type { PilotReading } from './pilot-reading';
+import type { PilotSteps } from './pilot-steps';
 import { type PilotTask, pilotBrief } from './pilot-task';
 
 // desktop.do의 일 하나 (V1, docs/허브.md 5m장): 화면의 흐름 → 모델 → 동작을 끝날 때까지. 규칙은 desk-pilot.ts의 머리
@@ -36,20 +38,24 @@ export class DeskFlight {
   /** 배운 순서 (D1c-2) */
   private readonly routine: FlightRoutine;
   private monitor = 1;
+  /** 여기서 화면을 보고 답한 차례 (앞에서 글로 본 것은 뺀다) */
   private turns = 0;
-  private readonly reading = new PilotReading();
+  private readonly reading: PilotReading;
   private readonly steps: PilotSteps;
+  private readonly task: PilotTask;
 
   constructor(
     private readonly p: FlightParts,
     private readonly eyes: Eyes,
-    private readonly task: PilotTask,
+    private readonly run: FlightRun,
     ctx: VerbContext,
   ) {
-    this.out = new FlightReport(p.now);
-    this.steps = new PilotSteps(task.steps);
-    this.notes = p.notes.open(ctx, task.feature);
-    this.routine = p.notes.routine(task.feature);
+    this.out = run.out;
+    this.steps = run.steps;
+    this.notes = run.notes;
+    this.reading = run.reading;
+    this.task = run.task;
+    this.routine = p.notes.routine(run.task.feature);
     this.ctx = {
       ...ctx,
       ask: async (what) => {
@@ -62,13 +68,15 @@ export class DeskFlight {
     this.acts = new FlightActs(p, this.ctx, this.reading);
   }
 
-  async fly(): Promise<Record<string, unknown>> {
+  /** first는 일의 첫 창 (정하지 않았으면 지금 화면) */
+  async fly(first: DeskWindow | null): Promise<Record<string, unknown>> {
     const { ctx, task } = this;
-    const first = await this.p.shelf.start(task, ctx);
     if (first) this.acts.settleOn(first);
     let photo = await this.look();
     this.p.sight.passed();
-    let stuck: string | null = null;
+    const { page } = this.run;
+    if (page?.done) return this.report(photo.photo, true, null, page.model);
+    let stuck = this.run.before;
     for (const model of this.eyes.models) {
       const talk = this.eyes.open(model);
       try {
@@ -95,6 +103,7 @@ export class DeskFlight {
           );
           ctx.signal.throwIfAborted();
           this.turns += 1;
+          this.run.turns += 1;
           // 늘 움직이는 화면(영상)에서 맴돌지 않게 잇달아 버리지는 않는다
           again = !again && gray !== null && DeskSight.cells(photo.gray, gray) >= STALE_CELLS;
           if (again && answer !== null) {
@@ -146,7 +155,7 @@ export class DeskFlight {
   }
 
   private over(): boolean {
-    return this.turns >= TURNS_MAX || this.out.used() > this.task.seconds * 1000;
+    return this.turns >= TURNS_MAX || this.run.late;
   }
 
   /** 크게 보자고 한 부분을 멈춘 화면에서 찍는다. 찍지 못해도 전체 사진으로 이어 간다 */
@@ -222,16 +231,17 @@ export class DeskFlight {
   ): Record<string, unknown> {
     // 모델이 답하지 못한 것은 사용법의 탓이 아니다
     if (stuck !== NO_ANSWER) {
-      this.notes.end(done, this.turns, this.out.used());
+      this.notes.end(done, this.run.turns, this.out.used());
       this.routine.end(done);
     }
     return this.out.view(photo, {
       app: this.acts.home?.app ?? null,
       site: this.notes.site || null,
       reading: { ...this.reading.view(), ...this.steps.view(), ...this.routine.view() },
+      ...(this.run.page ? { way: this.run.page.done ? 'page' : 'both' } : {}),
       done,
       stuck,
-      turns: this.turns,
+      turns: this.run.turns,
       model,
     });
   }

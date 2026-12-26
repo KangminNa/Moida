@@ -1,0 +1,245 @@
+import type { AxNode, ItemKind, PageItem, SnapDocument, Snapshot } from './page-shapes';
+import { SnapNodes } from './snap-nodes';
+
+// 페이지를 위에서 아래로 읽은 글로 (docs/허브.md 8n장). 누르거나 쓸 수 있는 것에 [번호]를 붙인다. 화면 밖의 것도 든다.
+// 접근성 역할만으로는 부족하다: div에 손 모양 커서만 준 단추, 부모가 누름을 받는 목록의 줄에도 번호를 붙인다
+
+const ROLE: Readonly<Record<string, string>> = {
+  button: '단추',
+  link: '링크',
+  textbox: '칸',
+  searchbox: '칸',
+  combobox: '고르기',
+  checkbox: '체크',
+  radio: '라디오',
+  switch: '스위치',
+  menuitem: '메뉴',
+  tab: '탭',
+  option: '고를 것',
+  gridcell: '칸자리',
+};
+const NAME_MAX = 120;
+const VALUE_MAX = 300;
+const OPTIONS_MAX = 30;
+/** 안에 따로 누를 것이 든 줄에서 찾아 들어가는 것 */
+const CONTROLS = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA']);
+
+/** 요소마다 붙인 번호. 같은 요소는 다시 읽어도 같은 번호다 */
+export class PageNumbers {
+  private readonly of = new Map<string, number>();
+  private next = 1;
+
+  number(frame: string, id: number): number {
+    const key = `${frame}:${id}`;
+    const n = this.of.get(key) ?? this.next++;
+    this.of.set(key, n);
+    return n;
+  }
+
+  /** 다른 페이지로 갔다. 번호는 이어 세어 앞 페이지의 번호가 다른 것을 가리키지 않는다 */
+  clear(): void {
+    this.of.clear();
+  }
+}
+
+export class PageSnap {
+  readonly lines: string[] = [];
+  readonly items = new Map<number, PageItem>();
+  /** 보이는 글 → 그 글이 든 요소들 */
+  private readonly texts = new Map<string, PageItem[]>();
+  private readonly parents = new Map<number, number>();
+  /** 라벨 요소 → 라벨이 가리키는 칸 */
+  private readonly labels = new Map<number, number>();
+  private cur: string[] = [];
+
+  constructor(
+    private readonly snap: Snapshot,
+    private readonly ax: ReadonlyMap<number, AxNode>,
+    private readonly numbers: PageNumbers,
+  ) {
+    if (snap.documents[0]) this.document(snap.documents[0], false);
+    this.flush();
+  }
+
+  /** 글이 똑같은 자리들 (번호가 없는 것을 누를 때) */
+  named(text: string): readonly PageItem[] {
+    return this.texts.get(text.replace(/\s+/g, ' ').trim()) ?? [];
+  }
+
+  /** 요소 하나를 지금 페이지에서 다시 찾는다 */
+  where(id: number): PageItem | undefined {
+    const all = [...this.items.values(), ...[...this.texts.values()].flat()];
+    return all.find((item) => item.id === id);
+  }
+
+  /** hit이 target이거나 그 안이거나, 그 칸의 라벨 안인가 */
+  covers(target: number, hit: number): boolean {
+    for (let id: number | undefined = hit; id !== undefined; id = this.parents.get(id))
+      if (id === target || this.labels.get(id) === target) return true;
+    return false;
+  }
+
+  private document(doc: SnapDocument, inCell: boolean): void {
+    const n = new SnapNodes(doc, this.snap.strings);
+    for (const [child, parent] of n.links()) this.parents.set(child, parent);
+    for (const [label, input] of n.labels) this.labels.set(n.id(label), n.id(input));
+    for (const [text, at] of n.visible()) {
+      const list = this.texts.get(text) ?? [];
+      list.push(this.item(n, at, 'press', text, 0));
+      this.texts.set(text, list);
+    }
+    this.walk(n, n.root, inCell, new Set());
+  }
+
+  private walk(n: SnapNodes, i: number, inCell: boolean, listed: Set<number>): void {
+    if (n.isText(i)) {
+      if (n.shown(i)) this.cur.push(n.value(i).trim());
+      return;
+    }
+    const tag = n.tag(i);
+    if (tag === 'SCRIPT' || tag === 'STYLE' || n.hidden(i)) return;
+    if (!n.shown(i) && !n.kids(i).length) return;
+    const frame = n.content(i);
+    if (tag === 'IFRAME' || tag === 'FRAME') {
+      this.frame(n, i, frame, inCell);
+      return;
+    }
+    const block = n.block(i);
+    if (block && !inCell) this.flush();
+    if (this.control(n, i, inCell, listed)) return;
+    if (tag === 'CANVAS' && n.shown(i)) this.cur.push('(그림: 글로 읽을 수 없음)');
+    const cell = tag === 'TD' || tag === 'TH';
+    const from = this.cur.length;
+    for (const k of n.kids(i)) this.walk(n, k, inCell || cell, listed);
+    if (cell && this.cur.length > from) this.cur.push('|');
+    if (block && !inCell) this.flush();
+  }
+
+  /** 페이지 안의 틀. 다른 사이트의 틀은 Chrome이 따로 두어 여기에 없다 */
+  private frame(n: SnapNodes, i: number, at: number | null, inCell: boolean): void {
+    const doc = at === null ? undefined : this.snap.documents[at];
+    if (!n.shown(i) || n.small(i)) return;
+    this.flush();
+    if (doc) this.document(doc, inCell);
+    else this.cur.push('(다른 사이트의 틀: 읽을 수 없음)');
+    this.flush();
+  }
+
+  /** 누르거나 쓸 수 있는 것이면 줄에 적고 true */
+  private control(n: SnapNodes, i: number, inCell: boolean, listed: Set<number>): boolean {
+    const box = n.labels.get(i);
+    const proxy = box !== undefined && !n.reachable(box) ? box : null;
+    const a = this.ax.get(n.id(i));
+    const role = typeof a?.role?.value === 'string' ? a.role.value : '';
+    const kind = n.kind(i);
+    const point = n.pointer(i);
+    const inner = n.hasInner(i);
+    const hit =
+      proxy !== null ||
+      role in ROLE ||
+      kind !== 'press' ||
+      point ||
+      listed.has(i) ||
+      (n.clickable(i) && !inner && n.tag(i) !== 'BODY');
+    if (!hit || !n.reachable(i)) return false;
+    const own = inner && point ? n.inline(i) : '';
+    const name = String(a?.name?.value || own || n.text(i) || n.attr(i, 'placeholder'));
+    const number = this.numbers.number(n.frame, n.id(i));
+    const item = this.item(n, i, kind, name.replace(/\s+/g, ' ').trim(), number);
+    this.items.set(item.n, item);
+    const word = proxy !== null ? '체크' : PageSnap.word(kind, role);
+    this.cur.push(`[${item.n}]${word} "${item.name}"${this.state(n, i, item, a, proxy)}`);
+    if (n.tag(i) === 'TR' || (n.block(i) && !inCell)) this.flush();
+    if (inner) this.inside(n, i, inCell, listed, point);
+    return true;
+  }
+
+  /** 누를 것 안의 것들: 줄이 여럿이면 그 줄마다, 아니면 안에 따로 있는 단추 · 칸만 */
+  private inside(
+    n: SnapNodes,
+    i: number,
+    inCell: boolean,
+    listed: Set<number>,
+    point: boolean,
+  ): void {
+    if (n.kind(i) === 'rich' || n.kind(i) === 'select') return;
+    if (point && n.rows(i, listed)) {
+      for (const k of n.kids(i)) this.walk(n, k, inCell, listed);
+      return;
+    }
+    const deep = (k: number): void => {
+      if (CONTROLS.has(n.tag(k))) this.walk(n, k, inCell, listed);
+      else for (const x of n.kids(k)) deep(x);
+    };
+    for (const k of n.kids(i)) deep(k);
+  }
+
+  private state(
+    n: SnapNodes,
+    i: number,
+    item: PageItem,
+    a: AxNode | undefined,
+    proxy: number | null,
+  ): string {
+    const of = (key: string) => a?.properties?.find((p) => p.name === key)?.value?.value;
+    const on = proxy === null ? (of('checked') ?? of('pressed')) : n.checked(proxy);
+    const out: string[] = [];
+    if (item.secret) out.push(' 비밀 칸(사람이 넣음)');
+    else if (item.kind === 'select')
+      out.push(` 값="${n.picked(i)}" 고를 것: ${PageSnap.list(item)}`);
+    else if (item.kind !== 'press' && item.kind !== 'file')
+      out.push(` 값="${PageSnap.cut(n.typed(i), VALUE_MAX)}"`);
+    if (on !== undefined && item.kind === 'press')
+      out.push(String(on) === 'true' ? ' 켜짐' : ' 꺼짐');
+    if (of('selected') === true) out.push(' 고름');
+    if (of('expanded') === true) out.push(' 펼침');
+    if (of('disabled') === true) out.push(' 못 누름');
+    return out.join('');
+  }
+
+  private item(
+    n: SnapNodes,
+    i: number,
+    kind: ItemKind,
+    name: string,
+    /** 붙일 번호. 글로만 찾는 자리는 0 */
+    at: number,
+  ): PageItem {
+    const id = n.id(i);
+    return {
+      n: at,
+      id,
+      kind,
+      name: PageSnap.cut(name, NAME_MAX),
+      text: PageSnap.cut(n.text(i), NAME_MAX),
+      secret: n.secret(i, name),
+      filled: kind !== 'press' && n.typed(i) !== '',
+      options: kind === 'select' ? n.options(i) : [],
+      frame: n.frame,
+      url: n.url,
+    };
+  }
+
+  private flush(): void {
+    const line = this.cur.join(' ').replace(/\s+/g, ' ').trim();
+    if (line) this.lines.push(line);
+    this.cur = [];
+  }
+
+  private static word(kind: ItemKind, role: string): string {
+    if (kind === 'select') return '고르기';
+    if (kind === 'rich') return '편집기';
+    if (kind === 'file') return '파일 고르기';
+    return ROLE[role] ?? (kind === 'press' ? '줄' : '칸');
+  }
+
+  private static list(item: PageItem): string {
+    const more = item.options.length - OPTIONS_MAX;
+    const some = item.options.slice(0, OPTIONS_MAX).join(' · ');
+    return more > 0 ? `${some} … 외 ${more}개` : some;
+  }
+
+  private static cut(text: string, max: number): string {
+    return text.length > max ? `${text.slice(0, max)}…` : text;
+  }
+}

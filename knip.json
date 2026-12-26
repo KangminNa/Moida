@@ -28,6 +28,7 @@
         "app/links.js",
         "app/mask.js",
         "app/own.js",
+        "app/page.js",
         "app/setup.js",
         "app/steps.js",
         "app/buddy-chat.js",

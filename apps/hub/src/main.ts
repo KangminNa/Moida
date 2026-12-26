@@ -10,11 +10,9 @@ import { AppPreview } from './app-preview';
 import { readLive } from './ask/live-line';
 import { openAsk } from './ask/open-ask';
 import { openBuddy } from './buddy/open-buddy';
-import { MarkLinger } from './desktop/desk-aim';
 import { AsideDesk } from './desktop/desk-aside';
-import { ClaudeEyes } from './desktop/desk-eyes';
 import { DeskPermit } from './desktop/desk-permit';
-import { DesktopHand } from './desktop/desktop-hand';
+import { openDesktop } from './desktop/open-desktop';
 import { FileUndo } from './files/file-undo';
 import { FilesHand } from './files/files-hand';
 import { Hands } from './hands';
@@ -125,12 +123,10 @@ function run(preview: boolean): void {
   const workspaces = new Workspaces(hubHome, undo, folders, undefined, undefined, tests);
   // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
   const desk = AsideDesk.open(() => bridge);
-  // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
-  // 화면의 흐름을 보고 다루는 모델 (V1): 빠른 모델이 두 번 막히면 sonnet. 이 컴퓨터의 claude가 있을 때만
+  // 누를 곳 표시(H4g)는 앱 창이 그린다. 화면의 흐름을 보고 다루는 모델(V1)은 이 컴퓨터의 claude가 있을 때만
   const own = () => moda.claudeEnv();
-  const eyes = new ClaudeEyes([model, 'sonnet'], () => models.here(), 'claude', own);
-  const marks = new MarkLinger((m) => bridge.mark(m));
-  const desktop = desk ? new DesktopHand(desk, undefined, (m) => marks.mark(m), eyes, at) : null;
+  const here = { model, here: () => models.here(), env: own };
+  const { eyes, hand: desktop, page } = openDesktop(hubHome, desk, here, () => bridge, at);
   const hands = new Hands([
     new FilesHand(undefined, undo, undefined, transfers),
     shell,
@@ -165,6 +161,7 @@ function run(preview: boolean): void {
   previewMode.set(false);
   bridge.skip(tab.skip.view());
   tools.open();
+  page?.open();
   const board = new RunBoard({
     thumb: () => hands.thumb(),
     changed: (what) => (what === 'run' ? od.ran(board.run) : bridge.today(board.today)),
@@ -180,6 +177,7 @@ function run(preview: boolean): void {
   undos();
   const putAway = () => {
     opened.close();
+    page?.close();
     workspaces.quit();
     desk?.close();
   };
@@ -307,6 +305,7 @@ function run(preview: boolean): void {
     ...tab.commands,
     claudeLogin: (value) => void setup.use(value),
     setup: models.step,
+    page: (on) => page?.set(on),
     ...tools.commands,
     ...ask.commands,
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)

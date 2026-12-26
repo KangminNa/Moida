@@ -24,6 +24,8 @@ export interface ScriptDid {
   readonly turns: number;
   readonly ms: number;
   readonly model?: string;
+  /** Chrome 직접 연결로 다 함(page) · 하다가 화면을 보는 길로 바꿈(both). 없으면 처음부터 화면 (8n장) */
+  readonly way?: 'page' | 'both';
   /** 누른 수 · 접근성 이름이 있던 것 · 배운 순서로 누른 것 (D1c-2) */
   readonly pressed?: number;
   readonly named?: number;
