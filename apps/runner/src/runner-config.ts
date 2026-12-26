@@ -5,6 +5,7 @@ import { AgentUser } from './agent-user';
 import type { AppLiveWrite } from './app-live';
 import { DownloadPlace } from './cdp-downloads';
 import { type EngineAdapter, EngineAdapters } from './engine-adapter';
+import { OwnLoginFile } from './own-login-file';
 
 /** 설정이 빠졌거나 틀림. 시작하지 않고 이 문구만 보여 준다 */
 export class ConfigProblem extends Error {}
@@ -82,6 +83,8 @@ export class RunnerConfig {
     readonly folderOk: ((path: string) => boolean) | null = null,
     /** 앱의 O.D에 지금 하는 일을 알리는 길 (V2, Moida 앱 안의 러너만. AppLive) */
     readonly tellApp: AppLiveWrite | null = null,
+    /** 이 컴퓨터의 로그인 파일 (엔진 이름 → 파일, EngineAdapter.ownFile의 환경 변수) */
+    readonly ownFiles: Readonly<Record<string, OwnLoginFile>> = {},
   ) {}
 
   /** 앱 안의 러너: 작업 폴더 권한을 묻는 곳과 앱에 알리는 길을 붙인다 */
@@ -120,6 +123,9 @@ export class RunnerConfig {
       RunnerConfig.lineagesDirOf(env),
       env.MOIDA_EGRESS_ALLOW_FILE?.trim() || null,
       RunnerConfig.downloadsOf(env),
+      null,
+      null,
+      RunnerConfig.ownFilesOf(env),
     );
   }
 
@@ -141,6 +147,8 @@ export class RunnerConfig {
       this.egressAllowFile,
       this.browserDownloads,
       this.folderOk,
+      this.tellApp,
+      this.ownFiles,
     );
   }
 
@@ -184,6 +192,17 @@ export class RunnerConfig {
       EngineAdapters.list().flatMap((e) => {
         const token = e.ownLogin === null ? '' : (env[e.ownLogin]?.trim() ?? '');
         return token ? [[e.name, token] as const] : [];
+      }),
+    );
+  }
+
+  private static ownFilesOf(
+    env: Readonly<Record<string, string | undefined>>,
+  ): Record<string, OwnLoginFile> {
+    return Object.fromEntries(
+      EngineAdapters.list().flatMap((e) => {
+        const file = e.ownFile === null ? '' : (env[e.ownFile]?.trim() ?? '');
+        return file ? [[e.name, new OwnLoginFile(file)] as const] : [];
       }),
     );
   }

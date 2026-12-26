@@ -146,7 +146,10 @@ export class CliCommand {
       return [
         ...(home ? [p.join(home, '.local', 'bin'), p.join(home, '.bun', 'bin')] : []),
         ...(appData ? [p.join(appData, 'npm')] : []),
-        ...(local ? [p.join(local, 'pnpm')] : []),
+        // Codex 공식 설치 프로그램의 자리 (2026-12-26)
+        ...(local
+          ? [p.join(local, 'pnpm'), p.join(local, 'Programs', 'OpenAI', 'Codex', 'bin')]
+          : []),
       ];
     }
     const home = env.HOME;

@@ -13,10 +13,21 @@ function swapped(r: Readonly<TaskRow>, tool: string): boolean {
   return chosen !== undefined && chosen !== '' && chosen !== tool;
 }
 
-type Runtime = { model?: string; effort?: string; tool?: string };
+type Runtime = {
+  model?: string;
+  effort?: string;
+  tool?: string;
+  /** 빌려 간 컴퓨터가 대신 쓰는 AI와 그 AI에 맞춘 모델 · 강도 (TaskEngine.seat) */
+  here?: { tool: string; model: string; effort: string } | null;
+};
 
 function runtimeOf(r: Readonly<TaskRow>): Runtime | null {
   return (r.payload as { runtime?: Runtime } | null)?.runtime ?? null;
+}
+
+function engineOf(r: Readonly<TaskRow>, tool: string): string {
+  const runtime = runtimeOf(r);
+  return runtime?.here?.tool || runtime?.tool || tool;
 }
 
 /** 위 작업이 정한 결과 형식 (payload.deliver, split의 deliver, D1). 맡긴 일이 아니거나 없으면 null */
@@ -312,6 +323,7 @@ export class JobView {
   toJSON() {
     const r = this.row;
     const a = this.agent;
+    const here = runtimeOf(r)?.here;
     return {
       task: {
         id: r.id,
@@ -342,13 +354,14 @@ export class JobView {
               name: a.name,
               role: a.role,
               // 엔진을 고른 일(2026-11-28)은 그 엔진으로, 에이전트의 모델 · 강도는 다른 엔진의 값이라 넘기지 않는다
-              tool: runtimeOf(r)?.tool || a.tool,
+              tool: engineOf(r, a.tool),
               // 등급(fast · normal · best)은 그 엔진의 모델 이름으로 (Engines.modelFor, 2026-12-18)
               model: this.modelFor(
-                runtimeOf(r)?.tool || a.tool,
-                runtimeOf(r)?.model || (swapped(r, a.tool) ? '' : a.model),
+                engineOf(r, a.tool),
+                here?.model ?? (runtimeOf(r)?.model || (swapped(r, a.tool) ? '' : a.model)),
               ),
-              effort: runtimeOf(r)?.effort || (swapped(r, a.tool) ? '' : a.effort),
+              effort:
+                here?.effort ?? (runtimeOf(r)?.effort || (swapped(r, a.tool) ? '' : a.effort)),
               lead: a.lead,
             },
       run_token: this.runToken,

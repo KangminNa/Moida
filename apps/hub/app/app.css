@@ -824,6 +824,11 @@ button.chip:focus-visible {
   color: var(--ink);
   user-select: all;
 }
+.own-in .one-code {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
 .own-path {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -19,7 +19,7 @@ export class RunnerGreeting {
     }
     if (ability.tools.length === 0 && ability.signinTools.length === 0)
       log.info('이 컴퓨터에서 쓸 수 있는 AI CLI가 없어요. 설치한 뒤 러너를 다시 켜 주세요');
-    if (Object.keys(config.ownLogins).length === 0)
+    if (ability.ownLogins.length === 0)
       log.info('AI 로그인은 콘솔의 AI 메뉴에서 해요. 로그인이 없는 도구의 일은 서버가 주지 않아요');
   }
 }

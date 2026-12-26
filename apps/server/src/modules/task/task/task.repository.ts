@@ -130,12 +130,17 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
           .sql`AND (kind <> ALL(${kinds as string[]}::text[]) OR payload->>'tool' = ANY(${tools as string[]}::text[]))`;
   }
 
-  /** 지금 도는 에이전트 일의 도구들 (갱신 토큰이 바뀌는 도구를 한 번에 하나만 돌리려고) */
-  async runningAgentTools(spaceId: string): Promise<readonly string[]> {
-    const rows = await this.sql<{ tool: string }[]>`
-      SELECT DISTINCT coalesce(t.payload->'runtime'->>'tool', a.tool) AS tool FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
-      WHERE t.space_id = ${spaceId} AND t.status = ${Task.RUNNING} AND t.owner_id IS NULL`;
-    return rows.map((r) => r.tool);
+  /** 지금 도는 관리자의 에이전트 일과 이 러너가 돌리는 일의 도구들 (갱신 토큰이 바뀌는 도구를 한 번에 하나만 돌리려고, LeasePolicy.busyOf) */
+  async runningAgentTools(
+    spaceId: string,
+    runnerId: string,
+  ): Promise<readonly { tool: string; mine: boolean }[]> {
+    return this.sql<{ tool: string; mine: boolean }[]>`
+      SELECT DISTINCT coalesce(t.payload->'runtime'->'here'->>'tool', t.payload->'runtime'->>'tool', a.tool) AS tool,
+        t.leased_by IS NOT DISTINCT FROM ${runnerId}::uuid AS mine
+      FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
+      WHERE t.space_id = ${spaceId} AND t.status = ${Task.RUNNING}
+        AND (t.owner_id IS NULL OR t.leased_by = ${runnerId})`;
   }
 
   /** 권한이 필요한 종류는 그 권한을 가진 에이전트의 일이거나, 담당이 없어도 맡을 에이전트가 있을 때만 */

@@ -54,6 +54,13 @@ describe('CliCommand', () => {
     );
   });
 
+  it('Windows: Codex 공식 설치 프로그램의 자리도 본다', () => {
+    const file = 'C:\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe';
+    const env = { Path: '', LOCALAPPDATA: 'C:\\Local' };
+    const cli = CliCommand.find('codex', env, 'win32', 'node', new FakeFiles({ [file]: '' }));
+    assert.equal(cli?.bin, file);
+  });
+
   it('Windows: npm .cmd 심은 그 JS를 node로 띄운다', () => {
     // npm은 claude(sh) · claude.cmd를 함께 깐다. 확장자 없는 sh 파일은 고르지 않는다
     const files = new FakeFiles({

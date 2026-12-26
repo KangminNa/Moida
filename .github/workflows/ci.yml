@@ -110,9 +110,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @moida/hub --filter @moida/runner
-      # 처음 준비: 빈 컴퓨터에 Claude Code를 실제로 설치하고, 로그인 명령을 이 운영체제의 터미널에서 돌린다
+      # 처음 준비: 빈 컴퓨터에 Claude Code와 Codex를 실제로 설치하고, 로그인 명령을 이 운영체제의 터미널에서 돌린다
       - name: 처음 준비 시험
-        run: node --test -r @swc-node/register src/setup/setup-smoke.test.ts src/setup/claude-token-login.test.ts src/setup/first-steps.test.ts
+        run: node --test -r @swc-node/register src/setup/setup-smoke.test.ts src/setup/claude-token-login.test.ts src/setup/first-steps.test.ts src/setup/codex-setup.test.ts
         working-directory: apps/hub
         shell: bash
         env:

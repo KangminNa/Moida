@@ -53,7 +53,7 @@ test('없으면 설치하고 이어서 로그인한다. 방금 설치했다고 �
     login: { run: async () => ({ token: 'token', error: null }), code: never, openWindow: never },
   });
   await t.setup.open();
-  assert.deepEqual([t.last().cli, t.setup.missing], ['missing', true]);
+  assert.equal(t.last().cli, 'missing');
   await t.setup.step({ do: 'login' });
   assert.ok(t.views.some((v) => v.cli === 'installing'));
   assert.deepEqual([t.last().cli, t.last().version], ['ready', '2.1.358']);
@@ -154,7 +154,10 @@ test('화면이 보낸 것은 정한 모양만 받는다', () => {
     do: 'code',
     code: 'abc_DEF-1#st',
   });
+  assert.deepEqual(readStep({ do: 'login', tool: 'codex' }), { do: 'login', tool: 'codex' });
   for (const bad of [
+    { do: 'code', code: 'abcdefgh', tool: 'codex' },
+    { do: 'forget' },
     {},
     { do: 'rm' },
     { do: 'install' },

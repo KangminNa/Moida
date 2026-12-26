@@ -603,8 +603,8 @@ function readyView() {
     ['shell', '빠른 모델', l2 ?? '확인 중', r.l2 !== 'none'],
   ];
   const ask = [autoAskView(), ...(setupPending() ? [] : setupView())];
-  // Claude Code가 없으면 준비됐다고 하지 않는다 (맨 위의 처음 준비가 대신 보인다)
-  const lacking = state.claude && state.claude.cli !== 'ready';
+  // 로그인할 AI가 하나도 없으면 준비됐다고 하지 않는다 (맨 위의 처음 준비가 대신 보인다)
+  const lacking = state.claude && state.claude.cli !== 'ready' && !codexOn(state.claude);
   if (rows.every((x) => x[3]))
     return [
       ask[0] ??

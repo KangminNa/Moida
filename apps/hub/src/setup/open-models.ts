@@ -7,15 +7,17 @@ import { ClaudeL2, type L2, NO_L2 } from '../l2';
 import { RunnerCli } from '../runner-cli';
 import { PreferLocalL2, ServerL2 } from '../server-l2';
 import { ClaudeSetup, type ClaudeSetupView } from './claude-setup';
+import { CodexSetup, type CodexSetupView } from './codex-setup';
 import { FirstSteps, type FirstView } from './first-steps';
 import type { SetupStep } from './setup-step';
 
 /** core → 앱 claude */
 export interface SetupView extends ClaudeSetupView {
   readonly first: FirstView;
+  readonly codex: CodexSetupView;
 }
 
-/** 이 컴퓨터의 claude와 그 준비 한 벌: 처음 준비 · 빠른 모델 · 앱의 준비 카드를 잇는다 */
+/** 이 컴퓨터의 AI(Claude · Codex)와 그 준비 한 벌: 처음 준비 · 빠른 모델 · 앱의 준비 카드를 잇는다 */
 export function openModels(needs: {
   readonly hubHome: string;
   /** claude 모델 이름. off면 L2 없이 exact 단계만 */
@@ -27,7 +29,7 @@ export function openModels(needs: {
 }): {
   readonly setup: ClaudeSetup;
   readonly first: FirstSteps;
-  /** 앱이 누른 것 하나: 로그인 · 확인은 setup, 허락 · 시작하기는 first가 한다 */
+  /** 앱이 누른 것 하나: 로그인 · 확인은 setup(Claude) · codex, 허락 · 시작하기는 first가 한다 */
   readonly step: (step: SetupStep | null) => void;
   readonly l2: L2;
   readonly serverL2: ServerL2;
@@ -35,6 +37,8 @@ export function openModels(needs: {
   readonly here: () => boolean;
   /** 준비 카드 (T4): 연결 · 빠른 모델이 바뀔 때마다 앱 화면에 */
   readonly ready: () => void;
+  /** 로그아웃: 이 컴퓨터의 AI 로그인을 모두 지운다 */
+  readonly forget: () => void;
   readonly stop: () => void;
 } {
   const { model, moda, bridge } = needs;
@@ -52,8 +56,10 @@ export function openModels(needs: {
   const serverL2 = new ServerL2();
   ready();
   let last: ClaudeSetupView | null = null;
+  let lastCodex: CodexSetupView | null = null;
   const show = () => {
-    if (moda.files && last) bridge.claude({ ...last, first: first.view() });
+    if (moda.files && last && lastCodex)
+      bridge.claude({ ...last, first: first.view(), codex: lastCodex });
   };
   const first: FirstSteps = new FirstSteps(join(needs.hubHome, 'hub-first.json'), {
     status: () => needs.link()?.status ?? null,
@@ -75,20 +81,38 @@ export function openModels(needs: {
       if (installed) moda.renew();
     },
   });
+  const codex = new CodexSetup({
+    own: moda,
+    show: (view) => {
+      lastCodex = view;
+      show();
+    },
+    installed: () => moda.renew(),
+  });
+  void codex.open();
   void setup.open();
   return {
     setup,
     first,
     step: (step) => {
-      void setup.step(step);
-      if (step) void first.step(step);
+      if (step && 'tool' in step) void codex.step(step);
+      else {
+        void setup.step(step);
+        if (step) void first.step(step);
+      }
     },
     l2: local ? new PreferLocalL2(local, serverL2) : NO_L2,
     serverL2,
     here: () => local?.ready === true,
     ready,
+    forget: () => {
+      setup.stop();
+      void setup.use(null);
+      codex.forget();
+    },
     stop: () => {
       setup.stop();
+      codex.stop();
       local?.stop();
     },
   };

@@ -6,6 +6,15 @@ interface Runtime {
   model?: unknown;
   effort?: unknown;
   tool?: unknown;
+  /** 빌려 간 컴퓨터가 대신 쓰는 AI (TaskEngine.seat) */
+  here?: Here | null;
+}
+
+interface Here {
+  tool: string;
+  /** 등급(fast · normal · best)만. 다른 엔진의 모델 이름은 넘기지 않는다 */
+  model: string;
+  effort: string;
 }
 
 // 대표가 엔진을 고른다 (2026-11-28, 사용자 "코덱스랑 제미나이랑 코파일럿까지 등록해서 쓸 수 있을라나, 그땐 대표가 에이전트들을 어떻게 관리할라나"):
@@ -27,9 +36,10 @@ export class TaskEngine {
     return typeof tool === 'string' && tool !== '' ? tool : null;
   }
 
-  /** 이 일을 돌릴 엔진: 고른 엔진, 없으면 에이전트의 도구 */
+  /** 이 일을 돌릴 엔진: 빌려 간 컴퓨터가 대신 쓰는 AI, 고른 엔진, 없으면 에이전트의 도구 */
   static effective(payload: unknown, agentTool: string): string {
-    return TaskEngine.chosen(payload) ?? agentTool;
+    const here = (payload as { runtime?: Runtime } | null)?.runtime?.here;
+    return here?.tool ?? TaskEngine.chosen(payload) ?? agentTool;
   }
 
   /** 에이전트 일(agentTool)은 돌릴 엔진, 에이전트 없는 일은 payload.tool */
@@ -38,12 +48,29 @@ export class TaskEngine {
     return typeof payload.tool === 'string' ? payload.tool : null;
   }
 
-  /** 빌려 줄 때 엔진을 바꾼 일의 payload (바깥 요청의 일): 다른 엔진의 모델 · 강도는 맞지 않아 엔진만 남긴다 */
-  static runOn(
+  /**
+   * 빌려 줄 때마다 이 컴퓨터에서 쓸 엔진을 다시 정한다 (Codex 로그인 2026-12-26, docs/팀.md): Moda에 정한 AI가 그 컴퓨터에
+   * 없으면 그 컴퓨터에 로그인된 AI(pick)를 runtime.here에 적는다. 대화 · 에이전트에 정한 값은 그대로 두어, 다른 컴퓨터가
+   * 다시 빌리면 원래 AI로 돈다. 사람 · Moda가 고른 엔진은 바꾸지 않는다
+   */
+  static seat(
     payload: Readonly<Record<string, unknown>>,
-    engine: string | null,
+    agent: { readonly tool: string; readonly model: string; readonly effort: string },
+    pick: (wanted: string) => string | null,
   ): Record<string, unknown> {
-    return { ...payload, runtime: engine === null ? {} : { tool: engine } };
+    const { here: _, ...runtime } = (payload.runtime ?? {}) as Runtime;
+    const plain = payload.runtime === undefined ? { ...payload } : { ...payload, runtime };
+    if (TaskEngine.chosen(payload) !== null) return plain;
+    const tool = pick(agent.tool);
+    if (tool === null || tool === agent.tool) return plain;
+    const model = String(runtime.model || agent.model);
+    const effort = String(runtime.effort || agent.effort);
+    const here: Here = {
+      tool,
+      model: Engines.isTier(model) ? model : '',
+      effort: Engines.of(tool).efforts.includes(effort) ? effort : '',
+    };
+    return { ...payload, runtime: { ...runtime, here } };
   }
 
   /** 에이전트의 도구와 다른 엔진으로 도는가 (에이전트의 모델 · 강도를 넘기지 않는다) */

@@ -49,6 +49,8 @@ export interface EngineAdapter {
   readonly bin: { readonly env: string; readonly fallback: string };
   /** 러너가 스스로 가질 수 있는 로그인의 환경 변수. 없으면 null */
   readonly ownLogin: string | null;
+  /** 쓸 때마다 바뀌는 로그인을 둔 파일을 알리는 환경 변수 (Moida 앱 안의 러너). 없으면 null */
+  readonly ownFile: string | null;
   /** 그 로그인의 방식 (2026-12-01): Claude의 setup-token은 구독, Gemini의 키는 API 키 */
   readonly ownMethod: string;
   /**

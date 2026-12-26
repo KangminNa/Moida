@@ -3,6 +3,7 @@ import { PcMcp } from './local/pc-mcp';
 import { PcTools } from './local/pc-tools';
 import { ModaRunner, type RunnerFiles, type RunnerSpawn } from './moda-runner';
 import type { OwnClaude, OwnClaudeView } from './own-claude';
+import type { OwnCodex } from './own-codex';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
 import type { ReplyWatches } from './watch/reply-watches';
 
@@ -19,6 +20,7 @@ export class AppModa {
   constructor(
     private readonly live: (body: string | null) => void,
     private readonly claude: OwnClaude,
+    private readonly codex: OwnCodex,
     /** 함께 실은 러너 (없으면 Moda는 서버가 한다) */
     readonly files: RunnerFiles | null = process.env.MOIDA_HUB_MODA === 'off'
       ? null
@@ -37,7 +39,18 @@ export class AppModa {
     return this.claude.env();
   }
 
-  /** 방금 Claude Code를 설치했다: 러너는 켤 때 한 번만 찾으므로 다시 띄운다 */
+  /** 내 Codex 로그인 넣기 · 지우기. 로그인이 아닌 글이면 false */
+  useCodex(auth: string | null): boolean {
+    const ok = this.codex.set(auth);
+    if (ok) this.again?.();
+    return ok;
+  }
+
+  get codexOn(): boolean {
+    return this.codex.on;
+  }
+
+  /** 방금 AI CLI를 설치했다: 러너는 켤 때 한 번만 찾으므로 다시 띄운다 */
   renew(): void {
     this.again?.();
   }
@@ -68,7 +81,7 @@ export class AppModa {
       this.launch,
       undefined,
       (body) => this.heard(scripts, body),
-      () => this.claude.env(),
+      () => ({ ...this.claude.env(), ...this.codex.env() }),
     );
     runner.useFolders(this.folders);
     this.runner = runner;
