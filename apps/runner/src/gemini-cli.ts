@@ -225,6 +225,7 @@ export class GeminiEngine implements EngineAdapter {
   readonly efforts: readonly string[] = [];
   readonly bin = { env: 'MOIDA_RUNNER_GEMINI_CLI', fallback: 'gemini' };
   readonly ownLogin = 'GEMINI_API_KEY';
+  readonly ownFile = null;
   readonly ownMethod = 'api_key';
   readonly resumes = false;
   readonly photos = null;

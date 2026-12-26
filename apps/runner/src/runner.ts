@@ -113,7 +113,7 @@ export class Runner {
     this.redactor = new Redactor([token, ...Object.values(config.ownLogins)]);
     this.log = new RunLog(this.redactor);
     this.server = new MoidaServer(new McpClient(config.mcpUrl, tokenOf ?? token), pcFor);
-    this.logins = new AiLogins(this.server, config.ownLogins, EngineAdapters.ownMethodOf);
+    this.logins = AiLogins.of(this.server, config);
     this.ability = RunnerAbility.detect(config);
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;
     this.host = config.browserUrl

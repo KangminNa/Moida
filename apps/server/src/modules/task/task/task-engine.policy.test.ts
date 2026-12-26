@@ -3,6 +3,40 @@ import { describe, test } from 'node:test';
 import { RuleViolation } from '../../platform';
 import { TaskEngine } from './task-engine.policy';
 
+describe('컴퓨터에 로그인된 AI로 바꾸기 (TaskEngine.seat)', () => {
+  const agent = { tool: 'claude', model: 'opus', effort: 'high' };
+  const codex = () => 'codex';
+
+  test('정한 값은 두고 대신 쓸 AI만 적는다. 다른 컴퓨터가 다시 빌리면 원래대로', () => {
+    const at = TaskEngine.seat({ chat: 1 }, agent, codex);
+    assert.deepEqual(at, {
+      chat: 1,
+      runtime: { here: { tool: 'codex', model: '', effort: 'high' } },
+    });
+    assert.equal(TaskEngine.effective(at, 'claude'), 'codex');
+    const back = TaskEngine.seat(at, agent, (wanted) => wanted);
+    assert.equal(TaskEngine.effective(back, 'claude'), 'claude');
+    assert.deepEqual(back, { chat: 1, runtime: {} });
+  });
+
+  test('등급은 넘기고, 그 AI가 모르는 모델 이름 · 강도는 비운다', () => {
+    const payload = { runtime: { model: 'fast', effort: 'max' } };
+    assert.deepEqual(TaskEngine.seat(payload, agent, codex).runtime, {
+      ...payload.runtime,
+      here: { tool: 'codex', model: 'fast', effort: '' },
+    });
+  });
+
+  test('고른 엔진은 바꾸지 않고, 쓸 AI가 없으면 그대로 둔다', () => {
+    const chosen = { runtime: { tool: 'gemini' } };
+    assert.deepEqual(TaskEngine.seat(chosen, agent, codex), chosen);
+    assert.deepEqual(
+      TaskEngine.seat({}, agent, () => null),
+      {},
+    );
+  });
+});
+
 // 대표가 엔진을 고른다 (2026-11-28): 일에 고른 엔진 · 맡길 때의 검사 · 검토를 돌릴 다른 엔진
 describe('TaskEngine', () => {
   test('고른 엔진이 있으면 그것, 없으면 에이전트의 도구', () => {

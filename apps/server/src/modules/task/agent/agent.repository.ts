@@ -66,7 +66,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
         -- 엔진마다 최근 30일 (2026-11-28, 대표가 엔진을 고른다): 고른 엔진(payload.runtime.tool) · 없으면 에이전트의 도구
         coalesce((SELECT json_agg(json_build_object('engine', x.engine, 'done', x.done, 'failed', x.failed,
             'revised', x.revised, 'passed', x.passed, 'tokens_per_done', x.tokens, 'minutes_per_done', x.minutes) ORDER BY x.engine)
-          FROM (SELECT coalesce(t.payload->'runtime'->>'tool', a.tool) AS engine,
+          FROM (SELECT coalesce(t.payload->'runtime'->'here'->>'tool', t.payload->'runtime'->>'tool', a.tool) AS engine,
               count(*) FILTER (WHERE t.status = 'done')::int AS done,
               count(*) FILTER (WHERE t.status = 'failed')::int AS failed,
               sum(${TaskScore.sentBack(this.sql, 't.id')})::int AS revised,

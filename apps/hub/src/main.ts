@@ -22,6 +22,7 @@ import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { loginCommand } from './login-command';
 import { OwnClaude } from './own-claude';
+import { OwnCodex } from './own-codex';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { HubMcp } from './sessions/hub-mcp';
@@ -70,6 +71,7 @@ function run(preview: boolean): void {
   const moda = new AppModa(
     (body) => (body === null ? od.buddy.clear() : od.buddy.heard(body)),
     new OwnClaude(join(hubHome, 'hub-claude.json')),
+    new OwnCodex(join(hubHome, 'hub-codex.json')),
   );
   const undo = new FileUndo();
   void undo.prune();
@@ -285,8 +287,7 @@ function run(preview: boolean): void {
       talk.stop();
       od.buddy.here();
       login.forget();
-      setup.stop();
-      void setup.use(null);
+      models.forget();
       first.end();
       bridge.login('needed');
     },

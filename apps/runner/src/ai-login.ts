@@ -1,8 +1,9 @@
 import type { AiTool } from './ai-tool';
-import type { EngineAdapter } from './engine-adapter';
+import { type EngineAdapter, EngineAdapters } from './engine-adapter';
 import type { Job } from './job';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
+import type { OwnLoginFile } from './own-login-file';
 import type { RunnerConfig } from './runner-config';
 
 /** 일 하나에 쓸 AI 토큰. 메모리에만 있고 AI CLI에게는 환경 변수로만 넘긴다 */
@@ -18,10 +19,20 @@ export class AiLogin {
     /** 서버 로그인의 판. 바뀐 자격을 되돌려 쓸 때 보낸다. 환경 변수의 토큰이면 null */
     readonly version: number | null = null,
     readonly method: string = AiLogin.SUBSCRIPTION,
+    /** 이 컴퓨터의 로그인 파일에서 읽었으면 그 파일: 바뀐 자격을 거기 되돌려 쓴다 */
+    readonly file: OwnLoginFile | null = null,
   ) {}
 
   static of(token: string, version: number | null = null, method = AiLogin.SUBSCRIPTION): AiLogin {
     return new AiLogin(token, '', version, method);
+  }
+
+  /** 이 컴퓨터의 로그인 파일 (쓸 때마다 바뀌는 것) */
+  static kept(file: OwnLoginFile, method: string): AiLogin {
+    const token = file.read();
+    return token === null
+      ? AiLogin.missing('이 컴퓨터의 로그인을 찾지 못했어요. Moida 앱에서 다시 로그인해 주세요')
+      : new AiLogin(token, '', null, method, file);
   }
 
   get usesApiKey(): boolean {
@@ -50,13 +61,24 @@ export class AiLogins {
     private readonly own: Readonly<Record<string, string>>,
     /** 그 로그인의 방식 (엔진 어댑터의 ownMethod, 2026-12-01) */
     private readonly ownMethodOf: (tool: string) => string = () => AiLogin.SUBSCRIPTION,
+    /** 파일에 둔 로그인 (RunnerConfig.ownFiles) */
+    private readonly files: Readonly<Record<string, OwnLoginFile>> = {},
   ) {}
+
+  static of(
+    server: Pick<MoidaServer, 'aiLogin'>,
+    config: Pick<RunnerConfig, 'ownLogins' | 'ownFiles'>,
+  ): AiLogins {
+    return new AiLogins(server, config.ownLogins, EngineAdapters.ownMethodOf, config.ownFiles);
+  }
 
   /** 받지 못하면 왜 못 받았는지 담아 돌려준다. 기기 토큰이 틀린 것처럼 사람이 고쳐야 하는 오류만 던진다 */
   async forJob(job: Job): Promise<AiLogin> {
     // 환경 변수의 토큰은 그 엔진의 것이다 (Claude의 CLAUDE_CODE_OAUTH_TOKEN). 다른 엔진의 일에는 서버의 로그인을 받는다
     if (Object.hasOwn(this.own, job.tool) && !job.isAiTest)
       return AiLogin.of(this.own[job.tool] as string, null, this.ownMethodOf(job.tool));
+    const file = Object.hasOwn(this.files, job.tool) ? this.files[job.tool] : undefined;
+    if (file && !job.isAiTest) return AiLogin.kept(file, this.ownMethodOf(job.tool));
     try {
       const { token, version, method } = await this.server.aiLogin(job.tool);
       return token ? AiLogin.of(token, version, method) : AiLogin.missing(AiLogins.EMPTY);

@@ -315,12 +315,13 @@ export class CodexCli implements AiTool {
   }
 }
 
-/** 엔진 codex (engines.json). 실행은 CodexCli, 웹 로그인은 CodexSignin. 로그인은 늘 서버에서 받는다 (auth.json은 쓸 때 바뀐다) */
+/** 엔진 codex (engines.json). 실행은 CodexCli, 웹 로그인은 CodexSignin. 로그인은 서버나 이 컴퓨터의 파일에서 받는다 (auth.json은 쓸 때 바뀐다) */
 export class CodexEngine implements EngineAdapter {
   readonly name = CodexCli.TOOL;
   readonly efforts = CodexCli.EFFORTS;
   readonly bin = { env: 'MOIDA_RUNNER_CODEX_CLI', fallback: 'codex' };
   readonly ownLogin = null;
+  readonly ownFile = 'MOIDA_CODEX_AUTH_FILE';
   readonly ownMethod = 'subscription';
   readonly resumes = false;
   /** 받은 사진을 codex exec --image로 지시에 붙인다 (셸이 없어 파일을 그림으로 읽는 길이 없다) */

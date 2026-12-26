@@ -9,6 +9,7 @@ import { AppModa } from './app-moda';
 import type { LocalScripts } from './local/local-scripts';
 import type { RunnerSpawn } from './moda-runner';
 import { OwnClaude } from './own-claude';
+import { OwnCodex } from './own-codex';
 
 class FakeChild extends EventEmitter {
   readonly stdin = new PassThrough();
@@ -23,18 +24,22 @@ class FakeChild extends EventEmitter {
 
 function setup() {
   const children: FakeChild[] = [];
-  const launch: RunnerSpawn = () => {
+  const authFiles: (string | undefined)[] = [];
+  const launch: RunnerSpawn = (_node, _args, env) => {
+    authFiles.push(env.MOIDA_CODEX_AUTH_FILE);
     const child = new FakeChild();
     children.push(child);
     return child as unknown as ReturnType<RunnerSpawn>;
   };
-  const claude = new OwnClaude(join(mkdtempSync(join(tmpdir(), 'app-moda-')), 'claude.json'));
+  const dir = mkdtempSync(join(tmpdir(), 'app-moda-'));
+  const claude = new OwnClaude(join(dir, 'claude.json'));
+  const codex = new OwnCodex(join(dir, 'codex.json'));
   const files = { main: '/app/runner/main.js', skills: '/app/skills' };
-  const moda = new AppModa(() => {}, claude, files, launch);
+  const moda = new AppModa(() => {}, claude, codex, files, launch);
   const left: (string | null)[] = [];
   const scripts = { left: (id: string | null) => left.push(id) } as unknown as LocalScripts;
   const login = () => moda.start('https://moida.example', () => Promise.resolve('tok'), scripts);
-  return { children, moda, left, login };
+  return { children, moda, left, login, authFiles };
 }
 
 test('러너가 일을 놓으면 그 일의 스크립트를, 러너가 꺼지면 모두 멈춘다', async () => {
@@ -72,6 +77,27 @@ test('러너는 서버가 이 컴퓨터를 안 뒤에 뜬다. 다시 붙어도 �
     assert.equal(children.length, 2, '다시 로그인하면 새 연결의 welcome을 기다린다');
     moda.join();
     assert.equal(children.length, 3);
+  } finally {
+    moda.stop();
+  }
+});
+
+test('Codex 로그인은 파일의 자리만 러너에 알린다. 지우면 다시 띄운 러너는 모른다', () => {
+  const { children, moda, login, authFiles } = setup();
+  try {
+    login();
+    moda.join();
+    assert.equal(moda.useCodex('{"tokens":{}}'), false);
+    assert.equal(children.length, 1, '로그인이 아니면 그대로 둔다');
+    const auth = JSON.stringify({ tokens: { refresh_token: 'r', account_id: 'a' } });
+    assert.equal(moda.useCodex(auth), true);
+    assert.equal(moda.codexOn, true);
+    moda.useCodex(null);
+    assert.equal(moda.codexOn, false);
+    assert.deepEqual(
+      authFiles.map((f) => f?.endsWith('codex.json')),
+      [undefined, true, undefined],
+    );
   } finally {
     moda.stop();
   }

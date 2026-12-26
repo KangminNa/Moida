@@ -85,7 +85,7 @@ export class JobRun {
     );
     this.reporter = ProgressReporter.of(server, job, this.redactor, config.tellApp);
     this.reporter.method = login.method;
-    this.credentials = new CredentialWriteBack(server, job.taskId, log, login.version);
+    this.credentials = new CredentialWriteBack(server, job.taskId, log, login);
     const store = new LineageStore(config.lineagesDir);
     this.recorder = new RunRecorder(store, engine?.resumes ?? false, log, server);
   }

@@ -169,8 +169,11 @@ export class JobService extends BaseService {
       const owner = actor.ownerId;
       const usable = owner ? [] : await logins.usableTools(spaceId, now);
       const apiKeyTools = owner ? [] : await logins.apiKeyTools(spaceId);
-      const running = owner ? [] : await tasks.runningAgentTools(spaceId);
-      const workTools = LeasePolicy.workTools(req.tools, req.ownLogins, usable, running);
+      const busy = LeasePolicy.busyOf(
+        await tasks.runningAgentTools(spaceId, runnerId),
+        req.ownLogins,
+      );
+      const workTools = LeasePolicy.workTools(req.tools, req.ownLogins, usable, busy);
       // 대표가 엔진을 고를 때 볼 수 있게 이 러너가 돌릴 수 있는 엔진을 적는다 (runners.engines, 2026-11-28).
       // 지금 도는 일로 잠깐 막힌 엔진(바뀌는 자격)도 돌릴 수 있는 엔진이라 도는 일을 빼고 센다
       const engines = LeasePolicy.workTools(req.tools, req.ownLogins, usable, []);
@@ -179,7 +182,10 @@ export class JobService extends BaseService {
       const usage = await agents.usage(spaceId, now);
       const able = usage.filter((u) => (owner ? !u.agent.paused : u.ready)).map((u) => u.agent);
       // 담당 없는 일은 도구가 맞는 에이전트만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 에이전트의 도구)으로 거른다 (lockNext)
-      const ready = able.filter((a) => workTools === null || workTools.includes(a.tool));
+      // 컴퓨터의 앱에 그 AI가 없으면 거기 로그인된 AI로 한다 (Codex만 로그인한 컴퓨터, 2026-12-26)
+      const spare = runner.hub_id === null ? [] : req.ownLogins;
+      const seat = (wanted: string) => LeasePolicy.seat(wanted, engines, spare);
+      const ready = able.filter((a) => workTools?.includes(seat(a.tool) ?? '') ?? true);
       const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
       const roster = await agents.roster(spaceId, usage, now, live);
       const jobs: JobView[] = [];
@@ -212,7 +218,6 @@ export class JobService extends BaseService {
       });
       const dirs = hubId === null ? null : await spots.foldersOf(picked.map((t) => t.id));
       const used = new Set<string>();
-      const busy = [...running];
       const skills = new SkillRepository(tx);
       // 일의 스킬은 시범 중이면 그 일의 몫에 따라 시범 판 (Moda 2 S4c, SkillPilot)
       const packageOf = (name: string, taskId: string | null = null) =>
@@ -231,10 +236,10 @@ export class JobService extends BaseService {
           : ready.find((a) => a.lead && task.doableWith(a.scopes));
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
-        const chosen = agent ? task.toolFor(agent.tool) : null;
-        const engine = chosen;
+        if (agent) task.declare((p) => TaskEngine.seat(p, agent, seat));
+        const engine = agent ? task.toolFor(agent.tool) : null;
         if (engine !== null && workTools !== null && !workTools.includes(engine)) continue;
-        if (engine !== null && !LeasePolicy.canStart(engine, req.ownLogins, busy)) continue;
+        if (engine !== null && !LeasePolicy.canStart(engine, busy)) continue;
         // 남에게 여는 일(검색 글 쓰기)은 서버의 API 키 로그인으로만: 러너의 자기 로그인 · 구독은 쓰지 않는다 (원칙 9)
         if (TaskKinds.paidByKey(task) && !LeasePolicy.paidBy(engine, req.ownLogins, apiKeyTools))
           continue;

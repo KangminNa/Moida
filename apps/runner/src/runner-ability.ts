@@ -8,7 +8,7 @@ import { SigninTerminal } from './signin-terminal';
 // (서버는 쓸 수 있는 로그인을 알아서, 러너가 미리 토큰을 묻고 빌렸다 돌려줄 필요가 없다).
 //   tools        일할 수 있는 AI CLI: 설치돼 있고 이 러너가 그 도구로 일할 줄 안다
 //   signinTools  웹 로그인을 대신 돌릴 수 있는 CLI: 설치돼 있고 PTY(script)를 만들 수 있다
-//   ownLogins    러너가 스스로 가진 로그인 (엔진의 환경 변수 토큰, 지금은 Claude의 CLAUDE_CODE_OAUTH_TOKEN)
+//   ownLogins    러너가 스스로 가진 로그인 (Claude의 CLAUDE_CODE_OAUTH_TOKEN, Moida 앱이 알린 Codex의 로그인 파일)
 //   browser      서버 브라우저에 붙어 있는가: 서버 러너(연결 값 파일)이고 MOIDA_BROWSER_URL이 있을 때만.
 //                내 컴퓨터 러너의 브라우저는 탭 읽기에만 쓴다 (평소 쓰는 계정에 가까워 AI에게 맡기지 않는다).
 //                사이트 일(대상이 있는 브라우저 작업)이 도는 동안은 알리지 않는다 (withoutBrowser: 한 번에 하나)
@@ -49,7 +49,11 @@ export class RunnerAbility {
     return new RunnerAbility(
       names,
       pty ? clis.filter((engine) => EngineAdapters.signsIn(engine)).map((e) => e.name) : [],
-      EngineAdapters.names().filter((name) => Object.hasOwn(config.ownLogins, name)),
+      EngineAdapters.names().filter(
+        (name) =>
+          Object.hasOwn(config.ownLogins, name) ||
+          (Object.hasOwn(config.ownFiles, name) && config.ownFiles[name]?.read() != null),
+      ),
       config.browserUrl !== null && config.pairingFile !== null && config.slot === null,
       config.slot,
       env.MOIDA_RUNNER_BUILD?.trim() || RunnerAbility.gitBuild() || 'unknown',

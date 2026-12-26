@@ -44,14 +44,14 @@ function stepFoot(back, next, label, main) {
 }
 
 function stepAi(c) {
-  const ready = c.on && c.cli === 'ready';
+  const ready = aiOn(c);
   return [
     h(
       'div',
       { class: 'body' },
       stepMark(2),
       h('div', { class: 'h2' }, '내 AI로 로그인'),
-      h('div', { class: 'note' }, 'Moda가 내 구독으로 이 컴퓨터에서 일해요'),
+      h('div', { class: 'note' }, '내 구독으로 이 컴퓨터에서 일해요. 하나만 해도 돼요'),
       h('div', { class: 'card grants setup' }, loginRows(c)),
     ),
     stepFoot(null, stepGo(3), ready ? '다음' : '나중에', ready),
