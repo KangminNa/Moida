@@ -55,6 +55,32 @@ function pageView() {
     ),
     s.state === 'off' && !s.left && h('div', { class: 'pageset' }, PAGE_RISK),
     (s.state === 'setup' || s.left) && pageSetup(s.on),
+    ...(s.apis ?? []).map(apiRow),
+  );
+}
+
+/** 배운 읽기 API 하나 (docs/허브.md 8o장). 지우면 Moda가 화면으로 읽는다 */
+function apiRow(a) {
+  return h(
+    'div',
+    { class: 'gl' },
+    h('div', { class: 'ico' }, icon('chat', 16)),
+    h(
+      'div',
+      { class: 'w' },
+      h('div', null, a.name),
+      h('div', { class: 'long' }, `${a.site} · ${a.what}`),
+    ),
+    h(
+      'button',
+      {
+        class: 'btn soft small',
+        type: 'button',
+        'aria-label': `${a.name} 지우기`,
+        onclick: () => send({ type: 'siteApiOff', id: a.id }),
+      },
+      '지우기',
+    ),
   );
 }
 

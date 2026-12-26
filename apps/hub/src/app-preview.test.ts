@@ -39,6 +39,7 @@ const commands: AppCommands = {
   handoff: (tools) => log.push(`handoff:${tools.join('+')}`),
   mask: (on) => log.push(`mask:${on}`),
   page: (on) => log.push(`page:${on}`),
+  siteApiOff: (id) => log.push(`siteApiOff:${id}`),
   shareMark: (at) => log.push(`shareMark:${at.mark}`),
   ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
   askNew: () => log.push('askNew'),

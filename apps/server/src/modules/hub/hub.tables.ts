@@ -425,6 +425,22 @@ export interface ShareRow {
 }
 export type ShareNew = Partial<ShareRow> & Pick<ShareRow, 'id' | 'space_id' | 'hub_id' | 'hand' | 'target' | 'mode'>;
 
+/** hub.site_apis */
+export interface SiteApiRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  site: string;
+  name: string;
+  what: string;
+  plan: unknown;
+  created_at: Date;
+  updated_at: Date;
+  removed_at: Date | null;
+  version: number;
+}
+export type SiteApiNew = Partial<SiteApiRow> & Pick<SiteApiRow, 'id' | 'space_id' | 'hub_id' | 'site' | 'name' | 'what' | 'plan'>;
+
 /** hub.transfers.direction (값 목록 CHECK) */
 export const TRANSFER_DIRECTION = ['up', 'down'] as const;
 export type TransferDirection = (typeof TRANSFER_DIRECTION)[number];

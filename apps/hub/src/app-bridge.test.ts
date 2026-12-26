@@ -54,6 +54,7 @@ function commands(log: string[]): AppCommands {
     handoff: (tools) => log.push(`handoff:${tools.join('+')}`),
     mask: (on) => log.push(`mask:${on}`),
     page: (on) => log.push(`page:${on}`),
+    siteApiOff: (id) => log.push(`siteApiOff:${id}`),
     shareMark: (at) => log.push(`shareMark:${Object.values(at).join(':')}`),
     ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
     askNew: () => log.push('askNew'),
@@ -146,6 +147,8 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"mask"}', c);
   bridge.receive('{"type":"page","on":true}', c);
   bridge.receive('{"type":"page"}', c);
+  bridge.receive('{"type":"siteApiOff","id":"s1"}', c);
+  bridge.receive('{"type":"siteApiOff"}', c);
   bridge.receive('{"type":"share"}', c);
   const at = { type: 'shareMark', planId: 'p1', sessionId: 's1', n: 2, mark: 'withhold' };
   bridge.receive(JSON.stringify(at), c);
@@ -184,6 +187,7 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'mask:true',
     'page:true',
     'page:null',
+    'siteApiOff:s1',
     'shareMark:p1:s1:2:withhold',
     'ask:이 폴더 정리해줘',
     'ask:표만 먼저:redirect',

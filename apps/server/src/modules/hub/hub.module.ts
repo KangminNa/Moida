@@ -60,6 +60,8 @@ import { HubShareService } from './share/hub-share.service';
 import { MemberSharesHandler } from './share/member-shares.handler';
 import { ShareRequestController } from './share/share-request.api';
 import { ShareRequestQuery } from './share/share-request.query';
+import { SiteApiQuery } from './site/site-api.query';
+import { SiteApiService } from './site/site-api.service';
 import { HubTransferController } from './transfer/hub-transfer.api';
 import { HubTransferQuery } from './transfer/hub-transfer.query';
 import { HubTransferService } from './transfer/hub-transfer.service';
@@ -137,6 +139,8 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     AppFeatureService,
     ReplyWatchQuery,
     ReplyWatchService,
+    SiteApiQuery,
+    SiteApiService,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
@@ -180,6 +184,8 @@ export class HubModule implements OnModuleInit {
     private readonly pushes: PushService,
     private readonly follows: ChatFollows,
     private readonly watches: ReplyWatchService,
+    private readonly sites: SiteApiService,
+    private readonly siteQuery: SiteApiQuery,
   ) {}
 
   onModuleInit(): void {
@@ -238,6 +244,8 @@ export class HubModule implements OnModuleInit {
       checks: this.checks,
       pushes: this.pushes,
       watches: this.watches,
+      sites: this.sites,
+      siteQuery: this.siteQuery,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);

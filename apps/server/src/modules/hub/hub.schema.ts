@@ -324,6 +324,21 @@ export const shares = hubSchema.table('shares', {
   version: integer('version').notNull(),
 });
 
+/** hub.site_apis */
+export const siteApis = hubSchema.table('site_apis', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  hub_id: uuid('hub_id').notNull(),
+  site: text('site').notNull(),
+  name: text('name').notNull(),
+  what: text('what').notNull(),
+  plan: jsonb('plan').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  removed_at: timestamp('removed_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+});
+
 /** hub.transfers */
 export const transfers = hubSchema.table('transfers', {
   id: uuid('id').notNull(),

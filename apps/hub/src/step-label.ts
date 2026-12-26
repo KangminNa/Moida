@@ -76,6 +76,9 @@ export class StepLabel {
       // 브라우저로 사이트를 열면 호스트만 (H4f)
       open: `${StepLabel.host(args.url) ?? (typeof args.app === 'string' ? args.app.trim().slice(0, 40) : '앱')} 열기`,
       do: typeof args.goal === 'string' ? args.goal : '화면 보며 하기',
+      // 배운 읽기 API (8o장): 넣는 값은 보이지 않는다
+      'site.learn': '사이트의 읽기 API 배우기',
+      'site.call': typeof args.api === 'string' ? `${args.api.slice(0, 40)} 읽기` : '배운 API 보기',
       point:
         typeof args.on === 'string' && args.on ? `'${args.on.slice(0, 40)}' 누르기` : '화면 누르기',
       windows: '창 보기',

@@ -3,6 +3,7 @@ import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
 import type { ReplyWatches } from '../watch/reply-watches';
 import { LocalRefusal, type LocalScripts } from './local-scripts';
+import { API_TOOLS, apiScript } from './pc-api-script';
 import { PC_TOOLS } from './pc-tool-list';
 import { PcWatchTools } from './pc-watch-tools';
 
@@ -32,9 +33,11 @@ export class PcTools {
     this.watch = watches ? new PcWatchTools(watches) : null;
   }
 
-  /** tools/list. 손가락이 없는 컴퓨터에는 지켜보기 도구를 보이지 않는다 */
+  /** tools/list. 손가락이 없는 컴퓨터에는 지켜보기 · 사이트 API 도구를 보이지 않는다 */
   get list(): readonly { name: string }[] {
-    return this.watch ? PC_TOOLS : PC_TOOLS.filter((t) => !PcWatchTools.NAMES.has(t.name));
+    return this.watch
+      ? PC_TOOLS
+      : PC_TOOLS.filter((t) => !PcWatchTools.NAMES.has(t.name) && !API_TOOLS.has(t.name));
   }
 
   /** tools/call 하나. 잘못된 입력 · 거절은 isError로 */
@@ -50,6 +53,8 @@ export class PcTools {
   }
 
   private async dispatch(taskId: string, name: string, a: Args): Promise<ToolResult> {
+    if (API_TOOLS.has(name))
+      return this.start(taskId, PcTools.script(apiScript(name, a)), false, null, WAIT_MAX);
     switch (name) {
       case 'pc_look': {
         const app = typeof a.app === 'string' ? a.app.slice(0, 100) : null;

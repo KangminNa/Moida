@@ -206,6 +206,7 @@ function run(preview: boolean): void {
     auto.kick();
     const books = new HubBooks(hubHome, mark, (commands) => bridge.commands(commands));
     desktop?.whole.notes.use(books.notes);
+    page?.use(books.sites);
     link = new HubLink({
       server: site,
       token: key,
@@ -306,6 +307,7 @@ function run(preview: boolean): void {
     claudeLogin: (value) => void setup.use(value),
     setup: models.step,
     page: (on) => page?.set(on, board.run !== null),
+    siteApiOff: (id) => page?.forget(id),
     ...tools.commands,
     ...ask.commands,
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
