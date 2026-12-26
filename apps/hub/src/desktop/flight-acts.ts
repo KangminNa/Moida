@@ -38,6 +38,8 @@ export class FlightActs {
   private typed = '';
   /** 사람이 허락한 보내기. 보낸 뒤 화면이 바뀌면 지운다 */
   private readonly approved = new Set<string>();
+  /** 치지 않은 글이라 한 번 되돌린 보내기 */
+  private readonly unsure = new Set<string>();
 
   constructor(
     private readonly p: FlightParts,
@@ -115,9 +117,19 @@ export class FlightActs {
         const text = this.typed || act.text;
         const key = `${act.to}\n${text}`;
         if (!this.approved.has(key)) {
+          // 치지 않은 글: 칸이 비었거나 다른 글이 있을 수 있다. 한 번 되돌리고, 그래도 보내면 그 사실을 함께 묻는다
+          const blind = !this.typed && act.text !== '';
+          if (blind && !this.unsure.has(key)) {
+            this.unsure.add(key);
+            throw new HandError(
+              'not_found',
+              '방금 친 글이 없어 보내지 않았습니다. 칸이 비어 있으면 type으로 쓴 뒤 보내고, 그 글이 이미 들어 있으면 그대로 다시 보내세요',
+            );
+          }
+          const note = blind ? ' (앱이 친 글이 아니에요. 칸의 글을 확인하세요)' : '';
           if (
-            !ctx.sends?.(act.to, text) &&
-            !(await ctx.ask(`${act.to || '지금 창'}에 보내기: ${text}`))
+            (blind || !ctx.sends?.(act.to, text)) &&
+            !(await ctx.ask(`${act.to || '지금 창'}에 보내기: ${text}${note}`))
           )
             throw new HandError('declined', '보내기를 거절했어요');
           this.approved.add(key);

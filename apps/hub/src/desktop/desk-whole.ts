@@ -1,4 +1,5 @@
 import type { Verb, VerbContext } from '../hands';
+import type { PageWay } from '../page/page-way';
 import type { DeskMark } from './desk-aim';
 import type { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
@@ -54,9 +55,15 @@ export class DeskWhole {
       overview,
       new DeskShelf(overview, opener, this.tabs),
       this.notes,
+      browser,
       hand.wait,
       attach,
     );
+  }
+
+  /** Chrome 직접 연결을 쓴다 (8n장) */
+  direct(page: PageWay): void {
+    this.pilot.page = page;
   }
 
   verbs(here: () => string | null, need: () => DeskWindow): Record<string, Verb> {

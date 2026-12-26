@@ -38,7 +38,7 @@ export function openTools(
       )
     : null;
   const handoff = moda.files ? openHandoff(hubHome, needs, run) : null;
-  const mask = new MaskSwitch(hubHome, (view) => needs.bridge().mask(view));
+  const mask = new MaskSwitch(hubHome, (view) => needs.bridge().tell('mask', view));
   return {
     open: () => mask.open(),
     attach: (site, device) => {

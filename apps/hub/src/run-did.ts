@@ -66,6 +66,7 @@ export class RunDid {
       turns: out.turns,
       ms: Math.max(0, Math.round(total - person)),
       model: out.model,
+      ...(out.way ? { way: out.way } : {}),
       // 누른 수 · 그 가운데 이름이 있던 것 · 배운 순서로 누른 것 (D1c-2)
       ...(presses ? { pressed: presses.all, named: presses.named, routine: presses.routine } : {}),
       ...(steps ? { steps: { done: steps.done, total: steps.done + steps.left.length } } : {}),

@@ -13,6 +13,8 @@ export interface FlightEnd {
   readonly app: string | null;
   readonly site: string | null;
   readonly reading: Record<string, unknown>;
+  /** Chrome 직접 연결로 다 함(page) · 하다가 화면을 보는 길로 바꿈(both). 처음부터 화면이면 없다 */
+  readonly way?: 'page' | 'both';
   readonly done: boolean;
   readonly stuck: string | null;
   readonly turns: number;
@@ -68,6 +70,7 @@ export class FlightReport {
       ...(end.app ? { app: end.app } : {}),
       ...(end.site ? { site: end.site } : {}),
       ...end.reading,
+      ...(end.way ? { way: end.way } : {}),
       done: end.done,
       ...(end.done ? {} : { why: this.why(end.stuck) }),
       ...(end.stuck ? { stuck: end.stuck } : {}),

@@ -1,0 +1,99 @@
+import type { DeskBrowser } from '../desktop/desk-browser';
+import type { DeskWindow } from '../desktop/desk-watch';
+import type { FlightRun, PageEnd } from '../desktop/flight-run';
+import { HandError, type VerbContext } from '../hands';
+import type { ChromeLink } from './chrome-link';
+import { PageActs } from './page-acts';
+import { PageFlight, type PageTalk } from './page-flight';
+import { PageTab } from './page-tab';
+import { PageView } from './page-view';
+import { PageLost, type PageWire } from './page-wire';
+
+// Chrome 직접 연결로 할 수 있으면 하고, 아니면 null을 돌려줘 화면을 보는 길이 처음부터 한다 (docs/허브.md 8n장).
+// 하다가 막히거나 탭이 닫히면 거기까지 한 것을 돌려주고 화면을 보는 길이 잇는다
+
+/** Chrome이 묻는 창에 사람이 답하기를 기다리는 시간 (ms) */
+const ALLOW_MS = 60_000;
+
+/** 화면을 보는 모델(Eyes)과 나란한 것: 이 컴퓨터의 claude로 글을 읽는다 */
+export interface PageMind {
+  readonly model: string;
+  open(): PageTalk;
+}
+
+export class PageWay {
+  constructor(
+    private readonly link: ChromeLink,
+    private readonly mind: PageMind,
+  ) {}
+
+  /** 스위치가 켜져 있다 (사람이 허용하지 않았으면 다시 묻지 않는다) */
+  get willing(): boolean {
+    return this.link.willing;
+  }
+
+  /** 켜져 있고, 이 창이 직접 연결할 수 있는 Chrome인가 (다른 브라우저 · Canary는 아니다) */
+  fits(w: DeskWindow, ctx: VerbContext): boolean {
+    // 사람이 글과 상대를 정해 둔 답장(V5b)은 보내기 칸을 화면으로 확인하는 길로만 한다
+    if (!this.willing || ctx.sends) return false;
+    return w.bundle
+      ? w.bundle.toLowerCase() === 'com.google.chrome'
+      : ['chrome', 'google chrome'].includes(w.app.toLowerCase());
+  }
+
+  async fly(
+    w: DeskWindow,
+    browser: DeskBrowser,
+    run: FlightRun,
+    wait: (ms: number) => Promise<unknown>,
+    ctx: VerbContext,
+  ): Promise<PageEnd | null> {
+    const url = await browser.url(w, ctx.signal);
+    if (!url || !/^https?:/.test(url)) return null;
+    try {
+      browser.check(url, ctx);
+    } catch {
+      // 범위 밖이면 화면을 보는 길이 정한 대로 거절하거나 다른 창으로 간다
+      return null;
+    }
+    const wire = this.link.open ?? (await run.out.timed('person', () => this.allow(ctx)));
+    ctx.signal.throwIfAborted();
+    if (!wire) return null;
+    const tab = await PageTab.find(wire, url, w.title).catch(() => null);
+    if (!tab) return null;
+    const view = new PageView(tab, wait, run.now);
+    const asks: VerbContext = {
+      ...ctx,
+      ask: (what) => run.out.timed('person', () => ctx.ask(what)),
+    };
+    const talk = this.mind.open();
+    try {
+      const acts = new PageActs(view, w.app, browser, asks, wait);
+      return await new PageFlight(view, acts, talk, run, this.mind.model, asks).fly();
+    } catch (error) {
+      const stuck = PageWay.lost(error);
+      if (stuck === null || ctx.signal.aborted) throw error;
+      return { done: false, stuck, model: this.mind.model };
+    } finally {
+      talk.close();
+      await view.tab.close();
+      this.link.used();
+    }
+  }
+
+  /** 붙기를 기다린다. 멈춤을 누르면 바로 그만둔다 */
+  private allow(ctx: VerbContext): Promise<PageWire | null> {
+    const stop = new Promise<null>((resolve) =>
+      ctx.signal.addEventListener('abort', () => resolve(null), { once: true }),
+    );
+    return Promise.race([this.link.connect(ALLOW_MS), stop]);
+  }
+
+  /** 화면을 보는 길이 이을 수 있는 까닭. 아니면 null */
+  private static lost(error: unknown): string | null {
+    if (error instanceof PageLost) return `${error.message}. 마지막 동작이 됐는지 모릅니다`;
+    // 범위 밖 사이트로 갔다: 화면을 보는 모델이 돌아오거나 다른 창으로 간다
+    const away = ['out_of_scope', 'own_console'];
+    return error instanceof HandError && away.includes(error.code) ? error.message : null;
+  }
+}

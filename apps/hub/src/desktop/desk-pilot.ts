@@ -1,4 +1,6 @@
 import { HandError, type Verb, type VerbContext } from '../hands';
+import type { PageWay } from '../page/page-way';
+import type { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import { EarlyEyes, type Eyes } from './desk-eyes';
 import { DeskFlight } from './desk-flight';
@@ -11,6 +13,7 @@ import type { DeskSight } from './desk-sight';
 import type { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
 import type { FlightParts } from './flight-acts';
+import { FlightRun } from './flight-run';
 import { PilotSteps } from './pilot-steps';
 import type { PilotTask } from './pilot-task';
 
@@ -27,6 +30,9 @@ type Args = Readonly<Record<string, unknown>>;
 const SECONDS = 180;
 
 export class DeskPilot {
+  /** Chrome 직접 연결 (8n장). 앱이 켤 때 준다 */
+  page: PageWay | null = null;
+
   constructor(
     private readonly desk: DeskClient,
     private readonly eyes: Eyes | null,
@@ -35,6 +41,7 @@ export class DeskPilot {
     private readonly overview: DeskOverview,
     private readonly shelf: DeskShelf,
     private readonly notes: DeskNotes,
+    private readonly browser: DeskBrowser,
     private readonly wait: (ms: number) => Promise<unknown>,
     /** 지금 다루는 창 (앱 화면 · 확인 창의 그림) */
     private readonly attach: (w: DeskWindow) => void,
@@ -108,9 +115,32 @@ export class DeskPilot {
     if (ctx.background === 'on')
       throw new HandError('needs_front', '화면을 보며 하는 일은 창이 앞에 있어야 해요');
     this.sight.forget();
-    const early = new EarlyEyes(eyes);
-    const flight = new DeskFlight(this.parts(), early, task, { ...ctx, background: 'off' });
-    return flight.fly().finally(() => early.close());
+    const here = { ...ctx, background: 'off' } as const;
+    const run = new FlightRun(task, this.notes, here, this.now);
+    // 직접 연결로 할 수 있으면 화면을 보는 모델은 필요해질 때 띄운다
+    const early = this.page?.willing ? null : new EarlyEyes(eyes);
+    try {
+      const first = await this.shelf.start(task, here);
+      run.page = await this.paged(first, run, here);
+      return await new DeskFlight(this.parts(), early ?? eyes, run, here).fly(first);
+    } finally {
+      early?.close();
+    }
+  }
+
+  /** 앞 창이 직접 연결한 Chrome의 페이지면 글로 본다. 아니면 null */
+  private async paged(
+    first: DeskWindow | null,
+    run: FlightRun,
+    ctx: VerbContext,
+  ): Promise<FlightRun['page']> {
+    const { page } = this;
+    if (!page?.willing) return null;
+    const w = first ?? ((await this.desk.call('front', {}, ctx.signal)) as DeskWindow | null);
+    if (!w || !page.fits(w, ctx)) return null;
+    this.attach(w);
+    await run.notes.at(w);
+    return page.fly(w, this.browser, run, this.wait, ctx);
   }
 
   private parts(): FlightParts {

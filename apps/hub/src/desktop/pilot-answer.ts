@@ -50,30 +50,42 @@ export const UNREADABLE = {
   failed: 'unreadable',
 };
 
-type Raw = Readonly<Record<string, unknown>>;
+export type Raw = Readonly<Record<string, unknown>>;
 
 /** 답 글 → 명령. 못 읽으면 null */
 export function readPilot(text: string): PilotAnswer | null {
-  let raw: Raw;
-  try {
-    raw = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-  } catch {
-    return null;
-  }
+  const raw = readJson(text);
+  if (!raw) return null;
   const list = raw.do === undefined ? [] : raw.do;
   if (!Array.isArray(list)) return null;
   const acts = list.slice(0, ACTS_MAX).map((one) => act((one ?? {}) as Raw));
   const play = playing(raw.play);
   if (acts.some((a) => a === null) || play === undefined) return null;
   return {
-    say: word(raw.say, 80),
+    ...readSaid(raw),
     acts: acts as PilotAct[],
     done: raw.done === true && play === null,
+    sent: typeof raw.sent === 'string' ? raw.sent.trim().slice(0, TEXT_MAX) : null,
+    play,
+  };
+}
+
+/** 답에서 JSON 객체 하나. 없으면 null */
+export function readJson(text: string): Raw | null {
+  try {
+    return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  } catch {
+    return null;
+  }
+}
+
+/** 명령 말고 한 말: 화면으로 보든 글로 보든 같다 */
+export function readSaid(raw: Raw): Pick<PilotAnswer, 'say' | 'stuck' | 'read' | 'step'> {
+  return {
+    say: word(raw.say, 80),
     stuck: word(raw.stuck, 300) || null,
     read: reading(raw.read),
-    sent: typeof raw.sent === 'string' ? raw.sent.trim().slice(0, TEXT_MAX) : null,
     step: Number.isInteger(raw.step) && Number(raw.step) > 0 ? Number(raw.step) : null,
-    play,
   };
 }
 
@@ -192,6 +204,6 @@ function keyName(raw: string): string {
     .replace(/\barrow(up|down|left|right)\b/, '$1');
 }
 
-function word(raw: unknown, max: number): string {
+export function word(raw: unknown, max: number): string {
   return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }

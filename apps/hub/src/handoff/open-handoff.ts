@@ -88,7 +88,7 @@ export function openHandoff(hubHome: string, needs: HandoffNeeds, run?: CliRun):
     book,
     consent,
     desk,
-    changed: (view) => needs.bridge().handoff(view),
+    changed: (view) => needs.bridge().tell('handoff', view),
   });
   return handoff;
 }

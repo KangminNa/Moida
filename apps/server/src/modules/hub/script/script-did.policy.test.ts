@@ -52,6 +52,15 @@ test('해냈으면 까닭이 없고, 사이트가 앱보다 먼저, 이름이 �
   });
 });
 
+test('Chrome 직접 연결을 썼는지는 정한 값만 남긴다', () => {
+  const of = (way: unknown) => keep({ done: true, turns: 1, ms: 1, way });
+  assert.deepEqual(of('page'), {
+    status: 'done',
+    did: { done: true, turns: 1, ms: 1, way: 'page' },
+  });
+  assert.deepEqual(of('다른 것'), { status: 'done', did: { done: true, turns: 1, ms: 1 } });
+});
+
 test('읽을 수 없는 결과는 뺀다', () => {
   for (const bad of [undefined, null, 'did', 3, { done: 'yes' }])
     assert.deepEqual(keep(bad), { status: 'done' });

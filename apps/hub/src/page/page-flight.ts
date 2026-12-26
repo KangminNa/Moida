@@ -1,0 +1,180 @@
+import type { FlightRun, PageEnd } from '../desktop/flight-run';
+import { NO_ANSWER, TIME_UP, UNREADABLE } from '../desktop/pilot-answer';
+import { pilotBrief } from '../desktop/pilot-task';
+import { ACTS_MAX } from '../desktop/trail-mask';
+import { HandError, type VerbContext } from '../hands';
+import type { PageActs } from './page-acts';
+import { type PageAct, type PageAnswer, readPage, trailOf } from './page-answer';
+import type { PageView } from './page-view';
+
+// 페이지를 글로 보며 하는 일 하나 (docs/허브.md 8n장): 페이지의 글 → 모델 → 동작 → 바뀐 줄을 끝날 때까지.
+// 사진을 찍지 않아 한 차례가 짧고, 보이는 것을 한 번에 이어서 한다. 막히면 여기서 더 애쓰지 않고 화면을 보는 길로 넘긴다
+
+/** 떠 있는 빠른 모델 하나 (ClaudeTalk) */
+export interface PageTalk {
+  ask(text: string, signal: AbortSignal): Promise<string | null>;
+  close(): void;
+}
+
+const TURNS_MAX = 40;
+/** 잇달아 이만큼 못 하거나 그대로면 막힌 것 */
+const IDLE_MAX = 4;
+/** 그대로인 페이지를 이만큼 기다리면 막힌 것 (ms) */
+const WAIT_MAX = 25_000;
+/** 페이지가 바뀌어도 같은 명령을 잇달아 이만큼 하면 막힌 것 */
+const REPEAT_MAX = 12;
+/** 누른 뒤 페이지가 멈추기를 기다리는 시간: 이어서 할 것이 있을 때 · 차례의 끝 (ms) */
+const STEP_MS = 600;
+const TURN_MS = 2000;
+/** 화면으로 확인해야 하는 모습이 남았다 */
+const SEE = '글로는 보이지 않는 모습(크기 · 색 · 자리)을 화면에서 확인해야 합니다';
+
+interface Did {
+  readonly text: string;
+  readonly failed: boolean;
+}
+
+export class PageFlight {
+  private idle = 0;
+  private waited = 0;
+  private repeated = 0;
+  private last = '';
+  /** 앞에서 본 탭들. 그 뒤에 여기서 열린 탭으로 옮긴다 */
+  private known: ReadonlySet<string> = new Set();
+
+  constructor(
+    private readonly view: PageView,
+    private readonly acts: PageActs,
+    private readonly talk: PageTalk,
+    private readonly run: FlightRun,
+    private readonly model: string,
+    private readonly ctx: VerbContext,
+  ) {}
+
+  async fly(): Promise<PageEnd> {
+    const { out, notes, reading, steps, task } = this.run;
+    await out.timed('look', () => this.view.settled(TURN_MS, this.ctx.signal));
+    // 범위 밖의 페이지를 모델에게 보내지 않는다
+    await this.acts.site();
+    this.known = await this.view.tab.others();
+    let text = pilotBrief(task, notes.begin(), out.log, null, steps.lines(false));
+    for (;;) {
+      if (this.run.late) return this.end(TIME_UP);
+      if (this.run.turns >= TURNS_MAX) return this.end('차례를 다 썼어요');
+      const answer = await out.timed('think', () =>
+        this.talk.ask(`${text}\n${this.view.show()}`, this.ctx.signal),
+      );
+      this.ctx.signal.throwIfAborted();
+      this.run.turns += 1;
+      if (answer === null) return this.end(NO_ANSWER);
+      const plan = readPage(answer);
+      if (plan) {
+        // 글을 그대로 받으므로 크게 보고 읽은 것과 같다
+        if (plan.read) reading.closer();
+        const said = { ...plan, acts: [], sent: null, play: null, done: plan.done && !plan.see };
+        reading.add(said);
+        steps.add(plan.acts.length === 0 ? said : { ...said, done: false });
+        this.ctx.turn?.({ say: plan.say, steps: plan.acts.length });
+        if (plan.stuck) return this.end(plan.stuck);
+        if (plan.done && plan.acts.length === 0) return this.end(plan.see ? SEE : null);
+      }
+      const before = this.view.lines;
+      const did = plan
+        ? await out.timed('act', () => this.perform(plan))
+        : { text: UNREADABLE.text, failed: true };
+      await out.timed('look', () => this.settled(TURN_MS));
+      await this.acts.site();
+      const same = !this.view.tab.dialog && before.join('\n') === this.view.lines.join('\n');
+      const stuck = this.pace(plan?.acts ?? [], did, same);
+      if (stuck) return this.end(stuck);
+      const more = notes.more();
+      text = more ? `${did.text}\n${more}` : did.text;
+    }
+  }
+
+  /** 명령들을 차례로. 못 한 것이 있으면 거기서 멈추고 까닭을 모델에게 알린다 */
+  private async perform(plan: PageAnswer): Promise<Did> {
+    const { acts } = plan;
+    if (acts.length === 0) return { text: '할 일도 done도 없었습니다.', failed: true };
+    const did: string[] = [];
+    const names: string[] = [];
+    let failed: string | null = null;
+    for (const [i, act] of acts.entries()) {
+      this.ctx.signal.throwIfAborted();
+      try {
+        const { text, name } = await this.acts.one(act);
+        did.push(text);
+        names.push(name);
+        if (i < acts.length - 1 && PageFlight.changes(act)) await this.settled(STEP_MS);
+      } catch (error) {
+        // 거절 · 비밀 칸은 사람의 일이라 스크립트가 끝난다. 나머지는 모델이 다시 본다
+        if (!(error instanceof HandError)) throw error;
+        if (error.code === 'declined' || error.code === 'secure') throw error;
+        failed = error.code;
+        names.push('');
+        did.push(`못 함: ${error.message}. 뒤의 명령은 하지 않았습니다`);
+        break;
+      }
+    }
+    this.run.out.add(`${plan.say || '…'} (${did.map(PageFlight.line).join(' · ')})`);
+    this.trail(plan.say, acts.slice(0, did.length), names, failed);
+    return { text: `한 것: ${did.join(' · ')}`, failed: failed !== null };
+  }
+
+  /** 멈춘 페이지. 여기서 눌러 새 탭이 열렸으면 그 탭으로 옮긴다 */
+  private async settled(ms: number): Promise<void> {
+    await this.view.settled(ms, this.ctx.signal);
+    if (this.view.tab.dialog) return;
+    const tab = await this.view.tab.opened(this.known);
+    if (!tab) return;
+    await this.view.move(tab);
+    this.known = await tab.others();
+    await this.view.settled(ms, this.ctx.signal);
+  }
+
+  /** 나아가고 있는가. 막혔으면 까닭 */
+  private pace(acts: readonly PageAct[], did: Did, same: boolean): string | null {
+    const now = JSON.stringify(acts);
+    this.repeated = now === this.last ? this.repeated + 1 : 1;
+    this.last = now;
+    const waits = acts.length > 0 && acts.every((a) => a.kind === 'wait');
+    const looks = acts.length > 0 && acts.every((a) => a.kind === 'find');
+    this.waited =
+      waits && same
+        ? this.waited +
+          acts.reduce((sum, a) => sum + (a.kind === 'wait' ? Math.max(a.ms, 500) : 0), 0)
+        : 0;
+    const slipped = did.failed || (same && !waits && !looks);
+    this.idle = slipped ? this.idle + 1 : 0;
+    if (slipped) this.run.notes.slip();
+    if (this.idle >= IDLE_MAX) return did.failed ? did.text : '눌러도 페이지가 나아가지 않아요';
+    if (this.waited >= WAIT_MAX) return '기다려도 페이지가 바뀌지 않아요';
+    return this.repeated >= REPEAT_MAX ? '같은 동작을 되풀이해도 끝나지 않아요' : null;
+  }
+
+  private trail(
+    say: string,
+    acts: readonly PageAct[],
+    names: readonly string[],
+    failed: string | null,
+  ): void {
+    const trail = acts.flatMap((a, i) => trailOf(a, names[i] ?? '') ?? []);
+    if (trail.length > 0) this.run.notes.did(say, trail.slice(0, ACTS_MAX * 5), failed);
+  }
+
+  private end(stuck: string | null): PageEnd {
+    return { done: stuck === null, stuck, model: this.model };
+  }
+
+  /** 뒤의 명령이 바뀐 페이지를 보아야 하는 것. 칸은 잇달아 채운다 */
+  private static changes(act: PageAct): boolean {
+    return (
+      act.kind === 'press' || act.kind === 'choose' || act.kind === 'key' || act.kind === 'dialog'
+    );
+  }
+
+  /** 기록 한 마디: 찾은 줄은 싣지 않는다 */
+  private static line(did: string): string {
+    return did.split('\n')[0]?.slice(0, 120) ?? '';
+  }
+}
