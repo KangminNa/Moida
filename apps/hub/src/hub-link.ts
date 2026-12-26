@@ -67,7 +67,7 @@ export class HubLink {
       (type, data, id) => this.local.sent(type, data, id),
     );
     this.local = new LocalScripts(this.runs, () => this.known);
-    options.books?.sendBy((trail) => this.runs.outbox.push('app.trail', trail));
+    options.books?.sendBy((type, data) => this.runs.outbox.push(type, data));
   }
 
   connect(): void {

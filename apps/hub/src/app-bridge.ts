@@ -15,7 +15,7 @@ import type { HandoffView } from './handoff/handoff';
 import type { HandoffAnswer, HandoffQuestion } from './handoff/handoff-consent';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
 import type { HubStatus } from './hub-status';
-import type { PageView } from './page/chrome-link';
+import type { PageScreen } from './page/open-page';
 import type { RunView, TodayItem } from './run-board';
 import type { SessionsScreen } from './sessions/session-auto';
 import type { SkipView } from './sessions/session-skip';
@@ -165,7 +165,7 @@ export class AppBridge implements Confirm {
   }
 
   /** 스위치 하나의 모습: 쓰던 도구에서 맡기기(A2) · Claude Code 비밀값 가리기 · Chrome 직접 연결(8n장) */
-  tell(type: 'handoff' | 'mask' | 'page', view: HandoffView | MaskView | PageView): void {
+  tell(type: 'handoff' | 'mask' | 'page', view: HandoffView | MaskView | PageScreen): void {
     this.post({ type, ...view });
   }
 
@@ -333,6 +333,7 @@ export class AppBridge implements Confirm {
     if (msg.type === 'handoff' && tools) commands.handoff(tools);
     if (msg.type === 'mask' && on !== null) commands.mask(on);
     if (msg.type === 'page') commands.page(on);
+    if (msg.type === 'siteApiOff' && id) commands.siteApiOff(id);
     const planId = str('planId');
     const sessionId = str('sessionId');
     const n = typeof msg.n === 'number' && Number.isInteger(msg.n) && msg.n > 0 ? msg.n : null;

@@ -21,6 +21,7 @@ export class HelloInput extends BaseRequest {
     'takes',
     'follows',
     'featuresVersion',
+    'apisVersion',
     'watches',
     'confirms',
   ];
@@ -56,6 +57,8 @@ export class HelloInput extends BaseRequest {
     readonly featuresVersion: string | null = null,
     /** 앱이 들고 있는 지켜보기들 (V5b). 옛 앱은 비어 있다 */
     readonly watches: readonly string[] = [],
+    /** 든 배운 읽기 API의 판 (8o장). 모르는 옛 앱은 null */
+    readonly apisVersion: string | null = null,
   ) {
     super();
   }
@@ -96,6 +99,7 @@ export class HelloInput extends BaseRequest {
         (raw as { follows?: unknown }).follows === undefined ? false : f.boolean('follows'),
         f.optionalText('featuresVersion', 64),
         HelloInput.watchesOf(f),
+        f.optionalText('apisVersion', 64),
       );
     });
   }

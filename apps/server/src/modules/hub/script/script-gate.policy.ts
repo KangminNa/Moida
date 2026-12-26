@@ -41,6 +41,8 @@ export class ScriptGate {
     'shell.stop',
     'files.send',
     'files.receive',
+    'desktop.site.learn',
+    'desktop.site.call',
   ];
 
   /**

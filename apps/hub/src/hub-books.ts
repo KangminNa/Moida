@@ -2,14 +2,16 @@ import { join } from 'node:path';
 import { BookFile } from './book-file';
 import { type BookCommand, CommandBook } from './command-book';
 import { type AppFeature, type AppNote, NoteBook } from './note-book';
-import type { Envelope } from './protocol';
+import type { Envelope, UpType } from './protocol';
 import { RoutineBook } from './routine-book';
+import { type SavedApi, SiteBook } from './site/site-book';
 
-// 서버가 내려보내 이 컴퓨터가 들고 있는 책 셋: 명령 책(T8c) · 앱별 사용법(V3b) · 기능 카드(V5c). 서버 · 기기마다 파일이 따로다.
+// 서버가 내려보내 이 컴퓨터가 들고 있는 책: 명령 책(T8c) · 앱별 사용법(V3b) · 기능 카드(V5c) · 배운 읽기 API(8o장, 앱이 쌓고 서버가 받아 둔다). 서버 · 기기마다 파일이 따로다.
 // 배운 순서(D1c-2)는 이 컴퓨터가 스스로 쌓는 것이라 서버로 보내지 않는다
 export class HubBooks {
   readonly commands: CommandBook;
   readonly notes: NoteBook;
+  readonly sites: SiteBook;
 
   constructor(home: string, mark: string, changed: (commands: readonly BookCommand[]) => void) {
     this.commands = new CommandBook(join(home, `commands-${mark}.json`), (b) =>
@@ -20,6 +22,7 @@ export class HubBooks {
       new BookFile(join(home, `features-${mark}.json`), 'features'),
       new RoutineBook(new BookFile(join(home, `routines-${mark}.json`), 'routines')),
     );
+    this.sites = new SiteBook(home, mark);
     changed(this.commands.commands);
   }
 
@@ -30,6 +33,7 @@ export class HubBooks {
       ...(commands ? { commandsVersion: commands } : {}),
       notesVersion: this.notes.notes.version,
       featuresVersion: this.notes.features.version,
+      apisVersion: this.sites.version,
       parts: true,
       checks: true,
       shares: true,
@@ -38,12 +42,13 @@ export class HubBooks {
     };
   }
 
-  /** 앱별 사용법의 자취를 보낼 길 */
-  sendBy(send: NoteBook['send']): void {
-    this.notes.send = send;
+  /** 앱별 사용법의 자취 · 배운 API를 보낼 길 */
+  sendBy(send: (type: UpType, data: Readonly<Record<string, unknown>>) => void): void {
+    this.notes.send = (trail) => send('app.trail', trail);
+    this.sites.sendBy((type, data) => send(type, data));
   }
 
-  /** 서버의 commands · notes · features면 바꾸고 true */
+  /** 서버의 commands · notes · features · apis면 바꾸고 true */
   take(msg: Envelope): boolean {
     const version = msg.data.version as string;
     if (msg.type === 'notes') this.notes.notes.put(version, msg.data.notes as AppNote[]);
@@ -51,6 +56,7 @@ export class HubBooks {
       this.notes.features.put(version, msg.data.features as AppFeature[]);
     else if (msg.type === 'commands')
       this.commands.put(version, msg.data.commands as BookCommand[]);
+    else if (msg.type === 'apis') this.sites.take(version, msg.data.apis as SavedApi[]);
     else return false;
     return true;
   }

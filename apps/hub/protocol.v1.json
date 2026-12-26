@@ -103,6 +103,12 @@
             "type": "string",
             "format": "uuid"
           }
+        },
+        "apisVersion": {
+          "$comment": "배운 읽기 API를 아는 앱 (8o장). 이것을 보낸 앱에만 apis가 간다",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
         }
       }
     },
@@ -162,8 +168,13 @@
       "required": ["grantId", "ok"],
       "additionalProperties": false,
       "properties": {
-        "grantId": { "type": "string", "format": "uuid" },
-        "ok": { "type": "boolean" }
+        "grantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ok": {
+          "type": "boolean"
+        }
       }
     },
     "grant.give": {
@@ -172,9 +183,16 @@
       "required": ["hand", "target", "mode"],
       "additionalProperties": false,
       "properties": {
-        "hand": { "enum": ["desktop", "files"] },
-        "target": { "type": "string", "maxLength": 500 },
-        "mode": { "enum": ["write"] }
+        "hand": {
+          "enum": ["desktop", "files"]
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "mode": {
+          "enum": ["write"]
+        }
       }
     },
     "share.off": {
@@ -830,23 +848,51 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "watchId": { "type": "string", "format": "uuid" },
-        "taskId": { "type": "string", "format": "uuid" },
-        "app": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "partner": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "watchId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "app": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "partner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
         "state": {
           "enum": ["watching", "paused", "heard", "drafted", "sending", "stopped"]
         },
-        "reason": { "type": ["string", "null"], "maxLength": 40 },
+        "reason": {
+          "type": ["string", "null"],
+          "maxLength": 40
+        },
         "n": {
           "$comment": "몇 번째 깨움인가. 같은 n은 회차 하나",
           "type": "integer",
           "minimum": 0,
           "maximum": 1000
         },
-        "replies": { "type": "integer", "minimum": 0, "maximum": 10 },
-        "max": { "type": "integer", "minimum": 1, "maximum": 10 },
-        "until": { "type": "string", "maxLength": 40 }
+        "replies": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "until": {
+          "type": "string",
+          "maxLength": 40
+        }
       }
     },
     "check.state": {
@@ -884,6 +930,20 @@
         "error": {
           "type": ["string", "null"],
           "maxLength": 500
+        }
+      }
+    },
+    "site.api": {
+      "$ref": "#/$defs/siteApi"
+    },
+    "site.api.off": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
         }
       }
     }
@@ -1253,10 +1313,21 @@
       "required": ["watchId", "n", "state", "taskId"],
       "additionalProperties": false,
       "properties": {
-        "watchId": { "type": "string", "format": "uuid" },
-        "n": { "type": "integer", "minimum": 0 },
-        "state": { "enum": ["busy", "working", "done", "failed", "gone"] },
-        "taskId": { "type": ["string", "null"], "maxLength": 36 }
+        "watchId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "enum": ["busy", "working", "done", "failed", "gone"]
+        },
+        "taskId": {
+          "type": ["string", "null"],
+          "maxLength": 36
+        }
       }
     },
     "watch.off": {
@@ -1265,7 +1336,10 @@
       "required": ["watchId"],
       "additionalProperties": false,
       "properties": {
-        "watchId": { "type": "string", "format": "uuid" }
+        "watchId": {
+          "type": "string",
+          "format": "uuid"
+        }
       }
     },
     "check.stop": {
@@ -1369,7 +1443,11 @@
       "required": ["version", "features"],
       "additionalProperties": false,
       "properties": {
-        "version": { "type": "string", "maxLength": 64, "minLength": 1 },
+        "version": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
         "features": {
           "type": "array",
           "maxItems": 500,
@@ -1378,17 +1456,43 @@
             "required": ["app", "site", "name", "revision", "when", "steps", "done"],
             "additionalProperties": false,
             "properties": {
-              "app": { "type": "string", "maxLength": 100 },
-              "site": { "type": "string", "maxLength": 253 },
-              "name": { "type": "string", "maxLength": 40, "minLength": 1 },
-              "revision": { "type": "integer", "minimum": 1, "maximum": 1000000 },
-              "when": { "type": "string", "maxLength": 200, "minLength": 1 },
+              "app": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "site": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "when": {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
               "steps": {
                 "type": "array",
                 "maxItems": 8,
-                "items": { "type": "string", "maxLength": 200, "minLength": 1 }
+                "items": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                }
               },
-              "done": { "type": "string", "maxLength": 200, "minLength": 1 }
+              "done": {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              }
             }
           }
         }
@@ -1435,6 +1539,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "apis": {
+      "$comment": "이 컴퓨터가 배운 읽기 API 모두 (8o장). hello의 판이 다를 때 · 앱이 보낸 것을 받아 적은 뒤",
+      "type": "object",
+      "required": ["version", "apis"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "apis": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/siteApi"
           }
         }
       }
@@ -1860,6 +1984,158 @@
           "type": "boolean"
         }
       }
+    },
+    "siteApi": {
+      "$comment": "사이트에서 배운 읽기 API 하나 (docs/허브.md 8o장). 주소 모양과 칸 이름만. 쿠키 · 토큰 · 읽은 글은 싣지 않는다",
+      "type": "object",
+      "required": ["id", "site", "name", "what", "plan"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "what": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "plan": {
+          "$ref": "#/$defs/sitePlan"
+        }
+      }
+    },
+    "sitePlan": {
+      "type": "object",
+      "required": ["method", "origin", "path", "body", "slots", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": ["GET", "POST"]
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "body": {
+          "enum": ["json", "form", null]
+        },
+        "slots": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "required": ["in", "at", "fill"],
+            "additionalProperties": false,
+            "properties": {
+              "in": {
+                "enum": ["path", "query", "header", "body"]
+              },
+              "at": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                  "type": ["string", "integer"],
+                  "maxLength": 200
+                }
+              },
+              "fill": {
+                "$ref": "#/$defs/siteFill"
+              }
+            }
+          }
+        },
+        "fields": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "required": ["at", "type"],
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "type": {
+                "enum": ["text", "number", "flag", "list", "group"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "siteFill": {
+      "$comment": "요청의 칸 하나를 무엇으로 채우는가. page는 값이 아니라 페이지에서 찾을 자리",
+      "type": "object",
+      "required": ["is"],
+      "additionalProperties": false,
+      "properties": {
+        "is": {
+          "enum": ["fixed", "input", "page", "now"]
+        },
+        "value": {
+          "$comment": "늘 같은 값. 글은 5000자까지(GraphQL의 query)",
+          "type": ["string", "number", "boolean", "null", "object", "array"],
+          "maxLength": 5000
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 45
+        },
+        "type": {
+          "enum": ["text", "number", "flag"]
+        },
+        "usual": {
+          "type": ["string", "number", "boolean", "null"],
+          "maxLength": 100
+        },
+        "spot": {
+          "type": "object",
+          "required": ["from", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "enum": ["cookie", "meta", "input", "local", "session"]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "part": {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "before": {
+              "type": "string",
+              "maxLength": 10
+            }
+          }
+        }
+      }
     }
   },
   "examples": [
@@ -1903,7 +2179,9 @@
         "type": "watch.off",
         "id": "0193e000-0000-7000-8000-0000000000f5",
         "ts": "2026-12-24T09:00:00.000Z",
-        "data": { "watchId": "0193e000-0000-7000-8000-0000000000f1" }
+        "data": {
+          "watchId": "0193e000-0000-7000-8000-0000000000f1"
+        }
       }
     },
     {
@@ -3067,6 +3345,120 @@
           "error": null
         }
       }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "site.api",
+        "id": "0193e000-0000-7000-8000-000000000101",
+        "ts": "2026-12-26T09:00:00.000Z",
+        "data": {
+          "id": "0193e000-0000-7000-8000-0000000000f8",
+          "site": "mail.example.com",
+          "name": "쪽지 목록",
+          "what": "받은 쪽지의 제목과 보낸 사람",
+          "plan": {
+            "method": "GET",
+            "origin": "https://mail.example.com",
+            "path": "/api/notes",
+            "body": null,
+            "slots": [
+              {
+                "in": "query",
+                "at": ["page"],
+                "fill": {
+                  "is": "input",
+                  "name": "page",
+                  "type": "text",
+                  "usual": "1"
+                }
+              },
+              {
+                "in": "header",
+                "at": ["X-CSRF"],
+                "fill": {
+                  "is": "page",
+                  "spot": {
+                    "from": "meta",
+                    "name": "csrf"
+                  }
+                }
+              }
+            ],
+            "fields": [
+              {
+                "at": "items[].title",
+                "type": "text"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "site.api.off",
+        "id": "0193e000-0000-7000-8000-000000000102",
+        "ts": "2026-12-26T09:00:00.000Z",
+        "data": {
+          "id": "0193e000-0000-7000-8000-0000000000f8"
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "apis",
+        "id": "0193e000-0000-7000-8000-000000000103",
+        "ts": "2026-12-26T09:00:00.000Z",
+        "data": {
+          "version": "5b1c9c0d11b2e4a7",
+          "apis": [
+            {
+              "id": "0193e000-0000-7000-8000-0000000000f8",
+              "site": "mail.example.com",
+              "name": "쪽지 목록",
+              "what": "받은 쪽지의 제목과 보낸 사람",
+              "plan": {
+                "method": "GET",
+                "origin": "https://mail.example.com",
+                "path": "/api/notes",
+                "body": null,
+                "slots": [
+                  {
+                    "in": "query",
+                    "at": ["page"],
+                    "fill": {
+                      "is": "input",
+                      "name": "page",
+                      "type": "text",
+                      "usual": "1"
+                    }
+                  },
+                  {
+                    "in": "header",
+                    "at": ["X-CSRF"],
+                    "fill": {
+                      "is": "page",
+                      "spot": {
+                        "from": "meta",
+                        "name": "csrf"
+                      }
+                    }
+                  }
+                ],
+                "fields": [
+                  {
+                    "at": "items[].title",
+                    "type": "text"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "invalid": [
@@ -3378,6 +3770,107 @@
           "tail": "1 failed",
           "testFiles": 2,
           "error": null
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "지우는 요청을 API로 저장",
+      "message": {
+        "type": "site.api",
+        "id": "0193e000-0000-7000-8000-000000000104",
+        "ts": "2026-12-26T09:00:00.000Z",
+        "data": {
+          "id": "0193e000-0000-7000-8000-0000000000f8",
+          "site": "mail.example.com",
+          "name": "쪽지 목록",
+          "what": "받은 쪽지의 제목과 보낸 사람",
+          "plan": {
+            "method": "DELETE",
+            "origin": "https://mail.example.com",
+            "path": "/api/notes",
+            "body": null,
+            "slots": [
+              {
+                "in": "query",
+                "at": ["page"],
+                "fill": {
+                  "is": "input",
+                  "name": "page",
+                  "type": "text",
+                  "usual": "1"
+                }
+              },
+              {
+                "in": "header",
+                "at": ["X-CSRF"],
+                "fill": {
+                  "is": "page",
+                  "spot": {
+                    "from": "meta",
+                    "name": "csrf"
+                  }
+                }
+              }
+            ],
+            "fields": [
+              {
+                "at": "items[].title",
+                "type": "text"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "배운 API에 읽은 글을 실음",
+      "message": {
+        "type": "site.api",
+        "id": "0193e000-0000-7000-8000-000000000105",
+        "ts": "2026-12-26T09:00:00.000Z",
+        "data": {
+          "id": "0193e000-0000-7000-8000-0000000000f8",
+          "site": "mail.example.com",
+          "name": "쪽지 목록",
+          "what": "받은 쪽지의 제목과 보낸 사람",
+          "plan": {
+            "method": "GET",
+            "origin": "https://mail.example.com",
+            "path": "/api/notes",
+            "body": null,
+            "slots": [
+              {
+                "in": "query",
+                "at": ["page"],
+                "fill": {
+                  "is": "input",
+                  "name": "page",
+                  "type": "text",
+                  "usual": "1"
+                }
+              },
+              {
+                "in": "header",
+                "at": ["X-CSRF"],
+                "fill": {
+                  "is": "page",
+                  "spot": {
+                    "from": "meta",
+                    "name": "csrf"
+                  }
+                }
+              }
+            ],
+            "fields": [
+              {
+                "at": "items[].title",
+                "type": "text"
+              }
+            ]
+          },
+          "read": "안녕하세요"
         }
       }
     }

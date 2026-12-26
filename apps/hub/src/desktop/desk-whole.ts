@@ -1,5 +1,6 @@
-import type { Verb, VerbContext } from '../hands';
+import { HandError, type Verb, type VerbContext } from '../hands';
 import type { PageWay } from '../page/page-way';
+import type { SiteApis } from '../site/site-apis';
 import type { DeskMark } from './desk-aim';
 import type { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
@@ -19,11 +20,13 @@ import type { DeskWatch, DeskWindow } from './desk-watch';
 // 화면의 흐름을 보며 하기 do · 좌표로 누르기 point (V1)
 
 type Args = Readonly<Record<string, unknown>>;
+type Asked = [args: Args, ctx: VerbContext, check: (url: string) => void];
 
 export class DeskWhole {
   private readonly sight: DeskSight;
   private readonly pilot: DeskPilot;
   private readonly tabs: DeskTabs;
+  private sites: SiteApis | null = null;
   /** 앱별 사용법 (V3b): 서버에 붙으면 앱이 책을 준다 */
   readonly notes: DeskNotes;
 
@@ -61,9 +64,24 @@ export class DeskWhole {
     );
   }
 
-  /** Chrome 직접 연결을 쓴다 (8n장) */
-  direct(page: PageWay): void {
+  /** Chrome 직접 연결을 쓴다 (8n장). 배운 읽기 API(8o장)도 그 연결로 부른다 */
+  direct(page: PageWay, sites: SiteApis | null = null): void {
     this.pilot.page = page;
+    this.sites = sites;
+  }
+
+  /** 배운 읽기 API (8o장): 그 사람의 로그인으로 부르므로 남이 시킨 일에는 없다 */
+  private site(run: (sites: SiteApis, ...rest: Asked) => Promise<unknown>): Verb {
+    return {
+      mode: 'read',
+      ownerOnly: true,
+      target: () => null,
+      confirm: () => false,
+      run: (args, ctx) => {
+        if (!this.sites) throw new HandError('no_hand', '이 컴퓨터에는 Chrome 직접 연결이 없어요');
+        return run(this.sites, args, ctx, (url) => this.parts.browser.check(url, ctx));
+      },
+    };
   }
 
   verbs(here: () => string | null, need: () => DeskWindow): Record<string, Verb> {
@@ -103,6 +121,8 @@ export class DeskWhole {
         },
       ),
       apps: whole((args, ctx) => overview.apps(args, ctx)),
+      'site.learn': this.site((sites, ...rest) => sites.learn(...rest)),
+      'site.call': this.site((sites, ...rest) => sites.call(...rest)),
       desktop: whole(async (args, ctx) => {
         if (await quiet.on(ctx)) throw DeskQuiet.front('데스크톱 옮기기');
         const out = await overview.go(args, ctx);

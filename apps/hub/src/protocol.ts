@@ -20,6 +20,7 @@ export type DownType =
   | 'commands'
   | 'notes'
   | 'features'
+  | 'apis'
   | 'sessions.set'
   | 'sessions.import'
   | 'repo.look'
@@ -51,7 +52,9 @@ export type UpType =
   | 'code.state'
   | 'app.trail'
   | 'check.state'
-  | 'watch.state';
+  | 'watch.state'
+  | 'site.api'
+  | 'site.api.off';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;
