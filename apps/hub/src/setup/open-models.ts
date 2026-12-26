@@ -1,13 +1,23 @@
+import { join } from 'node:path';
 import type { AppBridge } from '../app-bridge';
 import type { AppModa } from '../app-moda';
 import type { HubReady } from '../app-shapes';
 import type { HubLink } from '../hub-link';
 import { ClaudeL2, type L2, NO_L2 } from '../l2';
+import { RunnerCli } from '../runner-cli';
 import { PreferLocalL2, ServerL2 } from '../server-l2';
-import { ClaudeSetup } from './claude-setup';
+import { ClaudeSetup, type ClaudeSetupView } from './claude-setup';
+import { FirstSteps, type FirstView } from './first-steps';
+import type { SetupStep } from './setup-step';
+
+/** core → 앱 claude */
+export interface SetupView extends ClaudeSetupView {
+  readonly first: FirstView;
+}
 
 /** 이 컴퓨터의 claude와 그 준비 한 벌: 처음 준비 · 빠른 모델 · 앱의 준비 카드를 잇는다 */
 export function openModels(needs: {
+  readonly hubHome: string;
   /** claude 모델 이름. off면 L2 없이 exact 단계만 */
   readonly model: string;
   readonly desktop: boolean;
@@ -16,6 +26,9 @@ export function openModels(needs: {
   readonly link: () => HubLink | null;
 }): {
   readonly setup: ClaudeSetup;
+  readonly first: FirstSteps;
+  /** 앱이 누른 것 하나: 로그인 · 확인은 setup, 허락 · 시작하기는 first가 한다 */
+  readonly step: (step: SetupStep | null) => void;
   readonly l2: L2;
   readonly serverL2: ServerL2;
   /** 이 컴퓨터의 claude가 떠 있는가 */
@@ -38,9 +51,22 @@ export function openModels(needs: {
     model === 'off' ? null : new ClaudeL2(model, 'claude', changed, () => moda.claudeEnv());
   const serverL2 = new ServerL2();
   ready();
+  let last: ClaudeSetupView | null = null;
+  const show = () => {
+    if (moda.files && last) bridge.claude({ ...last, first: first.view() });
+  };
+  const first: FirstSteps = new FirstSteps(join(needs.hubHome, 'hub-first.json'), {
+    status: () => needs.link()?.status ?? null,
+    give: (hand, target) => needs.link()?.grantGive(hand, target),
+    show,
+    found: (tool) => RunnerCli.find(tool) !== null,
+  });
   const setup = new ClaudeSetup({
     own: moda,
-    show: (view) => moda.files && bridge.claude(view),
+    show: (view) => {
+      last = view;
+      show();
+    },
     // 로그인하지 않은 claude로는 켜지 않는다: 물을 때마다 실패한다
     changed: (usable, installed) => {
       local?.stop();
@@ -52,6 +78,11 @@ export function openModels(needs: {
   void setup.open();
   return {
     setup,
+    first,
+    step: (step) => {
+      void setup.step(step);
+      if (step) void first.step(step);
+    },
     l2: local ? new PreferLocalL2(local, serverL2) : NO_L2,
     serverL2,
     here: () => local?.ready === true,

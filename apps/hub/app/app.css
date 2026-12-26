@@ -833,3 +833,42 @@ button.chip:focus-visible {
   max-height: 260px;
   overflow-y: auto;
 }
+
+/* 처음 준비의 단계 표시 */
+.steps {
+  display: flex;
+  gap: 14px;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.steps span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--fill);
+}
+.steps .now {
+  color: var(--ink);
+  font-weight: 600;
+}
+.steps .now span {
+  background: var(--accent);
+  color: #fff;
+}
+.body > .h2 + .note {
+  margin-bottom: 10px;
+}
+.body > .card.setup + .h2 {
+  margin-top: 16px;
+  margin-bottom: 8px;
+}

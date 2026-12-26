@@ -17,7 +17,7 @@ import type { HubStatus } from './hub-status';
 import type { RunView, TodayItem } from './run-board';
 import type { SessionsScreen } from './sessions/session-auto';
 import type { SkipView } from './sessions/session-skip';
-import type { ClaudeSetupView } from './setup/claude-setup';
+import type { SetupView } from './setup/open-models';
 import { readStep } from './setup/setup-step';
 import type { MaskView } from './share/mask-switch';
 import type { ShareView } from './share/session-share';
@@ -33,7 +33,7 @@ import type { WatchView } from './watch/reply-watches';
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
 //             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) · mask{on, error}(Claude Code 비밀값 가리기) ·
-//             skip{folders, seen}(모으지 않을 폴더) · claude{on, error, cli, version, installError, installLine, signin, check}(처음 준비 · 내 Claude 로그인) ·
+//             skip{folders, seen}(모으지 않을 폴더) · claude{on, error, cli, version, installError, installLine, signin, check, first}(처음 준비 · 내 Claude 로그인) ·
 //             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김) · buddyPrefs{show, thoughts} · aside{on, id}(누르기 전에 비키기, V2)
 //             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다)
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
@@ -146,7 +146,7 @@ export class AppBridge implements Confirm {
   }
 
   /** 처음 준비: Claude Code의 설치 · 로그인. 토큰은 싣지 않는다 */
-  claude(view: ClaudeSetupView): void {
+  claude(view: SetupView): void {
     this.post({ type: 'claude', ...view });
   }
 

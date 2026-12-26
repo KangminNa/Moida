@@ -162,6 +162,11 @@ export class HubLink {
     if (this.waits.some((g) => g.id === grantId)) this.send('grant.answer', { grantId, ok });
   }
 
+  /** 그 컴퓨터의 사람이 앱에서 직접 준다 (처음 준비). 켜는 것은 서버의 grants가 올 때 */
+  grantGive(hand: 'desktop' | 'files', target: string): void {
+    if (this.connected) this.send('grant.give', { hand, target, mode: 'write' });
+  }
+
   /** L2가 뜨거나 내려갔다 · 오래 도는 명령이 늘거나 줄었다 */
   l2Changed(): void {
     const procs = this.options.procs;

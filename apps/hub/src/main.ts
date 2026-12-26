@@ -185,8 +185,15 @@ function run(preview: boolean): void {
     desk?.close();
   };
   process.on('exit', putAway);
-  const models = openModels({ model, desktop: desk !== null, moda, bridge, link: () => link });
-  const { setup, serverL2, ready } = models;
+  const models = openModels({
+    hubHome,
+    model,
+    desktop: desk !== null,
+    moda,
+    bridge,
+    link: () => link,
+  });
+  const { setup, first, serverL2, ready } = models;
 
   const os =
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
@@ -262,7 +269,8 @@ function run(preview: boolean): void {
         .then(
           (c) => {
             start(c.site, () => login.token());
-            if (setup.missing) bridge.answerReady();
+            first.begin();
+            bridge.answerReady();
           },
           (error: Error) => bridge.login('needed', null, error.message),
         )
@@ -284,6 +292,7 @@ function run(preview: boolean): void {
       login.forget();
       setup.stop();
       void setup.use(null);
+      first.end();
       bridge.login('needed');
     },
     procStop: (procId) => {
@@ -297,7 +306,7 @@ function run(preview: boolean): void {
     osPermOpen: (pane) => permit?.open(pane),
     ...tab.commands,
     claudeLogin: (value) => void setup.use(value),
-    setup: (step) => void setup.step(step),
+    setup: models.step,
     ...tools.commands,
     ask: (text, redirect) => void talk.send(text, redirect),
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
