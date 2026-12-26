@@ -20,14 +20,29 @@ const EXE =
     : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const APP = process.platform === 'win32' ? 'chrome' : 'google chrome';
 
+const front = async (desk: DeskClient) =>
+  ((await desk.call('front')) as { window?: string } | null)?.window;
+
+/** 누른 뒤 상자가 어떻게 보이는지와 Chrome이 실제로 문을 열었는지 */
+const after = async (desk: DeskClient, window: string, home: string) => {
+  await sleep(300);
+  const { nodes = [] } = (await desk.call('tree', { window, max: 600 }).catch(() => ({}))) as {
+    nodes?: { role: string; name: string }[];
+  };
+  const seen = nodes.filter((n) => n.role === 'checkbox' || /running|starting|127\.0/.test(n.name));
+  const door = existsSync(join(home, 'DevToolsActivePort'));
+  console.log('did look', door, JSON.stringify(seen).slice(0, 900));
+};
+
 /** 무엇을 했고 무엇이 실패했는지 기록에 남긴다 (읽기는 실패한 것만) */
-const told = (desk: DeskClient): DeskClient => ({
+const told = (desk: DeskClient, home: string): DeskClient => ({
   close: () => desk.close(),
   call: async (op, args) => {
     const quiet = ['tree', 'windows', 'front', 'url', 'tabs'].includes(op);
     try {
       const out = await desk.call(op, args);
       if (!quiet) console.log('did', op, JSON.stringify(args), JSON.stringify(out).slice(0, 200));
+      if (op === 'act') await after(desk, String((await front(desk)) ?? ''), home);
       return out;
     } catch (e) {
       console.log('fail', op, JSON.stringify(args), String(e));
@@ -62,7 +77,7 @@ for (const lang of ['en-US', 'ko'])
         console.log('state', v.state);
       },
       undefined,
-      new DeskChromeHelp(told(desk)),
+      new DeskChromeHelp(told(desk, home)),
     );
     /** 안 됐을 때 까닭을 보게 창들의 나무를 적는다 */
     const show = async () => {
