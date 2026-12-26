@@ -7,6 +7,7 @@ fn main() {
             "hub_console",
             "buddy_box",
             "buddy_grab",
+            "buddy_chat",
         ]),
     ))
     .expect("tauri build");

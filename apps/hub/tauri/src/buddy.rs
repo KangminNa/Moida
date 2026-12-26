@@ -1,7 +1,9 @@
 // 따라다니는 O.D (V2, docs/허브.md 5p장). 작은 캐릭터 창 하나가 지금 쓰는 모니터 · 데스크톱을 따라다니며 하는 일을 말풍선으로 보인다.
 // 무엇을 보일지는 core가 정한다(buddy 줄, 화면은 app/buddy.*). 여기서는 자리만 다룬다:
 //   쉬는 자리(사람이 놓은 곳, 처음에는 오른쪽 아래) · 누를 곳의 옆(mark) · 사람이 끄는 중
-// 창은 O.D보다 크다(말풍선 자리). 평소에는 마우스가 지나가고, 커서가 O.D나 말풍선 위에 있을 때만 마우스를 받는다.
+// O.D를 누르거나 단축키를 누르면 옆에 대화창이 열린다 (5p-2). 열려 있는 동안만 키보드를 받을 수 있고, 보내거나 닫거나
+// Moda가 손대기 전에는 쓰던 앱에 키보드를 돌려준다. 대화창이 열려 있으면 날아다니지 않고 그 모니터에 머문다
+// 창은 O.D보다 크다(말풍선 · 대화창 자리). 평소에는 마우스가 지나가고, 커서가 O.D나 말풍선 위에 있을 때만 마우스를 받는다.
 // Moda가 누르기 바로 전에는 aside로 모두 지나가게 하고 core에 asideDone을 돌려준다 (core는 이 답 없이 누르지 않는다)
 use std::fs;
 use std::path::PathBuf;
@@ -13,15 +15,17 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
-use crate::glide::{area_of, open_side, Area, Glide, Rect, HALF};
+use crate::glide::{area_of, chat_side, open_side, Area, Glide, Rect, HALF};
 use crate::{overlay, Core};
 
 /** 창의 크기 (논리, tauri.conf.json과 같게). O.D는 늘 창의 한가운데 있다 */
-pub const WIDTH: f64 = 600.0;
-pub const HEIGHT: f64 = 400.0;
+pub const WIDTH: f64 = 680.0;
+pub const HEIGHT: f64 = 980.0;
 /** 움직일 때 · 쉴 때 자리를 다시 보는 사이 */
 const FLY: Duration = Duration::from_millis(16);
 const REST: Duration = Duration::from_millis(60);
+/** 일이 없어 쉬고 있을 때 */
+const IDLE: Duration = Duration::from_millis(150);
 /** 모니터 · 데스크톱 · 전체 화면을 다시 보는 사이 */
 const LOOK: Duration = Duration::from_secs(1);
 /** 커서가 다른 모니터에 이만큼 있으면 그 모니터를 쓰는 것으로 본다 */
@@ -36,6 +40,12 @@ const ASIDE_MAX: Duration = Duration::from_secs(5);
 pub struct Buddy {
     /** core가 보이라고 했나 */
     on: AtomicBool,
+    /** 일이 없어 쉬는 모습인가 */
+    idle: AtomicBool,
+    /** 대화창이 열려 있나. 이것이 원본이고 화면은 buddy-pose로 듣는다 */
+    chat: AtomicBool,
+    /** 대화창이 막 열려 키보드를 받아야 하나 (창이 나타난 뒤에 준다) */
+    wants_keys: AtomicBool,
     running: AtomicBool,
     held: AtomicBool,
     /** 움직임을 줄인 컴퓨터 (화면이 알려 준다) */
@@ -51,6 +61,9 @@ impl Default for Buddy {
     fn default() -> Self {
         Self {
             on: AtomicBool::new(false),
+            idle: AtomicBool::new(false),
+            chat: AtomicBool::new(false),
+            wants_keys: AtomicBool::new(false),
             running: AtomicBool::new(false),
             held: AtomicBool::new(false),
             still: AtomicBool::new(false),
@@ -63,6 +76,11 @@ impl Default for Buddy {
 }
 
 impl Buddy {
+    /** 보일 까닭이 있나: core가 보이라고 했거나 사람이 대화창을 열었다 */
+    fn shown(&self) -> bool {
+        self.on.load(Ordering::SeqCst) || self.chat.load(Ordering::SeqCst)
+    }
+
     fn is_aside(&self) -> bool {
         self.aside
             .lock()
@@ -89,11 +107,35 @@ fn read_home(app: &AppHandle) -> (f64, f64) {
     (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
 }
 
-/** core의 buddy 줄: mood가 있으면 보이고 null이면 숨긴다. 글은 화면이 읽는다 */
-pub fn show(app: &AppHandle, core: &Arc<Core>, on: bool) {
+/** core의 buddy 줄: mood가 있으면 보이고 null이면 숨긴다 (대화창이 열려 있으면 남는다). 글은 화면이 읽는다 */
+pub fn show(app: &AppHandle, core: &Arc<Core>, mood: Option<&str>) {
+    core.buddy.on.store(mood.is_some(), Ordering::SeqCst);
+    core.buddy
+        .idle
+        .store(mood == Some("idle"), Ordering::SeqCst);
+    start(app, core);
+}
+
+/** 대화창을 열거나 닫는다. keys면 키보드를 받고, 아니면 쓰던 앱에 돌려준다 */
+fn chat(app: &AppHandle, core: &Arc<Core>, open: bool, keys: bool) {
     let b = &core.buddy;
-    b.on.store(on, Ordering::SeqCst);
-    if !on || b.running.swap(true, Ordering::SeqCst) {
+    b.chat.store(open, Ordering::SeqCst);
+    b.wants_keys.store(open && keys, Ordering::SeqCst);
+    if !(open && keys) {
+        on_main(app, move |win| overlay::give_back(win, open));
+    }
+    start(app, core);
+}
+
+/** 단축키 · 트레이: 대화창 열기 · 닫기 */
+pub fn toggle_chat(app: &AppHandle, core: &Arc<Core>) {
+    let open = !core.buddy.chat.load(Ordering::SeqCst);
+    chat(app, core, open, open);
+}
+
+fn start(app: &AppHandle, core: &Arc<Core>) {
+    let b = &core.buddy;
+    if !b.shown() || b.running.swap(true, Ordering::SeqCst) {
         return;
     }
     b.home.lock().unwrap().get_or_insert_with(|| read_home(app));
@@ -116,13 +158,12 @@ pub fn aside(app: &AppHandle, core: &Arc<Core>, v: &Value) {
     }
     let (inner, core) = (app.clone(), core.clone());
     let _ = app.run_on_main_thread(move || {
-        if let Some(bar) = inner.get_webview_window("bar") {
-            let _ = bar.set_ignore_cursor_events(on);
-        }
         // 돌아올 때는 자리를 보는 스레드가 커서를 보고 켠다
         if on {
             if let Some(win) = window(&inner) {
                 overlay::ignore(&win, true);
+                // Moda가 칠 글자가 대화창으로 들어오지 않게 키보드도 돌려준다
+                overlay::give_back(&win, core.buddy.chat.load(Ordering::SeqCst));
             }
         }
         if let Some(id) = id {
@@ -140,6 +181,9 @@ struct Pose {
     fold: bool,
     hover: bool,
     aside: bool,
+    chat: bool,
+    /** 대화창의 높이 (논리) */
+    tall: i32,
 }
 
 fn say_pose(app: &AppHandle, p: Pose) {
@@ -147,7 +191,8 @@ fn say_pose(app: &AppHandle, p: Pose) {
         "buddy",
         "buddy-pose",
         json!({ "lean": p.lean, "left": p.left, "up": p.up,
-                "fold": p.fold, "hover": p.hover, "aside": p.aside }),
+                "fold": p.fold, "hover": p.hover, "aside": p.aside,
+                "chat": p.chat, "tall": p.tall }),
     );
 }
 
@@ -174,7 +219,7 @@ fn fly(app: &AppHandle, core: &Arc<Core>) -> bool {
     let mut listening = None;
     let placing = Arc::new(AtomicBool::new(false));
 
-    while b.on.load(Ordering::SeqCst) && !core.quitting.load(Ordering::SeqCst) {
+    while b.shown() && !core.quitting.load(Ordering::SeqCst) {
         if looked.is_none_or(|t| t.elapsed() >= LOOK) {
             looked = Some(Instant::now());
             areas = overlay::areas(app);
@@ -188,12 +233,13 @@ fn fly(app: &AppHandle, core: &Arc<Core>) -> bool {
         }
         let cursor = overlay::cursor(app);
         let held = b.held.load(Ordering::SeqCst);
-        // 지금 쓰는 모니터: 커서가 1.2초 머문 곳. 끄는 중이면 바로
+        let talking = b.chat.load(Ordering::SeqCst);
+        // 지금 쓰는 모니터: 커서가 1.2초 머문 곳. 끄는 중이면 바로. 대화창이 열려 있으면 머문다
         if let Some(i) = cursor.and_then(|c| area_of(&areas, c)) {
             match there {
                 _ if i == here => there = None,
                 Some((n, since)) if n == i => {
-                    if held || since.elapsed() >= MOVED_IN {
+                    if held || (!talking && since.elapsed() >= MOVED_IN) {
                         here = i;
                     }
                 }
@@ -211,7 +257,7 @@ fn fly(app: &AppHandle, core: &Arc<Core>) -> bool {
             if t.is_some_and(|(_, at)| at.elapsed() > STAY) {
                 *t = None;
             }
-            t.map(|(r, _)| r)
+            t.map(|(r, _)| r).filter(|_| !talking)
         };
         let first = glide.is_none();
         let g = glide.get_or_insert_with(|| {
@@ -263,7 +309,12 @@ fn fly(app: &AppHandle, core: &Arc<Core>) -> bool {
             });
         }
 
-        // 커서가 O.D나 말풍선 위에 있나 (창 안의 논리 좌표로)
+        // 창이 나타난 뒤에 키보드를 준다. 비키는 중이면 주지 않는다
+        if b.wants_keys.swap(false, Ordering::SeqCst) && !b.is_aside() {
+            on_main(app, overlay::take_keys);
+        }
+
+        // 커서가 O.D · 말풍선 · 대화창 위에 있나 (창 안의 논리 좌표로)
         let over = cursor.is_some_and(|c| {
             let p = (
                 (c.0 - at.0) / area.u + WIDTH / 2.0,
@@ -287,35 +338,57 @@ fn fly(app: &AppHandle, core: &Arc<Core>) -> bool {
                 overlay::ignore(win, !listen || core.buddy.is_aside());
             });
         }
-        let (left, up) = open_side(at, &area, target);
+        let (left, up, tall) = if talking {
+            chat_side(at, &area)
+        } else {
+            let (left, up) = open_side(at, &area, target);
+            (left, up, 0)
+        };
         let next = Pose {
             lean,
             left,
             up,
-            fold: full.is_some_and(|t| t.elapsed() >= FOLD) && !over && target.is_none(),
+            fold: full.is_some_and(|t| t.elapsed() >= FOLD)
+                && !over
+                && !talking
+                && target.is_none(),
             hover: over && !away,
             aside: away,
+            chat: talking,
+            tall,
         };
         if pose != Some(next) {
             pose = Some(next);
             say_pose(app, next);
         }
-        thread::sleep(if moving || held { FLY } else { REST });
+        thread::sleep(if moving || held {
+            FLY
+        } else if b.idle.load(Ordering::SeqCst) && !over && !talking {
+            IDLE
+        } else {
+            REST
+        });
     }
     on_main(app, overlay::hide);
     b.held.store(false, Ordering::SeqCst);
     b.running.store(false, Ordering::SeqCst);
-    b.on.load(Ordering::SeqCst) && !b.running.swap(true, Ordering::SeqCst)
+    b.shown() && !b.running.swap(true, Ordering::SeqCst)
 }
 
-/** 화면이 알리는 말풍선의 자리 [x, y, w, h] (접혔으면 없음)와 움직임 줄이기 */
+/** 화면이 알리는 말풍선 · 대화창의 자리 [x, y, w, h] (접혔으면 없음)와 움직임 줄이기 */
 #[tauri::command]
 pub fn buddy_box(say: Option<[f64; 4]>, still: bool, core: State<'_, Arc<Core>>) {
-    let fits = |n: &f64| n.is_finite() && (0.0..=WIDTH).contains(n);
+    let fits = |n: &f64| n.is_finite() && (0.0..=HEIGHT).contains(n);
     *core.buddy.say.lock().unwrap() =
         say.filter(|b| b.iter().all(fits))
             .map(|[x, y, w, h]| Rect { x, y, w, h });
     core.buddy.still.store(still, Ordering::SeqCst);
+}
+
+/** O.D를 눌렀다 · 닫았다 · 입력 칸을 눌렀다(keys) · 보냈다(keys 없이) */
+#[tauri::command]
+pub fn buddy_chat(open: bool, keys: bool, app: AppHandle, core: State<'_, Arc<Core>>) {
+    chat(&app, core.inner(), open, keys);
 }
 
 /** 사람이 O.D를 끌기 시작했다 · 놓았다 */

@@ -34,9 +34,10 @@ export function openBuddy(
   const buddy = new Buddy({
     show: (view) => bridge.buddy(view),
     board: (chatId) => standing(mcp, chatId),
+    ready: () => site.server() !== null,
   });
   const apply = (choice: BuddyChoice) => {
-    buddy.set(choice.show, choice.thoughts);
+    buddy.set(choice);
     bridge.buddyPrefs(choice);
   };
   apply(prefs.read());

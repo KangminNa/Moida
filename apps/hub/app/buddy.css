@@ -230,7 +230,206 @@ body {
 #menu button[hidden] {
   display: none;
 }
+/* 쉬는 모습: 작게. 말풍선은 마우스를 올렸을 때만 */
+#od svg {
+  transition: transform 0.18s;
+}
+.idle #od svg {
+  transform: scale(0.72);
+}
+.idle.hover #od svg,
+.idle.chat #od svg {
+  transform: none;
+}
+.idle .eyes {
+  animation: none;
+}
+.idle:not(.hover) #say,
+.chat #say {
+  display: none;
+}
+.idle #say {
+  min-width: 0;
+}
+/* 대화창 (5p-2): 말풍선과 같은 자리에 같은 쪽으로 열린다. 높이는 껍데기가 화면에 맞게 준다 (--tall) */
+#chat {
+  position: absolute;
+  left: calc(50% - 34px);
+  top: calc(50% + 46px);
+  width: 340px;
+  max-height: var(--tall, 420px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--float);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+#chat[hidden],
+#chat [hidden] {
+  display: none;
+}
+.left #chat {
+  left: auto;
+  right: calc(50% - 34px);
+}
+.up #chat {
+  top: auto;
+  bottom: calc(50% + 46px);
+}
+#chat header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 8px 6px 16px;
+}
+#state {
+  flex: 1;
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+#chat button {
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+#chat header button {
+  flex: none;
+  height: 32px;
+  padding: 0 8px;
+}
+#chat header svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+#chat button:hover {
+  background: var(--chip);
+  color: var(--ink);
+}
+#chat button:focus-visible {
+  outline: 2px solid var(--moda);
+}
+#chat #other {
+  flex: none;
+  margin: 0 12px 6px;
+  padding: 7px 10px;
+  background: var(--chip);
+  color: var(--ink);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#lines {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 16px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+#lines:empty {
+  display: none;
+}
+#lines li {
+  white-space: pre-wrap;
+}
+#lines .me {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: var(--chip);
+}
+#lines .progress {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+#lines .failed,
+#error {
+  color: var(--danger);
+}
+#error {
+  margin: 0;
+  padding: 0 16px 8px;
+  font-size: 0.8125rem;
+}
+#chat footer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0 8px 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  background: var(--chip);
+}
+#chat footer:focus-within {
+  outline: 2px solid var(--moda);
+}
+#text {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 4px 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#text::placeholder {
+  color: var(--soft);
+}
+#acts {
+  display: flex;
+  gap: 4px;
+}
+#chat #acts button {
+  height: 32px;
+  padding: 0 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+}
+#chat #acts #go {
+  background: var(--moda);
+  color: #fff;
+}
+#chat #acts #go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 @media (prefers-reduced-motion: reduce) {
+  #od svg {
+    transition: none;
+  }
   .eyes,
   .work .dot,
   .hand .dot {

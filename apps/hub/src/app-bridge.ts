@@ -5,7 +5,7 @@ import type { AppCommands } from './app-commands';
 import type { AppBridgeOptions, HubReady, LoginState } from './app-shapes';
 import type { TalkView } from './ask/hub-talk';
 import type { BuddyView } from './buddy/buddy';
-import type { BuddyChoice } from './buddy/buddy-prefs';
+import { type BuddyChoice, readChoice } from './buddy/buddy-prefs';
 import type { BookCommand } from './command-book';
 import type { DeskMark } from './desktop/desk-aim';
 import type { OsPerm } from './desktop/desk-permit';
@@ -34,7 +34,7 @@ import type { WatchView } from './watch/reply-watches';
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
 //             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) · mask{on, error}(Claude Code 비밀값 가리기) ·
 //             skip{folders, seen}(모으지 않을 폴더) · claude{on, error, cli, version, installError, installLine, signin, check, first}(처음 준비 · 내 Claude 로그인) ·
-//             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김) · buddyPrefs{show, thoughts} · aside{on, id}(누르기 전에 비키기, V2)
+//             buddy{mood, title, doing, thought, more, chatId}(따라다니는 O.D, mood가 null이면 숨김, idle은 쉬는 모습) · buddyPrefs{show, thoughts, stay} · aside{on, id}(누르기 전에 비키기, V2)
 //             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다)
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
 //   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
@@ -42,7 +42,7 @@ import type { WatchView } from './watch/reply-watches';
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
 //             skipLook(고를 폴더 찾기) · skipFolder{path, on} · claudeLogin{token|null}(O5a) · setup{do, code?}(처음 준비) ·
-//             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?} · console{chatId?}(V2)
+//             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?, stay?} · console{chatId?}(V2) · typing(O.D 대화창에 쓰는 중, 글은 싣지 않는다)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
@@ -62,6 +62,8 @@ export class AppBridge implements Confirm {
   /** 껍데기(Tauri)가 붙어 있나. 개발 화면(preview)에는 비킬 창이 없다 */
   private shell = false;
   private asides = 0;
+  /** 사람이 O.D 대화창에 마지막으로 글자를 친 때. 글은 오지 않는다 */
+  private typedAt = 0;
   private readonly lines = new StatusLines();
   private readonly waiting = new Map<number, (done: boolean) => void>();
 
@@ -205,6 +207,11 @@ export class AppBridge implements Confirm {
     return done;
   }
 
+  /** 사람이 O.D 대화창에 막 쓰고 있나 (글자를 친 지 ms가 안 됐나) */
+  typing(ms: number): boolean {
+    return Date.now() - this.typedAt < ms;
+  }
+
   private cleared(id: number, ok: boolean): void {
     const resolve = this.waiting.get(id);
     this.waiting.delete(id);
@@ -343,13 +350,8 @@ export class AppBridge implements Confirm {
       commands.console(chatId && /^[0-9a-f-]{36}$/.test(chatId) ? chatId : null);
     if (msg.type === 'asideDone' && typeof msg.id === 'number') this.cleared(msg.id, true);
     if (msg.type === 'buddyHide') commands.buddyHide();
-    const show = bool('show');
-    const thoughts = bool('thoughts');
-    if (msg.type === 'buddyPrefs')
-      commands.buddyPrefs({
-        ...(show === null ? {} : { show }),
-        ...(thoughts === null ? {} : { thoughts }),
-      });
+    if (msg.type === 'buddyPrefs') commands.buddyPrefs(readChoice(msg));
+    if (msg.type === 'typing') this.typedAt = Date.now();
   }
 
   private settle(id: string, ok: ConfirmAnswer, today = false): void {

@@ -7,7 +7,7 @@ import { HandError } from '../hands';
 import { AsideDesk } from './desk-aside';
 
 // 누르기 전에 우리 창이 비킨다 (V2). 비켰다는 답이 없으면 누르지 않는다
-function make(answers: boolean[]) {
+function make(answers: boolean[], typing: () => boolean = () => false) {
   const log: string[] = [];
   const desk = new AsideDesk(
     {
@@ -17,10 +17,13 @@ function make(answers: boolean[]) {
       },
       close: () => {},
     },
-    async (on) => {
-      log.push(on ? 'aside' : 'back');
-      return on ? (answers.shift() ?? true) : true;
-    },
+    () => ({
+      aside: async (on) => {
+        log.push(on ? 'aside' : 'back');
+        return on ? (answers.shift() ?? true) : true;
+      },
+      typing,
+    }),
   );
   return { log, desk };
 }
@@ -45,6 +48,25 @@ test('답이 없으면 한 번 더 묻고, 그래도 없으면 누르지 않는�
     (e) => e instanceof HandError && e.code === 'timeout',
   );
   assert.ok(!none.log.includes('act'));
+});
+
+test('글자를 치는 부름도 비킨 뒤에. 사람이 대화창에 쓰는 동안은 기다린다', async () => {
+  let writing = true;
+  const { log, desk } = make([], () => writing);
+  const typed = desk.call('text', { text: '안녕' });
+  await wait(150);
+  assert.deepEqual(log, [], '쓰는 동안은 키보드를 빼앗지 않는다');
+  writing = false;
+  await typed;
+  await desk.call('keys', { keys: 'enter' });
+  assert.deepEqual(log, ['aside', 'text', 'aside', 'keys']);
+});
+
+test('대화창의 typing은 때만 남긴다', () => {
+  const bridge = new AppBridge();
+  assert.equal(bridge.typing(1_000), false);
+  bridge.receive('{"type":"typing"}', {} as never);
+  assert.equal(bridge.typing(1_000), true);
 });
 
 test('껍데기의 asideDone을 기다린다. 껍데기가 없으면(개발 화면) 바로 간다', async () => {

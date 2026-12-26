@@ -122,6 +122,21 @@ pub fn open_side(at: (f64, f64), area: &Area, target: Option<Rect>) -> (bool, bo
     (left, up)
 }
 
+/** 대화창의 높이 (논리): 넓은 쪽에 이 사이로 */
+const CHAT_H: (f64, f64) = (180.0, 420.0);
+/** O.D와 대화창 사이 + 화면 가장자리 (논리) */
+const CHAT_GAP: f64 = 24.0;
+
+/** 대화창(5p-2)을 여는 쪽과 높이: (왼쪽으로, 위로, 논리 높이). 위아래 가운데 넓은 쪽으로 연다 */
+pub fn chat_side(at: (f64, f64), area: &Area) -> (bool, bool, i32) {
+    let w = area.work;
+    let half = HALF * area.u;
+    let above = at.1 - half - w.y;
+    let below = w.y + w.h - at.1 - half;
+    let tall = (above.max(below) / area.u - CHAT_GAP).clamp(CHAT_H.0, CHAT_H.1);
+    (at.0 > w.x + w.w / 2.0, above >= below, tall as i32)
+}
+
 /** 용수철로 따라가는 자리. 셈은 사용자가 고른 "둥실둥실"의 값이다 (위아래로 떠 있는 움직임은 화면이 그린다) */
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Glide {
@@ -249,6 +264,16 @@ mod tests {
             h: 30.0,
         };
         assert!(!open_side(a.beside(b, HOME), &a, Some(b)).0);
+    }
+
+    #[test]
+    fn opens_the_chat_where_it_fits() {
+        let a = area(0.0, 1.0);
+        assert_eq!(chat_side(a.rest(HOME), &a), (true, true, 420));
+        assert_eq!(chat_side(a.rest((0.0, 0.0)), &a), (false, false, 420));
+        // 낮은 화면(200%, 논리 520)의 가운데에서는 줄인다
+        let (_, _, tall) = chat_side((960.0, 520.0), &area(0.0, 2.0));
+        assert_eq!(tall, 202);
     }
 
     #[test]

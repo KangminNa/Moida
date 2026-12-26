@@ -1,5 +1,7 @@
 // Windows: 가상 데스크톱은 공개 API(IVirtualDesktopManager)로만 따라간다. "모든 데스크톱에 보이기"는 공개 API에 없다.
 // 1초마다 창이 지금 데스크톱에 있는지 보고, 아니면 지금 데스크톱에 있는 다른 창의 데스크톱으로 옮긴다
+use std::sync::atomic::{AtomicIsize, Ordering};
+
 use tauri::{AppHandle, WebviewWindow};
 use windows::core::{BOOL, GUID};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
@@ -9,9 +11,12 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-    IsWindowVisible, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindow,
+    IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
 };
+
+/** 대화창이 키보드를 받기 전에 사람이 쓰던 창 */
+static BEFORE: AtomicIsize = AtomicIsize::new(0);
 
 pub fn show(win: &WebviewWindow) {
     let _ = win.show();
@@ -23,8 +28,39 @@ pub fn hide(win: &WebviewWindow) {
 }
 
 pub fn ignore(win: &WebviewWindow, on: bool) {
+    // 마우스를 받기 시작할 때: 곧 누르면 이 창이 앞으로 오니 지금 앞의 창을 적어 둔다
+    remember(win);
     let _ = win.set_ignore_cursor_events(on);
     // 창 라이브러리가 모양을 처음부터 다시 정하므로 도구 창 표시를 다시 단다
+    dress(win);
+}
+
+fn remember(win: &WebviewWindow) {
+    let Ok(hwnd) = win.hwnd() else { return };
+    let front = unsafe { GetForegroundWindow() };
+    if !front.is_invalid() && front != hwnd {
+        BEFORE.store(front.0 as isize, Ordering::SeqCst);
+    }
+}
+
+pub fn take_keys(win: &WebviewWindow) {
+    remember(win);
+    let _ = win.set_focusable(true);
+    dress(win);
+    let _ = win.set_focus();
+}
+
+/** 이 창이 앞에 있을 때만 쓰던 창을 앞으로. 사람이 이미 다른 창으로 갔으면 그대로 둔다 */
+pub fn give_back(win: &WebviewWindow, open: bool) {
+    if let Ok(hwnd) = win.hwnd() {
+        let before = HWND(BEFORE.load(Ordering::SeqCst) as *mut _);
+        unsafe {
+            if GetForegroundWindow() == hwnd && IsWindow(Some(before)).as_bool() {
+                let _ = SetForegroundWindow(before);
+            }
+        }
+    }
+    let _ = win.set_focusable(open);
     dress(win);
 }
 
@@ -41,6 +77,7 @@ fn dress(win: &WebviewWindow) {
 }
 
 pub fn follow_desktop(win: &WebviewWindow) {
+    remember(win);
     let Ok(hwnd) = win.hwnd() else { return };
     unsafe {
         let Ok(desks) =

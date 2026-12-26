@@ -108,6 +108,7 @@ function run(preview: boolean): void {
     (view) => bridge.talk(view),
   );
   let hubId: string | null = null;
+  const at = () => server;
   const shell = new ShellHand();
   // 저장소의 사본 (O2, 5n): 새 사본이 준비되면 러너가 일할 폴더도 늘린다
   const workspaces = new Workspaces(hubHome, undo, () => {
@@ -115,21 +116,13 @@ function run(preview: boolean): void {
     if (now) moda.useFolders(workspaces.folders(now.paused, now.grants));
   });
   // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
-  const desk = AsideDesk.open((on, ms) => bridge.aside(on, ms));
+  const desk = AsideDesk.open(() => bridge);
   // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
   // 화면의 흐름을 보고 다루는 모델 (V1): 빠른 모델이 두 번 막히면 sonnet. 이 컴퓨터의 claude가 있을 때만
   const own = () => moda.claudeEnv();
   const eyes = new ClaudeEyes([model, 'sonnet'], () => models.here(), 'claude', own);
   const marks = new MarkLinger((m) => bridge.mark(m));
-  const desktop = desk
-    ? new DesktopHand(
-        desk,
-        undefined,
-        (m) => marks.mark(m),
-        eyes,
-        () => server,
-      )
-    : null;
+  const desktop = desk ? new DesktopHand(desk, undefined, (m) => marks.mark(m), eyes, at) : null;
   const hands = new Hands([
     new FilesHand(undefined, undo, undefined, transfers),
     shell,
@@ -146,7 +139,7 @@ function run(preview: boolean): void {
   });
   // 따라다니는 O.D (V2, 5p): 지금 하는 일 · 생각 · 답을 기다리는 세션
   const od = openBuddy(hubHome, mcp, bridge, {
-    server: () => server,
+    server: at,
     token: key,
     hubId: () => hubId,
   });
@@ -222,6 +215,7 @@ function run(preview: boolean): void {
         // 앞 로그인의 연결이 늦게 알린 것에는 띄우지 않는다: 지금 연결이 welcome을 받았을 때만
         if (link?.connected) moda.join();
         bridge.status(status);
+        od.buddy.here();
         moda.useFolders(workspaces.folders(status.paused, status.grants));
         ready();
       },
@@ -289,6 +283,7 @@ function run(preview: boolean): void {
       pushed = null;
       auto.halt();
       talk.stop();
+      od.buddy.here();
       login.forget();
       setup.stop();
       void setup.use(null);

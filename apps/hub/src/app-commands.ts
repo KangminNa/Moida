@@ -63,6 +63,6 @@ export interface AppCommands {
   watchOff(watchId: string): void;
   /** O.D 숨기기: 지금 하는 일이 끝날 때까지 (V2) */
   buddyHide(): void;
-  /** O.D 보이기 · 생각 보이기 (V2) */
+  /** O.D 보이기 · 생각 보이기 · 일이 없을 때도 두기 (V2 · 5p-2) */
   buddyPrefs(choice: Partial<BuddyChoice>): void;
 }

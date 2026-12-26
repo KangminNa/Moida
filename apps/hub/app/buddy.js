@@ -1,52 +1,69 @@
 // 따라다니는 O.D의 화면 (V2). core의 buddy{mood, title, doing, thought, more, chatId}를 그리고,
-// 껍데기의 buddy-pose{lean, left, up, fold, hover, aside}로 자세를 바꾼다. 창의 자리는 껍데기가 옮긴다.
+// 껍데기의 buddy-pose{lean, left, up, fold, hover, aside, chat, tall}로 자세를 바꾼다. 창의 자리는 껍데기가 옮긴다.
+// 누르면 대화창이 열린다 (5p-2, buddy-chat.js). 열렸는지는 껍데기가 정하고 여기서는 pose.chat을 그대로 그린다.
 // 글은 textContent로만 넣는다 (Moda의 생각 · 화면의 글이 섞인다)
-const $ = (id) => document.getElementById(id);
 const root = $('buddy');
 const say = $('say');
+const chat = $('chat');
 const od = $('od');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const MOODS = ['work', 'hand', 'wait', 'done', 'fail', 'halt'];
-const tauri = window.__TAURI__;
+const MOODS = ['idle', 'work', 'hand', 'wait', 'done', 'fail', 'halt'];
 let view = null;
-let pose = { lean: 0, left: true, up: true, fold: false, hover: false, aside: false };
+let pose = {
+  lean: 0,
+  left: true,
+  up: true,
+  fold: false,
+  hover: false,
+  aside: false,
+  chat: false,
+  tall: 0,
+};
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
-const invoke = (name, args) => tauri?.core?.invoke(name, args)?.catch?.(() => {});
-const send = (msg) => invoke('hub_send', { line: JSON.stringify(msg) });
 
 function draw() {
-  root.hidden = view === null;
-  if (view === null) return;
+  // 숨은 때 단축키로 연 대화창은 쉬는 모습으로
+  const now = view ?? (pose.chat ? { mood: 'idle' } : null);
+  root.hidden = now === null;
+  drawChat(view, pose);
+  if (now === null) return;
   root.className = [
-    view.mood,
+    now.mood,
     pose.left && 'left',
     pose.up && 'up',
     pose.fold && 'fold',
     pose.hover && 'hover',
     pose.aside && 'aside',
+    pose.chat && 'chat',
   ]
     .filter(Boolean)
     .join(' ');
-  $('title').textContent = view.title;
-  $('doing').textContent = view.doing;
-  $('thought').textContent = view.thought;
-  $('more').hidden = view.more === 0;
-  $('more').textContent = `+${view.more}`;
-  $('more').title = `다른 세션 ${view.more}개`;
-  $('stop').textContent = view.more > 0 ? '모두 멈춤' : '멈춤';
-  $('stop').hidden = view.mood === 'done' || view.mood === 'fail' || view.mood === 'halt';
+  const more = now.more ?? 0;
+  $('title').textContent = now.title ?? '';
+  $('doing').textContent = now.mood === 'idle' ? '눌러서 말하기' : now.doing;
+  $('thought').textContent = now.thought ?? '';
+  $('more').hidden = more === 0;
+  $('more').textContent = `+${more}`;
+  $('more').title = `다른 세션 ${more}개`;
+  $('see').hidden = !now.chatId;
+  $('stop').textContent = more > 0 ? '모두 멈춤' : '멈춤';
+  $('stop').hidden = ['idle', 'done', 'fail', 'halt'].includes(now.mood);
+  od.setAttribute('aria-expanded', pose.chat ? 'true' : 'false');
   $('body').setAttribute('transform', `rotate(${Number(pose.lean) || 0} 32 32)`);
   place();
+  wake();
 }
 
-/** 말풍선이 마우스를 받을 자리를 껍데기에 알린다. O.D와의 틈까지 넣어 지나가는 사이 닫히지 않게 */
+/** 말풍선 · 대화창이 마우스를 받을 자리를 껍데기에 알린다. O.D와의 틈까지 넣어 지나가는 사이 닫히지 않게 */
 let told = '';
 function place() {
-  const shown = view !== null && !pose.fold;
-  const top = say.offsetTop - (pose.up ? 0 : 16);
+  const card = pose.chat ? chat : say;
+  // 쉬는 모습의 말풍선은 마우스를 올렸을 때만 있다 (없으면 폭이 0)
+  const shown = card.offsetWidth > 0 && (pose.chat || !pose.fold);
+  const top = card.offsetTop - (pose.up ? 0 : 16);
   const box = shown
-    ? [say.offsetLeft, Math.max(0, top), say.offsetWidth, say.offsetHeight + 16]
+    ? [card.offsetLeft, Math.max(0, top), card.offsetWidth, card.offsetHeight + 16]
     : null;
   const args = { say: box, still: reduced.matches };
   const key = JSON.stringify(args);
@@ -54,22 +71,37 @@ function place() {
   told = key;
   invoke('buddy_box', args);
 }
-new ResizeObserver(place).observe(say);
+const sizes = new ResizeObserver(place);
+sizes.observe(say);
+sizes.observe(chat);
 reduced.addEventListener('change', place);
 
-// 둥실둥실: 위아래 6px · 옆으로 3px. 마우스를 올렸거나 끄는 중 · 비킨 중 · 움직임 줄이기면 가만히
+// 둥실둥실: 위아래 6px · 옆으로 3px. 쉬는 중 · 대화창이 열림 · 마우스를 올림 · 끄는 중 · 비킨 중 · 움직임 줄이기면 가만히.
+// 가만히 있을 때는 그리기를 멈춘다 (쉬는 O.D가 늘 떠 있어도 컴퓨터를 쓰지 않게)
 let grab = null;
+let floating = false;
+const calm = () =>
+  view === null ||
+  view.mood === 'idle' ||
+  reduced.matches ||
+  grab?.moved === true ||
+  pose.chat ||
+  pose.aside ||
+  pose.hover;
 function float(now) {
-  requestAnimationFrame(float);
-  if (view === null) return;
-  const calm = reduced.matches || grab?.moved || pose.aside || pose.hover;
-  const y = calm ? 0 : Math.sin(now / 620) * 6;
-  const x = calm ? 0 : Math.sin(now / 1100) * 3;
+  floating = !calm();
+  const y = floating ? Math.sin(now / 620) * 6 : 0;
+  const x = floating ? Math.sin(now / 1100) * 3 : 0;
   od.style.transform = `translate(${x}px, ${y}px)`;
   say.style.transform = `translate(${x}px, ${y * 0.6}px)`;
   $('shade').setAttribute('rx', String(19 - y * 0.5));
+  if (floating) requestAnimationFrame(float);
 }
-requestAnimationFrame(float);
+function wake() {
+  if (floating || calm()) return;
+  floating = true;
+  requestAnimationFrame(float);
+}
 
 od.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
@@ -86,13 +118,15 @@ const drop = () => {
   dragged = grab?.moved === true;
   grab = null;
   if (dragged) invoke('buddy_grab', { on: false });
+  wake();
 };
 od.addEventListener('pointerup', drop);
 od.addEventListener('pointercancel', drop);
 od.addEventListener('click', () => {
-  if (!dragged) send({ type: 'console', ...(view?.chatId ? { chatId: view.chatId } : {}) });
+  if (!dragged) openChat(!pose.chat);
   dragged = false;
 });
+$('see').addEventListener('click', () => toConsole(view?.chatId));
 $('stop').addEventListener('click', () => send({ type: 'halt', reason: 'tray' }));
 $('hide').addEventListener('click', () => send({ type: 'buddyHide' }));
 
@@ -103,6 +137,7 @@ tauri?.event?.listen('hub', (e) => {
   } catch {
     return;
   }
+  if (msg?.type === 'talk') talked(msg);
   if (msg?.type !== 'buddy') return;
   view = MOODS.includes(msg.mood)
     ? {

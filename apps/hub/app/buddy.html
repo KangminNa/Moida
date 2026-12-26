@@ -4,19 +4,35 @@
 <meta charset="utf-8">
 <title>O.D</title>
 <link rel="stylesheet" href="buddy.css">
+<script src="buddy-chat.js" defer></script>
 <script src="buddy.js" defer></script>
 </head>
 <body>
-<!-- 따라다니는 O.D (V2, docs/허브.md 5p장). 창 600×400의 한가운데가 O.D이고 말풍선은 넓은 쪽으로 열린다.
+<!-- 따라다니는 O.D (V2, docs/허브.md 5p장). 창 680×980의 한가운데가 O.D이고 말풍선 · 대화창(5p-2)은 넓은 쪽으로 열린다.
      창의 자리는 껍데기(tauri/src/buddy.rs)가 옮기고, 보일 것은 core(src/buddy/buddy.ts)가 정한다 -->
 <main id="buddy" hidden>
   <section id="say">
     <small id="title"></small>
     <b id="doing" aria-live="polite"></b>
     <q id="thought"></q>
-    <div id="menu"><button id="stop" type="button">멈춤</button><button id="hide" type="button">숨기기</button></div>
+    <div id="menu"><button id="see" type="button">열기</button><button id="stop" type="button">멈춤</button><button id="hide" type="button">숨기기</button></div>
   </section>
-  <button id="od" type="button" aria-label="세션 열기">
+  <section id="chat" aria-label="Moda와 대화" hidden>
+    <header>
+      <b>Moda</b><span id="state" role="status"></span>
+      <button id="fresh" type="button" aria-label="새 대화" title="새 대화"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+      <button id="web" type="button" aria-label="콘솔에서 열기" title="콘솔에서 열기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3H13v3.5M13 3L8.5 7.5M6.5 3.5H4a1 1 0 0 0-1 1V12a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V9.5"/></svg></button>
+      <button id="close" type="button" aria-label="닫기"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </header>
+    <button id="other" type="button" hidden></button>
+    <ol id="lines" aria-live="polite"></ol>
+    <p id="error" role="alert" hidden></p>
+    <footer>
+      <textarea id="text" rows="1" maxlength="1000" autocomplete="off" spellcheck="false" aria-label="Moda에게 할 말"></textarea>
+      <div id="acts"><button id="halt" type="button">멈춤</button><button id="swap" type="button" title="하던 일을 멈추고 이 말로">바꾸기</button><button id="go" type="button">보내기</button></div>
+    </footer>
+  </section>
+  <button id="od" type="button" aria-label="Moda와 대화" aria-controls="chat" aria-expanded="false">
     <svg viewBox="0 0 64 64" aria-hidden="true">
       <ellipse id="shade" cx="32" cy="70" rx="19" ry="3.5"/>
       <g id="body">
