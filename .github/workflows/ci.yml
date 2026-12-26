@@ -72,7 +72,7 @@ jobs:
           if [ "$ON_MAIN" = true ]; then base="$BEFORE"; else base=$(git merge-base origin/main HEAD || true); fi
           desk=true
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            if git diff --quiet "$base" HEAD -- apps/hub/desk apps/hub/src/desktop apps/hub/src/setup apps/runner/src/signin-terminal.ts apps/runner/src/cli-command.ts .github/workflows/ci.yml; then desk=false; fi
+            if git diff --quiet "$base" HEAD -- apps/hub/desk apps/hub/src/desktop apps/hub/src/setup apps/hub/src/shell apps/runner/src/signin-terminal.ts apps/runner/src/cli-command.ts .github/workflows/ci.yml; then desk=false; fi
           fi
           echo "desk=$desk" >> "$GITHUB_OUTPUT"
 
@@ -117,6 +117,13 @@ jobs:
         shell: bash
         env:
           MOIDA_SETUP_SMOKE: '1'
+      # 빌드 · 테스트 격리: 가짜 집 폴더에서 나쁜 일을 실제로 해 본다. 격리가 켜지지 않으면 실패 (Windows에는 아직 없다)
+      - name: 격리 시험
+        if: runner.os == 'macOS'
+        run: node --test -r @swc-node/register src/shell/fence.test.ts
+        working-directory: apps/hub
+        env:
+          MOIDA_FENCE_SMOKE: '1'
       - name: 진짜 창 시험
         run: node --test -r @swc-node/register src/desktop/desk-smoke.test.ts
         working-directory: apps/hub
@@ -169,4 +176,14 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 허브의 빌드 · 테스트 격리를 실제로 켠다 (Ubuntu는 사용자 네임스페이스를 막아 둔다)
+      - name: 격리 시험
+        if: contains(matrix.args, 'rest')
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq bubblewrap socat ripgrep
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          node --test -r @swc-node/register src/shell/fence.test.ts
+        working-directory: apps/hub
+        env:
+          MOIDA_FENCE_SMOKE: '1'
       - run: node scripts/test.mjs ${{ matrix.args }}

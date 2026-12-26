@@ -1,5 +1,5 @@
 import { ConfirmWait } from './confirm-wait';
-import { type ConfirmDetail, DANGEROUS, HandError, modeOf } from './hands';
+import { type ConfirmDetail, DANGEROUS, HandError, modeOf, type VerbContext } from './hands';
 import type { ExactStep } from './l2';
 import { type Hand, Permits } from './permits';
 import { RepeatGuard } from './repeat-guard';
@@ -235,7 +235,11 @@ export class ScriptRun {
       this.live();
       return ok;
     };
-    const must = verb.confirm(args) || DANGEROUS.test(step.verb);
+    const allows: VerbContext['allows'] = (to, as = 'read', hand = step.hand) =>
+      this.deps.permits().deny(this.script.scope, hand, to, as) === null;
+    const chat = this.deps.chat?.() ?? this.id;
+    const must = DANGEROUS.test(step.verb) || (await verb.confirm(args, { allows, chat }));
+    this.live();
     const line = verb.describe?.(args) ?? StepLabel.exact(step);
     if (must && !(await ask(line, verb.detail?.(args)))) {
       const what = `${step.hand}.${step.verb}`;
@@ -248,8 +252,8 @@ export class ScriptRun {
         signal: this.abort.signal,
         scriptId: this.id,
         confirmed: must,
-        allows: (to, mode = 'read', hand = step.hand) =>
-          this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
+        chat,
+        allows,
         site: (url) => Permits.siteIn(this.script.scope, url),
         // 보낼 글도 여기 든다: 사람이 다 보고 누르게 자르지 않는다
         ask: (what) => ask(what),

@@ -1,8 +1,10 @@
 import type { FileUndo } from '../files/file-undo';
+import type { CopyFolder } from '../permits';
 import type { Envelope } from '../protocol';
 import { SecretMask } from '../secret-mask';
 import { ShellPolicy } from '../shell/shell-policy';
 import { CheckCommand, type CommandEnd } from './check-command';
+import type { CheckFence } from './check-fence';
 import { CheckTree } from './check-tree';
 import type { Gather } from './gather';
 import type { Git } from './git';
@@ -22,7 +24,7 @@ interface CheckAsk {
 interface Running {
   readonly ask: CheckAsk;
   command: CheckCommand | null;
-  stopped: boolean;
+  readonly abort: AbortController;
   readonly done: Promise<void>;
 }
 
@@ -51,6 +53,8 @@ export class CheckDesk {
     /** 파일 쓰기와 셸 쓰기를 모두 준 폴더인가 */
     private readonly allowed: (source: string) => boolean,
     private readonly serial: <T>(act: () => Promise<T>) => Promise<T>,
+    /** 격리. 없으면(시험) 그대로 돈다 */
+    private readonly fence: CheckFence | null = null,
     private readonly maxMs = 10 * 60_000,
   ) {
     this.tree = new CheckTree(git, undo);
@@ -102,7 +106,7 @@ export class CheckDesk {
     }
     const now = this.now;
     if (!now || !which(now.ask)) return;
-    now.stopped = true;
+    now.abort.abort();
     now.command?.stop();
     await now.done;
   }
@@ -115,7 +119,7 @@ export class CheckDesk {
     const done = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    const now: Running = { ask, command: null, stopped: false, done };
+    const now: Running = { ask, command: null, abort: new AbortController(), done };
     this.now = now;
     void this.run(now)
       .catch((error: Error) => this.say(ask, 'broken', { error: error.message }))
@@ -137,7 +141,7 @@ export class CheckDesk {
       this.mark(ask.workspaceId, frozen.commit);
       return { ...frozen, testFiles: count };
     });
-    const { state, more } = await this.commands(now, entry.path, { commit, testFiles });
+    const { state, more } = await this.commands(now, entry, { commit, testFiles });
     if (this.quitting) return;
     const until = Date.now();
     const left = await this.serial(() => this.clean(ask.workspaceId, until)).catch(
@@ -148,13 +152,13 @@ export class CheckDesk {
 
   private async commands(
     now: Running,
-    cwd: string,
+    entry: Pick<CopyFolder, 'path' | 'source'>,
     seen: { readonly commit: string; readonly testFiles: number },
   ): Promise<{ state: State; more: Readonly<Record<string, unknown>> }> {
     const { prepare, test } = now.ask;
     if (prepare) {
       this.say(now.ask, 'preparing', seen);
-      const end = await this.one(now, prepare, cwd);
+      const end = await this.one(now, prepare, entry, true);
       if (end.why === 'stopped') return { state: 'stopped', more: seen };
       if (end.code !== 0) {
         const error = CheckDesk.why(end, prepare, this.maxMs) ?? `준비가 실패했어요 (${end.code})`;
@@ -163,7 +167,7 @@ export class CheckDesk {
     }
     this.say(now.ask, 'testing', seen);
     const from = Date.now();
-    const end = await this.one(now, test, cwd);
+    const end = await this.one(now, test, entry, false);
     const more = { ...seen, ms: Date.now() - from, tail: CheckDesk.tail(end.out) };
     if (end.why === 'stopped') return { state: 'stopped', more };
     if (end.why !== null)
@@ -171,12 +175,31 @@ export class CheckDesk {
     return { state: end.code === 0 ? 'passed' : 'failed', more: { ...more, exit: end.code } };
   }
 
-  private async one(now: Running, argv: readonly string[], cwd: string): Promise<CommandEnd> {
-    if (now.stopped) return { code: null, why: 'stopped', out: '' };
-    now.command = new CheckCommand(argv, cwd, this.maxMs);
-    const end = await now.command.run();
-    now.command = null;
-    return end;
+  private async one(
+    now: Running,
+    argv: readonly string[],
+    { path: cwd, source }: Pick<CopyFolder, 'path' | 'source'>,
+    prepare: boolean,
+  ): Promise<CommandEnd> {
+    const stopped: CommandEnd = { code: null, why: 'stopped', out: '' };
+    const { signal } = now.abort;
+    if (signal.aborted) return stopped;
+    // 사람의 답을 기다리는 동안에도 멈춘다
+    const halted = new Promise<null>((resolve) =>
+      signal.addEventListener('abort', () => resolve(null), { once: true }),
+    );
+    const pass = await Promise.race([
+      this.fence?.pass({ argv, cwd, source, prepare }) ?? null,
+      halted,
+    ]);
+    if (signal.aborted) return stopped;
+    if (typeof pass === 'string') throw new Error(pass);
+    now.command = new CheckCommand(argv, cwd, this.maxMs, pass);
+    try {
+      return await now.command.run();
+    } finally {
+      now.command = null;
+    }
   }
 
   private refused(ask: CheckAsk): string | null {

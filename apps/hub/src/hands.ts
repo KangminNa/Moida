@@ -20,9 +20,12 @@ export interface Verb {
   target(args: Readonly<Record<string, unknown>>): string | null;
   /**
    * 사람이 그 컴퓨터 화면에서 눌러야 하는가 (보내기 · 지우기 · 결제 · 그런 이름의 단추).
-   * true면 실행 전에 Confirm에 묻는다. 서버 · Moda가 풀 길은 없다
+   * true면 실행 전에 Confirm에 묻는다. 서버 · Moda가 풀 길은 없다. 셸은 명령을 격리할 수 있는지까지 본다
    */
-  confirm(args: Readonly<Record<string, unknown>>): boolean;
+  confirm(
+    args: Readonly<Record<string, unknown>>,
+    at?: Pick<VerbContext, 'allows' | 'chat'>,
+  ): boolean | Promise<boolean>;
   /** 확인을 기다린다는 알림의 한 줄 (서버에도 간다). 없으면 단계 이름 */
   describe?(args: Readonly<Record<string, unknown>>): string;
   /** 확인 창에 보일 전체 (describe는 짧은 한 줄이라 잘릴 수 있다) */
@@ -46,6 +49,8 @@ export interface VerbContext {
   readonly signal: AbortSignal;
   /** 이 동작을 돌리는 스크립트 (올리기가 서버에 어느 일의 파일인지 밝힐 때, H3b) */
   readonly scriptId: string;
+  /** 이 스크립트를 시킨 대화. 모르면 일이나 스크립트 하나 (Windows의 셸이 대화마다 한 번 묻는다) */
+  readonly chat?: string;
   /** 이 동작을 그 컴퓨터의 사람이 확인 창에서 허락했다 (묻지 않고 도는 동작이면 없다) */
   readonly confirmed?: boolean;
   /**

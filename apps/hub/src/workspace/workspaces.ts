@@ -6,6 +6,7 @@ import type { FileUndo } from '../files/file-undo';
 import { type CopyFolder, type Grant, Permits } from '../permits';
 import type { Envelope, UpType } from '../protocol';
 import { CheckDesk } from './check-desk';
+import type { CheckFence } from './check-fence';
 import { Gather, type GatherAnswer } from './gather';
 import { Git, GitError } from './git';
 import { Repo, type RepoAsk } from './repo';
@@ -45,6 +46,7 @@ export class Workspaces {
     root: string = join(homedir(), 'Moida'),
     /** 멈춘 일의 AI가 다 꺼질 때까지 두고 치운다 (러너는 3초마다 취소를 안다) */
     private readonly graceMs = 10_000,
+    fence: CheckFence | null = null,
   ) {
     this.git = new Git(home);
     this.book = new WorkspaceBook(join(home, 'workspaces.json'));
@@ -58,6 +60,7 @@ export class Workspaces {
       undo,
       (source) => this.allowed(source) && this.allowed(source, 'shell'),
       (act) => this.serial(act),
+      fence,
     );
   }
 

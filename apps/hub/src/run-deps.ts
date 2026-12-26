@@ -25,6 +25,8 @@ export interface RunDeps {
   readonly guest?: string;
   /** 사람이 이미 글과 상대를 보고 누른 보내기인가 (V5b) */
   readonly sends?: (to: string, text: string) => boolean;
+  /** 이 스크립트를 시킨 대화 (모르면 일 하나). 없으면 스크립트 하나로 본다 */
+  readonly chat?: () => string;
 }
 
 /** 스크립트를 끝내는 것 (멈춤 · 시간 · 권한) */

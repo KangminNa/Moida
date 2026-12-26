@@ -61,15 +61,22 @@ export class ShellProcs {
     return typeof id === 'string' ? (this.procs.get(id)?.cwd ?? null) : null;
   }
 
+  /** 하나 더 띄울 수 있는가. 아니면 던진다 */
+  assertRoom(): void {
+    if (this.list().length >= this.limit)
+      throw new HandError('proc_limit', `오래 도는 명령은 ${this.limit}개까지예요. 하나를 끄세요`);
+  }
+
   start(
     argv: readonly string[],
     cwd: string,
     name: string,
     line: string,
     env: NodeJS.ProcessEnv,
+    /** 다 끝난 뒤 한 번 (격리가 세워 둔 것을 치운다) */
+    after: () => void = () => {},
   ): ProcInfo {
-    if (this.list().length >= this.limit)
-      throw new HandError('proc_limit', `오래 도는 명령은 ${this.limit}개까지예요. 하나를 끄세요`);
+    this.assertRoom();
     const child = spawn(argv[0] as string, argv.slice(1), {
       cwd,
       shell: false,
@@ -107,6 +114,7 @@ export class ShellProcs {
       clearTimeout(proc.timer);
       proc.running = false;
       proc.exit = code;
+      after();
       this.trim();
       this.listener?.();
     };

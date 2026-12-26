@@ -63,6 +63,7 @@ const state = {
   autoPick: false,
   /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
   osPerm: null,
+  fence: null,
   /** 앱에서 맡긴 대화 (T7): {chatId, state, lines, error, message} */
   talk: null,
   /** 할 수 있는 일 (T8c): [{name, summary, hands}] */
@@ -177,6 +178,7 @@ function take(line) {
   if (msg.type === 'procs') state.procs = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'undos') state.undos = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'osPerm') state.osPerm = msg;
+  if (msg.type === 'fence') state.fence = msg;
   if (msg.type === 'sessions') state.sessions = msg;
   if (msg.type === 'share') state.share = msg;
   if (msg.type === 'handoff') state.handoff = msg;
@@ -514,6 +516,31 @@ function osPermView() {
   );
 }
 
+/** 빌드 · 테스트의 격리 (8f-2장). 꺼져 있으면 까닭을 보인다. 끄는 단추는 없다 */
+function fenceView() {
+  const f = state.fence;
+  if (!f) return null;
+  const what = f.on
+    ? '저장소 밖의 파일과 인터넷을 쓰지 못해요'
+    : `${f.why ?? '켜지 못했어요'}. 빌드 · 테스트마다 물어요`;
+  return h(
+    'div',
+    { class: 'card grants' },
+    h(
+      'div',
+      { class: 'gl' },
+      h('div', { class: 'ico' }, icon('lock', 16)),
+      h(
+        'div',
+        { class: 'w' },
+        h('div', null, '빌드 · 테스트 격리'),
+        h('div', { class: 'long' }, what),
+      ),
+      h('span', { class: f.on ? 'chip' : 'chip r' }, f.on ? '켜짐' : '꺼짐'),
+    ),
+  );
+}
+
 function grantsView() {
   const list = state.grants.map((g) =>
     h(
@@ -553,6 +580,7 @@ function grantsView() {
         { class: 'card grants' },
         list.length ? list : h('div', { class: 'empty' }, '받은 권한 없음'),
       ),
+      fenceView(),
       shareRows(),
       readyView(),
       previewCard(),

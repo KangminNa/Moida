@@ -1,7 +1,7 @@
 // 허브 core를 앱에 실을 꼴로 만든다 (H1b, docs/허브.md 8h장).
-// dist/ = 컴파일한 JS + l2-prompt.md · pilot-prompt.md · watch-prompt.md + node_modules/@moida/transcript(세션 찾기 · 보내기, T6) · secrets(비밀값 가리기). 앱 껍데기가 dist/를 core/로 싣는다
+// dist/ = 컴파일한 JS + l2-prompt.md · pilot-prompt.md · watch-prompt.md + node_modules/@moida/transcript(세션 찾기 · 보내기, T6) · secrets(비밀값 가리기) + 빌드 · 테스트 격리 라이브러리(8f-2장). 앱 껍데기가 dist/를 core/로 싣는다
 import { execFileSync } from 'node:child_process';
-import { cpSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -56,6 +56,25 @@ cpSync(
   join(root, '../../packages/secrets/gitleaks/LICENSE'),
   join(dist, 'node_modules/@moida/secrets/gitleaks-LICENSE'),
 );
+// 빌드 · 테스트 격리 (docs/허브.md 8f-2장): 라이브러리와 그 의존성을 JS · 라이선스만 싣는다.
+// Linux의 apply-seccomp는 실행 파일이라 함께, Windows용(srt-win) · 소스는 싣지 않는다
+const fence = realpathSync(join(root, 'node_modules/@anthropic-ai/sandbox-runtime'));
+const SKIP = /\/(srt-win|java-proxy-agent|seccomp-src|src|test|tests|\.bin)(\/|$)/;
+const KEEP = /(\.(js|cjs|mjs)|\/package\.json|\/LICENSE(\.\w+)?|\/apply-seccomp)$/;
+for (const [name, from] of [
+  ['@anthropic-ai/sandbox-runtime', fence],
+  ...['@pondwader/socks5-server', 'commander', 'node-forge', 'zod'].map((dep) => [
+    dep,
+    realpathSync(join(fence, '../..', dep)),
+  ]),
+])
+  cpSync(from, join(dist, 'node_modules', name), {
+    recursive: true,
+    filter: (path) => {
+      const at = path.slice(from.length).replaceAll('\\', '/');
+      return !SKIP.test(at) && (statSync(path).isDirectory() || KEEP.test(at));
+    },
+  });
 // 앱 안의 Moda (M2, docs/허브.md 5h): 러너를 dist/runner로, 러너 스킬을 dist/skills로 싣는다 (ModaRunner.bundled).
 // 러너는 node: 모듈과 @moida/secrets만 쓴다. 서버 브라우저 · 코드 칸의 일은 서버에서만 돌아 @playwright/mcp · axe-core는 싣지 않는다
 const runner = join(root, '../runner');

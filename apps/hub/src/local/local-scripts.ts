@@ -55,6 +55,8 @@ export class LocalScripts {
   /** 보낸 script.local의 봉투 id → 스크립트 id (서버의 error re) */
   private readonly pending = new Map<string, string>();
   private readonly waiters = new Map<string, Set<() => void>>();
+  /** 일 id → 대화 id (러너의 한 줄에서) */
+  private readonly chats = new Map<string, string>();
 
   constructor(
     private readonly runs: HubRuns,
@@ -112,8 +114,16 @@ export class LocalScripts {
       local: { watch: (kind, data, result) => this.note(record, kind, data, result) },
       permits: () => this.permits() ?? permits,
       sends: extra?.sends,
+      chat: () => this.chats.get(taskId) ?? taskId,
     });
     return id;
+  }
+
+  /** 러너가 알린 이 일의 대화. 최근 200개만 */
+  heard(taskId: string, chatId: string): void {
+    this.chats.set(taskId, chatId);
+    const oldest = this.chats.keys().next().value;
+    if (this.chats.size > LocalScripts.MAX && oldest !== undefined) this.chats.delete(oldest);
   }
 
   /** 마지막으로 받은 권한 */

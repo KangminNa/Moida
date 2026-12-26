@@ -1,6 +1,6 @@
 import { DANGEROUS, HandError, type HandFailCode, modeOf, type Verb } from './hands';
 import type { ExactStep } from './l2';
-import type { Denial } from './permits';
+import type { Denial, Hand, Mode } from './permits';
 import type { RunDeps } from './run-deps';
 import type { ScriptSpec, StepSpec } from './script';
 
@@ -40,7 +40,7 @@ export class Rehearsal {
   ) {}
 
   /** dryRun: 손을 대지 않고 동작 · 대상 · 권한(read로 본다) · 확인 여부만 */
-  rehearse(step: Extract<StepSpec, { kind: 'exact' }>): void {
+  async rehearse(step: Extract<StepSpec, { kind: 'exact' }>): Promise<void> {
     const verb = this.deps.hands.verb(step.hand, step.verb);
     if (!verb) throw new StepFail('unknown_verb', `${step.hand}.${step.verb}는 없는 동작이에요`);
     const args = step.args ?? {};
@@ -49,13 +49,15 @@ export class Rehearsal {
     if (denial) throw new StepFail(denial, `${step.hand} ${target ?? '(전체)'} read`);
     const mode = modeOf(verb, args);
     const writeDenial = this.deps.permits().deny(this.scope, step.hand, target, mode);
+    const allows = (to: string, m: Mode = 'read', hand: Hand = step.hand) =>
+      this.deps.permits().deny(this.scope, hand, to, m) === null;
     this.plan.push({
       hand: step.hand,
       verb: step.verb,
       target,
       mode,
       allowed: writeDenial === null,
-      confirm: verb.confirm(args) || DANGEROUS.test(step.verb),
+      confirm: DANGEROUS.test(step.verb) || (await verb.confirm(args, { allows })),
     });
   }
 
