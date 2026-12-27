@@ -39,11 +39,16 @@ class Desk implements DeskClient {
   /** 상자가 값을 주지 않는다 (macOS의 Chrome) */
   mute = false;
   onKeys: (keys: string) => void = () => {};
+  onText: () => void = () => {};
 
   async call(op: string, args: Readonly<Record<string, unknown>> = {}): Promise<unknown> {
     const window = String(args.window ?? '');
     if (op === 'front')
-      return { window: this.front, app: this.front === 'note' ? 'notes' : 'chrome' };
+      return {
+        window: this.front,
+        app: this.front === 'note' ? 'notes' : 'chrome',
+        title: this.titles[this.front] ?? 'Example - Chrome',
+      };
     if (op === 'windows')
       return {
         windows: Object.keys(this.trees).map((w) => ({
@@ -69,7 +74,10 @@ class Desk implements DeskClient {
       this.front = window;
       return { front: true };
     }
-    if (op === 'text') this.calls.push(`text ${String(args.text)}`);
+    if (op === 'text') {
+      this.calls.push(`text ${String(args.text)}`);
+      this.onText();
+    }
     if (op === 'keys') {
       const keys = String(args.keys);
       this.calls.push(keys);
@@ -197,4 +205,27 @@ test('그 사이 사람이 다른 창으로 갔으면 주소를 치지 않는다
   };
   assert.equal(await help(desk).setting(true), 'failed');
   assert.deepEqual(desk.calls, ['focus w1', 'ctrl+t']);
+});
+
+test('주소를 칠 때 뜬 추천 목록이 앞이면 이어서 친다. 제목이 있거나 다른 창의 것이면 멈춘다', async () => {
+  const hints: Node[] = [{ role: 'document', name: 'Omnibox Popup', depth: 1 }];
+  const cases: { title: string; trees: Record<string, Node[]>; end: string }[] = [
+    { title: '', trees: { pop: hints, w1: [] }, end: 'done' },
+    { title: 'Omnibox Popup - Chrome', trees: { pop: hints, w1: [] }, end: 'failed' },
+    { title: '', trees: { pop: hints, w2: [], w1: [] }, end: 'failed' },
+    { title: '', trees: { pop: dialog(KO), w1: [] }, end: 'failed' },
+  ];
+  for (const { title, trees, end } of cases) {
+    const desk = new Desk();
+    desk.onText = () => {
+      desk.trees = trees;
+      desk.titles = { pop: title };
+      desk.front = 'pop';
+    };
+    desk.onKeys = (keys) => {
+      if (keys === 'enter') desk.front = 'w1';
+    };
+    assert.equal(await help(desk).setting(true), end);
+    assert.equal(desk.calls.includes('enter'), end === 'done');
+  }
 });
