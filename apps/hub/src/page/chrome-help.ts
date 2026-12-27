@@ -25,6 +25,8 @@ type Shown = DeskWindow & { readonly here?: boolean; readonly minimized?: boolea
 const PAGE = 'chrome://inspect/#remote-debugging';
 /** 이 화면은 어느 언어의 Chrome에서도 영어다 */
 const BOX = 'Allow remote debugging for this browser instance';
+/** 주소를 칠 때 Chrome이 제 창으로 띄우는 추천 목록. 이 이름은 어느 언어에서도 같다 */
+const HINTS = 'Omnibox Popup';
 const NODES = 600;
 const WINDOWS = 8;
 const LOOK_MS = 400;
@@ -218,8 +220,19 @@ export class DeskChromeHelp implements ChromeHelp {
     return (await this.desk.call('front')) as DeskWindow | null;
   }
 
+  /** 그 창이 앞인가. 그 창의 주소 칸이 띄운 추천 목록이 앞이면 키는 그대로 그 창으로 간다 */
   private async isFront(window: string): Promise<boolean> {
-    return (await this.front())?.window === window;
+    const now = await this.front();
+    if (now === null || now.window === window) return now !== null;
+    return now.app === this.app && !now.title && (await this.hints(now.window, window));
+  }
+
+  /** 추천 목록인가: 제목 없는 창 바로 아래가 그 문서이고, 바로 뒤의 Chrome 창이 우리 창 */
+  private async hints(popup: string, window: string): Promise<boolean> {
+    const [first, next] = await this.windows();
+    if (first?.window !== popup || next?.window !== window) return false;
+    const top = (await this.nodes(popup).catch(() => []))[1];
+    return top?.role === 'document' && top.depth === 1 && plain(top.name) === HINTS;
   }
 
   private async focus(window: string): Promise<boolean> {

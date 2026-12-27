@@ -84,6 +84,11 @@ export class DeskWhole {
     };
   }
 
+  /** Moida의 화면이면 실패 (새것 확인 8p장) */
+  notConsole(url: string): void {
+    this.parts.browser.console(url);
+  }
+
   verbs(here: () => string | null, need: () => DeskWindow): Record<string, Verb> {
     const { overview, opener } = this.parts;
     const { tabs } = this;

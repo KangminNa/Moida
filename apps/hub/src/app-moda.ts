@@ -1,4 +1,5 @@
 import { readLive } from './ask/live-line';
+import type { SiteFlows } from './flow/site-flows';
 import type { LocalScripts } from './local/local-scripts';
 import { PcMcp } from './local/pc-mcp';
 import { PcTools } from './local/pc-tools';
@@ -66,12 +67,13 @@ export class AppModa {
     token: () => Promise<string>,
     scripts: LocalScripts,
     watches?: ReplyWatches,
+    flows?: SiteFlows,
   ): void {
     this.stop();
     watches?.attach(scripts);
     this.again = () => {
       const { joined } = this;
-      this.start(site, token, scripts, watches);
+      this.start(site, token, scripts, watches, flows);
       if (joined) this.join();
     };
     const runner = new ModaRunner(
@@ -87,7 +89,7 @@ export class AppModa {
     runner.useFolders(this.folders);
     this.runner = runner;
     if (this.files) {
-      const pc = new PcMcp(new PcTools(scripts, watches));
+      const pc = new PcMcp(new PcTools(scripts, watches, flows));
       this.pc = pc;
       pc.start().then(
         (url) => runner.useLocal(url, pc.secret),

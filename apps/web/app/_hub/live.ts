@@ -28,6 +28,7 @@ import type {
   HubSessions,
   ReplyWatchList,
   ShareAskList,
+  SiteFlowList,
 } from './types';
 
 // 여러 화면이 함께 쓰는 읽기 (hub, H1d 2026-12-17).
@@ -56,6 +57,11 @@ export function useReplyWatches(chatId: string) {
     () => api<ReplyWatchList>('GET', `/api/reply-watches?chat=${chatId}`),
     HUB_TOPICS,
   );
+}
+
+/** 앱들이 새것을 확인하는 사이트 (스케줄 화면, 8p장) */
+export function useSiteFlows() {
+  return useLiveValue('site-flows', () => api<SiteFlowList>('GET', '/api/site-flows'), HUB_TOPICS);
 }
 
 /** 허브 하나의 최근 스크립트 (그 허브의 신호만) */

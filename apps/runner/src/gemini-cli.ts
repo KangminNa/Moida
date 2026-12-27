@@ -68,6 +68,7 @@ export class GeminiCli implements AiTool {
     browser: BrowserMcp | null = null,
     shell = false,
     tools: readonly ExternalMcp[] = [],
+    readOnly = false,
   ): Record<string, unknown> {
     const servers: Record<string, unknown> = {};
     if (mcpUrl !== null) {
@@ -105,9 +106,14 @@ export class GeminiCli implements AiTool {
     const off = [
       ...(shell ? [] : [GeminiStream.SHELL]),
       ...GeminiStream.OFF,
-      ...(browser?.loggedIn ? [GeminiStream.SEARCH] : []),
+      ...(browser?.loggedIn || readOnly ? [GeminiStream.SEARCH] : []),
+      ...(readOnly ? GeminiStream.WRITE_TOOLS : []),
     ];
-    return { mcpServers: servers, tools: { exclude: off } };
+    // 새것이 와서 시작한 회차 (8p장): 내장 도구는 읽는 것만 (core는 허락 목록), 쓰는 것은 이름으로도 뺀다
+    const core = readOnly
+      ? { core: [...GeminiStream.READ_TOOLS].filter((t) => !off.includes(t)) }
+      : {};
+    return { mcpServers: servers, tools: { exclude: off, ...core } };
   }
 
   private static toolEnv(i: number, j: number): string {
@@ -126,7 +132,8 @@ export class GeminiCli implements AiTool {
     const workspace = await JobWorkspace.open(null, null, null, this.skillsDir, room);
     const mcp = job.runToken === null ? null : this.mcpUrl;
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
-    this.shell = job.sandboxed && room !== null && mcp !== null;
+    const { readOnly } = job.runtime;
+    this.shell = !readOnly && job.sandboxed && room !== null && mcp !== null;
     // 로그인된 사이트 일은 바깥 MCP 도구를 붙이지 않는다 (D5)
     this.tools = mcp === null || job.sandboxed || this.browser?.loggedIn ? [] : job.runtime.tools;
     this.servers =
@@ -139,7 +146,7 @@ export class GeminiCli implements AiTool {
           ];
     const dir = join(workspace.configDir, '.gemini');
     await mkdir(dir, { recursive: true, mode: 0o700 });
-    const settings = GeminiCli.settings(mcp, this.browser, this.shell, this.tools);
+    const settings = GeminiCli.settings(mcp, this.browser, this.shell, this.tools, readOnly);
     await writeFile(join(dir, 'settings.json'), `${JSON.stringify(settings, null, 2)}\n`, {
       mode: 0o600,
     });

@@ -83,8 +83,12 @@ export class PcMcp {
       });
     }
     if (method === 'ping') return PcMcp.reply(res, 200, { jsonrpc: '2.0', id, result: {} });
-    if (method === 'tools/list')
-      return PcMcp.reply(res, 200, { jsonrpc: '2.0', id, result: { tools: this.tools.list } });
+    // 러너가 새것이 깨운 차례(8p장)에 붙이는 머리글: 읽기 도구만
+    const readOnly = req.headers['x-moida-read'] !== undefined;
+    if (method === 'tools/list') {
+      const tools = this.tools.list(readOnly);
+      return PcMcp.reply(res, 200, { jsonrpc: '2.0', id, result: { tools } });
+    }
     if (method !== 'tools/call')
       return PcMcp.reply(res, 200, PcMcp.error(id, -32601, `모르는 메서드예요: ${method}`));
     const task = req.headers['x-moida-task'];
@@ -94,7 +98,8 @@ export class PcMcp {
     const args = msg.params?.arguments ?? {};
     if (typeof name !== 'string' || typeof args !== 'object' || args === null)
       return PcMcp.reply(res, 200, PcMcp.error(id, -32602, 'name · arguments가 필요해요'));
-    const result = await this.tools.call(task.toLowerCase(), name, args as Record<string, unknown>);
+    const given = args as Record<string, unknown>;
+    const result = await this.tools.call(task.toLowerCase(), name, given, readOnly);
     return PcMcp.reply(res, 200, { jsonrpc: '2.0', id, result });
   }
 

@@ -90,6 +90,21 @@ export class SiteApis {
     check(`https://${site}/`);
     const saved = this.book?.of(site) ?? [];
     if (args.api === undefined) return { site, apis: saved.map(SiteApis.brief) };
+    const { api, value } = await this.value(args, ctx.signal, check);
+    const read = JSON.stringify(value);
+    const cut = read.length > READ_MAX;
+    return { site, api: api.name, read: read.slice(0, READ_MAX), ...(cut && { cut }), note: DATA };
+  }
+
+  /** 배운 API 하나를 불러 고른 칸을 자르지 않고 (지켜보기 8p장이 줄의 번호를 본다) */
+  async value(
+    args: Args,
+    signal: AbortSignal,
+    check: (url: string) => void,
+  ): Promise<{ api: SavedApi; value: Json }> {
+    const site = SiteApis.site(args);
+    check(`https://${site}/`);
+    const saved = this.book?.of(site) ?? [];
     const api = saved.find((a) => a.name === args.api);
     if (!api) {
       const names = saved.map((a) => a.name).join(' · ');
@@ -98,13 +113,12 @@ export class SiteApis {
     check(api.plan.origin);
     if (!kin(site, new URL(api.plan.origin).host))
       throw new HandError('out_of_scope', '다른 사이트로 보내는 API예요');
-    const given = (args.args ?? {}) as Args;
-    const wire = await this.wire(ctx);
-    return { site, api: api.name, ...(await this.ask(wire, site, api.plan, given)), note: DATA };
+    const wire = await this.wire(signal);
+    return { api, value: await this.ask(wire, site, api.plan, (args.args ?? {}) as Args) };
   }
 
   private async start(site: string, ctx: VerbContext): Promise<object> {
-    const wire = await this.wire(ctx);
+    const wire = await this.wire(ctx.signal);
     await this.ear?.close();
     this.looked = null;
     this.ear = await SiteEar.open(wire, site);
@@ -154,7 +168,7 @@ export class SiteApis {
       .map((p) => ({ name: p.name, why: '무언가를 바꿀 수 있어 저장하지 않음' }));
     if (fine.length === 0) return { site, saved: [], refused };
     ctx.signal.throwIfAborted();
-    const wire = await this.wire(ctx);
+    const wire = await this.wire(ctx.signal);
     const saved: string[] = [];
     for (const { found, name, what, plan } of fine) {
       try {
@@ -177,12 +191,7 @@ export class SiteApis {
   }
 
   /** 탭 하나에서 부른다. 고른 칸만 돌려준다 */
-  private async ask(
-    wire: PageWire,
-    site: string,
-    plan: ApiPlan,
-    given: Args,
-  ): Promise<{ read: string; cut?: true }> {
+  private async ask(wire: PageWire, site: string, plan: ApiPlan, given: Args): Promise<Json> {
     const { ready, holes } = SiteApis.filled(plan, given);
     // 저장한 뒤 넣은 값 때문에 바꾸는 요청이 되지 않는지 보내기 직전에 다시 본다
     if (asked(ready))
@@ -202,8 +211,7 @@ export class SiteApis {
     const out = pick(SiteApis.answer(reply), plan.fields);
     if (!out.ok)
       throw new HandError('stale_target', `답의 모양이 달라졌어요 (${out.lost}). ${AGAIN}`);
-    const read = JSON.stringify(out.value);
-    return read.length > READ_MAX ? { read: read.slice(0, READ_MAX), cut: true } : { read };
+    return out.value;
   }
 
   private static filled(plan: ApiPlan, given: Args): ReturnType<typeof fill> {
@@ -219,6 +227,8 @@ export class SiteApis {
     if (r.lost !== undefined || r.status === 401 || r.status === 403)
       throw new HandError('login_needed', '로그인이 끝났어요. 그 탭에서 사람이 로그인해요');
     if (r.failed === 'AbortError') throw new HandError('timeout', '사이트가 답하지 않아요');
+    if (r.status === 429 || (r.status ?? 0) >= 500)
+      throw new HandError('timeout', `사이트가 ${r.status}으로 답했어요. 잠시 뒤에 다시`);
     if (r.failed === 'large') throw new HandError('too_large', '답이 너무 커요');
     if (r.failed || (r.status === 200 && !r.json))
       throw new HandError(
@@ -230,12 +240,12 @@ export class SiteApis {
     return JSON.parse(r.text) as Json;
   }
 
-  private async wire(ctx: VerbContext): Promise<PageWire> {
+  private async wire(signal: AbortSignal): Promise<PageWire> {
     const { link } = this.parts;
     if (!link.willing)
       throw new HandError('no_hand', 'Chrome 직접 연결이 꺼져 있어요. 그 앱의 권한 탭에서 켜요');
     const wire = link.open ?? (await link.connect(ALLOW_MS, false));
-    ctx.signal.throwIfAborted();
+    signal.throwIfAborted();
     if (!wire) throw new HandError('no_hand', 'Chrome에 연결하지 못했어요');
     link.used();
     return wire;
@@ -274,7 +284,7 @@ export class SiteApis {
   }
 
   /** 호스트(와 포트) */
-  private static site(args: Args): string {
+  static site(args: Args): string {
     const raw = typeof args.site === 'string' ? args.site.trim() : '';
     const url = /^https?:\/\//.test(raw) ? raw : `https://${raw}`;
     if (!raw || raw.length > 253 || !URL.canParse(url)) throw wrong('site에 주소를 적어요');

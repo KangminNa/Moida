@@ -91,6 +91,14 @@ export {
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
 export {
+  type ArrivalAsk,
+  type ArrivalDesk,
+  type ArrivalNews,
+  type ArrivalStanding,
+  Arrivals,
+  type ArrivalTurn,
+} from './directory/arrivals';
+export {
   ChatFollow,
   ChatFollows,
   type FollowAsk,

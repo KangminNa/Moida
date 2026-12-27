@@ -1,9 +1,12 @@
 import { STEPS_MAX } from '../desktop/pilot-steps';
+import type { SiteFlows } from '../flow/site-flows';
+import { HandError } from '../hands';
 import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
 import type { ReplyWatches } from '../watch/reply-watches';
 import { LocalRefusal, type LocalScripts } from './local-scripts';
 import { API_TOOLS, apiScript } from './pc-api-script';
+import { PcFlowTool } from './pc-flow-tool';
 import { PC_TOOLS } from './pc-tool-list';
 import { PcWatchTools } from './pc-watch-tools';
 
@@ -25,29 +28,39 @@ const HANDS = ['files', 'shell', 'desktop'] as const;
 
 export class PcTools {
   private readonly watch: PcWatchTools | null;
+  private readonly flow: PcFlowTool | null;
 
   constructor(
     private readonly scripts: LocalScripts,
     watches?: ReplyWatches,
+    flows?: SiteFlows,
   ) {
+    this.flow = flows ? new PcFlowTool(flows) : null;
     this.watch = watches ? new PcWatchTools(watches) : null;
   }
 
-  /** tools/list. 손가락이 없는 컴퓨터에는 지켜보기 · 사이트 API 도구를 보이지 않는다 */
-  get list(): readonly { name: string }[] {
-    return this.watch
-      ? PC_TOOLS
-      : PC_TOOLS.filter((t) => !PcWatchTools.NAMES.has(t.name) && !API_TOOLS.has(t.name));
+  /** tools/list. 손가락이 없는 컴퓨터에는 지켜보기 · 사이트 도구를 보이지 않는다. read: 새것이 깨운 차례(읽기만) */
+  list(read: boolean): readonly { name: string }[] {
+    return PC_TOOLS.filter(
+      ({ name }) =>
+        (this.watch !== null || !PcWatchTools.NAMES.has(name)) &&
+        PcFlowTool.shown(name, this.flow !== null) &&
+        (!read || PcFlowTool.readable(name)),
+    );
   }
 
   /** tools/call 하나. 잘못된 입력 · 거절은 isError로 */
-  async call(taskId: string, name: string, args: Args): Promise<ToolResult> {
+  async call(taskId: string, name: string, args: Args, read: boolean): Promise<ToolResult> {
     try {
+      if (read && !PcFlowTool.readable(name, args))
+        throw new LocalRefusal('read_only', '새것이 와서 시작한 차례라 읽기만 할 수 있어요');
+      if (this.flow && name === PcFlowTool.NAME)
+        return PcTools.text(await this.flow.call(taskId, args));
       if (this.watch && PcWatchTools.NAMES.has(name))
         return PcTools.text(await this.watch.call(taskId, name, args));
       return await this.dispatch(taskId, name, args);
     } catch (error) {
-      if (!(error instanceof LocalRefusal)) throw error;
+      if (!(error instanceof LocalRefusal || error instanceof HandError)) throw error;
       return PcTools.text({ code: error.code, message: error.message }, true);
     }
   }

@@ -1,10 +1,12 @@
 import { join } from 'node:path';
+import type { AppCommands } from '../app-commands';
 import { ClaudeTalk } from '../claude-talk';
 import type { DeskClient } from '../desktop/desk-client';
 import type { DesktopHand } from '../desktop/desktop-hand';
+import { type FlowView, SiteFlows } from '../flow/site-flows';
+import type { HubBooks } from '../hub-books';
 import { ApiJudge } from '../site/api-judge';
 import { SiteApis } from '../site/site-apis';
-import type { SiteBook } from '../site/site-book';
 import { ChromeDoor } from './chrome-door';
 import { DeskChromeHelp } from './chrome-help';
 import { ChromeLink, type PageView } from './chrome-link';
@@ -18,15 +20,31 @@ export interface OpenPage {
   set(on: boolean | null, busy: boolean): void;
   open(): void;
   close(): void;
-  /** 배운 읽기 API의 책 (8o장). 서버에 붙을 때마다 */
-  use(book: SiteBook): void;
+  /** 배운 읽기 API의 책(8o장)과 새것을 확인할 사이트들(8p장). 서버에 붙을 때마다 */
+  use(books: HubBooks): void;
   /** 배운 API 하나 지우기 (앱의 권한 탭) */
   forget(id: string): void;
+  /** 새것 확인 켜고 끄기. null이면 지우기 */
+  flow(id: string, on: boolean | null): void;
 }
 
-/** 앱 화면의 권한 탭 (core → 앱 page): 스위치와 배운 API들 */
+/** 앱의 권한 탭에서 누른 것들 */
+export function pageCommands(
+  page: OpenPage | null,
+  /** 일하는 중인가 */
+  busy: () => boolean,
+): Pick<AppCommands, 'page' | 'siteApiOff' | 'siteFlow'> {
+  return {
+    page: (on) => page?.set(on, busy()),
+    siteApiOff: (id) => page?.forget(id),
+    siteFlow: (id, on) => page?.flow(id, on),
+  };
+}
+
+/** 앱 화면의 권한 탭 (core → 앱 page): 스위치와 배운 API들 · 새것을 확인하는 사이트들 */
 export interface PageScreen extends PageView {
   readonly apis: readonly { id: string; site: string; name: string; what: string }[];
+  readonly flows: readonly FlowView[];
 }
 
 /** Chrome 직접 연결 한 벌 (docs/허브.md 8n장). 데스크톱 손이 없는 컴퓨터에는 없다 */
@@ -48,15 +66,22 @@ export function openPage(
       env: env(),
     });
   let sites: SiteApis | null = null;
+  let flows: SiteFlows | null = null;
   const show = (view: PageView) =>
     changed({
       ...view,
       apis: (sites?.list ?? []).map(({ id, site, name, what }) => ({ id, site, name, what })),
+      flows: flows?.views ?? [],
     });
   const link = new ChromeLink(file, door, show, undefined, new DeskChromeHelp(desk, door));
   const judge = new ApiJudge(talk('api-prompt.md', 'prompts-hub-api.md', 'hub-api'));
   const apis = new SiteApis({ link, judge });
   sites = apis;
+  const watching = new SiteFlows({
+    value: (args, signal) => apis.value(args, signal, (url) => desktop.whole.notConsole(url)),
+    show: () => show(link.view()),
+  });
+  flows = watching;
   const open = talk('page-prompt.md', 'prompts-hub-page.md', 'hub-page');
   desktop.whole.direct(new PageWay(link, { model, open }), apis);
   const set = async (on: boolean | null, busy: boolean) => {
@@ -66,12 +91,21 @@ export function openPage(
   return {
     set: (on, busy) => void set(on, busy),
     open: () => void link.look(),
-    close: () => link.close(),
-    use: (book) => {
+    close: () => {
+      watching.close();
+      link.close();
+    },
+    use: (books) => {
+      books.flows = watching;
+      const book = books.sites;
       book.changed = () => show(link.view());
       apis.use(book);
       book.changed();
     },
     forget: (id) => apis.forget(id),
+    flow: (id, on) => {
+      if (on === null) watching.remove(id);
+      else watching.turn(id, on);
+    },
   };
 }

@@ -18,6 +18,9 @@ describe('scheduleLabel', () => {
     assert.equal(scheduleLabel({ ...daily, trigger: 'manual', enabled: false }), '손으로');
     assert.equal(scheduleLabel({ ...daily, enabled: false }), '꺼짐');
     assert.equal(scheduleLabel({ ...daily, trigger: 'after' }), '앞 레시피 뒤');
+    const arrive = { ...daily, trigger: 'arrive', mode: 'minutely', everyMinutes: 5 };
+    assert.equal(scheduleLabel(arrive), '새것이 오면 · 5분마다 확인');
+    assert.equal(scheduleLabel({ ...arrive, enabled: false }), '꺼짐');
   });
 
   test('매일은 요일을 줄여 적는다: 날마다는 생략, 평일, 그 밖은 요일 글자', () => {

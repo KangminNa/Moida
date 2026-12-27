@@ -2,26 +2,17 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { useSiteFlows } from '../../_hub/live';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
-import { DESTINATION_LABELS, when } from '../../_task/labels';
 import { useAgents, useSchedules } from '../../_task/live';
-import { scheduleLabel } from '../../_task/schedule-label';
 import type { Schedule, Task } from '../../_task/types';
+import { ArrivalForm } from './ArrivalForm';
 import { type ScheduleBody, ScheduleForm } from './ScheduleForm';
+import { ScheduleRow } from './ScheduleRow';
 
 const NEW = 'new';
 const CONFLICT = '이미 바뀐 스케줄이에요. 최신 내용을 다시 읽었어요';
-
-/** 오늘(스케줄의 시간대 기준) 만든 작업 수 */
-function todayRuns(s: Schedule): number {
-  try {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: s.timeZone }).format(new Date());
-    return s.runDay === today ? s.dayRuns : 0;
-  } catch {
-    return 0;
-  }
-}
 
 // 스케줄(자동화 레시피): 계기에 맞춰 지시대로 작업 · 대화 회차 · 페이지 새 버전을 만든다 (하트비트를 넓힌 것).
 // 만들기 · 고치기 · 지금 한 번 · 지우기.
@@ -29,6 +20,7 @@ function todayRuns(s: Schedule): number {
 export function SchedulesPanel({ agentId }: { agentId: string | null }) {
   const agents = useAgents();
   const schedules = useSchedules(agentId);
+  const flows = useSiteFlows();
   const action = useAction();
   const save = useAction();
   const [open, setOpen] = useState<string | null>(null);
@@ -65,7 +57,12 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
     );
 
   function remove(s: Schedule) {
-    if (!window.confirm(`${s.title} 스케줄을 지울까요? 이미 만든 작업은 남아요`)) return;
+    if (
+      !window.confirm(
+        `${s.title} 스케줄을 지울까요? ${s.trigger === 'arrive' ? '새것 확인도 멈춰요. 지난 답은 대화에 남아요' : '이미 만든 작업은 남아요'}`,
+      )
+    )
+      return;
     void action.run(
       s.id,
       () => api('POST', `/api/schedules/${s.id}/delete`, { version: s.version }),
@@ -85,7 +82,8 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
       </header>
       <p className="note">
         계기에 맞춰 지시대로 작업 · 대화 회차 · 페이지 새 버전을 만들어요. 앞 일이 끝나지 않았거나
-        담당이 쉬면 그 차례는 건너뛰어요. 하루 한도에 닿으면 그날은 더 만들지 않아요
+        담당이 쉬면 그 차례는 건너뛰어요. 하루 한도에 닿으면 그날은 더 만들지 않아요. 새것이 오면
+        도는 스케줄은 대화에서 Moda에게 말해 켜요
       </p>
       {agentId && (
         <p className="note">
@@ -117,57 +115,40 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
           {list.map((s) =>
             open === s.id ? (
               <li key={s.id} className="list-cell">
-                <ScheduleForm
-                  schedule={s}
-                  schedules={list}
-                  agents={agentList}
-                  agentId={null}
-                  busy={save.busy !== null}
-                  problem={save.problem}
-                  onSubmit={(body, requestId) => submit(s, body, requestId)}
-                  onEdit={save.clear}
-                  onClose={close}
-                />
+                {s.trigger === 'arrive' ? (
+                  <ArrivalForm
+                    schedule={s}
+                    busy={save.busy !== null}
+                    problem={save.problem}
+                    onSubmit={(body) => void submit(s, body, '')}
+                    onEdit={save.clear}
+                    onClose={close}
+                  />
+                ) : (
+                  <ScheduleForm
+                    schedule={s}
+                    schedules={list}
+                    agents={agentList}
+                    agentId={null}
+                    busy={save.busy !== null}
+                    problem={save.problem}
+                    onSubmit={(body, requestId) => submit(s, body, requestId)}
+                    onEdit={save.clear}
+                    onClose={close}
+                  />
+                )}
               </li>
             ) : (
-              <li key={s.id} className="list-cell schedule-row">
-                <div className="item-main">
-                  <b>{s.title}</b>
-                  <small>
-                    {scheduleLabel(s)} ·{' '}
-                    {agentList.find((a) => a.id === s.agentId)?.name ?? '자동 배정'} · 오늘{' '}
-                    {todayRuns(s)}/{s.dailyMax}
-                    {s.nextRunAt ? ` · 다음 ${when(s.nextRunAt)}` : ''}
-                    {' · '}
-                    {s.chatId ? (
-                      <Link href={`/admin/chats/${s.chatId}`}>대화</Link>
-                    ) : (
-                      (DESTINATION_LABELS[s.destination] ?? s.destination)
-                    )}
-                  </small>
-                </div>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="ghost"
-                    disabled={action.busy === s.id}
-                    onClick={() => runNow(s)}
-                  >
-                    지금 실행
-                  </button>
-                  <button type="button" className="ghost" onClick={() => setOpen(s.id)}>
-                    편집
-                  </button>
-                  <button
-                    type="button"
-                    className="ghost"
-                    disabled={action.busy === s.id}
-                    onClick={() => remove(s)}
-                  >
-                    삭제
-                  </button>
-                </div>
-              </li>
+              <ScheduleRow
+                key={s.id}
+                schedule={s}
+                agent={agentList.find((a) => a.id === s.agentId)?.name ?? '자동 배정'}
+                flow={flows.data?.flows.find((f) => f.id === s.flowId) ?? null}
+                busy={action.busy === s.id}
+                onRun={() => void runNow(s)}
+                onEdit={() => setOpen(s.id)}
+                onRemove={() => remove(s)}
+              />
             ),
           )}
         </ul>

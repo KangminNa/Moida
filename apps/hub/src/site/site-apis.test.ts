@@ -7,8 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { BookFile } from '../book-file';
+import { type FlowLine, SiteFlows } from '../flow/site-flows';
 import { HandError, type VerbContext } from '../hands';
 import { ChromeLink } from '../page/chrome-link';
+import { Permits } from '../permits';
 import { Protocol } from '../protocol';
 import { ApiJudge } from './api-judge';
 import { SiteApis } from './site-apis';
@@ -37,6 +40,8 @@ let site = '';
 /** 사람이 보고 있는 탭 */
 let session = '';
 let deletes = 0;
+/** 받은 쪽지의 번호 (최근 것부터) */
+let notes = [11, 12];
 /** 사이트가 바뀐 모습 */
 let mode: 'same' | 'renamed' | 'logout' = 'same';
 
@@ -64,7 +69,7 @@ before(async () => {
     const title = mode === 'renamed' ? 'subject' : 'title';
     if (url.startsWith('/api/notes?'))
       return json(200, {
-        items: [11, 12].map((id) => ({ id, [title]: `쪽지 ${id}`, from: '민지' })),
+        items: notes.map((id) => ({ id, [title]: `쪽지 ${id}`, from: '민지' })),
       });
     const id = Number(url.split('/').at(-1));
     if (/^\/api\/notes\/\d+$/.test(url)) return json(200, { id, text: `본문 ${id}`, from: '민지' });
@@ -212,4 +217,99 @@ test('모델이 답하지 않거나 바꾼다고 하면 저장하지 않는다',
   const second = await hear(doubt);
   const out = await doubt.learn('save', second.picks);
   assert.deepEqual([out.saved, out.refused[0].name], [['쪽지 목록'], '쪽지 읽기']);
+});
+
+test('새것 확인(8p장): 섞이고 지워지고 로그아웃되고 앱이 꺼져도 새 쪽지마다 한 번씩만 알리고, 모델은 부르지 않는다', {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  mode = 'same';
+  const a = app('flow');
+  const { picks } = await hear(a);
+  await a.learn('save', picks);
+  const models = a.asked.length;
+  const book = () => new BookFile<FlowLine>(join(home, 'flows.json'), 'flows');
+  const grant = { id: 'g', hand: 'desktop', target: '', mode: 'read', localOff: false } as const;
+  const told: { flowId: string; batch: string; count: number }[] = [];
+  let now = 0;
+  let flows = null as unknown as SiteFlows;
+  const start = () => {
+    flows = new SiteFlows({
+      value: (args, signal) => a.apis.value(args, signal, () => {}),
+      show: () => {},
+      now: () => now,
+    });
+    flows.use(
+      book(),
+      (type, data) => {
+        const answer = (kind: string, more: object) =>
+          queueMicrotask(() =>
+            flows.take({ type: kind, id: 'x', data: { flowId: data.flowId, ...more } }),
+          );
+        if (type === 'flow.state') answer('flow.set', { state: 'on' });
+        else told.push(data as never);
+        return 'sent';
+      },
+      () => new Permits(false, [grant]),
+    );
+  };
+  start();
+  const { view } = await flows.save({
+    taskId: 't',
+    site,
+    name: '쪽지',
+    api: '쪽지 목록',
+    args: {},
+    key: 'items[].id',
+    minutes: 5,
+    instruction: '정리',
+  });
+  const came: number[] = [];
+  const read: number[] = [];
+  let next = 100;
+  let calls = 7;
+  const dice = (n: number) => {
+    calls = (calls * 48271) % 2147483647;
+    return calls % n;
+  };
+  for (let step = 0; step < 80; step++) {
+    now += 60_000 * (1 + dice(6));
+    mode = dice(6) === 0 ? 'logout' : 'same';
+    if (dice(3) === 0) {
+      came.push(next);
+      notes = [next++, ...notes];
+    }
+    if (dice(4) === 0) notes = [...notes].sort(() => dice(3) - 1);
+    // 이미 읽은 쪽지를 지운다
+    if (dice(5) === 0) notes = notes.filter((n) => n !== read[0]);
+    if (dice(8) === 0) {
+      flows.close();
+      start();
+    }
+    await flows.tick();
+    for (const one of told.splice(0)) {
+      if (dice(4) === 0) continue; // 서버의 답을 잃는다: 같은 묶음이 다시 온다
+      flows.take({ type: 'flow.turn', id: 'x', data: { ...one, state: 'working' } });
+      mode = 'same';
+      const { rows, gone } = await flows.read(view.id, one.batch);
+      assert.deepEqual([rows.length, gone], [one.count, 0]);
+      read.push(...rows.map((r) => (r as { id: number }).id));
+    }
+  }
+  mode = 'same';
+  for (let i = 0; i < 4; i++) {
+    now += 5 * 60_000;
+    await flows.tick();
+    for (const one of told.splice(0)) {
+      flows.take({ type: 'flow.turn', id: 'x', data: { ...one, state: 'working' } });
+      read.push(
+        ...(await flows.read(view.id, one.batch)).rows.map((r) => (r as { id: number }).id),
+      );
+    }
+  }
+  flows.close();
+  assert.ok(came.length > 15);
+  assert.deepEqual(read.sort(), came.sort(), '빠뜨림도 두 번 알림도 없다');
+  assert.equal(a.asked.length, models, '모델을 부르지 않았다');
+  notes = [11, 12];
 });

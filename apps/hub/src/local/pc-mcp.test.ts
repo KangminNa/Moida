@@ -142,6 +142,25 @@ test('비밀 · Origin · 일 id가 맞아야 부른다', async (t) => {
   assert.equal((await call('notifications/initialized', {})).status, 202);
 });
 
+test('새것이 깨운 차례(X-Moida-Read)는 읽는 도구만 보이고, 이름을 알아도 부르지 못한다 (8p장)', async (t) => {
+  const { mcp, call, socket } = await setup();
+  t.after(() => mcp.stop());
+  const read = { 'x-moida-read': '1' };
+  const list = await call('tools/list', {}, read);
+  const { tools } = (list.body as { result: { tools: { name: string }[] } }).result;
+  assert.deepEqual(
+    tools.map((one) => one.name),
+    ['pc_status'],
+  );
+  for (const name of ['pc_run', 'pc_do', 'pc_act', 'pc_look', 'pc_reply', 'pc_api_learn']) {
+    const { body } = await call('tools/call', { name, arguments: { script: SCRIPT } }, read);
+    const result = body?.result as { content: { text: string }[]; isError?: boolean };
+    assert.equal(result.isError, true);
+    assert.equal(JSON.parse(result.content[0]?.text ?? '{}').code, 'read_only', name);
+  }
+  assert.ok(!socket.sent.some((m) => m.type === 'script.local'));
+});
+
 test('pc_do: 단계는 2~8개이고 단계마다 할 일이 있어야 한다 (D1b)', async (t) => {
   const { mcp, tool } = await setup();
   t.after(() => mcp.stop());
@@ -151,7 +170,7 @@ test('pc_do: 단계는 2~8개이고 단계마다 할 일이 있어야 한다 (D1
 
 test('지켜보기 도구(V5b)는 화면을 다룰 수 있는 컴퓨터에만 있다', () => {
   const names = (watches?: ReplyWatches) =>
-    new PcTools({} as LocalScripts, watches).list.map((t) => t.name);
+    new PcTools({} as LocalScripts, watches).list(false).map((t) => t.name);
   assert.equal(
     names().some((n) => PcWatchTools.NAMES.has(n)),
     false,

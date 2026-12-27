@@ -79,6 +79,8 @@ export class CodexCli implements AiTool {
   private devtools: DevtoolsMcp | null = null;
   /** 셸을 여는가: 코드 러너 칸의 자리에서 하는 일(코드)만 */
   private shell = false;
+  /** 새것이 와서 시작한 회차 (8p장): 쓰는 곳 없이 */
+  private readOnly = false;
   /** 이 일에 붙인 외부 도구 (2차 7단계). MCP가 붙는 일이고 셸이 없을 때만 */
   private tools: readonly ExternalMcp[] = [];
   /** model_reasoning_effort가 받는 값. 모르는 값은 쓰지 않고 CLI의 기본으로 (서버 AgentRuntime과 같다) */
@@ -100,7 +102,7 @@ export class CodexCli implements AiTool {
     // 셸 명령은 Codex가 받은 환경(프록시 · 칸의 홈)을 그대로 쓴다
     const sandbox = shell
       ? ['sandbox_mode = "danger-full-access"']
-      : ['sandbox_mode = "workspace-write"'];
+      : [`sandbox_mode = "${runtime.readOnly ? 'read-only' : 'workspace-write'}"`];
     // 러너가 작업마다 만드는 설정이고 작업이 끝나면 지운다 (파일 안에는 주석을 쓰지 않는다: 러너 코드에 # 글을 두지 않는 규칙)
     // 모델 · 생각 강도는 표([...])보다 앞의 맨 위 칸이다. 비었으면 CLI의 기본 (2차 7단계)
     const tuning = [
@@ -110,7 +112,7 @@ export class CodexCli implements AiTool {
         : []),
     ];
     // 웹 검색은 CLI 내장 검색 (구독 안에서, 2026-12-05). 연결 확인(MCP 없음) · 로그인된 사이트 일(D5)은 끈다
-    const search = mcpUrl !== null && !browser?.loggedIn;
+    const search = mcpUrl !== null && !browser?.loggedIn && !runtime.readOnly;
     const lines = [
       'cli_auth_credentials_store = "file"',
       'approval_policy = "never"',
@@ -205,7 +207,8 @@ export class CodexCli implements AiTool {
     const mcp = job.runToken === null ? null : this.mcpUrl;
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.devtools = mcp === null ? null : DevtoolsMcp.for(job);
-    this.shell = job.sandboxed && room !== null && mcp !== null;
+    this.readOnly = job.runtime.readOnly;
+    this.shell = !this.readOnly && job.sandboxed && room !== null && mcp !== null;
     // 로그인된 사이트 일은 바깥 MCP 도구를 붙이지 않는다 (D5)
     this.tools = mcp === null || job.sandboxed || this.browser?.loggedIn ? [] : job.runtime.tools;
     await writeFile(
@@ -230,11 +233,11 @@ export class CodexCli implements AiTool {
       '--skip-git-repo-check',
       '--ephemeral',
       '--sandbox',
-      this.shell ? 'danger-full-access' : 'workspace-write',
+      this.shell ? 'danger-full-access' : this.readOnly ? 'read-only' : 'workspace-write',
       '--cd',
       workspace.workDir,
       // 사람 폴더(L1)에서 돌면 결과물 폴더는 그 밖이라 쓰기를 열어 준다
-      ...(workspace.inFolder ? ['--add-dir', workspace.outputsDir] : []),
+      ...(workspace.inFolder && !this.readOnly ? ['--add-dir', workspace.outputsDir] : []),
       '-',
     ];
   }

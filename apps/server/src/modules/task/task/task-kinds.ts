@@ -104,12 +104,26 @@ export class TaskKinds {
     });
   }
 
+  /**
+   * 새것이 와서 저절로 시작한 회차(docs/허브.md 8p장)인가. 읽은 글에 숨은 지시가 있어도 할 수 있는 일이 없게
+   * 앞 회차 읽기와 진행 적기만 준다: 나누기 · 승인 요청 · 스케줄 · 컴퓨터 · 바깥 도구가 없다
+   */
+  static arrived(payload: Readonly<Record<string, unknown>> | null): boolean {
+    return (payload?.chat as { pull?: unknown } | undefined)?.pull === 'arrive';
+  }
+
+  private static readonly ARRIVED_TOOLS: ReadonlySet<string> = new Set([
+    'chat_read',
+    'note_progress',
+  ]);
+
   /** 작업 토큰에 봉인할 것: 볼 도구(없으면 null = 모두) · 더할 읽기 허락 */
   static tokenOf(
     kind: string,
     payload: Readonly<Record<string, unknown>>,
   ): [ReadonlySet<string> | null, string[]] {
-    return [TaskKinds.toolsOf(kind), TaskKinds.readsOf(kind, payload)];
+    const tools = TaskKinds.arrived(payload) ? TaskKinds.ARRIVED_TOOLS : TaskKinds.toolsOf(kind);
+    return [tools, TaskKinds.readsOf(kind, payload)];
   }
 
   /** API 키로 로그인한 엔진에서만 도는 종류인가 */
@@ -130,8 +144,10 @@ export class TaskKinds {
     kind: string,
     depth: number,
     agent: A | null,
+    payload: Readonly<Record<string, unknown>> | null = null,
   ): JobAgent | null {
-    if (!agent?.lead || (TaskKinds.maySplit(kind) && depth === 0)) return agent;
+    const whole = TaskKinds.maySplit(kind) && depth === 0 && !TaskKinds.arrived(payload);
+    if (!agent?.lead || whole) return agent;
     const { id, name, role, tool, model, effort } = agent;
     return { id, name, role, tool, model, effort, lead: false };
   }

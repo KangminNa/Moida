@@ -49,6 +49,14 @@ const REGISTRIES = {
     registerPushes: ['provides', 'chat-follows'],
     within: ['asks', 'chat-follows'],
   },
+  Arrivals: {
+    register: ['provides', 'arrivals'],
+    open: ['asks', 'arrivals'],
+    turn: ['asks', 'arrivals'],
+    close: ['asks', 'arrivals'],
+    standing: ['asks', 'arrivals'],
+    news: ['asks', 'arrivals'],
+  },
   ProjectRepos: {
     register: ['provides', 'project-repos'],
     here: ['asks', 'project-repos'],

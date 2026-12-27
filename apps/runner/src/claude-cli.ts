@@ -32,6 +32,8 @@ export class ClaudeCli implements AiTool {
   private static readonly FILE_TOOLS = ['Read', 'Write', 'Edit'];
   /** 코드 러너 칸의 일(코드)에만 더한다: 셸과 찾기 */
   private static readonly CODE_TOOLS = ['Bash', 'Glob', 'Grep'];
+  /** 새것이 와서 시작한 회차: 작업 폴더를 읽고 찾기만 (8p장) */
+  private static readonly READ_TOOLS = ['Read', 'Glob', 'Grep'];
   private static readonly SKILL_TOOL = 'Skill';
   /**
    * 웹 검색: MCP가 붙는 모든 일에 연다 (2026-11-13). 검색은 Anthropic 쪽에서 돌고 제목 · 주소만 돌려주므로
@@ -113,12 +115,13 @@ export class ClaudeCli implements AiTool {
     const { runToken } = job;
     this.browser = runToken === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.devtools = DevtoolsMcp.for(job);
-    this.shell = job.sandboxed && room !== null && runToken !== null;
+    this.runtime = job.runtime;
+    const { readOnly } = job.runtime;
+    this.shell = !readOnly && job.sandboxed && room !== null && runToken !== null;
     // 로그인된 사이트 일은 바깥 길을 닫는다 (D5): 내장 웹 검색 · 바깥 MCP 도구 · 바깥 주소를 여는 Moida 도구 없이
     this.closed = this.browser?.loggedIn ?? false;
     // 웹 검색은 CLI 내장 검색 (구독 안에서, 2026-12-05 서버의 web_search를 지움). 로그인된 사이트 일은 닫는다
-    this.web = runToken !== null && !this.closed;
-    this.runtime = job.runtime;
+    this.web = runToken !== null && !this.closed && !readOnly;
     this.tools = runToken === null || job.sandboxed || this.closed ? [] : job.runtime.tools;
     this.keep = place !== null;
     this.resumeFrom = place === null ? null : (job.lineage?.resumeFrom ?? null);
@@ -231,8 +234,9 @@ export class ClaudeCli implements AiTool {
     ];
     // 연결 확인: MCP도 도구도 없이 답만 받는다. --tools는 값을 여럿 받으므로 맨 뒤에 둔다
     if (!workspace.mcpReady) return [...print, '--tools', ''];
+    const { readOnly } = this.runtime;
     const tools = [
-      ...ClaudeCli.FILE_TOOLS,
+      ...(readOnly ? ClaudeCli.READ_TOOLS : ClaudeCli.FILE_TOOLS),
       ...(this.shell ? ClaudeCli.CODE_TOOLS : []),
       ...(this.web ? [ClaudeCli.WEB_TOOL] : []),
       ...(workspace.skillReady ? [ClaudeCli.SKILL_TOOL] : []),
@@ -256,7 +260,7 @@ export class ClaudeCli implements AiTool {
       ...(workspace.outputsApart ? ['--add-dir', workspace.outputsDir] : []),
       ...(workspace.inputsDir === null ? [] : ['--add-dir', workspace.inputsDir]),
       '--permission-mode',
-      'acceptEdits',
+      readOnly ? 'default' : 'acceptEdits',
     ];
   }
 

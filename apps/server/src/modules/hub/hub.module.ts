@@ -29,6 +29,10 @@ import { Hub } from './computer/hub';
 import { HubController } from './computer/hub.api';
 import { HubQuery } from './computer/hub.query';
 import { HubService } from './computer/hub.service';
+import { FlowSwitchedHandler } from './flow/flow-switched.handler';
+import { SiteFlowController } from './flow/site-flow.api';
+import { SiteFlowQuery } from './flow/site-flow.query';
+import { SiteFlowService } from './flow/site-flow.service';
 import { HubGrantController } from './grant/hub-grant.api';
 import { HubGrantService } from './grant/hub-grant.service';
 import events from './hub.events.json';
@@ -95,6 +99,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     AppNoteController,
     AppFeatureController,
     ReplyWatchController,
+    SiteFlowController,
   ],
   providers: [
     HubLinks,
@@ -141,6 +146,9 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     ReplyWatchService,
     SiteApiQuery,
     SiteApiService,
+    SiteFlowQuery,
+    SiteFlowService,
+    FlowSwitchedHandler,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
@@ -186,6 +194,8 @@ export class HubModule implements OnModuleInit {
     private readonly watches: ReplyWatchService,
     private readonly sites: SiteApiService,
     private readonly siteQuery: SiteApiQuery,
+    private readonly flows: SiteFlowService,
+    private readonly flowSwitched: FlowSwitchedHandler,
   ) {}
 
   onModuleInit(): void {
@@ -227,6 +237,8 @@ export class HubModule implements OnModuleInit {
     this.workers.on(MemberSharesHandler.TOPIC, this.memberShares);
     // 후보마다 같은 테스트 (O4c)
     this.workers.on(CheckHandler.TOPIC, this.checkAsked);
+    // 새것 자동화를 웹에서 켜고 끔 (8p장)
+    this.workers.on(FlowSwitchedHandler.TOPIC, this.flowSwitched);
     const services = {
       hubs: this.hubs,
       grants: this.grants,
@@ -246,6 +258,7 @@ export class HubModule implements OnModuleInit {
       watches: this.watches,
       sites: this.sites,
       siteQuery: this.siteQuery,
+      flows: this.flows,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);
