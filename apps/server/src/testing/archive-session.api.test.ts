@@ -156,6 +156,17 @@ describe('백업의 세션 (S1f)', () => {
       SELECT gen_random_uuid(), space_id, id, m.mark, m.n, gen_random_uuid(), gen_random_uuid(), now()
         FROM session.sessions, (VALUES ('withhold', NULL::int), ('misfit', 1)) AS m(mark, n)
        WHERE id = ${first}`;
+    // 되풀이된 지적: 사람이 고쳐 새 줄로 바뀐 것과 근거까지 (docs/세션.md 12장)
+    await source.api.service(Database).sql`
+      WITH fresh AS (
+        INSERT INTO session.rules (id, space_id, rule, state, written_by, active_at, created_at, updated_at)
+        SELECT gen_random_uuid(), space_id, '표로 답한다', 'active', 'person', now(), now(), now()
+          FROM session.sessions WHERE id = ${first} RETURNING id, space_id), old AS (
+        INSERT INTO session.rules (id, space_id, rule, state, written_by, closed_by, replaced_by, created_at, updated_at)
+        SELECT gen_random_uuid(), space_id, '짧게 답한다', 'off', 'ai', 'person', id, now(), now()
+          FROM fresh RETURNING id, space_id)
+      INSERT INTO session.rule_proofs (id, space_id, rule_id, session_id, n, talk_id, kind, said, said_at, created_at)
+      SELECT gen_random_uuid(), space_id, id, ${first}, 1, ${first}, 'said', '짧게 해', now(), now() FROM old`;
     const zip = await source.download();
     const files = new Map([...ZipReader.read(zip)].filter(([p]) => p.startsWith('session/')));
     const rows = JSON.parse(String(files.get('session/sessions.json'))) as Json[];
@@ -173,6 +184,11 @@ describe('백업의 세션 (S1f)', () => {
       assert.deepEqual(
         held.sessions.map((s: Json) => s.sessionId),
         [first],
+      );
+      const { rules } = ok(await target.api.get('/api/session-rules', target.owner));
+      assert.deepEqual(
+        rules.map((r: Json) => [r.rule, r.state, r.proofs[0]?.said]),
+        [['표로 답한다', 'active', '짧게 해']],
       );
       target = await target.restart();
       const lines = await readLines(target, first);

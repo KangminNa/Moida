@@ -32,7 +32,7 @@ export class QuickModels {
   /** 큰 일 앞에서만: 볼 지난 세션을 골라 붙인다. 걸린 시간을 남긴다 */
   async context(job: Job, mcpUrl: string, stop: AbortSignal): Promise<Job> {
     const began = Date.now();
-    const given = await JobContext.before(job, mcpUrl, stop, this.chooser);
+    const given = await JobContext.withRules(job, mcpUrl, stop, this.chooser);
     if (job.chat) this.log.info(`${job.taskId}: 지난 세션 고르기 ${Date.now() - began}ms`);
     return given;
   }

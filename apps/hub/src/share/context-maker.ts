@@ -37,6 +37,8 @@ export interface ContextParts {
   /** 지난 세션 읽기 기기의 토큰 */
   readonly token: () => Promise<string>;
   readonly runner: (ask: RunnerAsk) => Promise<RunnerAnswer>;
+  /** 이 폴더에서 지킬 규칙의 글 (되풀이된 지적, docs/세션.md 12장). 없으면 빈 글 */
+  readonly rules: (cwd: string | null) => Promise<string>;
   readonly done: (last: ShareLast) => void;
   /** 이 도구에 지난 세션 찾기 MCP가 들어 있는가 (F2) */
   readonly past: (tool: Tool) => boolean;
@@ -45,12 +47,14 @@ export interface ContextParts {
 /**
  * 첫 질문에 붙일 글 만들기 (F1, docs/세션.md 11장):
  *   그 세션의 첫 질문인가 → 방금 바뀐 세션 올리기(1.5초까지) → 러너가 고르고 묶기 → 글
+ * 그 사이 되풀이된 지적의 규칙을 읽어 앞에 붙인다: 모델을 부르지 않아 고르지 못했을 때도 붙는다 (12장)
  * 고르지 못했거나, 첫 질문이 아니어도 "지난번" 같은 말이면 찾는 도구가 있다는 한 줄만 붙인다 (F2, PastHint)
  * 모두 11.5초 안에 끝내고, 무엇이든 늦거나 실패하면 빈 글이다 (훅은 12초에 스스로 끝난다)
  */
 export class ContextMaker {
   static readonly TOTAL_MS = 11_500;
   static readonly PUSH_MS = 1_500;
+  static readonly RULES_MS = 3_000;
   /** 첫 질문인지 볼 때 읽는 세션 파일의 줄 수. 그 안에 답이 없으면 첫 질문으로 본다 */
   private static readonly LOOK_LINES = 2_000;
   private static readonly SEEN_MAX = 500;
@@ -74,12 +78,20 @@ export class ContextMaker {
     const first = !this.seen.has(client);
     if (first) this.mark(client);
     if (!first || (await ContextMaker.answered(ask))) return asksPast ? this.hint(ask, client) : '';
-    const got = await ContextMaker.within(this.find(ask, client, until), until - Date.now());
+    const [got, rules] = await Promise.all([
+      ContextMaker.within(this.find(ask, client, until), until - Date.now()),
+      ContextMaker.within(this.parts.rules(ask.cwd), ContextMaker.RULES_MS),
+    ]);
     const result = got === null || got.state === 'failed' ? 'late' : got.state;
     const now = Date.now();
     this.parts.done({ at: new Date(now).toISOString(), tool: ask.tool, result, ms: now - start });
-    if (result === 'attached') return got?.text ?? '';
-    return result === 'late' || asksPast ? this.hint(ask, client) : '';
+    const past =
+      result === 'attached'
+        ? (got?.text ?? '')
+        : result === 'late' || asksPast
+          ? this.hint(ask, client)
+          : '';
+    return [rules, past].filter(Boolean).join('\n\n');
   }
 
   private hint(ask: ContextAsk, client: string): string {

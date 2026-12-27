@@ -8,6 +8,11 @@ import {
   SessionReadTool,
   SessionTrailTool,
 } from './read/session-read.tool';
+import {
+  SessionRuleAnswerTool,
+  SessionRulesTool,
+  SessionRuleTakeTool,
+} from './rule/session-rule.tool';
 import texts from './session.tools.ko.json';
 import { SessionSharedTool, SessionShareMarkTool } from './share/session-share.tool';
 
@@ -26,6 +31,9 @@ export class SessionTools {
     SessionRelatedTool,
     SessionSharedTool,
     SessionShareMarkTool,
+    SessionRulesTool,
+    SessionRuleTakeTool,
+    SessionRuleAnswerTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -43,7 +51,24 @@ export class SessionTools {
     related: SessionRelatedTool,
     shared: SessionSharedTool,
     shareMark: SessionShareMarkTool,
+    rules: SessionRulesTool,
+    ruleTake: SessionRuleTakeTool,
+    ruleAnswer: SessionRuleAnswerTool,
   ) {
-    this.tools = [push, find, outline, read, trail, cards, plan, related, shared, shareMark];
+    this.tools = [
+      push,
+      find,
+      outline,
+      read,
+      trail,
+      cards,
+      plan,
+      related,
+      shared,
+      shareMark,
+      rules,
+      ruleTake,
+      ruleAnswer,
+    ];
   }
 }

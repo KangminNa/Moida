@@ -51,6 +51,7 @@ export { type Pick, type PlanAnswer, type PlanSession, PlanSurvey } from './plan
 export { type SurveyLexed, SurveyLexicon } from './plan-survey-lexicon';
 export { SurveyPack, type SurveyPacked } from './plan-survey-pack';
 export { type Pushed, PushedFiles } from './pushed-files';
+export { RepoOf } from './repo-of';
 export { type SessionFile, SessionFiles } from './session-files';
 export { type PushCaller, type PushReply, SessionUploader, UploadFailed } from './session-uploader';
 

@@ -49,6 +49,7 @@
 platform, task(`TaskQuery.ranBy`, S1c · `chatOfRun`, C2. task는 session을 쓰지 않는다). 패키지 `@moida/transcript` (`modules.json`의 `packages`)
 
 ## 지켜야 할 것
+- 되풀이된 지적(`rule/`, docs/세션.md 12장): 사람이 친 말만 근거가 된다(`SessionRuleWordsQuery`). 글 · 자리를 고치지 않고 앞줄을 끄고 새 줄을 만든다. 사람이 고치거나 끈 줄은 AI의 답으로 바꾸지 않는다. 권한 · 승인을 줄이는 말은 `SessionRulePolicy.forbidden`이 막는다
 - 기기(`memory`)가 닿는 세션 읽기를 새로 만들면 `SessionShareQuery.hiddenFrom`으로 거르고 `share/session-share.api.test.ts`의 읽기 목록에 더한다 (F3: 한 곳이라도 빠지면 막은 세션이 샌다)
 - 누구의 세션인지(A1)는 platform `TeamPeople`로 묻는다: `nameOf`는 혼자 쓰면 null, 부른 사람이면 "(나)". account의 표를 읽지 않고, 메일은 어디에도 싣지 않는다
 - 원본(`raw_chunks`)은 고치지 않는다 (트리거가 막는다, 서버 키 교체의 `blob_hash`만 예외). 파서가 바뀌면 `PARSE_REV`를 올려 정리본만 다시 만든다

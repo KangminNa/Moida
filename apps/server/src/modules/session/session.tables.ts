@@ -92,6 +92,71 @@ export interface RawChunkRow {
 }
 export type RawChunkNew = Partial<RawChunkRow> & Pick<RawChunkRow, 'session_id' | 'from_byte' | 'to_byte' | 'blob_hash'>;
 
+/** session.rule_proofs.kind (값 목록 CHECK) */
+export const RULE_PROOF_KIND = ['said', 'broken'] as const;
+export type RuleProofKind = (typeof RULE_PROOF_KIND)[number];
+/** session.rule_proofs */
+export interface RuleProofRow {
+  id: string;
+  space_id: string;
+  rule_id: string;
+  session_id: string;
+  n: number;
+  talk_id: string;
+  owner_id: string | null;
+  kind: RuleProofKind;
+  said: string;
+  said_at: Date;
+  created_at: Date;
+}
+export type RuleProofNew = Partial<RuleProofRow> & Pick<RuleProofRow, 'id' | 'space_id' | 'rule_id' | 'session_id' | 'n' | 'talk_id' | 'kind' | 'said' | 'said_at' | 'created_at'>;
+
+/** session.rule_reads.state (값 목록 CHECK) */
+export const RULE_READ_STATE = ['taken', 'done'] as const;
+export type RuleReadState = (typeof RULE_READ_STATE)[number];
+/** session.rule_reads */
+export interface RuleReadRow {
+  id: string;
+  space_id: string;
+  to_n: number;
+  state: RuleReadState;
+  given: unknown | null;
+  tries: number;
+  asked_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type RuleReadNew = Partial<RuleReadRow> & Pick<RuleReadRow, 'id' | 'space_id' | 'to_n' | 'state' | 'created_at' | 'updated_at'>;
+
+/** session.rules.state (값 목록 CHECK) */
+export const RULE_STATE = ['candidate', 'active', 'off'] as const;
+export type RuleState = (typeof RULE_STATE)[number];
+/** session.rules.written_by (값 목록 CHECK) */
+export const RULE_WRITTEN_BY = ['ai', 'person'] as const;
+export type RuleWrittenBy = (typeof RULE_WRITTEN_BY)[number];
+/** session.rules.closed_by (값 목록 CHECK) */
+export const RULE_CLOSED_BY = ['ai', 'person'] as const;
+export type RuleClosedBy = (typeof RULE_CLOSED_BY)[number];
+/** session.rules */
+export interface RuleRow {
+  id: string;
+  space_id: string;
+  owner_id: string | null;
+  team: boolean;
+  place: string | null;
+  rule: string;
+  state: RuleState;
+  written_by: RuleWrittenBy;
+  active_at: Date | null;
+  closed_by: RuleClosedBy | null;
+  replaced_by: string | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type RuleNew = Partial<RuleRow> & Pick<RuleRow, 'id' | 'space_id' | 'rule' | 'state' | 'written_by' | 'created_at' | 'updated_at'>;
+
 /** session.sessions.tool (값 목록 CHECK) */
 export const SESSION_TOOL = ['claude_code', 'codex'] as const;
 export type SessionTool = (typeof SESSION_TOOL)[number];
@@ -131,6 +196,7 @@ export interface SessionRow {
   task_id: string | null;
   given_title: string | null;
   owner_id: string | null;
+  repo: string | null;
 }
 export type SessionNew = Partial<SessionRow> & Pick<SessionRow, 'id' | 'space_id' | 'device_id' | 'tool' | 'file_key' | 'parse_rev'>;
 

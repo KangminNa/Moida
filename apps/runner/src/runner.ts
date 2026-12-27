@@ -196,10 +196,10 @@ export class Runner {
             .run(stop)
             .catch(aside)
         : null;
-    // 명령 책(T8b) · 앱별 사용법(V3b) 정리: 같은 조건 (서버 러너 · claude)
+    // 명령 책(T8b) · 앱별 사용법(V3b) · 되풀이된 지적 정리: 같은 조건 (서버 러너 · claude)
     const tidy =
       browserUrl && this.ability.tools.includes('claude')
-        ? HubTidyRelay.both(this.server, this.config.skillsDir, this.log, stop).catch(aside)
+        ? HubTidyRelay.all(this.server, this.config.skillsDir, this.log, stop).catch(aside)
         : null;
     try {
       await this.loop(stop);

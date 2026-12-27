@@ -1,5 +1,6 @@
 import type { Job } from './job';
 import type { JobNote } from './job-notes';
+import { JobRules } from './job-rules';
 import { McpClient } from './mcp-client';
 import type { PromptPack } from './prompt-pack';
 import { SessionChooser } from './session-chooser';
@@ -17,10 +18,25 @@ export class JobContext implements JobNote {
 
   /** 빠른 모델이 없는 러너 (claude가 없다): 서버가 점수로 고른다 */
   static readonly PLAIN = {
-    context: (job: Job, mcpUrl: string, stop: AbortSignal) => JobContext.before(job, mcpUrl, stop),
+    context: (job: Job, mcpUrl: string, stop: AbortSignal) =>
+      JobContext.withRules(job, mcpUrl, stop, null),
   };
 
   private constructor(private readonly text: string) {}
+
+  /** 지난 세션의 회차와 되풀이된 지적의 규칙을 나란히 찾아 붙인다 */
+  static async withRules(
+    job: Job,
+    mcpUrl: string,
+    stop: AbortSignal,
+    chooser: Pick<SessionChooser, 'choose'> | null,
+  ): Promise<Job> {
+    const [given, rules] = await Promise.all([
+      JobContext.before(job, mcpUrl, stop, chooser),
+      JobRules.of(job, mcpUrl, stop),
+    ]);
+    return rules ? given.withNote(rules) : given;
+  }
 
   /** 붙일 것이 있으면 단락을 더한 같은 일, 아니면 그대로 */
   static async before(

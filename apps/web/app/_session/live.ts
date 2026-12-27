@@ -9,6 +9,7 @@ import type {
   SessionList,
   SessionOutline,
   SessionPlanStats,
+  SessionRules,
   SessionTrail,
   SessionUses,
   SessionWithheld,
@@ -103,4 +104,9 @@ export function useWithheld() {
     () => api<SessionWithheld>('GET', '/api/sessions/withheld'),
     null,
   );
+}
+
+/** 되풀이된 지적의 규칙: 내 것과 팀 것 (docs/세션.md 12장) */
+export function useSessionRules() {
+  return useLiveValue('session-rules', () => api<SessionRules>('GET', '/api/session-rules'), null);
 }

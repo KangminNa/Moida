@@ -38,6 +38,25 @@ export class SessionRestore extends ArchiveTableSet {
       spaced: true,
       refs: [['session_id', 'sessions', false]],
     },
+    {
+      name: 'rules',
+      table: 'session.rules',
+      label: '되풀이된 지적',
+      key: 'id',
+      spaced: true,
+      refs: [['replaced_by', 'rules', true]],
+    },
+    {
+      name: 'rule_proofs',
+      table: 'session.rule_proofs',
+      label: '지적의 근거',
+      key: 'id',
+      spaced: true,
+      refs: [
+        ['rule_id', 'rules', false],
+        ['session_id', 'sessions', false],
+      ],
+    },
   ];
 
   private constructor(
@@ -97,6 +116,8 @@ export class SessionRestore extends ArchiveTableSet {
       new Map([
         ['sessions', sessions],
         ['share_marks', tables.get('share_marks') ?? []],
+        ['rules', tables.get('rules') ?? []],
+        ['rule_proofs', tables.get('rule_proofs') ?? []],
       ]),
       chunks,
       sealed,

@@ -1,9 +1,11 @@
 import { join } from 'node:path';
+import { RepoOf } from '@moida/transcript';
 import { HubLogin, MEMORY_PROFILE } from '../hub-login';
 import { HubMcp } from '../sessions/hub-mcp';
 import { ContextMaker, type ContextParts } from './context-maker';
 import { HookFiles } from './hook-files';
 import { PastDesk } from './past-desk';
+import { RuleLines } from './rule-lines';
 import { SessionShare, type ShareView } from './session-share';
 import { ShareBook } from './share-book';
 import { ShareWindow } from './share-window';
@@ -42,6 +44,7 @@ export function openShare(
     skips,
     token: () => share.token(),
     runner,
+    rules: (cwd) => RuleLines.ask(server, RepoOf.folder(cwd), cwd),
     done: (last) => share.note(last),
     past: (tool) => mcps.some((m) => m.tool === tool && m.has()),
   });

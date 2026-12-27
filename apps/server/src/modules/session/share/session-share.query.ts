@@ -25,7 +25,7 @@ export class SessionShareQuery extends BaseQuery {
   }
 
   /** 막은 세션과 거기서 나온 세션 모두 */
-  private static async withheldOf(sql: BaseQuery['sql'], spaceId: string): Promise<string[]> {
+  static async withheldOf(sql: BaseQuery['sql'], spaceId: string): Promise<string[]> {
     const rows = await sql<{ id: string }[]>`
       WITH RECURSIVE held AS (
         SELECT session_id AS id FROM (${SessionShareQuery.last(sql, spaceId)}) m WHERE mark = 'withhold'

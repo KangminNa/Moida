@@ -140,6 +140,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/link-preview': 400,
   'GET /api/link-preview/image': 400,
   'GET /api/security/events': 403,
+  'GET /api/session-rules': 403,
   'GET /api/sessions': 403,
   'GET /api/sessions/:id': 403,
   'GET /api/sessions/:id/lines': 400,

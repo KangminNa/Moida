@@ -36,6 +36,8 @@ export const LIBRARY_HREF = '/admin/library';
 export const MEMBERS_HREF = '/admin/members';
 /** 세션: 모인 세션 찾기 (팀원의 설정은 여기서 시작한다) */
 const SESSIONS_HREF = '/admin/sessions';
+/** 되풀이된 지적의 규칙: 팀원도 자기 것을 본다 */
+const RULES_HREF = '/admin/rules';
 const ACCOUNT_HREF = '/admin/account';
 /** 설정 › 서버의 AI 계정 */
 export const AI_HREF = '/admin/ai';
@@ -163,6 +165,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
       { href: '/admin/profile', name: '나에 대한 기록', icon: 'user', hint: '선호 메모' },
       { href: '/admin/tasks', name: '작업 기록', icon: 'task', hint: '실행 기록' },
       { href: SESSIONS_HREF, name: '세션', icon: 'chat', hint: 'Claude Code Codex Moda 세션' },
+      { href: RULES_HREF, name: '규칙', icon: 'check', hint: '되풀이한 말 지적' },
     ],
   },
   {
@@ -209,8 +212,16 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
   },
 ];
 
-/** 팀원에게 여는 콘솔 화면 (O5a, docs/팀.md): 작업 화면 · 대화 · 컴퓨터 · 세션 · 팀원 · 계정. 나머지는 관리자만 */
-const MEMBER_HREFS = [HOME_HREF, CHATS_HREF, HUBS_HREF, SESSIONS_HREF, MEMBERS_HREF, ACCOUNT_HREF];
+/** 팀원에게 여는 콘솔 화면 (O5a, docs/팀.md): 작업 화면 · 대화 · 컴퓨터 · 세션 · 규칙 · 팀원 · 계정. 나머지는 관리자만 */
+const MEMBER_HREFS = [
+  HOME_HREF,
+  CHATS_HREF,
+  HUBS_HREF,
+  SESSIONS_HREF,
+  RULES_HREF,
+  MEMBERS_HREF,
+  ACCOUNT_HREF,
+];
 /** 팀원의 설정은 세션에서 시작한다 */
 export const MEMBER_SETTINGS_HREF = SESSIONS_HREF;
 

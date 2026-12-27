@@ -72,6 +72,7 @@ export class SessionPushService extends BaseService {
       const session = await repo.lockFile(fresh, deviceId, tool, input.fileKey);
       session.madeBy(ran?.id ?? null, ran?.chat_id ?? null);
       session.name(input.title && this.sensitive.hide(input.title));
+      session.placed(input.repo);
       if (blob === null) {
         // 제목만 바꾼다 (S1e): 원본 자리는 그대로
         await repo.save(session);

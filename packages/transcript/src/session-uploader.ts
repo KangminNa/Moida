@@ -58,12 +58,16 @@ export class SessionUploader {
   private static readonly REALIGN_MAX = 2;
   /** 제목을 모르는 옛 서버: 그 뒤로는 제목 없이 보낸다 */
   private titlesOff = false;
+  /** 저장소를 모르는 옛 서버: 그 뒤로는 저장소 없이 보낸다 */
+  private reposOff = false;
 
   constructor(
     private readonly mcp: PushCaller,
     private readonly pushed: PushedFiles,
     /** 옛 서버라 제목을 빼고 보낼 때 한 번 */
     private readonly onTitlesOff: () => void,
+    /** 세션을 연 폴더의 저장소 (github.com/owner/name). 모르면 null */
+    private readonly repoOf: (file: SessionFile) => string | null = () => null,
   ) {}
 
   /** 보내고 무엇을 했는지: new(처음) · resumed(이어 보냄) · same(보낼 것 없음) */
@@ -84,16 +88,18 @@ export class SessionUploader {
         remember();
         return 'same';
       }
+      let repo = this.reposOff ? null : this.repoOf(file);
       let realigned = 0;
       while (from < bytes.length || titleDue) {
         const data = await bytes.read(from, SessionUploader.CHUNK);
         const reply = await this.mcp.call('session_push', {
-          request_id: SessionUploader.requestId(file, from, data, titleDue ? title : null),
+          request_id: SessionUploader.requestId(file, from, data, titleDue ? title : null, repo),
           tool: file.tool,
           file_key: file.key,
           from_byte: from,
           data: data.toString('base64'),
           ...(titleDue ? { title } : {}),
+          ...(repo ? { repo } : {}),
         });
         if ('refused' in reply) {
           const r = reply.refused;
@@ -102,6 +108,11 @@ export class SessionUploader {
             this.titlesOff = true;
             titleDue = false;
             this.onTitlesOff();
+            continue;
+          }
+          if (repo && r.code === 'invalid_request' && 'repo' in fields) {
+            this.reposOff = true;
+            repo = null;
             continue;
           }
           const expected = typeof r.expected === 'number' ? r.expected : null;
@@ -134,9 +145,11 @@ export class SessionUploader {
     from: number,
     data: Buffer,
     title: string | null,
+    repo: string | null,
   ): string {
     const hash = createHash('sha256');
     for (const part of [file.tool, file.key, String(from), title ?? '']) hash.update(`${part}\0`);
+    if (repo) hash.update(`repo:${repo}\0`);
     return `push-${hash.update(data).digest('hex')}`;
   }
 }

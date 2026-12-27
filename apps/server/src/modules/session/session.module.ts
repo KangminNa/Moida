@@ -27,6 +27,11 @@ import { SessionPastQuery } from './read/session-past.query';
 import { SessionReadController } from './read/session-read.api';
 import { SessionReadQuery } from './read/session-read.query';
 import { SessionTurnQuery } from './read/session-turn.query';
+import { SessionRuleController } from './rule/session-rule.api';
+import { SessionRuleQuery } from './rule/session-rule.query';
+import { SessionRuleService } from './rule/session-rule.service';
+import { SessionRuleLearnService } from './rule/session-rule-learn.service';
+import { SessionRuleWordsQuery } from './rule/session-rule-words.query';
 import { SessionTools } from './session-tools';
 import { SessionShareController } from './share/session-share.api';
 import { SessionShareQuery } from './share/session-share.query';
@@ -42,6 +47,7 @@ import { SessionShareService } from './share/session-share.service';
     SessionPrefController,
     SessionBudgetController,
     SessionShareController,
+    SessionRuleController,
     SessionReadController,
   ],
   providers: [
@@ -68,6 +74,10 @@ import { SessionShareService } from './share/session-share.service';
     SessionMarkService,
     SessionShareQuery,
     SessionShareService,
+    SessionRuleQuery,
+    SessionRuleWordsQuery,
+    SessionRuleService,
+    SessionRuleLearnService,
     SessionTools,
     ...SessionTools.PROVIDERS,
   ],

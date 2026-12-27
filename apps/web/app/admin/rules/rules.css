@@ -1,0 +1,85 @@
+/* 되풀이한 말의 규칙 (docs/세션.md 12장) */
+.rules {
+  display: grid;
+  gap: 20px;
+}
+.rules h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.rules h2 .note {
+  font-weight: 400;
+}
+.rule-list,
+.rule-proofs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rule > * {
+  grid-column: 1;
+}
+.rule > .rule-acts {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.rule-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rule > .rule-edit {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rule-edit input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.rule-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+}
+.rule-broken {
+  color: var(--ask);
+}
+.rule-proofs,
+.rules-off > summary {
+  font-size: 0.875rem;
+}
+.rule-proofs > summary,
+.rules-off > summary {
+  cursor: pointer;
+}
+.rule-proofs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+.rule-proofs a {
+  overflow-wrap: anywhere;
+}
+.rule-proofs time {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .rule > .rule-acts {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
