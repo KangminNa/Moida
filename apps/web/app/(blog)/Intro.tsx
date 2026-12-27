@@ -2,26 +2,32 @@ import { ModaFace, type ModaMood } from '../_ui/ModaFace';
 
 const GITHUB = 'https://github.com/KangminNa/Moida';
 
-/** 같은 구독을 그대로 쓸 때와 Moida를 더했을 때 */
-const COMPARE = [
-  { what: '지난 작업', plain: '도구와 컴퓨터마다 따로 남아요', moida: '내 서버 한곳에 모여요' },
-  {
-    what: '새 대화',
-    plain: '어디까지 했는지 다시 설명해요',
-    moida: '관련된 지난 작업을 찾아 붙여 줘요',
-  },
-  { what: '다른 컴퓨터', plain: '그 자리에서 새로 시작해요', moida: '하던 일을 이어서 해요' },
-  { what: '팀 작업', plain: '동료에게 물어봐요', moida: '팀의 지난 작업도 함께 찾아요' },
+/** 그림 위쪽: 한곳에 모이는 것 */
+const SOURCES = ['내 Claude Code', '내 Codex', '팀원의 세션', 'MCP · API'];
+
+const WORKS = [
+  { title: '세션 모으기', body: 'Claude Code와 Codex에서 한 작업을 원본 그대로 한곳에 모아요' },
+  { title: '지난 작업 이어 가기', body: '새 대화를 시작하면 관련된 세션을 찾아 붙여 줘요' },
+  { title: '팀과 함께 쓰기', body: '팀원의 세션도 함께 찾고 허락받은 컴퓨터에 일을 맡겨요' },
+  { title: '도구 연결하기', body: 'MCP와 API를 붙여 두면 Moda가 필요할 때 골라 써요' },
+  { title: '내 컴퓨터에서 일하기', body: '파일과 명령은 물론 브라우저와 데스크톱 앱까지 다뤄요' },
+  { title: '일 맡기기', body: '코드를 고쳐 PR을 올리고 정한 시간마다 되풀이해요' },
 ];
 
-/** 구독 하나로 맡기는 일 */
-const WORKS = [
-  { title: '코드', body: '저장소를 고치고 테스트하고 GitHub PR까지 올려요' },
-  { title: '브라우저와 앱', body: '내 컴퓨터의 화면을 보고 직접 누르고 입력해요' },
-  { title: '파일과 명령', body: '허락한 폴더에서 파일을 정리하고 명령을 실행해요' },
-  { title: '할 일 정리', body: '쪽지와 게시글을 읽고 할 일 카드로 만들어요' },
-  { title: '되풀이하는 일', body: '정한 시간마다 알아서 시작해요' },
-  { title: '여러 일 함께', body: '큰 일을 나눠서 나란히 하고 결과를 모아 와요' },
+/** 다르게 만든 점 */
+const WAYS = [
+  {
+    title: 'RAG 없이',
+    body: '세션을 조각내 벡터로 바꾸지 않아요. 원본을 그대로 두고 AI가 관련된 세션을 골라 필요한 대목을 직접 읽어요',
+  },
+  {
+    title: '하네스를 새로 만들지 않고',
+    body: 'Claude Code와 Codex를 그대로 실행해요. 그 도구가 좋아지면 Moda도 함께 좋아져요',
+  },
+  {
+    title: '오픈소스로',
+    body: '코드를 모두 공개해요. 내 서버에 직접 설치하고 세션 원본도 그 서버에 보관해요',
+  },
 ];
 
 /** 쿠폰 버그 하나가 도구와 컴퓨터를 옮겨 가는 예 */
@@ -41,7 +47,7 @@ const DAY = [
 
 const RULES = [
   { title: '허락한 만큼만', body: '폴더와 앱 권한을 컴퓨터마다 따로 줘요. 언제든 끄고 멈춰요' },
-  { title: '내 구독 그대로', body: 'API 키가 없어도 돼요. 쓰던 구독의 사용 한도 안에서 일해요' },
+  { title: '쓰던 AI 그대로', body: '그 컴퓨터에 로그인한 Claude나 Codex로 일해요' },
   {
     title: '위험한 일은 사람이',
     body: '머지 · 결제는 사람이 해요. 컴퓨터에서 지우거나 보낼 때는 먼저 물어요',
@@ -72,7 +78,7 @@ const MOODS: { mood: ModaMood; title: string; body: string }[] = [
   { mood: 'fail', title: '막힘', body: '점이 빨개요. 무엇에 막혔는지 대화로 말해 줘요' },
 ];
 
-// 소개 화면 (2026-12-08, 디자인 시안 C안 "O.D 캐릭터". 2026-12-27 글을 "AI 구독 하나로 최고의 에이전트를"로): 공통 도메인(MOIDA_APPS_URL, apps.moida.ai.kr)의 첫 화면.
+// 소개 화면 (2026-12-08, 디자인 시안 C안 "O.D 캐릭터". 2026-12-27 글을 "여러 AI와 세션을 한곳에서"로): 공통 도메인(MOIDA_APPS_URL, apps.moida.ai.kr)의 첫 화면.
 // 로그인 없이 보이는 정적인 글뿐이고 서버 API를 부르지 않는다. 색은 globals.css의 토큰(콘솔과 같은 C안)
 export function Intro() {
   return (
@@ -98,13 +104,13 @@ export function Intro() {
         </svg>
         <p className="intro-name">나만의 모이다</p>
         <h1>
-          AI 구독 하나로
+          여러 AI와 세션을
           <br />
-          최고의 에이전트를
+          한곳에서
         </h1>
         <p className="intro-lead">
-          지금 쓰는 Claude나 Codex 구독을 연결하세요. Moda가 지난 작업을 기억하고 코드부터 브라우저,
-          앱까지 내 컴퓨터에서 일해요.
+          쓰는 AI 도구도, 함께 일하는 사람도 늘어나요. 흩어진 세션을 내 서버에 모으고 Moda가 이어서
+          일하는 오픈소스 에이전트예요.
         </p>
         <div className="intro-actions">
           <a className="intro-primary" href="#start">
@@ -117,79 +123,25 @@ export function Intro() {
       </section>
 
       <section className="intro-white">
-        <div className="intro-inner">
-          <h2>같은 구독으로 더 많이 해요</h2>
-          <table className="intro-compare">
-            <thead>
-              <tr>
-                <td />
-                <th scope="col">구독만 쓸 때</th>
-                <th scope="col">Moida와 함께</th>
-              </tr>
-            </thead>
-            <tbody>
-              {COMPARE.map((c) => (
-                <tr key={c.what}>
-                  <th scope="row">{c.what}</th>
-                  <td>{c.plain}</td>
-                  <td>{c.moida}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="intro-band">
-        <h2>구독 하나로 맡기는 일</h2>
-        <div className="intro-cards three">
-          {WORKS.map((w) => (
-            <div key={w.title} className="intro-card">
-              <b>{w.title}</b>
-              <span>{w.body}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="intro-white">
-        <div className="intro-inner">
-          <h2>도구와 컴퓨터가 바뀌어도 이어져요</h2>
-          <ol className="intro-day">
-            {DAY.map((d) => (
-              <li key={d.where}>
-                <small>{d.where}</small>
-                <b>{d.what}</b>
-                <span>{d.moda}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="intro-band">
-        <h2>내 컴퓨터는 내가 정해요</h2>
-        <div className="intro-cards">
-          {RULES.map((r) => (
-            <div key={r.title} className="intro-card">
-              <b>{r.title}</b>
-              <span>{r.body}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="intro-white">
         <div className="intro-split">
           <div className="intro-copy">
-            <h2>기억은 내 서버에, 일은 내 컴퓨터에서</h2>
+            <h2>흩어진 작업을 한곳에</h2>
             <p>
-              Moda의 기억은 내 서버에 있어요. Moida 앱을 깐 컴퓨터에서는 그 앱이 Moda를 실행하고
-              거기서 바로 일해요.
+              세션은 도구마다, 컴퓨터마다, 사람마다 따로 쌓여요. 새 기능이 나올 때마다 도구도 하나씩
+              늘어나요.
             </p>
-            <p>회사에서 하던 일을 집에서 물어도 같은 기억으로 답해요.</p>
+            <p>
+              Moida는 그 세션과 도구를 내 서버에서 함께 관리해요. Moda는 거기서 필요한 것을 찾아 내
+              컴퓨터에서 일해요.
+            </p>
           </div>
           <div className="intro-map">
+            <ul className="intro-map-from">
+              {SOURCES.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+            <div className="intro-map-stem" aria-hidden="true" />
             <div className="intro-map-server">
               <b>내 Moida 서버</b>
               <span>지난 세션 · 할 일 · 진행 상황</span>
@@ -213,6 +165,57 @@ export function Intro() {
       </section>
 
       <section className="intro-band">
+        <h2>할 수 있는 일</h2>
+        <div className="intro-cards three">
+          {WORKS.map((w) => (
+            <div key={w.title} className="intro-card">
+              <b>{w.title}</b>
+              <span>{w.body}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="intro-white">
+        <div className="intro-inner">
+          <h2>이렇게 만들었어요</h2>
+          <ul className="intro-day">
+            {WAYS.map((w) => (
+              <li key={w.title}>
+                <b>{w.title}</b>
+                <span>{w.body}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="intro-band">
+        <h2>도구와 컴퓨터가 바뀌어도 이어져요</h2>
+        <ol className="intro-day">
+          {DAY.map((d) => (
+            <li key={d.where}>
+              <small>{d.where}</small>
+              <b>{d.what}</b>
+              <span>{d.moda}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="intro-band">
+        <h2>내 컴퓨터는 내가 정해요</h2>
+        <div className="intro-cards">
+          {RULES.map((r) => (
+            <div key={r.title} className="intro-card">
+              <b>{r.title}</b>
+              <span>{r.body}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="intro-band intro-last">
         <h2>점을 보면 지금이 보여요</h2>
         <div className="intro-cards">
           {MOODS.map((m) => (

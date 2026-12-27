@@ -5626,59 +5626,6 @@ label.ghost.disabled {
   color: var(--accent-ink);
 }
 
-/* 구독만 쓸 때와 견주는 표: Moida 칸만 칠한다 */
-.intro-compare {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  text-align: left;
-  font-size: 1.0625rem;
-  line-height: 1.5;
-}
-
-.intro-compare :is(th, td) {
-  padding: 18px 20px;
-  vertical-align: top;
-}
-
-.intro-compare tbody :is(th, td) {
-  border-top: 1px solid var(--line);
-}
-
-.intro-compare tbody th {
-  padding-left: 0;
-  width: 20%;
-}
-
-.intro-compare :is(td, th):nth-child(2) {
-  color: var(--muted);
-}
-
-.intro-compare :is(td, th):nth-child(3) {
-  width: 42%;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-weight: 700;
-}
-
-.intro-compare thead th:nth-child(3) {
-  border-radius: 16px 16px 0 0;
-}
-
-.intro-compare tbody tr:last-child td:nth-child(3) {
-  border-radius: 0 0 16px 16px;
-}
-
-@media (max-width: 600px) {
-  .intro-compare {
-    font-size: 0.9375rem;
-  }
-
-  .intro-compare :is(th, td) {
-    padding: 14px 10px;
-  }
-}
-
 .intro-lead {
   margin: 0;
   max-width: 620px;
@@ -5810,6 +5757,30 @@ label.ghost.disabled {
   color: var(--muted);
   font-size: 0.9375rem;
   line-height: 1.6;
+}
+
+/* 한곳에 모이는 것: 칩 줄 */
+.intro-map-from {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.intro-map-from li {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--subtle);
+  font-weight: 700;
+}
+
+.intro-map-stem {
+  height: 24px;
+  margin: 8px 0;
+  border-left: 2px solid var(--line-strong);
 }
 
 /* 서버에서 두 컴퓨터로 갈라지는 선 */
