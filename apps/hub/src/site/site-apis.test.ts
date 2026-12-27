@@ -11,7 +11,7 @@ import { HandError, type VerbContext } from '../hands';
 import { ChromeLink } from '../page/chrome-link';
 import { Protocol } from '../protocol';
 import { ApiJudge } from './api-judge';
-import { type SaveCard, SiteApis } from './site-apis';
+import { SiteApis } from './site-apis';
 import { SiteBook } from './site-book';
 
 // 사이트의 읽기 API 배우고 부르기 (docs/허브.md 8o장): 실제 Chromium의 로그인된 탭으로. 모델만 테스트용이다.
@@ -110,9 +110,8 @@ const ctx = { signal: new AbortController().signal } as VerbContext;
 const code = (want: string) => (e: unknown) => e instanceof HandError && e.code === want;
 
 /** 앱 하나: 정한 답을 내는 모델과 사람 */
-function app(mark: string, over: { says?: string | null; yes?: boolean } = {}) {
+function app(mark: string, over: { says?: string | null } = {}) {
   const asked: string[] = [];
-  const cards: SaveCard[] = [];
   const checked: string[] = [];
   const says = over.says === undefined ? '{"1":"read","2":"read"}' : over.says;
   const judge = new ApiJudge(() => ({
@@ -122,11 +121,7 @@ function app(mark: string, over: { says?: string | null; yes?: boolean } = {}) {
     },
     close: () => {},
   }));
-  const consent = async (card: SaveCard) => {
-    cards.push(card);
-    return over.yes ?? true;
-  };
-  const apis = new SiteApis({ link, judge, consent });
+  const apis = new SiteApis({ link, judge });
   const book = new SiteBook(home, mark);
   apis.use(book);
   const check = (url: string) => void checked.push(new URL(url).host);
@@ -135,7 +130,7 @@ function app(mark: string, over: { says?: string | null; yes?: boolean } = {}) {
   const learn = (step: string, picks?: object[]) =>
     apis.learn({ site, step, picks }, ctx, check) as Promise<Out>;
   const call = (args: object) => apis.call({ site, ...args }, ctx, check) as Promise<Out>;
-  return { apis, book, asked, cards, checked, learn, call };
+  return { apis, book, asked, checked, learn, call };
 }
 
 /** 열린 탭을 새로 고치고 오간 요청에서 후보를 얻는다 */
@@ -177,7 +172,6 @@ test('배우고 저장하고 부른다. 바꾸는 요청 · 쿠키 · 토큰 · 
 
   const before = deletes;
   assert.deepEqual((await a.learn('save', picks)).saved, ['쪽지 목록', '쪽지 읽기']);
-  assert.deepEqual(a.cards[0]?.names, ['쪽지 목록', '쪽지 읽기']);
   assert.equal(a.asked.length, 1, '한 번에 묻는다');
   for (const secret of ['cookie-secret-1', TOKEN, '본문 11', '민지'])
     assert.equal(JSON.stringify(a.book.list).includes(secret), false, secret);
@@ -205,22 +199,17 @@ test('배우고 저장하고 부른다. 바꾸는 요청 · 쿠키 · 토큰 · 
   mode = 'same';
 });
 
-test('모델이 답하지 않거나 바꾼다고 하면, 사람이 싫다고 하면 저장하지 않는다', {
+test('모델이 답하지 않거나 바꾼다고 하면 저장하지 않는다', {
   skip,
 }, async () => {
   mode = 'same';
   const silent = app('silent', { says: null });
   const first = await hear(silent);
   await assert.rejects(silent.learn('save', first.picks), code('timeout'));
-  assert.equal(silent.cards.length, 0, '사람에게 묻기 전에 멈춘다');
+  assert.equal(silent.book.list.length, 0);
 
   const doubt = app('doubt', { says: '{"1":"read","2":"change"}' });
   const second = await hear(doubt);
   const out = await doubt.learn('save', second.picks);
   assert.deepEqual([out.saved, out.refused[0].name], [['쪽지 목록'], '쪽지 읽기']);
-
-  const no = app('no', { yes: false });
-  const third = await hear(no);
-  await assert.rejects(no.learn('save', third.picks), code('declined'));
-  assert.deepEqual([silent.book.list.length, no.book.list.length], [0, 0]);
 });

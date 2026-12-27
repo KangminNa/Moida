@@ -3,7 +3,7 @@ import { ClaudeTalk } from '../claude-talk';
 import type { DeskClient } from '../desktop/desk-client';
 import type { DesktopHand } from '../desktop/desktop-hand';
 import { ApiJudge } from '../site/api-judge';
-import { type SaveCard, SiteApis } from '../site/site-apis';
+import { SiteApis } from '../site/site-apis';
 import type { SiteBook } from '../site/site-book';
 import { ChromeDoor } from './chrome-door';
 import { DeskChromeHelp } from './chrome-help';
@@ -38,7 +38,6 @@ export function openPage(
   desktop: DesktopHand | null,
   env: () => NodeJS.ProcessEnv,
   changed: (view: PageScreen) => void,
-  consent: (card: SaveCard) => Promise<boolean>,
 ): OpenPage | null {
   if (!desk || !desktop) return null;
   const file = join(hubHome, 'hub-page.json');
@@ -56,7 +55,7 @@ export function openPage(
     });
   const link = new ChromeLink(file, door, show, undefined, new DeskChromeHelp(desk, door));
   const judge = new ApiJudge(talk('api-prompt.md', 'prompts-hub-api.md', 'hub-api'));
-  const apis = new SiteApis({ link, judge, consent });
+  const apis = new SiteApis({ link, judge });
   sites = apis;
   const open = talk('page-prompt.md', 'prompts-hub-page.md', 'hub-page');
   desktop.whole.direct(new PageWay(link, { model, open }), apis);

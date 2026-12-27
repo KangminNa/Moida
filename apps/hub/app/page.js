@@ -11,7 +11,9 @@ const PAGE_NOTE = {
   refused: '연결하지 못해서 화면을 보며 해요',
 };
 const PAGE_RISK =
-  '켜 두면 이 컴퓨터의 다른 프로그램도 Chrome에 연결을 물을 수 있어요. 연결되면 로그인된 탭을 모두 볼 수 있어요';
+  '켜 두면 이 컴퓨터의 다른 프로그램도 Chrome에 연결을 물을 수 있어요. 연결되면 로그인된 탭을 모두 볼 수 있어요. Moda는 자주 읽는 사이트의 읽기 방법을 배워 여기에 저장해요';
+const API_NOTE =
+  'Moda가 배운 읽기 방법이에요. 사이트가 공식으로 준 방법은 아니에요. 부르면 읽음으로 바뀌거나 조회 수가 오를 수 있어요';
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js가 부른다
 function pageView() {
@@ -55,6 +57,7 @@ function pageView() {
     ),
     s.state === 'off' && !s.left && h('div', { class: 'pageset' }, PAGE_RISK),
     (s.state === 'setup' || s.left) && pageSetup(s.on),
+    s.apis?.length > 0 && h('div', { class: 'pageset' }, API_NOTE),
     ...(s.apis ?? []).map(apiRow),
   );
 }
