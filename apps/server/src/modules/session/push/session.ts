@@ -88,6 +88,11 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
     return this.row.parse_rev < SessionParsePolicy.REV;
   }
 
+  /** 저장소를 적는다. 모르면(옛 앱 · git이 아닌 폴더) 그대로 */
+  placed(repo: string | null): void {
+    if (repo !== null && repo !== this.row.repo) this.put('repo', repo);
+  }
+
   /** 세션 파일 바깥에서 받은 제목 (S1e, Codex). 다시 파싱해도 남는다 */
   name(title: string | null): void {
     if (title !== null && title !== this.row.given_title) this.put('given_title', title);

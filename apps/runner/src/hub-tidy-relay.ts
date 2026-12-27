@@ -7,14 +7,16 @@ import type { MoidaServer } from './moida-server';
 import { PromptPack } from './prompt-pack';
 import type { RunLog } from './redactor';
 
-// 허브의 정리 큐 (docs/허브.md 5e · 5r장). 서버 러너만 돈다: 큐에서 하나씩 꺼내 모델 한 번(도구 없음)에 묻고
+// 정리 큐 (docs/허브.md 5e · 5r장, docs/세션.md 12장). 서버 러너만 돈다: 큐에서 하나씩 꺼내 모델 한 번(도구 없음)에 묻고
 // 답 글 그대로 돌려준다. 규칙(근거 · 하루 판 수 · 사람이 고른 판)은 서버가 본다. 큐가 비면 1분 쉰다.
 // 로그에는 꺼낸 것의 id만 남긴다 (목표 · 화면 글은 남기지 않는다)
 //   command: 명령 없이 해낸 스크립트 · 명령이 실패한 뒤 해낸 스크립트 → 새 명령 · 새 판 (T8b 2026-12-18)
 //   note: 화면을 보며 한 일의 자취 → 앱별 사용법 (V3b 2026-12-22)
+//   rule: 조용해진 세션에서 사람이 한 말 → 되풀이된 지적의 규칙 (2026-12-27)
 const QUEUES = {
   command: { label: '명령 책 정리', model: 'sonnet', prompt: 'hub-command-tidy' },
   note: { label: '앱별 사용법 정리', model: 'haiku', prompt: 'hub-note-tidy' },
+  rule: { label: '되풀이된 지적 정리', model: 'haiku', prompt: 'session-rules' },
 } as const;
 
 export class HubTidyRelay {
@@ -36,15 +38,15 @@ export class HubTidyRelay {
     this.claude = new ClaudeOnce(model, HubTidyRelay.TURN_MS, 'moida-tidy-', bin);
   }
 
-  /** 두 큐를 나란히 */
-  static async both(
+  /** 큐마다 하나씩 나란히 */
+  static async all(
     server: MoidaServer,
     skillsDir: string,
     log: RunLog,
     stop: AbortSignal,
   ): Promise<void> {
     const prompts = PromptPack.read(skillsDir);
-    const relays = (['command', 'note'] as const).map(
+    const relays = (['command', 'note', 'rule'] as const).map(
       (q) => new HubTidyRelay(q, server, prompts, log),
     );
     await Promise.all(relays.map((r) => r.run(stop)));

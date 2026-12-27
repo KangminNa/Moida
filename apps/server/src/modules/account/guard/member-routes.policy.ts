@@ -20,6 +20,8 @@ export class MemberRoutes {
     'POST /api/connect/deny',
     // 세션: 팀 전체의 것을 읽는다
     'GET /api/sessions',
+    'GET /api/session-rules',
+    'PATCH /api/session-rules/:id',
     'GET /api/sessions/trail',
     'GET /api/sessions/uses',
     'GET /api/sessions/:id',

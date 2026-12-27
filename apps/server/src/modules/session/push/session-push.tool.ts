@@ -26,6 +26,7 @@ export class SessionPushTool extends BaseTool {
       data: { type: 'string' },
       task_id: { type: 'string', format: 'uuid' },
       title: { type: 'string', minLength: 1, maxLength: SessionPushInput.TITLE_MAX },
+      repo: { type: 'string', minLength: 1, maxLength: SessionPushInput.REPO_MAX },
     },
     required: ['request_id', 'tool', 'file_key', 'from_byte'],
   };

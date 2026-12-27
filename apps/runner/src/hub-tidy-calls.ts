@@ -4,12 +4,13 @@ import type { McpClient } from './mcp-client';
 const TOOLS = {
   command: ['hub_command_take', 'hub_command_tidy_answer'],
   note: ['hub_note_take', 'hub_note_answer'],
+  rule: ['session_rule_take', 'session_rule_answer'],
 } as const;
 
-/** 정리할 큐: 명령 책(T8b) · 앱별 사용법(V3b) */
+/** 정리할 큐: 명령 책(T8b) · 앱별 사용법(V3b) · 되풀이된 지적(docs/세션.md 12장) */
 export type TidyQueue = keyof typeof TOOLS;
 
-/** hub 모듈의 정리 큐 도구. 서버 러너만 부를 수 있다 */
+/** hub · session 모듈의 정리 큐 도구. 서버 러너만 부를 수 있다 */
 export class HubTidyCalls {
   constructor(private readonly mcp: McpClient) {}
 

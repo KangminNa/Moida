@@ -9,6 +9,7 @@ import type {
   SessionOutlineView,
   SessionTrailView,
 } from '../../../server/src/modules/session/read/session-read.view';
+import type { SessionRuleListView } from '../../../server/src/modules/session/rule/session-rule.view';
 import type { SessionWithheldView } from '../../../server/src/modules/session/share/session-share.view';
 
 // 세션(session)의 응답 모양 (S1f, 2026-12-16): 서버 view에서 그대로 가져온다
@@ -26,3 +27,6 @@ export type SessionUses = ReturnType<SessionUsesView['toJSON']>;
 export type SessionPlanStats = ReturnType<SessionPlanStatsView['toJSON']>;
 // F3: 사람의 AI 도구에 보내지 않는 세션
 export type SessionWithheld = ReturnType<SessionWithheldView['toJSON']>;
+// 되풀이된 지적의 규칙 (docs/세션.md 12장)
+export type SessionRules = ReturnType<SessionRuleListView['toJSON']>;
+export type SessionRule = SessionRules['rules'][number];

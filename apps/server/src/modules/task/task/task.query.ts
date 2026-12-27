@@ -9,7 +9,7 @@ import {
   NotFound,
   RuleViolation,
 } from '../../platform';
-import { sources, taskRuns, tasks } from '../task.schema';
+import { chats, sources, taskRuns, tasks } from '../task.schema';
 import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 import { MaterialReachQuery } from './material-reach.query';
 import { RunLineage } from './run-lineage.policy';
@@ -238,6 +238,25 @@ export class TaskQuery extends BaseQuery {
       SELECT root.payload->'chat'->>'chatId' AS chat_id FROM task.tasks root
       WHERE root.id = (SELECT id FROM up ORDER BY step DESC LIMIT 1)`;
     return root?.chat_id ?? null;
+  }
+
+  /**
+   * 대화에서 사람이 한 말들과 그 사람 (되풀이된 지적, docs/세션.md 12장): session 모듈이 묻는다. 회차와 덧붙인 말만,
+   * 기기 · 바깥이 보낸 말과 검토 루프가 되돌린 지시(AI가 쓴 글)는 빼고, 말한 차례로
+   */
+  async ownerWords(
+    spaceId: string,
+    chatId: string,
+  ): Promise<{ ownerId: string | null; words: string[] } | null> {
+    const chat = await this.row(chats, { space_id: spaceId, id: chatId });
+    if (!chat) return null;
+    const rows = await this.sql<{ text: string }[]>`
+      SELECT instruction AS text FROM task.tasks
+       WHERE space_id = ${spaceId} AND payload->'chat'->>'chatId' = ${chatId}
+         AND request_id LIKE ${`chat:${chatId}:%`} AND request_id !~ ':(review|accept)$'
+         AND payload->'chat'->>'via' IS NULL AND payload->'chat'->>'fix' IS NULL
+       ORDER BY created_at, id`;
+    return { ownerId: chat.owner_id, words: rows.map((r) => r.text) };
   }
 
   /** 이 러너가 임대를 쥔 작업. 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났으면 RuleViolation */

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { type PushCaller, type PushedFiles, SessionFiles } from '@moida/transcript';
+import { type PushCaller, type PushedFiles, RepoOf, SessionFiles } from '@moida/transcript';
 import type { AppCommands } from '../app-commands';
 import { SessionAuto, type SessionsScreen } from './session-auto';
 import { SessionImport } from './session-import';
@@ -24,6 +24,7 @@ export function openSessions(hubHome: string, parts: SessionsParts) {
     parts.mcp,
     (view) => parts.show({ ...view, auto: auto.view() }),
     (file) => skip.skips(file),
+    (file) => RepoOf.folder(skip.cwdOf(file)),
   );
   const auto = new SessionAuto(
     join(hubHome, 'hub-sessions-auto.json'),

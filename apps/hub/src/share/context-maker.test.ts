@@ -40,6 +40,7 @@ function maker(over: Partial<ContextParts> = {}, ms?: number) {
         asked.push(a);
         return { state: 'attached', text: '지난 글' };
       },
+      rules: async () => '',
       done: (last) => lasts.push(last),
       past: () => false,
       ...over,
@@ -171,4 +172,22 @@ test('지난 일을 가리키는 말만 잡는다 (F2)', () => {
     assert.equal(PastHint.fits(say), true, say);
   for (const say of ['아까 그거', '방금 고친 것', '이 파일 고쳐줘', 'the last line', '다음 주에'])
     assert.equal(PastHint.fits(say), false, say);
+});
+
+test('되풀이된 지적은 고르지 못했을 때도 앞에 붙고, 첫 질문에만 붙는다', async () => {
+  const cwds: (string | null)[] = [];
+  const rules = async (cwd: string | null) => {
+    cwds.push(cwd);
+    return '- 한국어로 답한다';
+  };
+  const m = maker({ rules });
+  assert.equal(await m.it.make(ask('r1')), '- 한국어로 답한다\n\n지난 글');
+  assert.equal(await m.it.make(ask('r1')), '');
+  assert.deepEqual(cwds, ['/srv/app']);
+  const late = maker({ rules, runner: () => never }, 60);
+  assert.equal(await late.it.make(ask('r2')), '- 한국어로 답한다');
+  const broken = maker({ rules: () => Promise.reject(new Error('옛 서버')) });
+  assert.equal(await broken.it.make(ask('r3')), '지난 글');
+  const off = maker({ rules, on: () => false });
+  assert.equal(await off.it.make(ask('r4')), '');
 });

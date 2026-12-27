@@ -55,6 +55,21 @@ describe('JobContext', () => {
 
   const stop = new AbortController().signal;
 
+  test('되풀이된 지적은 따로 읽어 붙인다. 규칙이 없거나 옛 서버면 그대로', async () => {
+    asked.length = 0;
+    answer = () => ({ text: '', rules: [{ rule: '한국어로 답한다' }, { rule: '짧게' }] });
+    const given = job({ chat: { chatId: 'c1', turn: 2, workDir: '/home/me/app' } });
+    const out = await JobContext.PLAIN.context(given, url, stop);
+    assert.deepEqual(asked.find((a) => a.name === 'session_rules')?.args, { cwd: '/home/me/app' });
+    const prompt = out.prompt(REPO_PROMPTS, true);
+    assert.match(prompt, /# 사용자가 되풀이해 말한 것[\s\S]*- 한국어로 답한다\n- 짧게/);
+    answer = () => ({ text: '' });
+    assert.equal(await JobContext.PLAIN.context(given, url, stop), given);
+    asked.length = 0;
+    await JobContext.PLAIN.context(job({}), url, stop);
+    assert.deepEqual(asked, []);
+  });
+
   test('새 회차면 작업 토큰으로 session_plan을 부르고 묶음을 지시문에 붙인다', async () => {
     asked.length = 0;
     answer = () => ({ planId: 'p1', text: '- 시간 로그 · 회차 3 session_id=s1 from=10 to=40' });

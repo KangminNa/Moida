@@ -96,7 +96,8 @@ export class SessionSkip {
     return { folders: this.folders, seen: this.seen };
   }
 
-  private cwdOf(file: SessionFile): string | null {
+  /** 세션을 연 폴더 */
+  cwdOf(file: SessionFile): string | null {
     const known = this.known.get(file.path);
     if (known !== undefined) return known;
     const cwd = SessionSkip.headCwd(file.path);

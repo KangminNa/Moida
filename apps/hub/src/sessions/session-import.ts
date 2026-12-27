@@ -70,6 +70,8 @@ export class SessionImport {
     private readonly changed: (view: SessionsView) => void,
     /** 모으지 않을 폴더의 세션인가 (O5a, SessionSkip) */
     private readonly skips: (file: SessionFile) => boolean = () => false,
+    /** 세션을 연 폴더의 저장소 (되풀이된 지적이 같은 저장소에 붙게, docs/세션.md 12장) */
+    private readonly repoOf: (file: SessionFile) => string | null = () => null,
   ) {}
 
   /** 파일을 다시 찾고 화면에 알린다 */
@@ -96,7 +98,7 @@ export class SessionImport {
     );
     const due = inRange.filter((f) => !pushed.same(f, titles(f)));
     const same = inRange.length - due.length;
-    const uploader = new SessionUploader(this.caller, pushed, () => {});
+    const uploader = new SessionUploader(this.caller, pushed, () => {}, this.repoOf);
     const busy = { done: 0, total: due.length };
     this.busy = busy;
     this.post();
