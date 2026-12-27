@@ -334,8 +334,8 @@ export class AppBridge implements Confirm {
     if (msg.type === 'mask' && on !== null) commands.mask(on);
     if (msg.type === 'page') commands.page(on);
     if (msg.type === 'siteApiOff' && id) commands.siteApiOff(id);
-    const planId = str('planId');
-    const sessionId = str('sessionId');
+    if (msg.type === 'siteFlow' && id) commands.siteFlow(id, on);
+    const [planId, sessionId] = [str('planId'), str('sessionId')];
     const n = typeof msg.n === 'number' && Number.isInteger(msg.n) && msg.n > 0 ? msg.n : null;
     const mark = msg.mark === 'misfit' || msg.mark === 'withhold' ? msg.mark : null;
     if (msg.type === 'shareMark' && planId && sessionId && n && mark)

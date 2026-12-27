@@ -109,6 +109,15 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 64
+        },
+        "flows": {
+          "$comment": "이 컴퓨터가 새것을 확인하는 사이트들 (8p장). 여기 없는 것을 서버는 지운다",
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       }
     },
@@ -946,6 +955,103 @@
           "format": "uuid"
         }
       }
+    },
+    "flow.state": {
+      "$comment": "새것을 확인하는 사이트 하나의 모습 (8p장). why가 saved(세션에서 켬 · 바꿈)이면 taskId가 이 컴퓨터에서 도는 일이어야 하고, switched(앱에서 켜고 끔 · 지움)일 때만 on을 받아들인다. 답은 flow.set. 읽은 글 · 번호는 싣지 않는다",
+      "type": "object",
+      "required": [
+        "flowId",
+        "taskId",
+        "site",
+        "name",
+        "api",
+        "key",
+        "everyMinutes",
+        "instruction",
+        "why",
+        "on",
+        "state",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "flowId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "site": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "api": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "everyMinutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 60
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "why": {
+          "enum": ["saved", "switched", "status"]
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "state": {
+          "enum": ["watching", "paused", "off", "stopped", "gone"]
+        },
+        "reason": {
+          "type": ["string", "null"],
+          "maxLength": 40
+        }
+      }
+    },
+    "flow.new": {
+      "$comment": "새것이 있다 (8p장). 수만 알린다. 같은 batch는 회차 하나. 답(flow.turn)을 받을 때까지 1분마다 다시",
+      "type": "object",
+      "required": ["flowId", "batch", "count", "missed"],
+      "additionalProperties": false,
+      "properties": {
+        "flowId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "batch": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "missed": {
+          "$comment": "아는 것이 목록에 하나도 없었다: 그 사이의 것을 못 봤을 수 있다",
+          "type": "boolean"
+        }
+      }
     }
   },
   "down": {
@@ -1560,6 +1666,44 @@
           "items": {
             "$ref": "#/$defs/siteApi"
           }
+        }
+      }
+    },
+    "flow.turn": {
+      "$comment": "flow.new에 대한 답: 그 세션에 넣은 회차의 지금. busy는 다른 일을 하는 중, limit은 오늘 할 만큼 함, gone은 세션이나 자동화가 없어짐",
+      "type": "object",
+      "required": ["flowId", "batch", "state", "taskId"],
+      "additionalProperties": false,
+      "properties": {
+        "flowId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "batch": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "enum": ["working", "done", "failed", "busy", "limit", "gone"]
+        },
+        "taskId": {
+          "type": ["string", "null"],
+          "maxLength": 36
+        }
+      }
+    },
+    "flow.set": {
+      "$comment": "서버가 아는 켬 · 끔 · 없음. flow.state의 답이고, 웹에서 켜고 끄거나 지웠을 때도",
+      "type": "object",
+      "required": ["flowId", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "flowId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "enum": ["on", "off", "gone"]
         }
       }
     }
@@ -3459,6 +3603,68 @@
           ]
         }
       }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "flow.state",
+        "id": "0193e000-0000-7000-8000-000000000112",
+        "ts": "2026-12-27T09:00:00.000Z",
+        "data": {
+          "flowId": "0193e000-0000-7000-8000-000000000110",
+          "taskId": "0193e000-0000-7000-8000-0000000000f2",
+          "site": "mail.example.com",
+          "name": "사내 쪽지",
+          "api": "쪽지 목록",
+          "key": "items[].id",
+          "everyMinutes": 5,
+          "instruction": "쪽지를 읽고 할 일을 정리해 줘",
+          "why": "saved",
+          "on": true,
+          "state": "watching",
+          "reason": null
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "flow.new",
+        "id": "0193e000-0000-7000-8000-000000000113",
+        "ts": "2026-12-27T09:00:00.000Z",
+        "data": {
+          "flowId": "0193e000-0000-7000-8000-000000000110",
+          "batch": "0193e000-0000-7000-8000-000000000111",
+          "count": 3,
+          "missed": false
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "flow.turn",
+        "id": "0193e000-0000-7000-8000-000000000114",
+        "ts": "2026-12-27T09:00:00.000Z",
+        "data": {
+          "flowId": "0193e000-0000-7000-8000-000000000110",
+          "batch": "0193e000-0000-7000-8000-000000000111",
+          "state": "working",
+          "taskId": "0193e000-0000-7000-8000-0000000000f2"
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "flow.set",
+        "id": "0193e000-0000-7000-8000-000000000115",
+        "ts": "2026-12-27T09:00:00.000Z",
+        "data": {
+          "flowId": "0193e000-0000-7000-8000-000000000110",
+          "state": "off"
+        }
+      }
     }
   ],
   "invalid": [
@@ -3871,6 +4077,60 @@
             ]
           },
           "read": "안녕하세요"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "새것에 읽은 글을 실음",
+      "message": {
+        "type": "flow.new",
+        "id": "0193e000-0000-7000-8000-000000000116",
+        "ts": "2026-12-27T09:00:00.000Z",
+        "data": {
+          "flowId": "0193e000-0000-7000-8000-000000000110",
+          "batch": "0193e000-0000-7000-8000-000000000111",
+          "count": 3,
+          "missed": false,
+          "rows": ["회의 자료 봐 주세요"]
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "1분마다 확인",
+      "message": {
+        "type": "flow.state",
+        "id": "0193e000-0000-7000-8000-000000000117",
+        "ts": "2026-12-27T09:00:00.000Z",
+        "data": {
+          "flowId": "0193e000-0000-7000-8000-000000000110",
+          "taskId": "0193e000-0000-7000-8000-0000000000f2",
+          "site": "mail.example.com",
+          "name": "사내 쪽지",
+          "api": "쪽지 목록",
+          "key": "items[].id",
+          "everyMinutes": 1,
+          "instruction": "쪽지를 읽고 할 일을 정리해 줘",
+          "why": "saved",
+          "on": true,
+          "state": "watching",
+          "reason": null
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "why": "회차의 모르는 모습",
+      "message": {
+        "type": "flow.turn",
+        "id": "0193e000-0000-7000-8000-000000000118",
+        "ts": "2026-12-27T09:00:00.000Z",
+        "data": {
+          "flowId": "0193e000-0000-7000-8000-000000000110",
+          "batch": "0193e000-0000-7000-8000-000000000111",
+          "state": "maybe",
+          "taskId": null
         }
       }
     }

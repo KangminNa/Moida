@@ -25,7 +25,9 @@ export class GeminiStream implements AiStream {
   static readonly OFF = ['web_fetch'] as const;
   /** 내장 검색: 로그인된 사이트 일에서만 끈다 (D5) */
   static readonly SEARCH = 'google_web_search';
-  private static readonly READ_TOOLS: ReadonlySet<string> = new Set([
+  /** 파일 · 기억을 쓰는 내장 도구: 읽기만 하는 회차에서 끈다 (8p장) */
+  static readonly WRITE_TOOLS = ['write_file', 'replace', 'save_memory'] as const;
+  static readonly READ_TOOLS: ReadonlySet<string> = new Set([
     'read_file',
     'read_many_files',
     'list_directory',

@@ -67,7 +67,11 @@ export class HubLink {
       (type, data, id) => this.local.sent(type, data, id),
     );
     this.local = new LocalScripts(this.runs, () => this.known);
-    options.books?.sendBy((type, data) => this.runs.outbox.push(type, data));
+    options.books?.sendBy(
+      (type, data) => this.runs.outbox.push(type, data),
+      (type, data) => (this.hubId === null ? null : this.send(type, data)),
+      () => this.known,
+    );
   }
 
   connect(): void {

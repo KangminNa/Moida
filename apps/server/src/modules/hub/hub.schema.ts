@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AppFeatureOs, AppFeatureRevisionBy, AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CheckState, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, PushState, ReplyWatchState, ScriptEventKind, ScriptOrigin, ScriptStatus, ShareHand, ShareMode, ShareRequestHand, ShareRequestMode, ShareRequestStatus, ShareRequestTerm, TransferDirection, WorkspaceMerge, WorkspaceState } from './hub.tables';
+import type { AppFeatureOs, AppFeatureRevisionBy, AppNoteOs, AppNoteQueueKind, AppNoteQueueOs, AppNoteQueueState, AppNoteRevisionBy, CheckState, CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, PushState, ReplyWatchState, ScriptEventKind, ScriptOrigin, ScriptStatus, ShareHand, ShareMode, ShareRequestHand, ShareRequestMode, ShareRequestStatus, ShareRequestTerm, SiteFlowState, TransferDirection, WorkspaceMerge, WorkspaceState } from './hub.tables';
 
 const hubSchema = pgSchema('hub');
 
@@ -336,6 +336,27 @@ export const siteApis = hubSchema.table('site_apis', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   removed_at: timestamp('removed_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+});
+
+/** hub.site_flows */
+export const siteFlows = hubSchema.table('site_flows', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  hub_id: uuid('hub_id').notNull(),
+  chat_id: uuid('chat_id').notNull(),
+  site: text('site').notNull(),
+  name: text('name').notNull(),
+  api: text('api').notNull(),
+  key: text('key').notNull(),
+  every_minutes: integer('every_minutes').notNull(),
+  is_on: boolean('is_on').notNull(),
+  state: text('state').$type<SiteFlowState>().notNull(),
+  reason: text('reason'),
+  told: boolean('told').notNull(),
+  removed_at: timestamp('removed_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
 });
 

@@ -23,6 +23,7 @@ export class HelloInput extends BaseRequest {
     'featuresVersion',
     'apisVersion',
     'watches',
+    'flows',
     'confirms',
   ];
 
@@ -59,14 +60,16 @@ export class HelloInput extends BaseRequest {
     readonly watches: readonly string[] = [],
     /** 든 배운 읽기 API의 판 (8o장). 모르는 옛 앱은 null */
     readonly apisVersion: string | null = null,
+    /** 앱이 새것을 확인하는 사이트들 (8p장). 옛 앱은 비어 있다 */
+    readonly flows: readonly string[] = [],
   ) {
     super();
   }
 
-  private static watchesOf(f: RequestFields): readonly string[] {
-    const ids = f.optionalTextList('watches', 20, 36) ?? [];
+  private static idsOf(f: RequestFields, name: string): readonly string[] {
+    const ids = f.optionalTextList(name, 20, 36) ?? [];
     if (ids.some((id) => !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)))
-      f.reject('watches', 'uuid 목록이어야 해요');
+      f.reject(name, 'uuid 목록이어야 해요');
     return ids;
   }
 
@@ -98,8 +101,9 @@ export class HelloInput extends BaseRequest {
         (raw as { takes?: unknown }).takes === undefined ? false : f.boolean('takes'),
         (raw as { follows?: unknown }).follows === undefined ? false : f.boolean('follows'),
         f.optionalText('featuresVersion', 64),
-        HelloInput.watchesOf(f),
+        HelloInput.idsOf(f, 'watches'),
         f.optionalText('apisVersion', 64),
+        HelloInput.idsOf(f, 'flows'),
       );
     });
   }

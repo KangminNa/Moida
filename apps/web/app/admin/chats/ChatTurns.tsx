@@ -17,7 +17,12 @@ import { ModaHead } from './ModaHead';
 import { groupRounds, looping } from './review-rounds';
 
 /** 서버가 연 회차의 머리 (t.pull) */
-const PULL: Record<string, string> = { ci: 'CI', review: '리뷰', reply: '상대의 새 말' };
+const PULL: Record<string, string> = {
+  ci: 'CI',
+  review: '리뷰',
+  reply: '상대의 새 말',
+  arrive: '새것',
+};
 
 /**
  * 맡기 전의 주고받음 (첫 메시지 바로 아래): O-2 전 배정의 질문 · 맡음, 그리고 회차 작업이 없는 덧붙인 말(질문에 글로 한 답).

@@ -576,7 +576,7 @@ export type ScheduleDestination = (typeof SCHEDULE_DESTINATION)[number];
 export const SCHEDULE_DELIVER = ['answer', 'file', 'html', 'app_code', 'blog', 'browser', 'code', 'setting'] as const;
 export type ScheduleDeliver = (typeof SCHEDULE_DELIVER)[number];
 /** task.schedules.trigger (값 목록 CHECK) */
-export const SCHEDULE_TRIGGER = ['time', 'manual', 'after'] as const;
+export const SCHEDULE_TRIGGER = ['time', 'manual', 'after', 'arrive'] as const;
 export type ScheduleTrigger = (typeof SCHEDULE_TRIGGER)[number];
 /** task.schedules */
 export interface ScheduleRow {
@@ -609,6 +609,7 @@ export interface ScheduleRow {
   run_at: Date | null;
   project_id: string | null;
   late_from: Date | null;
+  flow_id: string | null;
 }
 export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space_id' | 'title' | 'mode' | 'time_zone'>;
 

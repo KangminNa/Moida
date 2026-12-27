@@ -22,6 +22,7 @@ import { HubLogin } from './hub-login';
 import { loginCommand } from './login-command';
 import { OwnClaude } from './own-claude';
 import { OwnCodex } from './own-codex';
+import { pageCommands } from './page/open-page';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { HubMcp } from './sessions/hub-mcp';
@@ -206,7 +207,7 @@ function run(preview: boolean): void {
     auto.kick();
     const books = new HubBooks(hubHome, mark, (commands) => bridge.commands(commands));
     desktop?.whole.notes.use(books.notes);
-    page?.use(books.sites);
+    page?.use(books);
     link = new HubLink({
       server: site,
       token: key,
@@ -241,7 +242,7 @@ function run(preview: boolean): void {
     tools.attach(site, device);
     link.sessionsState(tab.screen());
     link.connect();
-    moda.start(site, token, link.local, watch.watches);
+    moda.start(site, token, link.local, watch.watches, books.flows);
   };
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),
@@ -306,8 +307,7 @@ function run(preview: boolean): void {
     ...tab.commands,
     claudeLogin: (value) => void setup.use(value),
     setup: models.step,
-    page: (on) => page?.set(on, board.run !== null),
-    siteApiOff: (id) => page?.forget(id),
+    ...pageCommands(page, () => board.run !== null),
     ...tools.commands,
     ...ask.commands,
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)

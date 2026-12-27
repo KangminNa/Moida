@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind, type NoticeNew, Notices, type Sql } from '../platform';
 import type { Hub } from './computer/hub';
+import type { SiteFlow } from './flow/site-flow';
 import type { HubRow, ShareRequestRow } from './hub.tables';
 import type { Script } from './script/script';
 import type { ReplyWatch } from './watch/reply-watch';
@@ -18,12 +19,16 @@ export interface ShareAsked {
 export class HubNotices implements OnModuleInit {
   static readonly CONFIRM = 'hub.confirm';
   static readonly SHARE = 'hub.share';
+  static readonly FLOW = 'hub.flow';
 
   constructor(private readonly catalog: NoticeCatalog) {}
 
   onModuleInit(): void {
     this.catalog.define(
       new NoticeKind(HubNotices.CONFIRM, '컴퓨터에서 확인 기다림', NoticeKind.IMMEDIATE),
+    );
+    this.catalog.define(
+      new NoticeKind(HubNotices.FLOW, '새것 확인이 쉼 · 멈춤', NoticeKind.IMMEDIATE),
     );
     this.catalog.define(new NoticeKind(HubNotices.SHARE, '컴퓨터 허락 요청', NoticeKind.IMMEDIATE));
   }
@@ -73,6 +78,29 @@ export class HubNotices implements OnModuleInit {
       link: `/admin/chats/${watch.chatId}`,
       group_key: group,
       data: { hubId, watchId: watch.id },
+    });
+  }
+
+  /** 새것을 확인하던 사이트가 사람 손을 기다린다 (docs/허브.md 8p장). 풀렸으면 그 알림을 읽음으로 */
+  static async stuck(tx: Sql, hub: Hub, flow: SiteFlow): Promise<void> {
+    const group = `hub-flow:${flow.id}`;
+    const why = flow.stuck;
+    if (why === null) return new Notices(tx).settle(flow.spaceId, group, new Date());
+    if (hub.ownerId !== null) return;
+    const login = why === 'login';
+    await new Notices(tx).post({
+      space_id: flow.spaceId,
+      kind: HubNotices.FLOW,
+      severity: NoticeKind.IMMEDIATE,
+      title: login
+        ? `${flow.name}: 로그인이 풀려 쉬어요`
+        : `${flow.name}: 사이트가 바뀌어 멈췄어요`,
+      body: login
+        ? `${hub.name}의 Chrome에서 ${flow.site}에 로그인하면 이어서 확인해요`
+        : '대화에서 이 사이트의 API를 다시 배우라고 말해 주세요',
+      link: `/admin/chats/${flow.chatId}`,
+      group_key: group,
+      data: { hubId: hub.id, flowId: flow.id },
     });
   }
 

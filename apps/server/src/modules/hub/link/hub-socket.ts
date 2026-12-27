@@ -6,6 +6,8 @@ import { CodeStateInput } from '../code/code.input';
 import type { CommandQuery } from '../command/command.query';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import type { HubService } from '../computer/hub.service';
+import { FlowNewInput, FlowStateInput } from '../flow/site-flow.input';
+import type { SiteFlowService } from '../flow/site-flow.service';
 import { GrantAnswerInput, GrantIdInput, GrantInput } from '../grant/hub-grant.input';
 import type { HubGrantService } from '../grant/hub-grant.service';
 import { HubL2AskInput } from '../l2/hub-l2.input';
@@ -52,10 +54,11 @@ export interface HubSocketServices {
   readonly watches: ReplyWatchService;
   readonly sites: SiteApiService;
   readonly siteQuery: SiteApiQuery;
+  readonly flows: SiteFlowService;
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
-// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · share.off(허락 거두기, O5b) · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b) · check.state(후보의 테스트, O4c) · watch.state(답장 지켜보기, V5b) · site.api(배운 읽기 API, 8o장). 잘못된 메시지는 error로 답하고 연결은 둔다
+// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · share.off(허락 거두기, O5b) · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b) · check.state(후보의 테스트, O4c) · watch.state(답장 지켜보기, V5b) · site.api(배운 읽기 API, 8o장) · flow.state · flow.new(켜 둔 사이트의 새것, 8p장). 잘못된 메시지는 error로 답하고 연결은 둔다
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
@@ -138,6 +141,7 @@ export class HubSocket implements SocketChannel {
     await scripts.resend(this.link.actor, hubId);
     // 답장 지켜보기 (V5b): 앱이 들고 있지 않은 것은 끝난 것이다. 모르는 옛 앱이면 연 것도 없다
     await this.services.watches.greet(this.link.actor, hubId, hello.watches);
+    await this.services.flows.greet(this.link.actor, hubId, hello.flows);
     this.quiet = await this.services.relay.listen(hubId, () => {
       this.woken(hubId).catch((error: Error) => {
         this.log.warn(`앱에 보낼 것을 보내지 못했어요: ${error.message}`);
@@ -160,6 +164,7 @@ export class HubSocket implements SocketChannel {
     await this.services.workspaces.resend(this.link.actor, hubId);
     await this.services.checks.resend(this.link.actor, hubId);
     await this.services.pushes.resend(this.link.actor, hubId);
+    await this.services.flows.resend(this.link.actor, hubId);
   }
 
   private async dispatch(hubId: string, msg: HubMessageInput): Promise<void> {
@@ -213,6 +218,10 @@ export class HubSocket implements SocketChannel {
         return this.services.sites.save(actor, hubId, SiteApiInput.from(msg.data));
       case 'site.api.off':
         return this.services.sites.remove(actor, hubId, SiteApiOffInput.from(msg.data));
+      case 'flow.state':
+        return this.services.flows.report(actor, hubId, FlowStateInput.from(msg.data));
+      case 'flow.new':
+        return this.services.flows.arrived(actor, hubId, FlowNewInput.from(msg.data));
       case 'l2.ask':
         return this.services.l2.ask(actor, hubId, msg.id, HubL2AskInput.from(msg.data));
       case 'hello':

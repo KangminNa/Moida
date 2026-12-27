@@ -116,4 +116,16 @@ export class SchedulePolicy {
   static failing(recent: readonly string[]): boolean {
     return recent.length >= SchedulePolicy.FAILING_RUNS && recent.every((s) => s === 'failed');
   }
+
+  /** 화면에 적는 날짜 · 시각 (그 시간대의 "12. 3. 09:00") */
+  static shown(at: Date, timeZone: string): string {
+    return new Intl.DateTimeFormat('ko-KR', {
+      timeZone,
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(at);
+  }
 }

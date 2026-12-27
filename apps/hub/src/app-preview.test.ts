@@ -40,6 +40,7 @@ const commands: AppCommands = {
   mask: (on) => log.push(`mask:${on}`),
   page: (on) => log.push(`page:${on}`),
   siteApiOff: (id) => log.push(`siteApiOff:${id}`),
+  siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),
   shareMark: (at) => log.push(`shareMark:${at.mark}`),
   ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
   askNew: () => log.push('askNew'),

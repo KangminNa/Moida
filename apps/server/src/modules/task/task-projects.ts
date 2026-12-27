@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { ChatFollows, ChatTargets, ProjectRepos, SettingKinds } from '../platform';
+import { Arrivals, ChatFollows, ChatTargets, ProjectRepos, SettingKinds } from '../platform';
 import { ChatPullFix } from './chat/chat-pull-fix';
 import { ChatReadQuery } from './chat/chat-read.query';
 import { ChatTakenQuery } from './chat/chat-taken.query';
@@ -9,6 +9,7 @@ import { ProjectService } from './project/project.service';
 import { ProjectBoardQuery } from './project/project-board.query';
 import { ProjectMapEdit } from './project/project-map-edit';
 import { ProjectRepoLink } from './project/project-repo-link';
+import { ArrivalTurns } from './schedule/arrival-turns';
 import { SkillQuery } from './skill/skill.query';
 
 // 프로젝트 (docs/운영.md 13.2, P1)를 모듈에 잇는다 (task.module이 길어지지 않게 TaskProfile처럼 따로):
@@ -33,6 +34,7 @@ export class TaskProjects implements OnModuleInit {
     private readonly chatRead: ChatReadQuery,
     private readonly taken: ChatTakenQuery,
     private readonly follows: ChatFollows,
+    private readonly arrivals: Arrivals,
     private readonly skills: SkillQuery,
   ) {}
 
@@ -53,7 +55,10 @@ export class TaskProjects implements OnModuleInit {
         link.link(sql, spaceId, projectId, repoId, replace),
     });
     // PR의 CI 실패(O6a)와 리뷰 의견(O6b)을 그 PR을 연 세션에서 이어 고치기 (플러그인 API 0.41)
-    this.follows.registerTurns(new ChatPullFix(this.skills));
+    const turns = new ChatPullFix(this.skills);
+    this.follows.registerTurns(turns);
+    // 켜 둔 사이트에 새것이 오면 그 대화에서 정리하기 (docs/허브.md 8p장)
+    this.arrivals.register(new ArrivalTurns(turns));
     // 대화의 대상 컴퓨터 (T3 2026-12-18): hub_run이 작업 토큰의 대화가 고른 컴퓨터를 묻는다. 프로젝트의 here처럼 "지금 자리"
     // 앱의 로컬 MCP 기록(M3)을 받기 전에 hub가 그 일이 도는 곳을 묻는다
     this.targets.register({

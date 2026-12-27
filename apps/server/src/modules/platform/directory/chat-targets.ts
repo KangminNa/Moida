@@ -15,6 +15,8 @@ export interface TaskHost {
   runsOn: string | null;
   /** 그 일이 속한 대화 (나눈 일이면 맨 위 회차의 것). 대화의 일이 아니면 null */
   chatId: string | null;
+  /** 새것이 와서 저절로 시작한 일인가: 읽기만 하고 다른 자동화를 켜지 못한다 (docs/허브.md 8p장) */
+  arrived: boolean;
 }
 
 /** 이어받은 원본들 (O5c) */

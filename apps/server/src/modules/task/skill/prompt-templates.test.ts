@@ -67,6 +67,7 @@ describe('PromptTemplates', () => {
     for (const name of [
       'ci-fix',
       'ci-fix-check',
+      'flow-arrived',
       'lessons',
       'read-url-note',
       'read-url-shell',

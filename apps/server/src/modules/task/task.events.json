@@ -104,6 +104,9 @@
     "task.chat.paused": {
       "fields": ["chatId", "taskId"]
     },
+    "task.flow.switched": {
+      "fields": ["flowId"]
+    },
     "task.workspace.asked": {
       "fields": [
         "chatId",

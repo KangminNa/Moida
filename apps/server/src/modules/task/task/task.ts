@@ -564,7 +564,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
       this.row,
       this.skill,
       this.revisionNote,
-      TaskKinds.jobAgent(this.row.kind, this.row.depth, agent),
+      TaskKinds.jobAgent(this.row.kind, this.row.depth, agent, this.payload),
       agent && this.actorFor(agent).seal(box, Task.RUN_TOKEN_SECONDS),
       roster.members(DelegationPolicy.mayDelegate(this.row) ? agent : null),
       children.map((c) => c.resultView(roster.nameOf(c.row.agent_id))),

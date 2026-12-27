@@ -32,6 +32,8 @@ export class ScheduleView {
       rules: r.rules,
       trigger: r.trigger,
       afterId: r.after_id,
+      /** 컴퓨터의 앱이 새것을 확인하는 사이트 (계기 arrive). 웹에서는 이름 · 지시 · 하루 한도 · 켬만 바꾼다 */
+      flowId: r.flow_id,
       /** 대화로 보내는 레시피가 회차를 쌓는 대화 (처음 돌 때 연다) */
       chatId: r.chat_id,
       /** 자동화가 걸린 프로젝트 (C) */

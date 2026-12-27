@@ -441,6 +441,31 @@ export interface SiteApiRow {
 }
 export type SiteApiNew = Partial<SiteApiRow> & Pick<SiteApiRow, 'id' | 'space_id' | 'hub_id' | 'site' | 'name' | 'what' | 'plan'>;
 
+/** hub.site_flows.state (값 목록 CHECK) */
+export const SITE_FLOW_STATE = ['watching', 'paused', 'off', 'stopped'] as const;
+export type SiteFlowState = (typeof SITE_FLOW_STATE)[number];
+/** hub.site_flows */
+export interface SiteFlowRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  chat_id: string;
+  site: string;
+  name: string;
+  api: string;
+  key: string;
+  every_minutes: number;
+  is_on: boolean;
+  state: SiteFlowState;
+  reason: string | null;
+  told: boolean;
+  removed_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type SiteFlowNew = Partial<SiteFlowRow> & Pick<SiteFlowRow, 'id' | 'space_id' | 'hub_id' | 'chat_id' | 'site' | 'name' | 'api' | 'key' | 'every_minutes'>;
+
 /** hub.transfers.direction (값 목록 CHECK) */
 export const TRANSFER_DIRECTION = ['up', 'down'] as const;
 export type TransferDirection = (typeof TRANSFER_DIRECTION)[number];

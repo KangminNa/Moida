@@ -15,6 +15,20 @@ const PAGE_RISK =
 const API_NOTE =
   'Moda가 배운 읽기 방법이에요. 사이트가 공식으로 준 방법은 아니에요. 부르면 읽음으로 바뀌거나 조회 수가 오를 수 있어요';
 
+const FLOW_NOTE =
+  '새것이 오면 Moda를 깨우는 사이트예요. 확인은 AI 없이 이 앱이 해요. 확인하는 동안에는 자동 로그아웃이 늦어질 수 있어요';
+/** 쉬거나 멈춘 까닭 (site-flow.ts의 Rest · End) */
+const FLOW_REST = {
+  login: '로그인이 풀려서 쉬고 있어요. 그 탭에서 로그인해 주세요',
+  tab: '탭이 닫혀서 쉬고 있어요. 열면 이어서 확인해요',
+  chrome: 'Chrome에 연결되지 않아 쉬고 있어요',
+  slow: '사이트가 답하지 않아 다시 해 보고 있어요',
+  no_grant: '이 컴퓨터를 다룰 권한이 없어 쉬고 있어요',
+  paused: '이 컴퓨터가 멈춰 있어 쉬고 있어요',
+  changed: '사이트가 바뀌어 멈췄어요. Moda에게 다시 배우라고 해 주세요',
+  api_gone: '배운 읽기 방법이 없어져 멈췄어요. Moda에게 다시 배우라고 해 주세요',
+};
+
 // biome-ignore lint/correctness/noUnusedVariables: app.js가 부른다
 function pageView() {
   const s = state.page;
@@ -59,6 +73,8 @@ function pageView() {
     (s.state === 'setup' || s.left) && pageSetup(s.on),
     s.apis?.length > 0 && h('div', { class: 'pageset' }, API_NOTE),
     ...(s.apis ?? []).map(apiRow),
+    s.flows?.length > 0 && h('div', { class: 'pageset' }, FLOW_NOTE),
+    ...(s.flows ?? []).map(flowRow),
   );
 }
 
@@ -84,6 +100,44 @@ function apiRow(a) {
       },
       '지우기',
     ),
+  );
+}
+
+/** 새것을 확인하는 사이트 하나 (docs/허브.md 8p장) */
+function flowRow(f) {
+  const on = f.state !== 'off';
+  return h(
+    'div',
+    { class: 'gl' },
+    h('div', { class: 'ico' }, icon('sync', 16)),
+    h(
+      'div',
+      { class: 'w' },
+      h('div', null, f.name),
+      h(
+        'div',
+        { class: 'long' },
+        on ? (FLOW_REST[f.reason] ?? `${f.site} · ${f.minutes}분마다`) : `${f.site} · 꺼 둠`,
+      ),
+    ),
+    h(
+      'button',
+      {
+        class: 'btn soft small',
+        type: 'button',
+        'aria-label': `${f.name} 새것 확인 지우기`,
+        onclick: () => send({ type: 'siteFlow', id: f.id, on: null }),
+      },
+      '지우기',
+    ),
+    h('button', {
+      class: 'tg',
+      type: 'button',
+      role: 'switch',
+      'aria-checked': on ? 'true' : 'false',
+      'aria-label': `${f.name} 새것 확인 ${on ? '끄기' : '켜기'}`,
+      onclick: () => send({ type: 'siteFlow', id: f.id, on: !on }),
+    }),
   );
 }
 

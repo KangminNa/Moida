@@ -1,4 +1,6 @@
 import {
+  type ArrivalNews,
+  type ArrivalTurn,
   type FollowAsk,
   type FollowNotice,
   type FollowPlace,
@@ -31,6 +33,7 @@ import { ChatRequest } from './chat-request.policy';
 export class ChatPullFix {
   private static readonly ACTION = 'chat_ci_fix';
   private static readonly REPLY = 'chat_reply_heard';
+  private static readonly ARRIVED = 'chat_arrived';
   /** 회차가 끝난 뒤 검토 루프가 다음 회차를 열 틈 */
   private static readonly SETTLE_MS = 3000;
 
@@ -70,16 +73,48 @@ export class ChatPullFix {
     requestId: string,
     reply: FollowReply,
   ): Promise<FollowTurn> {
-    const [here] = await sql`
-      SELECT 1 FROM task.chats WHERE space_id = ${spaceId} AND id = ${chatId}
-        AND deleted_at IS NULL AND target_hub_id = ${reply.hubId}`;
-    if (!here) return { state: 'gone', taskId: null };
+    if (!(await this.targets(sql, spaceId, chatId, reply.hubId)))
+      return { state: 'gone', taskId: null };
     const once = new Idempotency(sql, spaceId, requestId, ChatPullFix.REPLY);
     const [partner, app] = [oneLine(reply.partner), oneLine(reply.app)];
     return this.open(sql, spaceId, chatId, requestId, once, 'reply', (prompts) => ({
       message: prompts.fill('reply-heard', { partner, app, watch: reply.watchId }),
       note: `${partner}의 새 말 · ${app}`,
     }));
+  }
+
+  /**
+   * 켜 둔 사이트에 새것이 왔다 (2026-12-27, docs/허브.md 8p장, ArrivalTurns가 부른다). 글은 싣지 않는다: Moda가 앱에서 읽는다.
+   * room이 false면 오늘 할 만큼 했다. fresh는 이번에 넣은 회차인가 (같은 묶음을 다시 물으면 false)
+   */
+  async arrived(
+    sql: Sql,
+    spaceId: string,
+    chatId: string,
+    requestId: string,
+    ask: ArrivalNews & { readonly instruction: string; readonly room: boolean },
+  ): Promise<ArrivalTurn & { readonly fresh: boolean }> {
+    if (!(await this.targets(sql, spaceId, chatId, ask.hubId)))
+      return { state: 'gone', taskId: null, fresh: false };
+    const once = new Idempotency(sql, spaceId, requestId, ChatPullFix.ARRIVED);
+    const known = (await once.peek()) !== null;
+    if (!known && !ask.room) return { state: 'limit', taskId: null, fresh: false };
+    const { count, flowId, batch, instruction, missed } = ask;
+    const [name, site] = [oneLine(ask.name), oneLine(ask.site)];
+    const about = { name, site, count, instruction, flow: flowId, batch, missed: missed ? 1 : 0 };
+    const turn = await this.open(sql, spaceId, chatId, requestId, once, 'arrive', (prompts) => ({
+      message: prompts.fill('flow-arrived', about),
+      note: `${name} · 새것 ${count}개`,
+    }));
+    return { ...turn, fresh: !known && turn.state === 'working' };
+  }
+
+  /** 대화가 살아 있고 그 컴퓨터를 대상으로 하는가 */
+  private async targets(sql: Sql, spaceId: string, chatId: string, hubId: string) {
+    const [here] = await sql`
+      SELECT 1 FROM task.chats WHERE space_id = ${spaceId} AND id = ${chatId}
+        AND deleted_at IS NULL AND target_hub_id = ${hubId}`;
+    return here !== undefined;
   }
 
   /**

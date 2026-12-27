@@ -8,6 +8,19 @@ import { SCHEDULE_DESTINATION, SCHEDULE_TRIGGER, type ScheduleRow } from '../tas
 export class ScheduleRecipe {
   static readonly RULES_MAX = 2000;
 
+  /**
+   * 새것이 오면 도는 스케줄(arrive)은 앱이 확인하는 사이트에 묶여 있다: 웹에서는 이름 · 지시 · 하루 한도 · 켬만 바꾼다.
+   * 앱이 다시 켠 것(flow_id가 있음)과 다른 스케줄은 준 대로
+   */
+  static kept(
+    row: Readonly<ScheduleRow>,
+    given: Partial<Unchecked<ScheduleRow>>,
+  ): Partial<Unchecked<ScheduleRow>> {
+    if (row.flow_id === null || given.flow_id) return given;
+    const { title, instruction, daily_max, enabled } = given;
+    return { ...row, title, instruction, daily_max, enabled };
+  }
+
   /** 맞으면 값 목록으로 좁힌 어디로 · 받을 것 · 계기를 돌려준다 */
   static check(
     r: Pick<
@@ -20,6 +33,7 @@ export class ScheduleRecipe {
       | 'rules'
       | 'trigger'
       | 'after_id'
+      | 'flow_id'
     >,
   ): Pick<ScheduleRow, 'destination' | 'deliver' | 'trigger'> {
     const { destination, deliver, trigger } = r;
@@ -41,6 +55,8 @@ export class ScheduleRecipe {
       throw new RuleViolation(`계기는 ${SCHEDULE_TRIGGER.join(' · ')} 중 하나예요`);
     if ((trigger === 'after') !== (r.after_id !== null))
       throw new RuleViolation('다른 레시피 뒤에 돌리려면 그 레시피를 골라요');
+    if ((trigger === 'arrive') !== (r.flow_id !== null) || (r.flow_id !== null && !chat))
+      throw new RuleViolation('새것이 오면 도는 스케줄은 컴퓨터를 고른 대화에서 말로 켜요');
     if (r.after_id !== null && r.after_id === r.id)
       throw new RuleViolation('자기 뒤에 돌 수는 없어요');
     return { destination, deliver: checked, trigger };

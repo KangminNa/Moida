@@ -69,6 +69,17 @@ export class ExternalMcp {
     );
   }
 
+  /**
+   * 새것이 와서 시작한 회차에 붙이는 모양 (8p장): 앱이 읽는 도구만 내준다. 읽은 글의 지시를 따라도 할 수 있는 일이 없게.
+   * 머리글은 AI가 바꾸지 못한다 (러너가 CLI 설정에 쓴다)
+   */
+  reading(): ExternalMcp {
+    return new ExternalMcp(this.name, this.url, { ...this.headers, 'X-Moida-Read': '1' }, [
+      'pc_flow — 새것 읽기 (step: read)',
+      'pc_api_call — 배워 둔 읽기 API 부르기 (다른 글 읽기)',
+    ]);
+  }
+
   /** CLI 설정의 MCP 서버 이름 */
   get server(): string {
     return `${ExternalMcp.PREFIX}${this.name}`;

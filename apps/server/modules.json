@@ -30,6 +30,7 @@
       "schemas": ["task"],
       "registries": {
         "provides": [
+          "arrivals",
           "capabilities",
           "chat-follows",
           "credentials",
@@ -63,7 +64,7 @@
       "schemas": ["hub"],
       "registries": {
         "provides": ["chat-follows", "sockets"],
-        "asks": ["chat-follows", "people"]
+        "asks": ["arrivals", "chat-follows", "people"]
       }
     },
     "mcp": {

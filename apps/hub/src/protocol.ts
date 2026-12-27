@@ -32,7 +32,9 @@ export type DownType =
   | 'check.stop'
   | 'code.ask'
   | 'watch.turn'
-  | 'watch.off';
+  | 'watch.off'
+  | 'flow.turn'
+  | 'flow.set';
 /** 허브 → 서버 메시지 종류 */
 export type UpType =
   | 'hello'
@@ -54,7 +56,9 @@ export type UpType =
   | 'check.state'
   | 'watch.state'
   | 'site.api'
-  | 'site.api.off';
+  | 'site.api.off'
+  | 'flow.state'
+  | 'flow.new';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;

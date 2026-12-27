@@ -6,6 +6,7 @@ import { DomainError } from '../../platform';
 import { CheckStateInput } from '../check/check.input';
 import { CodeStateInput } from '../code/code.input';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
+import { FlowNewInput, FlowStateInput } from '../flow/site-flow.input';
 import { GrantAnswerInput, GrantIdInput, GrantInput } from '../grant/hub-grant.input';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import { AppTrailInput } from '../note/app-note.input';
@@ -52,6 +53,8 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'watch.state') WatchStateInput.from(msg.data);
   if (msg.type === 'site.api') SiteApiInput.from(msg.data);
   if (msg.type === 'site.api.off') SiteApiOffInput.from(msg.data);
+  if (msg.type === 'flow.state') FlowStateInput.from(msg.data);
+  if (msg.type === 'flow.new') FlowNewInput.from(msg.data);
   if (msg.type === 'check.state') CheckStateInput.from(msg.data);
   if (msg.type === 'workspace.state') WorkspaceStateInput.from(msg.data);
 }

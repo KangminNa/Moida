@@ -1,7 +1,10 @@
 import { join } from 'node:path';
 import { BookFile } from './book-file';
 import { type BookCommand, CommandBook } from './command-book';
+import type { FlowSend } from './flow/flow-post';
+import type { FlowLine, SiteFlows } from './flow/site-flows';
 import { type AppFeature, type AppNote, NoteBook } from './note-book';
+import type { Permits } from './permits';
 import type { Envelope, UpType } from './protocol';
 import { RoutineBook } from './routine-book';
 import { type SavedApi, SiteBook } from './site/site-book';
@@ -12,6 +15,9 @@ export class HubBooks {
   readonly commands: CommandBook;
   readonly notes: NoteBook;
   readonly sites: SiteBook;
+  /** 새것을 확인하는 사이트들 (8p장). Chrome 직접 연결이 없는 컴퓨터에는 없다 */
+  flows: SiteFlows | undefined;
+  private readonly flowBook: BookFile<FlowLine>;
 
   constructor(home: string, mark: string, changed: (commands: readonly BookCommand[]) => void) {
     this.commands = new CommandBook(join(home, `commands-${mark}.json`), (b) =>
@@ -23,11 +29,12 @@ export class HubBooks {
       new RoutineBook(new BookFile(join(home, `routines-${mark}.json`), 'routines')),
     );
     this.sites = new SiteBook(home, mark);
+    this.flowBook = new BookFile(join(home, `flows-${mark}.json`), 'flows');
     changed(this.commands.commands);
   }
 
   /** hello에 싣는 판들, 나눈 일의 사본을 다룰 줄 아는가 (parts, O4a) · 같은 테스트를 돌릴 줄 아는가 (checks, O4c) · 팀 사람의 허락을 아는가 (shares, O5b) · 원격 브랜치에서 사본을 만들 줄 아는가 (takes, O5c) · CI 실패를 고친 커밋을 올릴 줄 아는가 (follows, O6a) */
-  get versions(): Record<string, string | boolean> {
+  get versions(): Record<string, string | boolean | string[]> {
     const commands = this.commands.version;
     return {
       ...(commands ? { commandsVersion: commands } : {}),
@@ -39,17 +46,24 @@ export class HubBooks {
       shares: true,
       takes: true,
       follows: true,
+      ...(this.flows ? { flows: this.flows.ids } : {}),
     };
   }
 
-  /** 앱별 사용법의 자취 · 배운 API를 보낼 길 */
-  sendBy(send: (type: UpType, data: Readonly<Record<string, unknown>>) => void): void {
+  /** 앱별 사용법의 자취 · 배운 API를 보낼 길(끊기면 쌓는다). 새것 확인은 붙어 있을 때만 보낸다(now) */
+  sendBy(
+    send: (type: UpType, data: Readonly<Record<string, unknown>>) => void,
+    now: FlowSend,
+    permits: () => Permits | null,
+  ): void {
+    this.flows?.use(this.flowBook, now, permits);
     this.notes.send = (trail) => send('app.trail', trail);
     this.sites.sendBy((type, data) => send(type, data));
   }
 
   /** 서버의 commands · notes · features · apis면 바꾸고 true */
   take(msg: Envelope): boolean {
+    if (this.flows?.take(msg)) return true;
     const version = msg.data.version as string;
     if (msg.type === 'notes') this.notes.notes.put(version, msg.data.notes as AppNote[]);
     else if (msg.type === 'features')

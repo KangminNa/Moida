@@ -88,6 +88,7 @@
 | `task.chat.said` | `chatId, title, kind, taskId, text`(앞 3500자). 관리자에게 돌아가는 말: 회차의 최종 답(`final`) · 덧붙인 말의 답(`reply`) · 회차 실패(`failed`) (2026-11-23). |
 | `task.chat.changed` | `chatId, turns`. 대화를 열거나 메시지를 보낼 때마다 (화면이 다시 읽는다. 받는 모듈은 없다) |
 | `task.chat.paused` | `chatId, taskId`. 대화를 잠깐 멈출 때 열린 일마다 (2026-12-24, 받는 쪽은 hub: 맡긴 스크립트를 멈춘다) |
+| `task.flow.switched` | `flowId`. 새것이 오면 도는 스케줄(계기 `arrive`)의 켬이 바뀌거나 지워졌다 (2026-12-27, 받는 쪽은 hub: 그 앱에 `flow.set`을 보낸다) |
 | `task.output.filed` | `projectId, projectName?, outputId, taskId, name, kind, mime, sizeBytes, blobHash`. `projectName`은 보관하지 않은 프로젝트의 이름(보관했으면 null): drive가 프로젝트 폴더를 먼저 갖출 때 쓴다(이벤트 순서가 바뀔 수 있다, 2026-12-13). 프로젝트에 묶인 대화 · 스케줄의 일이 결과물을 냈을 때(`OutputRepository.projectOf`), 대화를 프로젝트로 열 때 그 대화의 결과물 모두 (`Output.fileTo`, 화면 찍기 제외). drive가 받아 프로젝트 폴더에 비춘다 (F2, 2026-12-12) |
 | `task.workspace.asked` | `chatId, title, workspaceId, hubId, source, from, branch, taskId, parentId, fetch, repo`(뒤의 둘은 이어받기 O5c: 원격에서 받아 시작). 새 대화나 나눈 일(O4a, taskId · parentId)이 사본에서 일하겠다고 할 때 (O2, 받는 쪽은 hub) |
 | `task.workspace.gather` | `workspaceId, taskId, check`. 나눈 일의 사본을 세션의 사본에 합칠 때. check면 이미 합쳐졌는지만 본다 (O4a, 받는 쪽은 hub) |
@@ -147,6 +148,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - 잠그는 순서는 어디서나 작업 → 결재 → 외부 도구 → 에이전트. 작업끼리는 위 작업 → 아래 작업 (취소 전파). 위 작업을 깨우는 쪽은 위 작업만 잠근다
 - 스케줄: 주기는 매일(시각 + 요일)과 N시간마다만. 시각 계산은 `SchedulePolicy` 한 곳 (크론 라이브러리를 넣지 않는다). 돌리기는 스케줄 → 작업 순서로 쓰고, 작업의 request_id(`schedule:<스케줄>:<시각>`)로 한 번만 만든다. 앞 작업(`schedule:<스케줄>:` 접두어, `hasOpenRequest`) · 대화의 마지막 회차가 끝나지 않았거나 담당이 일을 받을 수 없으면 5분씩 미룬다(`Schedule.postpone`, 원래 시각은 `late_from`, 1시간 넘게 늦으면 알림 `task.schedule.late` 한 번, 다음 차례가 먼저 오면 그 차례로 넘어간다, 2026-12-25). 대화가 아닌 곳으로 보내게 바뀌면 `chat_id`를 비운다 (받을 것을 바꿔도 대화는 그대로, O-4). 앞 레시피를 거슬러 올라가 자기가 나오면(`chainOf`) 고리라 422. 놓친 시각은 몰아서 돌리지 않는다. 담당이 없으면 자동 배정이라 지시가 있어야 한다 (`Schedule` 규칙)
 - 하루 한도(`daily_max` 1~288): 스케줄의 시간대 기준 하루에 저절로 만든 작업 수. `run_day`는 글자("YYYY-MM-DD")다: date 칸은 드라이버가 Date로 바꿔 날 비교가 어긋난다. 건너뛴 차례는 세지 않고(`claimRun`은 만들 차례에만), 관리자의 "지금 한 번"은 세지 않고 막지도 않으며 앞 작업도 보지 않는다 (사람이 고른 것, 2026-11-20)
+- 계기 `arrive` (2026-12-27, docs/허브.md 8p): `ArrivalTurns`가 platform `Arrivals`에 등록해 앱의 새것마다 회차 하나(`ChatPullFix.arrived`, pull `arrive`)를 넣는다. 그 회차의 작업 토큰은 `chat_read` · `note_progress`만 갖는다(`TaskKinds.ARRIVED_TOOLS`, 도구를 더하지 않는다: 남이 쓴 글을 읽고 저절로 도는 일이다). 웹에서는 켬 · 이름 · 지시 · 하루 한도만 고친다(`ScheduleRecipe.kept`). 켬이 바뀌거나 지우면 `task.flow.switched`
 - 주기 (`SchedulePolicy`): 매일(시각 + 요일) · N시간마다(`every_hours` 1~24, 정각 중 시가 N으로 나누어떨어질 때) · N분마다(`every_minutes` 5~720, 시간대 기준 자정부터 N분 간격, 2026-11-20) · 한 번(`once`, `run_at`, 2026-11-27: 정한 시각에만, 켤 때 지난 시각이면 거절, `Schedule.fire`가 돈 뒤 끈다). 간격 규칙은 `SchedulePolicy.assertInterval`.
 - 위임: `waiting`에는 늘 기다리는 것(`wait_reason`: approval · subtasks)이 있다 (DB CHECK). 결재 승인 · 고쳐 달라는 말은 결재를 기다리는 작업에만, 깨우기는 하위 작업을 기다리는 작업에만. 받는 쪽 · 종류 · 한도는 `Task`가 막고 LLM에게 맡기지 않는다
 - 한도 올리기 결재는 서버만 올린다. 승인은 같은 트랜잭션에서 한도를 두 배로 하고 에이전트를 다시 움직인다

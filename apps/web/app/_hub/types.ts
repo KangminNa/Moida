@@ -13,6 +13,7 @@ import type {
   CommandRevisionsView,
 } from '../../../server/src/modules/hub/command/command.view';
 import type { HubListView, HubView } from '../../../server/src/modules/hub/computer/hub.view';
+import type { SiteFlowListView } from '../../../server/src/modules/hub/flow/site-flow.view';
 import type {
   AppFeatureListView,
   AppFeatureRevisionsView,
@@ -85,3 +86,6 @@ export type CodeFile = ReturnType<CodeFileView['toJSON']>;
 /** 답장 지켜보기 (V5b) */
 export type ReplyWatchList = ReturnType<ReplyWatchListView['toJSON']>;
 export type ReplyWatch = ReplyWatchList['watches'][number];
+/** 새것이 오면 도는 자동화의 확인 (8p장) */
+export type SiteFlowList = ReturnType<SiteFlowListView['toJSON']>;
+export type SiteFlow = SiteFlowList['flows'][number];

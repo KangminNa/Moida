@@ -1,4 +1,4 @@
-import { TableRepository } from '../../platform';
+import { DomainEvent, Outbox, TableRepository } from '../../platform';
 import { TaskStates } from '../task/task-states.policy';
 import { schedules } from '../task.schema';
 import type { ScheduleRow } from '../task.tables';
@@ -10,8 +10,17 @@ export class ScheduleRepository extends TableRepository<ScheduleRow, Schedule> {
   protected readonly noun = '스케줄';
   protected override readonly dueWake = [Schedule.DUE_JOB, ['next_run_at', 'enabled']] as const;
 
+  /** 켜고 끄거나 지운 것을 확인하는 앱에 알린다 (계기 arrive, hub의 FlowSwitchedHandler). 지금 모습은 받는 쪽이 다시 본다 */
+  static readonly SWITCHED = 'task.flow.switched';
+
   protected toEntity(row: ScheduleRow): Schedule {
     return Schedule.restore(row);
+  }
+
+  override async save(schedule: Schedule): Promise<void> {
+    const switched = !schedule.isNew && 'enabled' in schedule.unsaved;
+    await super.save(schedule);
+    if (switched) await this.tellApp(schedule);
   }
 
   /** 켜져 있고 때가 된 스케줄을 때 순서로 잠근다 (모든 공간). 다른 에이전트가 잡은 줄은 건너뛴다 */
@@ -44,7 +53,11 @@ export class ScheduleRepository extends TableRepository<ScheduleRow, Schedule> {
     return rows.map((r) => r.id);
   }
 
-  /** 지운다 (설정이라 판을 남기지 않는다. 이미 만든 작업은 그대로) */
+  /** 앱이 확인하는 사이트의 스케줄 (계기 arrive) */
+  async lockFlow(spaceId: string, flowId: string): Promise<Schedule | null> {
+    return this.findOne({ space_id: spaceId, flow_id: flowId }, { lock: true });
+  }
+
   /** 이 대화로 보내는 자동화가 있는가 (대화를 휴지통으로 보내기 전에, 2026-11-19 휴지통 A) */
   async boundToChat(spaceId: string, chatId: string): Promise<boolean> {
     const rows = await this.sql`
@@ -52,8 +65,16 @@ export class ScheduleRepository extends TableRepository<ScheduleRow, Schedule> {
     return rows.length > 0;
   }
 
+  /** 지운다 (설정이라 판을 남기지 않는다. 이미 만든 작업은 그대로) */
   async remove(schedule: Schedule): Promise<void> {
     await this.deleteRows(schedules, { space_id: schedule.spaceId, id: schedule.id });
+    await this.tellApp(schedule);
+  }
+
+  private async tellApp({ spaceId, flowId }: Schedule): Promise<void> {
+    if (flowId === null) return;
+    const event = new DomainEvent(ScheduleRepository.SWITCHED, 1, spaceId, { flowId });
+    await new Outbox(this.sql).publish([event]);
   }
 
   /** 켜져 있는 레시피 하나를 잠근다. 없거나 꺼졌으면 null (자동화 건강 검사) */

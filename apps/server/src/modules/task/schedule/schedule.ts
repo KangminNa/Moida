@@ -14,7 +14,7 @@ import { ScheduleRecipe } from './schedule-recipe.policy';
 // 스케줄 하나 (task.schedules, 7단계). 정해진 시각에 지시대로 작업을 만든다. 하트비트를 넓힌 것이다.
 // 2차 5단계에서 자동화 레시피가 되었다 (새 표 없이): 언제(계기) · 누가(담당) · 무엇을(지시 · 지킬 것) · 받을 것 · 어디로.
 //   어디로: task(작업 하나) · chat(담당의 대화 회차 하나: 결과 카드 · 검사를 그대로). page(페이지의 새 판)는 2026-12-05 S9에 앱과 함께 없앴다
-//   계기: time(정한 시각) · manual(손으로만) · after(다른 레시피의 일이 끝나면, after_id)
+//   계기: time(정한 시각) · manual(손으로만) · after(다른 레시피의 일이 끝나면, after_id) · arrive(컴퓨터의 앱이 새것을 찾으면, flow_id)
 // 담당이 정해져 있고 지시가 비어 있으면 "정기 확인"(맡은 목표와 진행 중인 일을 확인)이 된다.
 // 주기는 매일(시각 + 요일) · N시간마다 · N분마다(2026-11-20) · 한 번(2026-11-27, 캘린더에서 날짜를 눌러 등록, 돈 뒤 꺼진다). 켜져 있으면 늘 다음 시각(next_run_at)이 있다 (DB CHECK).
 // 하루 한도(daily_max): 스케줄의 시간대 기준 하루에 저절로 만드는 작업 수. 구독 AI를 사람 없이 돌리는 양을 묶는다 (기획서 11장).
@@ -42,6 +42,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   static readonly TIME = 'time';
   static readonly MANUAL = 'manual';
   static readonly AFTER = 'after';
+  static readonly ARRIVE = 'arrive';
   static readonly RULES_MAX = ScheduleRecipe.RULES_MAX;
   /** 스케줄이 만든 작업의 request_id 앞부분 */
   static readonly REQUEST_PREFIX = 'schedule:';
@@ -74,6 +75,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
         rules: '',
         trigger: Schedule.TIME,
         after_id: null,
+        flow_id: null,
         chat_id: null,
         project_id: null,
         daily_max: 3,
@@ -119,6 +121,15 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     return this.row.chat_id;
   }
 
+  /** 앱이 새것을 확인하는 사이트 (계기 arrive). 아니면 null */
+  get flowId(): string | null {
+    return this.row.flow_id;
+  }
+
+  get enabled(): boolean {
+    return this.row.enabled;
+  }
+
   get rules(): string {
     return this.row.rules;
   }
@@ -153,10 +164,11 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       rules = '',
       trigger = Schedule.TIME,
       after_id: afterId = null,
+      flow_id: flowId = null,
       daily_max: dailyMax = 0,
       project_id: projectId = null,
       enabled = false,
-    } = settings;
+    } = ScheduleRecipe.kept(this.row, settings);
     const recipe = ScheduleRecipe.check({
       id: this.id,
       destination,
@@ -166,6 +178,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       rules,
       trigger,
       after_id: afterId,
+      flow_id: flowId,
     });
     const name = title.trim();
     if (name.length < 1 || name.length > Schedule.TITLE_MAX)
@@ -211,6 +224,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     this.put('rules', rules);
     this.put('trigger', recipe.trigger);
     this.put('after_id', afterId);
+    this.put('flow_id', flowId);
     this.put('daily_max', dailyMax);
     this.put('project_id', projectId);
     this.put('enabled', enabled);
@@ -270,10 +284,11 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   }
 
   /**
-   * 앞 레시피의 일이 끝나 이 레시피를 돌릴 차례 (계기 after). 꺼져 있거나 하루 한도에 닿았으면 null (한도는 claimRun이 센다)
+   * 앞 레시피의 일이 끝나거나(계기 after) 새것이 와(arrive) 이 레시피를 돌릴 차례. 꺼져 있거나 하루 한도에 닿았으면 null (한도는 claimRun이 센다)
    */
   follow(now: Date): Date | null {
-    if (!this.row.enabled || this.row.trigger !== Schedule.AFTER) return null;
+    const { enabled, trigger } = this.row;
+    if (!enabled || (trigger !== Schedule.AFTER && trigger !== Schedule.ARRIVE)) return null;
     if (!this.claimRun(now)) return null;
     this.put('last_run_at', now);
     return now;
@@ -285,6 +300,11 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
    */
   bindChat(chatId: string | null): void {
     if (chatId !== null && this.row.destination === Schedule.CHAT) this.put('chat_id', chatId);
+  }
+
+  /** 앱에서 켜고 끈다 (계기 arrive라 다음 시각이 없다) */
+  switch(on: boolean): void {
+    this.put('enabled', on);
   }
 
   /** 자동화 건강 검사 (2026-11-20): 잇달아 실패한 레시피를 끈다. 관리자가 고쳐서 다시 켠다 */
@@ -299,6 +319,8 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
    * 묶는 것이고, 지금 한 번은 사람이 보고 누른 것이다
    */
   runNow(now: Date): Date {
+    if (this.row.flow_id)
+      throw new RuleViolation('새것이 오면 도는 스케줄이라 바로 돌릴 수 없어요');
     return now;
   }
 
@@ -323,15 +345,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
 
   /** 이 시각에 만드는 작업의 제목: 스케줄 이름과 시간대 기준 날짜 · 시각 */
   titleFor(slot: Date): string {
-    const at = new Intl.DateTimeFormat('ko-KR', {
-      timeZone: this.row.time_zone,
-      month: 'numeric',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(slot);
-    return `${this.row.title} (${at})`.slice(0, 200);
+    return `${this.row.title} (${SchedulePolicy.shown(slot, this.row.time_zone)})`.slice(0, 200);
   }
 
   /** 만드는 작업의 지시. 비어 있으면 정기 확인 */

@@ -49,6 +49,8 @@ export interface AppCommands {
   page(on: boolean | null): void;
   /** 배운 읽기 API 하나 지우기 (8o장) */
   siteApiOff(id: string): void;
+  /** 새것 확인 켜고 끄기. null이면 지우기 (8p장) */
+  siteFlow(id: string, on: boolean | null): void;
   /** 붙인 회차 고치기 (F3): 안 맞음 · 다시 보내지 않기. 되돌리기는 웹에서만 */
   shareMark(at: ShareMark): void;
   /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서, redirect면 하던 차례를 바꿔서 (H4h) */
