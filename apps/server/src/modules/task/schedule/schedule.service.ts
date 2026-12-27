@@ -237,7 +237,7 @@ export class ScheduleService extends EntityService<Schedule> {
     if (chatId === null) {
       // 받을 것은 대화가 아니라 회차마다 싣는다 (O-4): 레시피의 받을 것이 바뀌어도 같은 대화에 이어 쌓인다
       const chat = Chat.open(spaceId, requestId, instruction, now, schedule.place);
-      const turn = chat.assign(lead, now, schedule.deliver);
+      const turn = chat.assign(lead, now, { deliver: schedule.deliver });
       await chats.save(chat);
       schedule.bindChat(chat.id);
       await new ScheduleRepository(tx).save(schedule);

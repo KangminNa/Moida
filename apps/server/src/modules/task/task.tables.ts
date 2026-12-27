@@ -845,6 +845,30 @@ export interface TaskRow {
 }
 export type TaskNew = Partial<TaskRow> & Pick<TaskRow, 'id' | 'space_id' | 'kind' | 'title'>;
 
+/** task.todo_cards.state (값 목록 CHECK) */
+export const TODO_CARD_STATE = ['open', 'started', 'dropped', 'done'] as const;
+export type TodoCardState = (typeof TODO_CARD_STATE)[number];
+/** task.todo_cards */
+export interface TodoCardRow {
+  id: string;
+  space_id: string;
+  chat_id: string;
+  task_id: string;
+  title: string;
+  detail: string;
+  sources: unknown;
+  places: unknown;
+  notes: unknown;
+  hub_id: string | null;
+  folder: string | null;
+  state: TodoCardState;
+  started_chat_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type TodoCardNew = Partial<TodoCardRow> & Pick<TodoCardRow, 'id' | 'space_id' | 'chat_id' | 'task_id' | 'title' | 'detail'>;
+
 /** task.verdicts.kind (값 목록 CHECK) */
 export const VERDICT_KIND = ['review', 'inspect'] as const;
 export type VerdictKind = (typeof VERDICT_KIND)[number];

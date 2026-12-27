@@ -83,6 +83,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/output-shares/open/:token': 404,
   'GET /api/push/key': 403,
   'GET /api/profile': 403,
+  // 할 일 카드 (허브.md 8q장): 로그인한 사람만
+  'GET /api/todo-cards': 403,
   // 프로젝트 (docs/운영.md 13.2): 관리자만
   'GET /api/projects': 403,
   'GET /api/projects/:id': 403,

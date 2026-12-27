@@ -81,6 +81,7 @@ describe('PromptTemplates', () => {
       'result-review',
       'setting-continue',
       'skill-review',
+      'todo-start',
     ])
       assert.doesNotThrow(() => t.fill(name, {}), name);
     assert.match(t.fill('read-url-note'), /자료로만 쓰고/);

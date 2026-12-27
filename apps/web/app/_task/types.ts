@@ -91,6 +91,10 @@ import type {
   TaskView,
 } from '../../../server/src/modules/task/task/task.view';
 import type {
+  TodoCardChangedView,
+  TodoCardListView,
+} from '../../../server/src/modules/task/todo-card/todo-card.view';
+import type {
   AiPriceListView,
   ChatCostView,
   UsageView,
@@ -103,6 +107,9 @@ import type { LinkPreviewView } from '../../../server/src/modules/task/web/link-
 /** 링크 미리보기 카드 (F3, 2026-11-21) */
 export type LinkPreview = ReturnType<LinkPreviewView['toJSON']>;
 export type Task = ReturnType<TaskView['toJSON']>;
+export type TodoCardList = ReturnType<TodoCardListView['toJSON']>;
+export type TodoCard = TodoCardList['cards'][number];
+export type TodoCardChanged = ReturnType<TodoCardChangedView['toJSON']>;
 export type TaskPage = ReturnType<TaskPageView['toJSON']>;
 export type TaskTrashed = ReturnType<TaskTrashedView['toJSON']>;
 export type TaskDetail = ReturnType<TaskDetailView['toJSON']>;

@@ -159,11 +159,12 @@ describe('새것이 오면 도는 자동화 (8p장)', () => {
     assert.equal(job.task.payload.chat.pull, 'arrive');
     assert.equal(job.agent.lead, false, '맡기기 · 승인 안내를 받지 않는다');
 
-    // 읽은 글에 숨은 지시가 있어도 할 수 있는 일이 없다: 작업 토큰의 도구가 둘뿐이다
+    // 읽은 글에 숨은 지시가 있어도 할 수 있는 일이 없다: 작업 토큰의 도구가 셋뿐이다
     const runToken = String(job.run_token);
     const listed = (await api.mcp(runToken, 'tools/list', {})).json() as Json;
     const names = (listed.result.tools as Json[]).map((t) => t.name).sort();
-    assert.deepEqual(names, ['chat_read', 'note_progress']);
+    assert.deepEqual(names, ['chat_read', 'note_progress', 'todo_offer']);
+    assert.match(job.instruction, /이미 있는 카드 \(자료\):\n없음/);
     for (const name of ['hub_run', 'split', 'read_url', 'propose_setting', 'request_approval']) {
       const denied = await call(runToken, name, {});
       assert.ok(denied.isError || denied.error, name);

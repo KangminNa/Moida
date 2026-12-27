@@ -626,6 +626,10 @@ button.work-part-title:hover {
   padding: 14px;
 }
 
+.work-board[data-todo] {
+  grid-template-columns: repeat(5, minmax(168px, 1fr));
+}
+
 .work-board section {
   display: flex;
   flex-direction: column;
@@ -1028,7 +1032,8 @@ button.work-part-title:hover {
 
 /* 진행판의 카드 네 칸은 폰에서 위아래로 */
 @media (max-width: 720px) {
-  .work-board {
+  .work-board,
+  .work-board[data-todo] {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }

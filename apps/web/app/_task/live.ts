@@ -31,6 +31,7 @@ import type {
   TakeLinks,
   Takeover,
   TaskPage,
+  TodoCardList,
   Usage,
 } from './types';
 
@@ -72,6 +73,15 @@ export function useChats(q = '') {
     q ? `chats:q:${q}` : 'chats',
     () => api<ChatList>('GET', q ? `/api/chats?q=${encodeURIComponent(q)}` : '/api/chats'),
     CHAT_LIST_TOPICS,
+  );
+}
+
+/** 할 일 카드 (허브.md 8q장): 대화 하나의 것, 대화를 주지 않으면 끝나지 않은 것 모두. 하는 중 · 확인할 것은 시작한 대화를 따라간다 */
+export function useTodoCards(chatId: string | null = null) {
+  return useLiveValue(
+    `todo-cards:${chatId ?? ''}`,
+    () => api<TodoCardList>('GET', `/api/todo-cards${chatId ? `?chatId=${chatId}` : ''}`),
+    ['task.todo.changed', ...CHAT_TOPICS, ...CHAT_NEWS_TOPICS],
   );
 }
 

@@ -19,6 +19,8 @@ import type { SkillQuery } from '../skill/skill.query';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { TaskNotices } from '../task-notices';
+import { TodoCardRepository } from '../todo-card/todo-card.repository';
+import { TodoStart } from '../todo-card/todo-start.policy';
 import { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
 import { ChatHistory, type ChatTurnExtra } from './chat-history.policy';
@@ -34,6 +36,8 @@ export class ChatPullFix {
   private static readonly ACTION = 'chat_ci_fix';
   private static readonly REPLY = 'chat_reply_heard';
   private static readonly ARRIVED = 'chat_arrived';
+  /** 새것을 읽는 회차에 싣는 "이미 있는 카드"의 수 */
+  private static readonly CARDS = 30;
   /** 회차가 끝난 뒤 검토 루프가 다음 회차를 열 틈 */
   private static readonly SETTLE_MS = 3000;
 
@@ -101,7 +105,18 @@ export class ChatPullFix {
     if (!known && !ask.room) return { state: 'limit', taskId: null, fresh: false };
     const { count, flowId, batch, instruction, missed } = ask;
     const [name, site] = [oneLine(ask.name), oneLine(ask.site)];
-    const about = { name, site, count, instruction, flow: flowId, batch, missed: missed ? 1 : 0 };
+    const live = await new TodoCardRepository(sql).live(chatId, ChatPullFix.CARDS);
+    const cards = TodoStart.known(live);
+    const about = {
+      name,
+      site,
+      count,
+      instruction,
+      cards,
+      flow: flowId,
+      batch,
+      missed: missed ? 1 : 0,
+    };
     const turn = await this.open(sql, spaceId, chatId, requestId, once, 'arrive', (prompts) => ({
       message: prompts.fill('flow-arrived', about),
       note: `${name} · 새것 ${count}개`,

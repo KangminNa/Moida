@@ -106,7 +106,7 @@ export class TaskKinds {
 
   /**
    * 새것이 와서 저절로 시작한 회차(docs/허브.md 8p장)인가. 읽은 글에 숨은 지시가 있어도 할 수 있는 일이 없게
-   * 앞 회차 읽기와 진행 적기만 준다: 나누기 · 승인 요청 · 스케줄 · 컴퓨터 · 바깥 도구가 없다
+   * 앞 회차 읽기 · 진행 적기 · 할 일 카드 만들기만 준다: 나누기 · 승인 요청 · 스케줄 · 컴퓨터 · 바깥 도구가 없다
    */
   static arrived(payload: Readonly<Record<string, unknown>> | null): boolean {
     return (payload?.chat as { pull?: unknown } | undefined)?.pull === 'arrive';
@@ -115,6 +115,7 @@ export class TaskKinds {
   private static readonly ARRIVED_TOOLS: ReadonlySet<string> = new Set([
     'chat_read',
     'note_progress',
+    'todo_offer',
   ]);
 
   /** 작업 토큰에 봉인할 것: 볼 도구(없으면 null = 모두) · 더할 읽기 허락 */
