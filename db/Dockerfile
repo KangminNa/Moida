@@ -1,5 +1,9 @@
-# Moida DB 이미지: Postgres 17 + pgvector(의미 검색) + pg_bigm(한국어 키워드 검색)
-FROM pgvector/pgvector:pg17
+# Moida DB 이미지: Postgres 17 + pg_bigm(한국어 키워드 검색)
+# trixie를 적어 둔다: 운영체제가 바뀌면 글자 정렬이 달라져 이미 만든 인덱스가 어긋날 수 있다. 전에 쓰던 pgvector/pgvector:pg17도 trixie다 (2026-12-27)
+FROM postgres:17-trixie
+
+# 빈 vector 확장: 기준 마이그레이션 · 예전 백업의 CREATE EXTENSION vector 때문에 둔다
+COPY vector-empty/ /usr/share/postgresql/17/extension/
 
 ARG PG_MAJOR=17
 ARG PG_BIGM_VERSION=1.2-20250903

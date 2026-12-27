@@ -28,16 +28,12 @@ describe('GET /health', () => {
     assert.deepEqual(asDevice.json(), { status: 'ok' }, '기기 토큰은 REST에서 방문자와 같다');
   });
 
-  test('주인: DB 확장 세 개와 모든 마이그레이션이 적용된 상태를 돌려준다', async () => {
+  test('주인: DB 확장 두 개와 모든 마이그레이션이 적용된 상태를 돌려준다', async () => {
     const res = await api.get('/api/health', owner);
     assert.equal(res.status, 200);
     const body = res.json();
     assert.equal(body.status, 'ok');
-    assert.deepEqual(Object.keys(body.extensions as object).sort(), [
-      'pg_bigm',
-      'pgcrypto',
-      'vector',
-    ]);
+    assert.deepEqual(Object.keys(body.extensions as object).sort(), ['pg_bigm', 'pgcrypto']);
 
     // 코어(db/migrations)와 기능 패키지(plugins/<이름>/migrations)의 마이그레이션
     const root = resolve(process.cwd(), '../..');

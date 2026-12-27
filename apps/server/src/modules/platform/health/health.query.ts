@@ -12,7 +12,7 @@ export class HealthQuery extends BaseQuery {
     const [extensions, migrations, tables] = await Promise.all([
       this.sql`
         SELECT extname, extversion FROM pg_extension
-        WHERE extname IN ('vector', 'pg_bigm', 'pgcrypto') ORDER BY extname`,
+        WHERE extname IN ('pg_bigm', 'pgcrypto') ORDER BY extname`,
       this.sql`SELECT version FROM public.schema_migrations ORDER BY version`,
       this.sql`
         SELECT table_schema AS schema, count(*)::int AS count

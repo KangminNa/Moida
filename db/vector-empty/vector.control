@@ -1,0 +1,4 @@
+# 내용이 빈 확장 (2026-12-27): 기준 마이그레이션과 예전 백업의 CREATE EXTENSION vector가 지나가게만 한다. 20261227120000_drop_vector가 바로 지운다
+comment = 'empty placeholder for the removed pgvector'
+default_version = '0'
+relocatable = true

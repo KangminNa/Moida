@@ -32,7 +32,7 @@ apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로
 apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/allow.txt)의 호스트로만 HTTPS 터널을 연다 (docs/코드작업.md)
 apps/hub/      Moida 앱(예전 이름 허브). 묶어 둔 러너(dist/runner)를 띄워 그 컴퓨터의 Moda를 돌린다(M2). src/ core(TypeScript, 서버와 웹소켓 하나 protocol.v1) · app/ 화면 · tauri/ 앱 껍데기(Rust Tauri 2). 릴리스는 태그 hub-v<판> (docs/허브.md 8h장)
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
-db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
+db/            DB 이미지(Postgres 17 + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey · 세션 옮기기 moida session push. 배포 전에는 pnpm moida
 packages/transcript/ 세션 파서 (Claude Code · Codex jsonl → 정리본 · 신호 줄). 서버(session 모듈) · CLI가 함께 쓴다 (docs/세션.md). 서버 이미지는 dist로 빌드해 쓴다
 packages/secrets/ 비밀값 가리기 (글에 섞인 비밀번호 · 토큰 · 키를 `[비밀 3f2a]`로, gitleaks 규칙). 서버 · 러너 · 앱이 함께 쓴다 (docs/비밀가리기.md). 새 비밀값 모양은 여기에만 더한다
