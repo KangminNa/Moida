@@ -1,3 +1,8 @@
+import type { TodosView } from './ask/hub-todos';
+import type { WorksView } from './ask/hub-works';
+import type { HandoffView } from './handoff/handoff';
+import type { PageScreen } from './page/open-page';
+import type { MaskView } from './share/mask-switch';
 // 앱 화면과 core 사이의 작은 모양들 (app-bridge.ts)
 
 /** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
@@ -15,4 +20,13 @@ export interface AppBridgeOptions {
   /** 웹의 이 컴퓨터 화면 주소 (hubId가 있을 때) */
   readonly web?: (hubId: string) => string;
   readonly confirmMs?: number;
+}
+
+/** 앱 화면에 모습 그대로 보내는 것들 (AppBridge.tell) */
+export interface Told {
+  works: WorksView;
+  todos: TodosView;
+  handoff: HandoffView;
+  mask: MaskView;
+  page: PageScreen;
 }

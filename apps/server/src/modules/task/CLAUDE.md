@@ -16,7 +16,7 @@
 | `verdict/` | 검토 판정 기록과 성적표 (`Verdict`) |
 | `decision/` | 판단 기록과 그 점수 (`Decision` · `DecisionOutcome` · `DecisionLog`, MCP `decision_note` · `decisions` · `turn_stop`) |
 | `setting-change/` | 대화로 설정 바꾸기 (`get_settings` · `propose_setting`, `SettingChanges`) |
-| `todo-card/` | 할 일 카드 (만들기 · 덧붙이기는 MCP `todo_offer`, 시작 · 닫기는 사람, docs/허브.md 8q) |
+| `todo-card/` | 할 일 카드 (만들기 · 덧붙이기는 MCP `todo_offer`, 시작 · 닫기는 사람: 웹의 API나 Moida 앱의 화면(권한 `hub`의 `todo_cards` · `todo_start` · `todo_act`, AI에게 열지 않는다), docs/허브.md 8q) |
 | `schedule/` | 스케줄 · 자동화 레시피 · 건강 검사 (`Schedule` · `SchedulePolicy`) |
 | `task/` | 작업 상태(`Task`) · 빌려 주기(`JobService` · `LeasePolicy`) · 위임(`DelegationPolicy` · `SubtaskWait` · `SubtaskAfter` · `SubtaskVerify` · `SubtaskOrder`) · 계획(`TaskPlan`) · 진행 장부(`ProgressLedger`) · 지시서(`TaskBrief`) · 엔진(`TaskEngine`) · 성적(`TaskScore`) · 대표 ↔ 에이전트(`LeadTalk`) · 피드백 배우기 · 에이전트 없는 일 · 휴지통 |
 | `skill/` · `skill-use/` · `skill-draft/` | 러너 스킬의 콘솔 판(`Skill` · `SkillFiles`) · 지시문 틀(`PromptTemplates`) · 역할별 스킬 고르기(`SkillChoices`) · 제안 · 시범(`SkillPilot` · `SkillTrial`) · 바깥 스킬 가져오기 |

@@ -49,6 +49,7 @@ const commands: AppCommands = {
   web: (chatId) => log.push(chatId ? `web:${chatId}` : 'web'),
   works: (open) => log.push(`works:${open}`),
   workStop: (chatId) => log.push(`workStop:${chatId}`),
+  todo: (press) => log.push(`todo:${JSON.stringify(press)}`),
   answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
   watchOff: (id) => log.push(`watchOff:${id}`),
   buddyHide: () => log.push('buddyHide'),
@@ -232,6 +233,81 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
     assert.ok(log.includes('stop:s1'));
     assert.ok(log.includes('watch:true'));
   } finally {
+    await browser.close();
+  }
+});
+
+test('할 일 카드: 보이는 것 · 시작 · 폴더 적기 · 끝냄 · 되돌리기 (8q장)', {
+  skip: !exe,
+}, async () => {
+  const browser = await chromium.launch({ executablePath: exe?.executablePath });
+  const id = (n: number) => `0193e000-0000-7000-8000-0000000000b${n}`;
+  const card = (n: number, more: object = {}) => ({
+    id: id(n),
+    version: 1,
+    title: `할 일 ${n}`,
+    detail: '만료된 쿠폰이면 결제 전에 알린다',
+    notes: ['월요일까지'],
+    sources: ['김서연 · 쿠폰 문의'],
+    places: ['src/coupon.ts:12'],
+    folder: '/code/shop',
+    copy: true,
+    stage: 'ready' as const,
+    chatId: null,
+    ...more,
+  });
+  const none = { busy: null, dropped: null, error: null };
+  const pressed = async (want: object) => {
+    const line = `todo:${JSON.stringify(want)}`;
+    for (let i = 0; i < 40 && !log.includes(line); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(log.includes(line), log.filter((l) => l.startsWith('todo:')).join(' '));
+  };
+  try {
+    const page = await browser.newPage({ viewport: { width: 400, height: 760 } });
+    bridge.status({ ...STATUS, asks: [] });
+    const items = [card(1), card(2, { folder: null, copy: null }), card(3), card(4)];
+    bridge.tell('todos', {
+      items: [...items, card(5, { stage: 'check', chatId: id(9) })],
+      ...none,
+    });
+    await page.goto(url);
+    await page.getByRole('tab', { name: 'Moda 일' }).click();
+    const first = page.getByRole('group', { name: '할 일 1' });
+    for (const text of ['김서연 · 쿠폰 문의', '월요일까지', 'src/coupon.ts:12'])
+      assert.ok(await first.getByText(text).isVisible(), text);
+    assert.ok(await first.getByText('저장소의 사본에서 해요').isVisible());
+    await first.getByRole('button', { name: '시작' }).click();
+    await pressed({ do: 'start', id: id(1), version: 1, folder: null });
+
+    // 치던 폴더는 목록을 다시 받아도 남는다
+    const second = page.getByRole('group', { name: '할 일 2' });
+    await second.getByLabel('일할 폴더').fill('/code/other');
+    bridge.tell('todos', {
+      items: [...items, card(5, { stage: 'check', chatId: id(9) })],
+      ...none,
+    });
+    await page.waitForTimeout(100);
+    assert.equal(await second.getByLabel('일할 폴더').inputValue(), '/code/other');
+    await second.getByRole('button', { name: '시작' }).click();
+    await pressed({ do: 'start', id: id(2), version: 1, folder: '/code/other' });
+
+    assert.equal(await page.getByRole('group', { name: '할 일 4' }).count(), 0);
+    await page.getByRole('button', { name: '1장 더 보기' }).click();
+    assert.ok(await page.getByRole('group', { name: '할 일 4' }).isVisible());
+    await page.getByRole('button', { name: '끝냄' }).click();
+    await pressed({ do: 'finish', id: id(5), version: 1 });
+
+    const dropped = { id: id(3), version: 2, title: '할 일 3' };
+    bridge.tell('todos', { items: [card(1, { copy: null })], ...none, dropped });
+    await page.getByRole('button', { name: '되돌리기', exact: true }).click();
+    await pressed({ do: 'reopen', id: id(3), version: 2 });
+    assert.ok(await first.getByRole('button', { name: '시작' }).isDisabled(), '볼 수 없는 폴더');
+
+    bridge.tell('todos', { items: [card(1)], ...none, busy: id(1) });
+    await first.getByRole('button', { name: '보내는 중' }).waitFor();
+    assert.ok(await first.getByRole('button', { name: '안 함' }).isDisabled());
+  } finally {
+    bridge.tell('todos', { items: [], ...none });
     await browser.close();
   }
 });

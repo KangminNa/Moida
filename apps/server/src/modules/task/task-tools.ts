@@ -44,7 +44,12 @@ import {
   SubmitResultTool,
 } from './task/task.tool';
 import texts from './task.tools.ko.json';
-import { TodoOfferTool } from './todo-card/todo-card.tool';
+import {
+  TodoActTool,
+  TodoCardsTool,
+  TodoOfferTool,
+  TodoStartTool,
+} from './todo-card/todo-card.tool';
 import { FindToolTool } from './tool-finder/tool-finder.tool';
 import { ReadUrlTool } from './web/web.tool';
 
@@ -102,6 +107,9 @@ export class TaskTools {
     DecisionsTool,
     TurnStopTool,
     TodoOfferTool,
+    TodoCardsTool,
+    TodoStartTool,
+    TodoActTool,
   ] as const;
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글). 코드가 아니라 설명서 파일이 기본이다 */
@@ -157,6 +165,9 @@ export class TaskTools {
     decisions: DecisionsTool,
     turnStop: TurnStopTool,
     todoOffer: TodoOfferTool,
+    todoCards: TodoCardsTool,
+    todoStart: TodoStartTool,
+    todoAct: TodoActTool,
   ) {
     this.tools = [
       nextJobs,
@@ -208,6 +219,9 @@ export class TaskTools {
       decisions,
       turnStop,
       todoOffer,
+      todoCards,
+      todoStart,
+      todoAct,
     ];
   }
 }

@@ -80,6 +80,7 @@ const state = {
   tab: '대화',
   /** Moda 일 (HubWorks): {items, loaded, error} */
   works: null,
+  todos: null,
   /** O.D가 보이는 것: 머리 줄의 '일하는 중 · 2건' */
   buddy: null,
   /** 대화를 끝으로 넘길 차례 */
@@ -202,6 +203,7 @@ function take(line) {
   if (msg.type === 'ready') state.ready = msg;
   if (msg.type === 'talk') state.talk = msg;
   if (msg.type === 'works') state.works = msg;
+  if (msg.type === 'todos') state.todos = msg;
   if (msg.type === 'buddy') state.buddy = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'preview')
@@ -656,7 +658,7 @@ function render() {
   // 새 화면을 만들며 칸이 옮겨지면 포커스가 빠지므로 만들기 전에 적어 둔다
   const focused = document.activeElement;
   const range =
-    focused?.tagName === 'TEXTAREA' || setupTyping(focused)
+    focused?.tagName === 'TEXTAREA' || setupTyping(focused) || todoTyping(focused)
       ? [focused.selectionStart, focused.selectionEnd]
       : null;
   const confirm = [...state.confirms.values()][0] ?? null;

@@ -1,7 +1,9 @@
 import type { PushCaller } from '@moida/transcript';
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
+import type { Workspaces } from '../workspace/workspaces';
 import { HubTalk } from './hub-talk';
+import { HubTodos } from './hub-todos';
 import { HubWorks } from './hub-works';
 import type { LiveLine } from './live-line';
 
@@ -10,13 +12,24 @@ export interface OpenAsk {
   heard(line: LiveLine): void;
   /** 로그아웃 */
   stop(): void;
-  readonly commands: Pick<AppCommands, 'ask' | 'askNew' | 'works' | 'workStop'>;
+  readonly commands: Pick<AppCommands, 'ask' | 'askNew' | 'works' | 'workStop' | 'todo'>;
 }
 
-/** 앱에서 Moda에게 맡기기 한 벌 (T7): 대화 하나와 "Moda 일" 목록 */
-export function openAsk(mcp: PushCaller, loggedIn: () => boolean, bridge: AppBridge): OpenAsk {
+/** 앱에서 Moda에게 맡기기 한 벌 (T7): 대화 하나와 "Moda 일" 목록 · 할 일 카드 */
+export function openAsk(
+  mcp: PushCaller,
+  loggedIn: () => boolean,
+  bridge: AppBridge,
+  workspaces: Pick<Workspaces, 'canCopy'>,
+): OpenAsk {
   const talk = new HubTalk(mcp, loggedIn, (view) => bridge.talk(view));
-  const works = new HubWorks(mcp, loggedIn, (view) => bridge.works(view));
+  const works = new HubWorks(mcp, loggedIn, (view) => bridge.tell('works', view));
+  const todos = new HubTodos(
+    mcp,
+    loggedIn,
+    (folder) => workspaces.canCopy(folder),
+    (view) => bridge.tell('todos', view),
+  );
   return {
     heard: (line) => {
       talk.heard(line);
@@ -25,12 +38,17 @@ export function openAsk(mcp: PushCaller, loggedIn: () => boolean, bridge: AppBri
     stop: () => {
       talk.stop();
       works.clear();
+      todos.clear();
     },
     commands: {
       ask: (text, redirect) => void talk.send(text, redirect),
       askNew: () => talk.reset(),
-      works: (open) => works.watch(open),
+      works: (open) => {
+        works.watch(open);
+        todos.watch(open);
+      },
       workStop: (chatId) => void works.stop(chatId),
+      todo: (press) => void todos.press(press),
     },
   };
 }

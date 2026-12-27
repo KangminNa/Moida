@@ -84,6 +84,13 @@ const finish = (job: Json) =>
     result: { text: '끝냈어요' },
   });
 
+/** 앱의 "Moda 일" 탭이 읽는 카드 */
+async function appCards(as: string): Promise<Json[]> {
+  const result = await call(as, 'todo_cards', {});
+  assert.ok(result.structuredContent && !result.isError, JSON.stringify(result));
+  return result.structuredContent.cards;
+}
+
 async function one(chatId: string): Promise<Json> {
   const [card] = await cardsOf(chatId);
   assert.ok(card);
@@ -231,10 +238,99 @@ describe('할 일 카드 (8q장)', () => {
       cards: [{ add_to: card.id, detail: '끼워 넣기' }],
     });
     assert.ok(crossed.isError);
+    await finish(other.job);
     const open = ok(await api.get('/api/todo-cards', owner)).cards as Json[];
     assert.ok(open.some((c) => c.id === card.id));
     // 낡은 화면에서 누르면 409, 모르는 동작은 400
     assert.equal((await act({ ...card, version: 99 }, 'drop')).status, 409);
     assert.equal((await act(card, 'delete')).status, 400);
+  });
+
+  test('Moida 앱: 그 컴퓨터의 자기 카드를 보고 시작 · 끝냄을 누른다. 두 번 눌러도 대화는 하나 (3b)', async () => {
+    const { chatId, job } = await letters();
+    await offer(job, [COUPON]);
+    await finish(job);
+    const { id } = await one(chatId);
+    const seen = async () => (await appCards(token)).find((c) => c.card_id === id);
+    const card = (await seen()) as Json;
+    assert.deepEqual([card.title, card.stage, card.chat_id], [COUPON.title, 'ready', null]);
+    assert.deepEqual(card.sources, COUPON.sources);
+
+    const press = { card_id: id, version: card.version, copy: true };
+    const [first, second] = await Promise.all([
+      call(token, 'todo_start', press),
+      call(token, 'todo_start', press),
+    ]);
+    const started = first.structuredContent?.chat_id;
+    assert.ok(started, JSON.stringify(first));
+    assert.equal(second.structuredContent?.chat_id, started);
+    const { chat } = ok(await api.get(`/api/chats/${started}`, owner));
+    assert.equal(chat.workDir, FOLDER);
+    assert.ok(chat.copy, '사본에서 일한다');
+    assert.equal(chat.targetHubId, hubId);
+
+    const doing = (await seen()) as Json;
+    assert.deepEqual([doing.stage, doing.chat_id], ['doing', started]);
+    const stale = { card_id: id, version: card.version, action: 'finish' };
+    assert.ok((await call(token, 'todo_act', stale)).isError, '낡은 화면에서 누른 것');
+    const done = await call(token, 'todo_act', { ...stale, version: doing.version });
+    assert.ok(!done.isError, JSON.stringify(done));
+    assert.equal(await seen(), undefined, '끝난 카드는 앱에 남지 않는다');
+  });
+
+  test('앱에서도 쓰기 권한이 없는 폴더에서는 시작하지 않고, 안 함은 되돌릴 수 있다', async () => {
+    const { chatId, job } = await letters(null);
+    await offer(job, [COUPON]);
+    await finish(job);
+    const { id, version } = await one(chatId);
+    const secret = { card_id: id, version, folder: '/Users/me/secret', copy: true };
+    assert.ok((await call(token, 'todo_start', secret)).isError);
+    const dropped = await call(token, 'todo_act', { card_id: id, version, action: 'drop' });
+    assert.equal((await one(chatId)).stage, 'dropped');
+    const back = { card_id: id, version: dropped.structuredContent.version, action: 'reopen' };
+    assert.ok(!(await call(token, 'todo_act', back)).isError);
+    assert.equal((await one(chatId)).stage, 'ready');
+  });
+
+  test('Moda의 작업 토큰 · 맡기기만 하는 기기는 누르는 도구를 보지도 부르지도 못한다', async () => {
+    const { chatId, job } = await letters();
+    await offer(job, [COUPON]);
+    const { id, version } = await one(chatId);
+    const other = await api.connectDevice(owner, '카드 못 누르는 도구');
+    for (const as of [job.run_token, other]) {
+      const { tools } = ((await api.mcp(as, 'tools/list')).json() as Json).result;
+      const names = (tools as Json[]).map((t) => t.name);
+      for (const name of ['todo_cards', 'todo_start', 'todo_act']) {
+        assert.ok(!names.includes(name), name);
+        const args = name === 'todo_cards' ? {} : { card_id: id, version, action: 'finish' };
+        const refused = await call(as, name, args);
+        assert.ok(refused.isError || refused.error, JSON.stringify(refused));
+      }
+    }
+    await finish(job);
+    assert.equal((await one(chatId)).stage, 'ready');
+  });
+
+  test('다른 컴퓨터의 앱 · 팀원의 앱에는 보이지 않고 누를 수도 없다. 연결 전인 앱은 빈 목록', async () => {
+    const { chatId, job } = await letters();
+    await offer(job, [COUPON]);
+    await finish(job);
+    const { id, version } = await one(chatId);
+    const apps = [
+      await TestHub.device(api, owner, '카드 없는 노트북'),
+      await TestHub.device(api, member, '팀원의 카드 노트북'),
+    ];
+    for (const [n, as] of apps.entries()) {
+      assert.deepEqual(await appCards(as), []);
+      const early = await call(as, 'todo_start', { card_id: id, version });
+      assert.ok(early.isError, '아직 연결되지 않은 컴퓨터');
+      const link = await TestHub.ready(api, as, { name: `카드 없는 컴퓨터 ${n}` });
+      assert.deepEqual(await appCards(as), []);
+      assert.ok((await call(as, 'todo_start', { card_id: id, version })).isError);
+      const act = { card_id: id, version, action: 'drop' };
+      assert.ok((await call(as, 'todo_act', act)).isError);
+      link.close();
+    }
+    assert.equal((await one(chatId)).stage, 'ready');
   });
 });

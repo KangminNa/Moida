@@ -137,6 +137,7 @@ function worksView() {
     h(
       'div',
       { class: 'body', 'data-keep': 'works' },
+      todoSection(),
       h('div', { class: 'lab' }, '지금'),
       state.run && runCard(state.run),
       now.map(workNow),

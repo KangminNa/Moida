@@ -873,6 +873,53 @@ button:focus-visible,
   font-size: 12px;
   color: var(--faint);
 }
+.todos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.todos > .lab {
+  margin-bottom: 0;
+}
+.todos > .btn {
+  justify-self: start;
+}
+.todos .work + .work,
+.todos .card + .work {
+  margin-top: 0;
+}
+.card.todo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.todo .h2,
+.todo-text,
+.todo .note,
+.todo-facts {
+  overflow-wrap: anywhere;
+}
+.todo-text {
+  white-space: pre-line;
+}
+.todo-facts {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 12px;
+}
+.todo-facts > span {
+  color: var(--faint);
+}
+.todo-facts code {
+  display: block;
+}
+.todo-ft {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
 .pg {
   height: 4px;
   margin-top: 7px;
@@ -1052,7 +1099,8 @@ button.chip:focus-visible {
   display: flex;
   gap: 8px;
 }
-.own-row .field {
+.own-row .field,
+.todo .field {
   flex: 1;
   min-width: 0;
   height: 40px;
@@ -1063,7 +1111,8 @@ button.chip:focus-visible {
   color: var(--ink);
   font: inherit;
 }
-.own-row .field:focus {
+.own-row .field:focus,
+.todo .field:focus {
   outline: 2px solid var(--accent);
 }
 .own-in code {
