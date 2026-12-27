@@ -1,6 +1,5 @@
 import type { AppBridge } from '../app-bridge';
 import { type OpenPage, openPage } from '../page/open-page';
-import { askSave } from '../site/ask-save';
 import { MarkLinger } from './desk-aim';
 import type { DeskClient } from './desk-client';
 import { ClaudeEyes, type Eyes } from './desk-eyes';
@@ -31,14 +30,8 @@ export function openDesktop(
   const eyes = new ClaudeEyes([claude.model, 'sonnet'], claude.here, 'claude', claude.env);
   const marks = new MarkLinger((m) => bridge().mark(m));
   const hand = desk ? new DesktopHand(desk, undefined, (m) => marks.mark(m), eyes, server) : null;
-  const page = openPage(
-    hubHome,
-    claude.model,
-    desk,
-    hand,
-    claude.env,
-    (view) => bridge().tell('page', view),
-    (card) => askSave(bridge(), card),
+  const page = openPage(hubHome, claude.model, desk, hand, claude.env, (view) =>
+    bridge().tell('page', view),
   );
   return { eyes, hand, page };
 }
