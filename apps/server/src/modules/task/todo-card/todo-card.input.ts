@@ -74,15 +74,20 @@ export class StartTodoInput extends BaseRequest {
   }
 
   static from(id: string, body: unknown): StartTodoInput {
-    return BaseRequest.read(
-      { ...(body as object | null), id },
-      (f) =>
-        new StartTodoInput(
-          f.uuid('id'),
-          f.version(),
-          f.optionalText('folder', 500),
-          f.optionalBoolean('copy'),
-        ),
+    return BaseRequest.read({ ...(body as object | null), id }, (f) => StartTodoInput.of(f, 'id'));
+  }
+
+  /** MCP todo_start { card_id, version, folder?, copy? } */
+  static ofApp(raw: unknown): StartTodoInput {
+    return BaseRequest.read(raw, (f) => StartTodoInput.of(f, 'card_id'));
+  }
+
+  private static of(f: RequestFields, id: string): StartTodoInput {
+    return new StartTodoInput(
+      f.uuid(id),
+      f.version(),
+      f.optionalText('folder', 500),
+      f.optionalBoolean('copy'),
     );
   }
 }
@@ -98,11 +103,18 @@ export class ActTodoInput extends BaseRequest {
   }
 
   static from(id: string, body: unknown): ActTodoInput {
-    return BaseRequest.read({ ...(body as object | null), id }, (f) => {
-      const said = f.text('action', 20);
-      const action = TodoCard.ACTIONS.find((a) => a === said);
-      if (!action) f.reject('action', `${TodoCard.ACTIONS.join(' · ')} 중 하나예요`);
-      return new ActTodoInput(f.uuid('id'), f.version(), action ?? 'drop');
-    });
+    return BaseRequest.read({ ...(body as object | null), id }, (f) => ActTodoInput.of(f, 'id'));
+  }
+
+  /** MCP todo_act { card_id, version, action } */
+  static ofApp(raw: unknown): ActTodoInput {
+    return BaseRequest.read(raw, (f) => ActTodoInput.of(f, 'card_id'));
+  }
+
+  private static of(f: RequestFields, id: string): ActTodoInput {
+    const said = f.text('action', 20);
+    const action = TodoCard.ACTIONS.find((a) => a === said);
+    if (!action) f.reject('action', `${TodoCard.ACTIONS.join(' · ')} 중 하나예요`);
+    return new ActTodoInput(f.uuid(id), f.version(), action ?? 'drop');
   }
 }

@@ -169,6 +169,18 @@ describe('작업 공간', () => {
     assert.match(String(made.error), /서브모듈/);
   });
 
+  test('사본에서 할 수 있는 폴더인가: 저장소면 예, 아니면 아니오, 볼 수 없거나 없는 폴더면 모름 (8q장)', async () => {
+    const pc = new Desk();
+    const plain = join(pc.base, '내 코드', '문서');
+    mkdirSync(plain);
+    assert.equal(await pc.spaces.canCopy(pc.source), true);
+    assert.equal(await pc.spaces.canCopy(plain), false);
+    assert.equal(await pc.spaces.canCopy(join(pc.base, '내 코드', '없음')), null);
+    assert.equal(await pc.spaces.canCopy(pc.base), null, '권한을 주지 않은 폴더');
+    pc.spaces.folders(true, [grant(pc.source)]);
+    assert.equal(await pc.spaces.canCopy(pc.source), null, '멈춘 동안');
+  });
+
   test('이미 있는 브랜치 · 없는 시작 브랜치 · 옵션처럼 생긴 이름은 만들지 않는다', async () => {
     const pc = new Desk();
     assert.match(String((await pc.make({ branch: 'main' })).error), /이미 있는/);

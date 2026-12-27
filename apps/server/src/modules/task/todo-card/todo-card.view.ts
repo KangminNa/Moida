@@ -47,6 +47,41 @@ export class TodoCardListView {
   }
 }
 
+/** MCP todo_cards의 답 (Moida 앱의 "Moda 일" 탭, 3b) */
+export class TodoCardsOfAppView {
+  constructor(private readonly rows: readonly Readonly<TodoCardLine>[]) {}
+
+  toJSON() {
+    return {
+      cards: this.rows.map((r) => ({
+        card_id: r.id,
+        title: r.title,
+        detail: r.detail,
+        sources: r.sources,
+        places: r.places,
+        notes: r.notes.map((n) => n.text),
+        folder: r.folder,
+        stage: r.stage,
+        chat_id: r.stage === 'ready' ? null : r.started_chat_id,
+        version: r.version,
+      })),
+    };
+  }
+}
+
+/** MCP todo_start · todo_act의 답 */
+export class TodoPressedView {
+  constructor(
+    private readonly id: string,
+    private readonly version: number,
+    private readonly startedChatId: string | null,
+  ) {}
+
+  toJSON() {
+    return { card_id: this.id, version: this.version, chat_id: this.startedChatId };
+  }
+}
+
 /** 시작 · 안 함 · 끝냄의 답: 화면은 목록을 다시 읽는다 */
 export class TodoCardChangedView {
   constructor(

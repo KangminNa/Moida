@@ -63,6 +63,7 @@ function commands(log: string[]): AppCommands {
     preview: (on) => log.push(`preview:${on}`),
     web: (chatId) => log.push(chatId ? `web:${chatId}` : 'web'),
     works: (open) => log.push(`works:${open}`),
+    todo: (press) => log.push(`todo:${JSON.stringify(press)}`),
     workStop: (chatId) => log.push(`workStop:${chatId}`),
     answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
     watchOff: (id) => log.push(`watchOff:${id}`),
@@ -171,6 +172,10 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"works","open":true}', c);
   bridge.receive('{"type":"workStop","chatId":"나쁜 값"}', c);
   bridge.receive('{"type":"workStop","chatId":"0193e000-0000-7000-8000-0000000000a1"}', c);
+  const card = { type: 'todo', id: '0193e000-0000-7000-8000-0000000000a1', version: 2 };
+  for (const bad of [{}, { do: 'delete' }, { do: 'finish', version: 0 }, { do: 'drop', id: 'x' }])
+    bridge.receive(JSON.stringify({ ...card, ...bad }), c);
+  bridge.receive(JSON.stringify({ ...card, do: 'start', folder: ' /code/shop ' }), c);
   assert.deepEqual(log, [
     'login:https://moida.test',
     'logout',
@@ -204,6 +209,7 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'web',
     'works:true',
     'workStop:0193e000-0000-7000-8000-0000000000a1',
+    `todo:${JSON.stringify({ do: 'start', id: card.id, version: 2, folder: '/code/shop' })}`,
   ]);
 
   bridge.login('needed', null, `실패 ${'x'.repeat(400)}`);

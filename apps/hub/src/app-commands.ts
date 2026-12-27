@@ -1,4 +1,5 @@
 import type { Tool } from '@moida/transcript';
+import type { TodoPress } from './ask/todo-press';
 import type { BuddyChoice } from './buddy/buddy-prefs';
 import type { SetupStep } from './setup/setup-step';
 import type { ShareMark } from './share/share-book';
@@ -65,6 +66,8 @@ export interface AppCommands {
   works(open: boolean): void;
   /** 대화 하나의 도는 일 멈추기 */
   workStop(chatId: string): void;
+  /** 할 일 카드의 시작 · 안 함 · 끝냄 · 되돌리기 (8q장) */
+  todo(press: TodoPress): void;
   /** 웹에서 보기 (5f): 사람이 쓰는 브라우저로 연다. chatId면 그 세션을 (V2) */
   web(chatId: string | null): void;
   /** 지켜보는 대화의 답 (V5b): 보내기 · 보내지 않기. text면 고쳐서 */

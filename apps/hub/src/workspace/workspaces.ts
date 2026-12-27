@@ -76,6 +76,13 @@ export class Workspaces {
     return Permits.writableFolders(paused, list, this.copies);
   }
 
+  /** 이 폴더의 일을 사본에서 할 수 있나 (할 일 카드, 8q장). 볼 수 없는 폴더(멈춤 · 권한 없음)면 null */
+  async canCopy(path: string): Promise<boolean | null> {
+    if (!this.allowed(path)) return null;
+    const reason = await new Repo(this.git, path).reason();
+    return reason === 'no_folder' ? null : reason === null;
+  }
+
   /** 멈춤: 도는 테스트를 멈추고 서버에 알린다 */
   halt(): void {
     this.checks.haltAll();

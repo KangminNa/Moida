@@ -484,6 +484,27 @@
       "to_turn": "여기까지 (없으면 10회차)"
     }
   },
+  "todo_cards": {
+    "description": "Moida 앱의 화면이 쓴다: 이 컴퓨터에서 할 카드 가운데 끝나지 않은 것.",
+    "input": {}
+  },
+  "todo_start": {
+    "description": "Moida 앱의 화면이 쓴다: 사람이 카드의 시작을 눌렀을 때 그 일만 하는 새 대화를 연다. 이미 시작한 카드면 그 대화를 돌려준다.",
+    "input": {
+      "card_id": "카드 id",
+      "version": "보고 누른 카드의 version",
+      "folder": "일할 폴더. 비우면 카드의 폴더",
+      "copy": "true면 저장소의 사본에서"
+    }
+  },
+  "todo_act": {
+    "description": "Moida 앱의 화면이 쓴다: 사람이 카드의 안 함 · 끝냄 · 되돌리기를 눌렀을 때.",
+    "input": {
+      "card_id": "카드 id",
+      "version": "보고 누른 카드의 version",
+      "action": "drop(안 함) · finish(끝냄) · reopen(되돌리기)"
+    }
+  },
   "todo_offer": {
     "description": "대화의 회차에서: 읽은 글(쪽지 · 게시글)에서 찾은 할 일을 카드로 저장한다. 저장만 하고 시작하지 않는다: 관리자가 카드에서 시작을 누르면 그 일만 하는 새 대화가 열리고, 카드에 적힌 것만 넘어간다. 카드 하나는 따로 시작해서 따로 끝낼 수 있는 일 하나. 이미 있는 카드와 같은 일이면 add_to로 덧붙인다.",
     "input": {
