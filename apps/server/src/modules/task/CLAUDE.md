@@ -16,6 +16,7 @@
 | `verdict/` | 검토 판정 기록과 성적표 (`Verdict`) |
 | `decision/` | 판단 기록과 그 점수 (`Decision` · `DecisionOutcome` · `DecisionLog`, MCP `decision_note` · `decisions` · `turn_stop`) |
 | `setting-change/` | 대화로 설정 바꾸기 (`get_settings` · `propose_setting`, `SettingChanges`) |
+| `todo-card/` | 할 일 카드 (만들기 · 덧붙이기는 MCP `todo_offer`, 시작 · 닫기는 사람, docs/허브.md 8q) |
 | `schedule/` | 스케줄 · 자동화 레시피 · 건강 검사 (`Schedule` · `SchedulePolicy`) |
 | `task/` | 작업 상태(`Task`) · 빌려 주기(`JobService` · `LeasePolicy`) · 위임(`DelegationPolicy` · `SubtaskWait` · `SubtaskAfter` · `SubtaskVerify` · `SubtaskOrder`) · 계획(`TaskPlan`) · 진행 장부(`ProgressLedger`) · 지시서(`TaskBrief`) · 엔진(`TaskEngine`) · 성적(`TaskScore`) · 대표 ↔ 에이전트(`LeadTalk`) · 피드백 배우기 · 에이전트 없는 일 · 휴지통 |
 | `skill/` · `skill-use/` · `skill-draft/` | 러너 스킬의 콘솔 판(`Skill` · `SkillFiles`) · 지시문 틀(`PromptTemplates`) · 역할별 스킬 고르기(`SkillChoices`) · 제안 · 시범(`SkillPilot` · `SkillTrial`) · 바깥 스킬 가져오기 |
@@ -47,9 +48,10 @@
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed · work_from · work_to만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, todo_cards, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed · work_from · work_to만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
+- 할 일 카드: todo_cards (시작은 새 대화의 `Chat.open`과 같은 트랜잭션)
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
 - 외부 도구: external_tools (허락은 에이전트의 `external_tools`라 에이전트 묶음에 저장한다)
 - API 커넥터: api_connectors / API 부르기: api_calls (커넥터를 지우면 함께, 결과물은 결과물 묶음에)
@@ -148,7 +150,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - 잠그는 순서는 어디서나 작업 → 결재 → 외부 도구 → 에이전트. 작업끼리는 위 작업 → 아래 작업 (취소 전파). 위 작업을 깨우는 쪽은 위 작업만 잠근다
 - 스케줄: 주기는 매일(시각 + 요일)과 N시간마다만. 시각 계산은 `SchedulePolicy` 한 곳 (크론 라이브러리를 넣지 않는다). 돌리기는 스케줄 → 작업 순서로 쓰고, 작업의 request_id(`schedule:<스케줄>:<시각>`)로 한 번만 만든다. 앞 작업(`schedule:<스케줄>:` 접두어, `hasOpenRequest`) · 대화의 마지막 회차가 끝나지 않았거나 담당이 일을 받을 수 없으면 5분씩 미룬다(`Schedule.postpone`, 원래 시각은 `late_from`, 1시간 넘게 늦으면 알림 `task.schedule.late` 한 번, 다음 차례가 먼저 오면 그 차례로 넘어간다, 2026-12-25). 대화가 아닌 곳으로 보내게 바뀌면 `chat_id`를 비운다 (받을 것을 바꿔도 대화는 그대로, O-4). 앞 레시피를 거슬러 올라가 자기가 나오면(`chainOf`) 고리라 422. 놓친 시각은 몰아서 돌리지 않는다. 담당이 없으면 자동 배정이라 지시가 있어야 한다 (`Schedule` 규칙)
 - 하루 한도(`daily_max` 1~288): 스케줄의 시간대 기준 하루에 저절로 만든 작업 수. `run_day`는 글자("YYYY-MM-DD")다: date 칸은 드라이버가 Date로 바꿔 날 비교가 어긋난다. 건너뛴 차례는 세지 않고(`claimRun`은 만들 차례에만), 관리자의 "지금 한 번"은 세지 않고 막지도 않으며 앞 작업도 보지 않는다 (사람이 고른 것, 2026-11-20)
-- 계기 `arrive` (2026-12-27, docs/허브.md 8p): `ArrivalTurns`가 platform `Arrivals`에 등록해 앱의 새것마다 회차 하나(`ChatPullFix.arrived`, pull `arrive`)를 넣는다. 그 회차의 작업 토큰은 `chat_read` · `note_progress`만 갖는다(`TaskKinds.ARRIVED_TOOLS`, 도구를 더하지 않는다: 남이 쓴 글을 읽고 저절로 도는 일이다). 웹에서는 켬 · 이름 · 지시 · 하루 한도만 고친다(`ScheduleRecipe.kept`). 켬이 바뀌거나 지우면 `task.flow.switched`
+- 계기 `arrive` (2026-12-27, docs/허브.md 8p): `ArrivalTurns`가 platform `Arrivals`에 등록해 앱의 새것마다 회차 하나(`ChatPullFix.arrived`, pull `arrive`)를 넣는다. 그 회차의 작업 토큰은 `chat_read` · `note_progress` · `todo_offer`(카드 저장만)만 갖는다(`TaskKinds.ARRIVED_TOOLS`, 바깥에 닿거나 무엇을 시작하는 도구를 더하지 않는다: 남이 쓴 글을 읽고 저절로 도는 일이다). 웹에서는 켬 · 이름 · 지시 · 하루 한도만 고친다(`ScheduleRecipe.kept`). 켬이 바뀌거나 지우면 `task.flow.switched`
 - 주기 (`SchedulePolicy`): 매일(시각 + 요일) · N시간마다(`every_hours` 1~24, 정각 중 시가 N으로 나누어떨어질 때) · N분마다(`every_minutes` 5~720, 시간대 기준 자정부터 N분 간격, 2026-11-20) · 한 번(`once`, `run_at`, 2026-11-27: 정한 시각에만, 켤 때 지난 시각이면 거절, `Schedule.fire`가 돈 뒤 끈다). 간격 규칙은 `SchedulePolicy.assertInterval`.
 - 위임: `waiting`에는 늘 기다리는 것(`wait_reason`: approval · subtasks)이 있다 (DB CHECK). 결재 승인 · 고쳐 달라는 말은 결재를 기다리는 작업에만, 깨우기는 하위 작업을 기다리는 작업에만. 받는 쪽 · 종류 · 한도는 `Task`가 막고 LLM에게 맡기지 않는다
 - 한도 올리기 결재는 서버만 올린다. 승인은 같은 트랜잭션에서 한도를 두 배로 하고 에이전트를 다시 움직인다

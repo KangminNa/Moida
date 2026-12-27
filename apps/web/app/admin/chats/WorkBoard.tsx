@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTeam } from '../../_account/team';
 import { ago } from '../../_lib/time-ago';
+import { useTodoCards } from '../../_task/live';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { WorkDot, WorkKids } from './WorkRow';
 import {
@@ -32,10 +33,31 @@ export function WorkBoard({
 }) {
   const { ownerOf } = useTeam();
   const [all, setAll] = useState(false);
+  // 시작 전의 할 일 카드 (허브.md 8q장). 시작한 것은 그 세션이 아래 칸에 있다
+  const todos = (useTodoCards().data?.cards ?? []).filter((c) => c.stage === 'ready');
   if (!chats) return <p className="label-mono loading">불러오는 중…</p>;
   return (
-    <div className="work-board">
+    <div className="work-board" data-todo={todos.length > 0 || undefined}>
       <h1 className="sr">진행판</h1>
+      {todos.length > 0 && (
+        <section aria-label="할 일">
+          <h2>
+            할 일 <small>{todos.length}</small>
+          </h2>
+          {todos.map((c) => (
+            <button key={c.id} type="button" className="work-card" onClick={() => onPick(c.chatId)}>
+              <b>{c.title}</b>
+              <span className="work-card-foot">
+                <span className="clamp-1">
+                  {ownerOf(c.ownerId) ? `${ownerOf(c.ownerId)} · ` : ''}
+                  {c.sources[0]?.who ?? computerName(c.hubId, hubs)}
+                </span>
+                <time dateTime={c.createdAt}>{ago(c.createdAt)}</time>
+              </span>
+            </button>
+          ))}
+        </section>
+      )}
       {WORK_COLUMNS.map((col) => {
         const rows = chats.filter((c) => col.states.includes(workState(c)));
         const shown = all ? rows : railShown(rows, null, ENDED);

@@ -4,7 +4,8 @@ import { useTeam } from '../../_account/team';
 import type { SessionUses } from '../../_session/types';
 import { ApprovalDetail } from '../../_task/ApprovalDetail';
 import { actionLabel, DELIVER_LABELS, when } from '../../_task/labels';
-import type { ChatNews, ChatTurn, ChatTurnUsage, LiveTask } from '../../_task/types';
+import { useTodoCards } from '../../_task/live';
+import type { ChatNews, ChatTurn, ChatTurnUsage, LiveTask, TodoCard } from '../../_task/types';
 import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
 import { ChatLiveDraft } from './ChatLiveDraft';
 import { ChatOutputs } from './ChatOutputs';
@@ -15,6 +16,7 @@ import { fixLine, Process, Reply, Rounds, Status } from './ChatTurnParts';
 import { LinkCards } from './LinkCards';
 import { ModaHead } from './ModaHead';
 import { groupRounds, looping } from './review-rounds';
+import { TodoCards } from './TodoCards';
 
 /** 서버가 연 회차의 머리 (t.pull) */
 const PULL: Record<string, string> = {
@@ -22,6 +24,7 @@ const PULL: Record<string, string> = {
   review: '리뷰',
   reply: '상대의 새 말',
   arrive: '새것',
+  todo: '할 일 카드',
 };
 
 /**
@@ -43,6 +46,9 @@ const PROCESS = [
 const isBefore = (n: ChatNews, turns: readonly ChatTurn[]) =>
   (BEFORE.includes(n.kind) && !turns.some((t) => t.taskId === n.taskId)) ||
   (n.kind === 'appended' && n.taskId === null);
+
+/** 카드를 보일 때: 만든 때나 마지막으로 덧붙은 때의 회차 아래에 한 번만 */
+const touchedAt = (card: TodoCard) => card.notes.at(-1)?.at ?? card.createdAt;
 
 // 대화의 주고받음 (2차 1-5, ChatGPT · Claude 같은 모양): 관리자의 말풍선(오른쪽)과 답(왼쪽).
 // 맡기 전에는 첫 메시지(pending)와 질문 · 답, 맡은 뒤에는 회차마다 메시지 → 덧붙인 말 · 짧은 답 → 받을 것 · 과정(접힘) → 답.
@@ -67,7 +73,10 @@ export function ChatTurns({
   plan = null,
   onPlanChanged = () => undefined,
   onPart,
+  onPick,
 }: {
+  /** 다른 세션을 연다 (할 일 카드에서 시작한 세션) */
+  onPick?: (id: string) => void;
   /** 후보의 사본에서 바뀐 것 보기 (작업 화면, O4b) */
   onPart?: (copy: string) => void;
   /** 이 대화의 계획 · 본 구간 · 고치기 (C2 · C4a). 회차마다 그 사이의 것만 칩으로 */
@@ -104,6 +113,7 @@ export function ChatTurns({
   // 후보 견주기 · 승인은 관리자만 읽는다 (O5a)
   const { admin } = useTeam();
   const before = news.filter((n) => isBefore(n, turns));
+  const todos = useTodoCards(chatId);
   return (
     <ol className="chat-log" aria-label="대화 내용">
       {pending !== null && turns.length === 0 && (
@@ -238,6 +248,16 @@ export function ChatTurns({
                 )}
               </div>
             )}
+            <TodoCards
+              cards={(todos.data?.cards ?? []).filter((c) =>
+                c.startedChatId === chatId
+                  ? i === 0
+                  : touchedAt(c) >= t.createdAt && (next === null || touchedAt(c) < next),
+              )}
+              here={chatId}
+              onPick={onPick}
+              onChanged={todos.reload}
+            />
             {last.rivals && admin && (
               <ChatRivals chatId={chatId} turn={last.turn} onPart={onPart} />
             )}

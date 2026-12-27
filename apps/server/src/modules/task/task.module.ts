@@ -95,6 +95,7 @@ import { TaskProjects } from './task-projects';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
+import { TaskTodos } from './task-todos';
 import { TaskTools } from './task-tools';
 import { AiPriceController } from './usage/ai-price.api';
 import { AiPriceService } from './usage/ai-price.service';
@@ -151,6 +152,8 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskCapabilities.PROVIDERS,
     // 나에 대한 기록 (Moida 2 S4b). 잇기는 TaskProfile
     ...TaskProfile.PROVIDERS,
+    // 할 일 카드 (허브.md 8q장)
+    ...TaskTodos.PROVIDERS,
     // 프로젝트 (docs/운영.md 13.2, P1). 잇기는 TaskProjects
     ...TaskProjects.PROVIDERS,
     // 에이전트 훅 (docs/운영.md D28 · 13.5 P5). 잇기는 TaskHooks
@@ -212,6 +215,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     RunnerController,
     ...TaskSkills.CONTROLLERS,
     ...TaskProfile.CONTROLLERS,
+    ...TaskTodos.CONTROLLERS,
     ...TaskProjects.CONTROLLERS,
     ...TaskHooks.CONTROLLERS,
     ...TaskOutputs.CONTROLLERS,

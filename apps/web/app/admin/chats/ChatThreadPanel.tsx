@@ -263,6 +263,7 @@ export function ChatThreadPanel({
           plan={seen.data}
           onPlanChanged={seen.reload}
           onPart={onPart}
+          onPick={onPick}
         />
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}

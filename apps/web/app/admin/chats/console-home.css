@@ -156,6 +156,97 @@
   gap: 6px;
 }
 
+/* 할 일 카드 (허브.md 8q장): 답 아래의 카드. 끝난 카드는 한 줄 */
+.todo-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.todo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.todo-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.todo-card b {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.todo-card p {
+  margin: 0;
+}
+
+.todo-stage {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.todo-card[data-stage="doing"] .todo-stage {
+  color: var(--run);
+}
+
+.todo-card[data-stage="check"] .todo-stage {
+  color: var(--ask);
+}
+
+.todo-card[data-stage="done"] .todo-stage {
+  color: var(--ok);
+}
+
+.todo-card[data-stage="dropped"] b,
+.todo-card[data-stage="done"] b {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.todo-card dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+}
+
+.todo-card dl:empty {
+  display: none;
+}
+
+.todo-card dl div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 2px 8px;
+}
+
+.todo-card dt {
+  color: var(--faint);
+}
+
+.todo-card dd {
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 /* 대화 머리의 상태 (2026-12-10): 일하는 중 · 승인 기다리는 중 · 다 했어요 · 막혔어요 */
 .chat-status-pill {
   display: inline-flex;
