@@ -119,6 +119,7 @@ export class Buddy {
   /** 러너의 live 줄 */
   heard(line: LiveLine): void {
     const { taskId: key, chatId, state } = line;
+    if (state === 'ready') return;
     // 같은 대화의 앞 회차는 새 회차가 대신한다
     if (chatId)
       for (const old of [...this.items.values()])

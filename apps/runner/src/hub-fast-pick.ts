@@ -9,11 +9,21 @@ import type { PromptPack } from './prompt-pack';
 import { QuickReplies } from './quick-reply';
 import { QuickWords } from './quick-words';
 import type { RunLog } from './redactor';
+import { NO_SPENT, type Spent, screenSpent } from './spent';
 
 /** 빠른 길의 끝: answer면 대화의 답으로 끝, brief면 Moda가 그 단락을 받고 이어받는다. 둘 다 null이면 Moda 그대로 */
 export interface FastPickOutcome {
   readonly answer: string | null;
   readonly brief: string | null;
+  /** Moda가 이어받을 때 지난 세션을 찾아봐야 하는가 */
+  readonly past: boolean;
+  readonly spent: Spent;
+}
+
+interface Goal {
+  readonly goal: string;
+  readonly app: string | null;
+  readonly url: string | null;
 }
 
 /** 스크립트 하나를 돌린 뒤 */
@@ -26,12 +36,15 @@ interface Ran {
   readonly summary: string;
   /** 답할 때 읽는 결과. 끝나지 않았으면 null */
   readonly script: Json | null;
+  /** 덜 끝났어도 여기까지의 결과. 받은 것이 없으면 null */
+  readonly outputs: Json | null;
 }
 
 // 빠른 길 (T8d 2026-12-18, 네 갈래 2026-12-26, docs/허브.md 5e장). 대상 컴퓨터를 고른 대화의 새 회차에서 Moda를 띄우기 전에
 // 빠른 모델(haiku)이 앞 대화와 명령 책을 보고 길 하나를 고른다:
-//   answer(바로 답할 말) · run(명령 3개까지) · screen(화면을 보며 할 일 하나) · big(Moda가 생각하고 계획한다)
-// 그 앞에 정해 둔 말(QuickWords, "크롬 열어줘")이면 모델도 부르지 않는다. 보내기 · 지우기 · 결제 · 로그인은 묻지도 않고 Moda에게 간다.
+//   answer(바로 답할 말) · run(명령 3개까지) · screen(화면을 보며 할 일 하나) · send(말한 글 그대로 보내기) · big(Moda가 생각하고 계획한다)
+// 그 앞에 정해 둔 말(QuickWords, "크롬 열어줘")이면 모델도 부르지 않는다. 지우기 · 올리기 · 결제 · 로그인은 묻지도 않고 Moda에게 간다.
+// 보내기는 받는 사람과 글이 사람의 말에 그대로 있을 때만 여기서 하고(FastChoice.sending), 할 일의 글은 모델이 아니라 틀로 쓴다.
 // 답은 결과에서 만든 한 줄(QuickReplies)이거나, 읽어야 답할 수 있으면 빠른 모델이 한두 문장으로 쓴다.
 // 실패하거나 끝나지 않으면 Moda가 그 사정을 단락으로 받고 이어받는다 (한 것을 되풀이하지 않는다). 권한 · 확인은 서버와 앱이 그대로 본다
 export class HubFastPick {
@@ -39,11 +52,17 @@ export class HubFastPick {
   static readonly TURN_MS = 15_000;
   /** 큰 일로 넘길 때 먼저 보이는 한 줄 */
   static readonly GATHERING = '자료부터 모을게요';
+  static readonly STARTING = '바로 시작할게요';
   private static readonly BEFORE_MAX = 600;
   private static readonly RESULT_MAX = 8_000;
   /** 이보다 짧은 말("응 그렇게 해")은 앞의 답까지 봐야 뜻이 있다 */
   private static readonly SHORT = 15;
-  private static readonly NONE: FastPickOutcome = { answer: null, brief: null };
+  private static readonly NONE: FastPickOutcome = {
+    answer: null,
+    brief: null,
+    past: true,
+    spent: NO_SPENT,
+  };
   private readonly claude: ClaudeOnce;
 
   constructor(
@@ -52,7 +71,7 @@ export class HubFastPick {
     private readonly log: Pick<RunLog, 'info'>,
     bin?: string,
   ) {
-    this.claude = new ClaudeOnce(HubFastPick.MODEL, HubFastPick.TURN_MS, 'moida-pick-', bin);
+    this.claude = new ClaudeOnce(HubFastPick.MODEL, HubFastPick.TURN_MS, 'moida-pick-', bin, 'low');
   }
 
   /** 해 볼 일인가: 대상 컴퓨터가 있는 대화의 새 회차 (덧붙인 말에 답하는 일은 아니다) */
@@ -60,24 +79,21 @@ export class HubFastPick {
     return Boolean(job.chat?.targetHubId && !job.chat.reply && job.runToken && job.instruction);
   }
 
-  /** 일 앞에서 한 번: 끝냈으면 답, 아니면 그대로의 일 (실패 · 기다림이면 넘김 글을 붙여) */
-  async before(
-    job: Job,
-    mcpUrl: string,
-    stop: AbortSignal,
-  ): Promise<{ answer: string } | { job: Job }> {
-    if (!HubFastPick.applies(job)) return { job };
-    const fast = await this.attempt(job, HubPickCalls.of(mcpUrl, job.runToken as string), stop);
-    if (fast.answer !== null) return { answer: fast.answer };
-    return { job: fast.brief === null ? job : job.withBrief(fast.brief) };
+  /** 일 앞에서 한 번 */
+  async before(job: Job, mcpUrl: string, stop: AbortSignal): Promise<FastPickOutcome> {
+    if (!HubFastPick.applies(job)) return HubFastPick.NONE;
+    return this.attempt(job, HubPickCalls.of(mcpUrl, job.runToken as string), stop);
   }
 
   async attempt(job: Job, calls: HubPickCalls, stop: AbortSignal): Promise<FastPickOutcome> {
     const began = Date.now();
     let way: FastWay;
     let label: string | null = null;
+    let os = '';
     try {
-      const { os, lines } = await calls.book(stop);
+      const book = await calls.book(stop);
+      const { lines } = book;
+      os = book.os;
       if (lines.length === 0) return HubFastPick.NONE;
       const word = HubFastPick.word(job.instruction, os, lines);
       label = word?.label ?? null;
@@ -91,28 +107,41 @@ export class HubFastPick {
     const chose = Date.now() - began;
     const how = label === null ? '빠른 모델' : '정해 둔 말';
     if (way.do === 'big') {
-      this.log.info(`${job.taskId}: 빠른 길 big · 고르기 ${chose}ms · Moda가 해요`);
-      await calls.tell(HubFastPick.GATHERING, stop);
-      return HubFastPick.NONE;
+      const { past } = way;
+      this.log.info(
+        `${job.taskId}: 빠른 길 big · 고르기 ${chose}ms · Moda가 해요${past ? '' : ' (지난 세션 없이)'}`,
+      );
+      await calls.tell(past ? HubFastPick.GATHERING : HubFastPick.STARTING, stop);
+      return { ...HubFastPick.NONE, past };
     }
     if (way.do === 'answer') {
       this.log.info(`${job.taskId}: 빠른 길 answer · 고르기 ${chose}ms · 끝`);
-      return { answer: way.text, brief: null };
+      return { ...HubFastPick.NONE, answer: way.text };
     }
     const began2 = Date.now();
     const ran =
-      way.do === 'screen'
-        ? [await this.screen(job, way, calls, stop)]
-        : await this.steps(job, way.steps, calls, stop);
+      way.do === 'run'
+        ? await this.steps(job, way.steps, calls, stop)
+        : [await this.screen(job, this.goalOf(way, os), calls, stop)];
     const worked = Date.now() - began2;
     const began3 = Date.now();
-    const read = way.do === 'screen' || way.read || way.steps.length > 1;
-    const answer = await this.answer(job, ran, read, label, stop);
+    const read = way.do !== 'run' || way.read || way.steps.length > 1;
+    const sent = way.do === 'send' ? QuickReplies.sent(ran[0]?.script ?? null, way) : null;
+    const answer = sent ?? (await this.answer(job, ran, read, label, stop));
     const last = ran.at(-1) as Ran;
     this.log.info(
       `${job.taskId}: 빠른 길 ${way.do} ${ran.map((r) => r.name).join(' → ')} (${how}) · 고르기 ${chose}ms · 실행 ${worked}ms · 답 ${Date.now() - began3}ms · ${answer === null ? `Moda가 이어요 (${last.status})` : '끝'}`,
     );
-    return answer === null ? { answer, brief: this.handoff(ran) } : { answer, brief: null };
+    // 이 말만으로 할 수 있는 작은 일이었다: 이어받아도 지난 세션은 필요 없다
+    const brief = answer === null ? this.handoff(ran) : null;
+    const { screen, person } = screenSpent(last.outputs);
+    const hands = Math.max(0, worked - screen - person);
+    return {
+      answer,
+      brief,
+      past: false,
+      spent: { screen, person, hands, moda: Date.now() - began3 },
+    };
   }
 
   /** 정해 둔 말이면 그 명령. 사람이 끈 명령 · 그 OS에서 모르는 앱이면 null (빠른 모델에게) */
@@ -130,12 +159,14 @@ export class HubFastPick {
   private async choose(job: Job, book: readonly PickLine[], stop: AbortSignal): Promise<FastWay> {
     const before = job.chat?.recent(HubFastPick.BEFORE_MAX) ?? [];
     const said = job.instruction;
-    const meant =
-      said.trim().length <= HubFastPick.SHORT ? `${said} ${before.at(-1)?.[1] ?? ''}` : said;
-    if (FastChoice.heavy(meant)) return { do: 'big' };
+    const weight = FastChoice.weight(said);
+    // 짧은 대답은 앞의 말까지 본다: "보낼까요?"에 "응"이면 보낼 글이 지금 말에 없다
+    const reply = weight === 'light' && said.trim().length <= HubFastPick.SHORT;
+    if (weight === 'hard' || (reply && FastChoice.heavy(before.at(-1)?.[1] ?? '')))
+      return { do: 'big', past: true };
     const lines = book.map(({ name, summary, params }) => ({ name, summary, params }));
     const text = await this.think('hub-fast-pick', { before, ask: said, book: lines }, stop);
-    return FastChoice.read(text, book);
+    return FastChoice.read(text, book, said);
   }
 
   private async think(prompt: string, ask: object, stop: AbortSignal): Promise<string> {
@@ -170,15 +201,17 @@ export class HubFastPick {
     return ran;
   }
 
-  private screen(
-    job: Job,
-    way: { goal: string; app: string | null },
-    calls: HubPickCalls,
-    stop: AbortSignal,
-  ): Promise<Ran> {
+  /** 앱에 맡길 할 일. 앱 이름은 그 OS의 것으로 바꾼다: 없는 이름이면 앱이 열지 못하고 끝난다 */
+  private goalOf(way: Extract<FastWay, { do: 'screen' | 'send' }>, os: string): Goal {
+    const app = way.app && QuickWords.appName(way.app, os);
+    if (way.do === 'screen') return { goal: way.goal, app, url: way.url };
+    const { to, text } = way;
+    return { goal: this.prompts.fill('hub-fast-send', { to, text }), app, url: null };
+  }
+
+  private screen(job: Job, way: Goal, calls: HubPickCalls, stop: AbortSignal): Promise<Ran> {
     const input = {
-      goal: way.goal,
-      app: way.app,
+      ...way,
       hubId: job.chat?.targetHubId as string,
       requestId: `${job.taskId}:screen`,
     };
@@ -203,10 +236,11 @@ export class HubFastPick {
         status: half ? 'unfinished' : script.text('status'),
         summary: script.text('summary') || '-',
         script: done && !half ? script : null,
+        outputs: script.child('result'),
       };
     } catch (error) {
       const summary = (error as Error).message.slice(0, 300);
-      return { name, args, id: '-', status: 'refused', summary, script: null };
+      return { name, args, id: '-', status: 'refused', summary, script: null, outputs: null };
     }
   }
 
@@ -218,6 +252,9 @@ export class HubFastPick {
     label: string | null,
     stop: AbortSignal,
   ): Promise<string | null> {
+    // 사람이 거절했거나 멈췄다: Moda가 다른 길로 다시 하지 않는다
+    const last = ran.at(-1);
+    if (last?.status === 'stopped') return `멈췄어요: ${last.summary}`;
     if (ran.some((r) => r.script === null)) return null;
     const scripts = ran.map((r) => r.script as Json);
     if (scripts.some((s) => QuickReplies.previewed(s))) return QuickReplies.PREVIEWED;

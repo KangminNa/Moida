@@ -192,3 +192,34 @@ test('이 컴퓨터의 Moda가 쓰는 중인 글을 바로 보이고, 답이 오
   assert.equal(last().live, null);
   assert.equal(last().lines.at(-1)?.text, '세 곳 중 B가 싸요');
 });
+
+test('끝나면 걸린 시간을 나눠 한 줄로. 새로 시키면 다시 잰다', async () => {
+  const server = new FakeServer();
+  const { talk, last } = talkWith(server);
+  let finish: (reply: PushReply) => void = () => {};
+  const call = server.call.bind(server);
+  server.call = (tool, args) =>
+    tool === 'agent_updates' ? new Promise((done) => (finish = done)) : call(tool, args);
+  await talk.send('민준이한테 안녕 보내줘');
+  const line = (state: string, spent: object) =>
+    ({
+      taskId: 't',
+      chatId: 'chat-1',
+      title: '',
+      doing: '',
+      thought: '',
+      text: '',
+      state,
+      spent,
+    }) as never;
+  talk.heard(line('ready', { ready: 2100, screen: 4000 }));
+  assert.equal(last().spent, null, '끝나기 전에는 보이지 않는다');
+  talk.heard(line('done', { moda: 61_000, hands: 300 }));
+  finish(updates('done', [news(1, 'final', '보냈어요')]));
+  await settle();
+  assert.equal(last().spent, '1분 7초 · 준비 2초 · Moda 생각 1분 1초 · 화면 생각 4초');
+  await talk.send('고마워');
+  finish(updates('done', [news(2, 'final', '네')]));
+  await settle();
+  assert.equal(last().spent, null, '잰 것이 없으면 비운다');
+});

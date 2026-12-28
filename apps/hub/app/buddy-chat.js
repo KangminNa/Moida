@@ -93,6 +93,7 @@ function drawTalk() {
     talk?.state === 'approval' ? '웹에서 승인하기' : other ? `${other.title} · ${other.doing}` : '';
   // 이 컴퓨터의 Moda가 쓰는 중인 답
   const live = working() && talk.live?.text ? [{ kind: 'live', text: talk.live.text }] : [];
+  if (talk?.spent) live.push({ kind: 'progress', text: talk.spent });
   const key = JSON.stringify([lines, live]);
   if (key !== drawn) {
     drawn = key;

@@ -1,4 +1,4 @@
-// 대화 탭 (앱의 첫 화면, docs/허브.md 8d장). core의 talk{chatId, state, lines, error, message, live{doing, text}}를 그리고
+// 대화 탭 (앱의 첫 화면, docs/허브.md 8d장). core의 talk{chatId, state, lines, error, message, live{doing, text}, spent}를 그리고
 // 입력은 ask{text, redirect?} · 새 대화는 askNew · 멈춤은 workStop{chatId}로 보낸다. 승인과 긴 결과는 웹에서 본다.
 // 글은 h()의 글 자식(textContent)으로만 넣는다 (Moda · 서버에서 온 글이 섞인다). app.js보다 먼저 읽힌다
 /** 이보다 긴 답은 앞부분만 보이고 나머지는 웹에서 */
@@ -208,6 +208,7 @@ function talkView() {
           h('i', { class: 'push' }),
           lines.flatMap((l) => talkLine(l, t.chatId)),
           talkLive({ ...t, lines }),
+          t.spent && h('div', { class: 'did spent' }, t.spent),
           t.state === 'approval' && webLinkButton('웹에서 승인하기', t.chatId, true),
         ),
     ),
