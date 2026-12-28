@@ -56,7 +56,7 @@ export function ConsoleDock({
           title={s.name}
           aria-current={here === s.key ? 'page' : undefined}
         >
-          {s.href === HOME_HREF ? <ModaFace size={24} /> : <Icon name={s.icon} />}
+          {s.href === HOME_HREF ? <ModaFace size={20} /> : <Icon name={s.icon} />}
           <span className="dock-label">{s.name}</span>
           {s.href === APPROVALS_HREF && pendingCount && (
             <span className="dock-count">

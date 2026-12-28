@@ -142,7 +142,7 @@ function helloView() {
   return h(
     'div',
     { class: 'hello' },
-    h('div', { class: 'big' }, od(38, 'var(--off)')),
+    h('div', { class: 'big' }, OdPixel.face(3)),
     h('div', { class: 'h1' }, '무엇을 할까요?'),
     h(
       'div',

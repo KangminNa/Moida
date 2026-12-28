@@ -67,7 +67,7 @@ export function WorkFresh({
     return (
       <div className="work-fresh">
         <div className="work-hello">
-          <ModaFace size={56} />
+          <ModaFace size={60} />
           <h1>먼저 컴퓨터를 연결해요</h1>
           <p>
             내 컴퓨터에 Moida 앱을 설치하고 이 주소로 로그인하면 여기서 바로 일을 맡길 수 있어요
@@ -86,7 +86,7 @@ export function WorkFresh({
   return (
     <div className="work-fresh">
       <div className="work-hello">
-        <ModaFace size={56} />
+        <ModaFace size={60} />
         <h1>무엇을 할까요?</h1>
         <p>왼쪽에서 세션을 고르거나 아래에 적어 새로 시작해요</p>
       </div>

@@ -29,6 +29,7 @@ const FILES: Readonly<Record<string, string>> = {
   '/setup.js': 'setup.js',
   '/steps.js': 'steps.js',
   '/od.js': 'od.js',
+  '/od-pixel.js': 'od-pixel.js',
   '/people.js': 'people.js',
   '/waits.js': 'waits.js',
 };
