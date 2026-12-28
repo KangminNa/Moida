@@ -10,8 +10,8 @@ import { Job } from './job';
 import { Json } from './json';
 import { PromptPack } from './prompt-pack';
 
-// 빠른 길 (T8d · 네 갈래 2026-12-26): 바로 답 · 명령 3개까지 · 화면 일 하나 · Moda에게.
-// 보내기 · 지우기는 모델도 부르지 않고 Moda에게 가고, 실패하면 그 사정을 단락으로 넘긴다
+// 빠른 길 (T8d · 네 갈래 2026-12-26): 바로 답 · 명령 3개까지 · 화면 일 하나 · 말한 글 보내기 · Moda에게.
+// 지우기 · 결제는 모델도 부르지 않고 Moda에게 가고, 말한 글 그대로 보내기는 바로 하며, 실패하면 그 사정을 단락으로 넘긴다
 const skills = join(__dirname, '../../../skills');
 const HUB = 'aaaaaaaa-0000-4000-8000-000000000001';
 const line = (name: string, summary: string, param: string, hand = 'files') => ({
@@ -29,6 +29,7 @@ const BOOK = [
   line('git_status', '저장소 상태', 'repo', 'shell'),
   line('shell_run', '명령 하나 돌리기', 'argv', 'shell'),
 ];
+const BIG = { do: 'big', past: true };
 const CHAT = { chatId: 'c', turn: 1, targetHubId: HUB };
 
 const job = (chat: object = CHAT, instruction = '다운로드 폴더에 든 것 좀 볼까'): Job =>
@@ -118,7 +119,12 @@ test('바로 답할 말은 컴퓨터를 건드리지 않고 답한다. 앞 대�
     { from: 'agent', text: 'PDF 12개를 옮겼어요' },
   ];
   const out = await p.go(job({ ...CHAT, history }, '몇 개 옮겼다고?'), calls('done', ran));
-  assert.deepEqual(out, { answer: '아까 옮긴 파일은 12개예요', brief: null });
+  assert.deepEqual(out, {
+    answer: '아까 옮긴 파일은 12개예요',
+    brief: null,
+    past: true,
+    spent: {},
+  });
   assert.deepEqual(ran, []);
   const asked = JSON.parse(p.asked()[0] ?? '{}');
   assert.deepEqual(asked.before.at(-1), ['agent', 'PDF 12개를 옮겼어요']);
@@ -134,7 +140,7 @@ test('보여 주기만 하면 되는 명령은 결과로 만든 한 줄이 답�
   const p = pick(run([LIST]));
   const out = await p.go(job(), calls('done', ran));
   assert.deepEqual(ran, ['task-1:fast folder_list {"path":"~/Downloads"}']);
-  assert.deepEqual(out, { answer: 'Downloads: 1개 있어요\n\n- a.pdf', brief: null });
+  assert.deepEqual([out.answer, out.brief], ['Downloads: 1개 있어요\n\n- a.pdf', null]);
   assert.equal(p.asked().length, 1);
   assert.match(
     lines.at(-1) ?? '',
@@ -196,30 +202,131 @@ test('화면 일은 바로 시작하고, 덜 끝나면 남은 것을 Moda가 잇
   assert.match(left.brief ?? '', /상태 unfinished/);
 });
 
-test('큰 일은 한 줄 먼저 알리고 Moda에게 그대로 둔다', async () => {
-  const ran: string[] = [];
-  const out = await pick('{"do":"big"}').go(
-    job(CHAT, '이 폴더 견적서로 비교표 만들어줘'),
-    calls('done', ran),
-  );
-  assert.deepEqual(out, { answer: null, brief: null });
-  assert.deepEqual(ran, ['tell 자료부터 모을게요']);
+test('사이트 일은 그 OS의 브라우저 이름과 주소로 연다. 주소가 아닌 것은 뺀다', async () => {
+  for (const [os, url, sent] of [
+    ['macos', 'https://www.coupang.com', ['Google Chrome', 'https://www.coupang.com']],
+    ['windows', 'javascript:alert(1)', ['chrome', null]],
+  ] as const) {
+    const by = calls('done', [], { result: { outputs: [{ done: true }] } }, os);
+    const got: unknown[] = [];
+    const { screen } = by;
+    by.screen = (input, stop) => {
+      got.push(input.app, input.url);
+      return screen(input, stop);
+    };
+    const way = JSON.stringify({ do: 'screen', app: 'Chrome', url, goal: '주문 내역을 읽는다' });
+    await pick(way, '{"say":"세 건이에요"}').go(job(CHAT, '쿠팡 주문 내역 보여줘'), by);
+    assert.deepEqual(got, sent);
+  }
 });
 
-test('보내기 · 지우기는 모델도 부르지 않고 Moda에게. 짧은 대답은 앞의 말까지 본다', async () => {
+test('큰 일은 한 줄 먼저 알리고 Moda에게. 지난 세션이 필요한지도 넘긴다', async () => {
+  for (const [said, past, told] of [
+    ['{"do":"big"}', true, 'tell 자료부터 모을게요'],
+    ['{"do":"big","past":false}', false, 'tell 바로 시작할게요'],
+  ] as const) {
+    const ran: string[] = [];
+    const given = job(CHAT, '이 폴더 견적서로 비교표 만들어줘');
+    const out = await pick(said).go(given, calls('done', ran));
+    assert.deepEqual(out, { answer: null, brief: null, past, spent: {} });
+    assert.deepEqual(ran, [told]);
+  }
+});
+
+test('지우기 · 결제 · 올리기는 모델도 부르지 않고 Moda에게. 짧은 대답은 앞의 말까지 본다', async () => {
   const history = [{ from: 'agent', text: '민지에게 이 글을 보낼까요?' }];
   for (const given of [
     job(CHAT, '다운로드 폴더의 옛 파일 지워줘'),
-    job(CHAT, '이 파일 메일로 보내줘'),
+    job(CHAT, '이 사진 인스타에 올려줘'),
+    job(CHAT, '장바구니에 있는 거 주문해줘'),
     job({ ...CHAT, history }, '응 그렇게 해'),
   ]) {
     const p = pick(run([LIST]));
-    assert.deepEqual(await p.go(given, calls('done', [])), { answer: null, brief: null });
+    const out = await p.go(given, calls('done', []));
+    assert.deepEqual([out.answer, out.brief, out.past], [null, null, true]);
     assert.deepEqual(p.asked(), []);
   }
   const press = run([{ name: 'app_press', args: { app: 'Mail', target: '보내기' } }]);
-  assert.deepEqual(FastChoice.read(press, BOOK), { do: 'big' });
-  assert.deepEqual(FastChoice.read('{"do":"screen","goal":"글을 전송한다"}', BOOK), { do: 'big' });
+  assert.deepEqual(FastChoice.read(press, BOOK, '메일 앱 단추 눌러줘'), BIG);
+  assert.deepEqual(FastChoice.read('{"do":"screen","goal":"글을 전송한다"}', BOOK, '해줘'), BIG);
+});
+
+test('하라는 말과 볼 것의 이름을 가른다', () => {
+  for (const light of [
+    '주문 내역 보여줘',
+    '보낸 메일 몇 개야?',
+    '어제 주문한 거 언제 와?',
+    '결제 금액 알려줘',
+  ])
+    assert.equal(FastChoice.weight(light), 'light', light);
+  for (const hard of [
+    '주문 내역 지워줘',
+    '주문 목록대로 주문해줘',
+    '주문한 거 취소해줘',
+    '로그인해줘',
+  ])
+    assert.equal(FastChoice.weight(hard), 'hard', hard);
+  for (const send of ['민준이한테 안녕 보내줘', '답장해줘', '보낸 메일 다시 보내줘'])
+    assert.equal(FastChoice.weight(send), 'send', send);
+});
+
+const SEND = '{"do":"send","app":"KakaoTalk","to":"민준","text":"안녕"}';
+const seen = (state: string) => ({
+  result: {
+    outputs: [{ done: true, sent: { to: '민준', state }, ms: { look: 1, think: 2, person: 3 } }],
+  },
+});
+
+test('말한 글 그대로 보내기는 바로 시작한다. 할 일의 글은 틀로 쓰고, 뜬 것을 봤으면 모델 한 번으로 끝난다', async () => {
+  const ran: string[] = [];
+  const history = [{ from: 'agent', text: '지수에게 보낼까요?' }];
+  const p = pick(SEND);
+  const out = await p.go(
+    job({ ...CHAT, history }, '민준이한테 안녕 보내줘'),
+    calls('done', ran, seen('seen')),
+  );
+  assert.equal(out.answer, '민준에게 보냈어요: "안녕"');
+  assert.equal(p.asked().length, 1);
+  assert.match(ran[0] ?? '', /^screen KakaoTalk "민준"에게 글 하나를 한 번만[\s\S]*보낼 글: 안녕$/);
+  assert.deepEqual([out.spent.screen, out.spent.person], [3, 3]);
+
+  const unsure = await pick(SEND, '{"say":"보냈지만 확인하지 못했어요"}').go(
+    job(CHAT, '민준이한테 안녕 보내줘'),
+    calls('done', [], seen('unseen')),
+  );
+  assert.equal(unsure.answer, '보냈지만 확인하지 못했어요');
+});
+
+test('사람이 거절하면 Moda가 다른 길로 다시 하지 않는다', async () => {
+  const by = calls('stopped', []);
+  by.screen = async () => Json.of({ id: 's', status: 'stopped', summary: '사람이 거절했어요' });
+  const out = await pick(SEND).go(job(CHAT, '민준이한테 안녕 보내줘'), by);
+  assert.deepEqual([out.answer, out.brief], ['멈췄어요: 사람이 거절했어요', null]);
+});
+
+test('사람이 하지 않은 말 · 딸린 일 · 돈은 바로 보내지 않는다', () => {
+  const read = (said: string, to = '민준', text = '안녕') =>
+    FastChoice.read(JSON.stringify({ do: 'send', to, text }), BOOK, said).do;
+  assert.equal(read('민준이한테 안녕  보내줘'), 'send');
+  assert.equal(read('민준이한테 "파일 봤어?" 보내줘', '민준', '파일 봤어?'), 'send');
+  for (const said of [
+    '민준이한테 인사 보내줘',
+    '지수한테 안녕 보내줘',
+    '안녕 보내줘',
+    '민준이한테 안녕 보내고 사진도 보내줘',
+    '민준이한테 내일 안녕 보내줘',
+    '민준이한테 답장 오면 안녕 보내줘',
+    '민준이한테 안녕 보내지 마',
+    '민준이 안녕',
+  ])
+    assert.equal(read(said), 'big', said);
+  assert.equal(read('민준이한테 5만원 보내줘', '민준', '5만원'), 'big');
+  assert.equal(read('민준이한테 3000 보내줘', '민준', '3000'), 'big');
+  // 보내라는 말을 다른 길로 알아들은 답
+  assert.deepEqual(
+    FastChoice.read('{"do":"answer","text":"보냈어요"}', BOOK, '민준이한테 안녕 보내줘'),
+    BIG,
+  );
 });
 
 test('정해 둔 말은 모델도 로그인도 없이 그 OS의 앱 이름으로 연다', async () => {
@@ -241,7 +348,7 @@ test('정해 둔 말은 모델도 로그인도 없이 그 OS의 앱 이름으로
       new AbortController().signal,
     );
     assert.deepEqual(ran, [`task-1:fast app_open {"app":"${app}"}`]);
-    assert.deepEqual(out, { answer: '크롬을 열었어요', brief: null });
+    assert.deepEqual([out.answer, out.brief], ['크롬을 열었어요', null]);
   }
   assert.match(lines.at(-1) ?? '', /정해 둔 말/);
 });
@@ -261,8 +368,8 @@ test('모양이 틀린 답 · 책에 없는 이름 · 넷 이상은 Moda에게',
     '{"do":"answer","text":""}',
     '{"do":"screen"}',
   ])
-    assert.deepEqual(FastChoice.read(bad, BOOK), { do: 'big' }, bad);
-  assert.deepEqual(FastChoice.read('답: {"do":"run","steps":[{"name":"folder_list"}]}', BOOK), {
+    assert.deepEqual(FastChoice.read(bad, BOOK, ''), BIG, bad);
+  assert.deepEqual(FastChoice.read('답: {"do":"run","steps":[{"name":"folder_list"}]}', BOOK, ''), {
     do: 'run',
     steps: [{ name: 'folder_list', args: {} }],
     read: false,

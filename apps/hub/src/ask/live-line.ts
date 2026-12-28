@@ -1,3 +1,5 @@
+import { readSpent, type Spent } from './spent';
+
 /** 러너가 알리는 지금 하는 일 한 줄 (apps/runner AppLive) */
 export interface LiveLine {
   readonly taskId: string;
@@ -7,7 +9,9 @@ export interface LiveLine {
   readonly thought: string;
   /** 쓰는 중인 답의 끝부분 */
   readonly text: string;
+  /** ready면 준비가 끝나 걸린 시간만 온 줄이다 */
   readonly state: string;
+  readonly spent: Spent | null;
 }
 
 /** 모양이 틀리면 null */
@@ -29,5 +33,6 @@ export function readLive(body: string): LiveLine | null {
     thought: text('thought'),
     text: text('text'),
     state: text('state'),
+    spent: readSpent(got?.spent),
   };
 }

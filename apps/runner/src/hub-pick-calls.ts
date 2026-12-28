@@ -60,7 +60,13 @@ export class HubPickCalls {
 
   /** 화면을 보며 하는 일 하나를 그 컴퓨터의 앱에 맡긴다 */
   screen(
-    input: { goal: string; app: string | null; hubId: string; requestId: string },
+    input: {
+      goal: string;
+      app: string | null;
+      url: string | null;
+      hubId: string;
+      requestId: string;
+    },
     stop: AbortSignal,
   ): Promise<Json> {
     return this.mcp.call(
@@ -68,6 +74,7 @@ export class HubPickCalls {
       {
         goal: input.goal,
         ...(input.app ? { app: input.app } : {}),
+        ...(input.app && input.url ? { url: input.url } : {}),
         hub_id: input.hubId,
         request_id: input.requestId,
         wait_seconds: HubPickCalls.SCREEN_WAIT_S,

@@ -30,9 +30,11 @@ export class JobContext implements JobNote {
     mcpUrl: string,
     stop: AbortSignal,
     chooser: Pick<SessionChooser, 'choose'> | null,
+    /** 지난 세션이 필요한가. 필요 없어도 사람이 고정한 회차가 있으면 붙인다 */
+    past = true,
   ): Promise<Job> {
     const [given, rules] = await Promise.all([
-      JobContext.before(job, mcpUrl, stop, chooser),
+      past || job.refs.pins.length > 0 ? JobContext.before(job, mcpUrl, stop, chooser) : job,
       JobRules.of(job, mcpUrl, stop),
     ]);
     return rules ? given.withNote(rules) : given;

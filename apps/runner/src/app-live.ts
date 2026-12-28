@@ -1,12 +1,13 @@
 import type { Job } from './job';
 import type { LiveSnapshot } from './live-draft';
 import type { Redactor } from './redactor';
+import type { Spent } from './spent';
 
 /** 앱에 한 줄 보내는 길 (표준 출력) */
 export type AppLiveWrite = (line: string) => void;
 
-/** work: 하는 중 · waiting: 승인이나 나눈 일을 기다림 · gone: 돌려줬거나 멈춤 */
-export type AppLiveState = 'work' | 'waiting' | 'done' | 'failed' | 'gone';
+/** ready: 준비가 끝남 · work: 하는 중 · waiting: 승인이나 나눈 일을 기다림 · gone: 돌려줬거나 멈춤 */
+export type AppLiveState = 'ready' | 'work' | 'waiting' | 'done' | 'failed' | 'gone';
 
 // 앱의 따라다니는 O.D(V2, docs/허브.md 5p장)에 지금 하는 일과 생각 한 줄을 알린다. Moida 앱 안의 러너만 쓴다.
 //   live {"taskId","chatId","title","doing","thought","text","state"}. text는 쓰는 중인 답의 끝 1500자 (대화의 회차만)
@@ -23,12 +24,21 @@ export class AppLive {
   private timer: NodeJS.Timeout | null = null;
   private last = '';
   private ended = false;
+  private readonly began = Date.now();
 
   constructor(
     private readonly job: Pick<Job, 'taskId' | 'title' | 'chat'>,
     private readonly redactor: Redactor,
     private readonly write: AppLiveWrite,
   ) {}
+
+  /** 준비가 끝났다: 거기까지 걸린 시간만 알린다 */
+  static ready(job: Pick<Job, 'taskId' | 'chat'>, spent: Spent, write: AppLiveWrite): void {
+    const { taskId, chat } = job;
+    write(
+      `live ${JSON.stringify({ taskId, chatId: chat?.chatId ?? null, state: 'ready', spent })}\n`,
+    );
+  }
 
   /** 바뀌었다. 모습은 보낼 때 한 번만 만든다 */
   changed(look: () => LiveSnapshot): void {
@@ -50,10 +60,10 @@ export class AppLive {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.ended = true;
-    this.say(state, AppLive.firstLine(text), '');
+    this.say(state, AppLive.firstLine(text), '', '', { moda: Date.now() - this.began });
   }
 
-  private say(state: AppLiveState, doing: string, thought: string, text = ''): void {
+  private say(state: AppLiveState, doing: string, thought: string, text = '', spent?: Spent): void {
     const line = `live ${JSON.stringify({
       taskId: this.job.taskId,
       chatId: this.job.chat?.chatId ?? null,
@@ -62,6 +72,7 @@ export class AppLive {
       thought,
       text,
       state,
+      spent,
     })}\n`;
     if (line === this.last) return;
     this.last = line;

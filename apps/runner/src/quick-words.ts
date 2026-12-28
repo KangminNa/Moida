@@ -58,6 +58,17 @@ const SITE =
 export class QuickWords {
   private static readonly TEXT_MAX = 200;
 
+  /** 부르는 말이나 다른 OS의 이름으로 적은 앱을 그 OS의 이름으로. 모르는 앱은 적은 그대로, 그 OS에 없으면 null */
+  static appName(raw: string, os: string): string | null {
+    const q = raw.trim().toLowerCase();
+    const known = APPS.find(
+      ([words, windows, macos]) =>
+        words.includes(q) || [windows, macos].some((n) => n?.toLowerCase() === q),
+    );
+    if (!known) return raw.trim() || null;
+    return os === 'windows' ? known[1] : os === 'macos' ? known[2] : raw.trim();
+  }
+
   static match(raw: string): QuickWord | null {
     if (raw.length > QuickWords.TEXT_MAX || /[\r\n]/.test(raw.trim())) return null;
     const text = raw

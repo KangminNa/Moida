@@ -68,6 +68,17 @@ export class QuickReplies {
     return script.child('did').field('done') === false;
   }
 
+  /** 말한 글을 보낸 일: 보낸 글이 대화창에 뜬 것을 봤을 때만. 아니면 null */
+  static sent(
+    script: Json | null,
+    said: { readonly to: string; readonly text: string },
+  ): string | null {
+    const out = script?.child('result').list('outputs')[0];
+    if (!script || QuickReplies.previewed(script)) return null;
+    if (out?.child('sent').text('state') !== 'seen') return null;
+    return `${out.child('sent').text('to') || said.to}에게 보냈어요: "${said.text}"`;
+  }
+
   /** 대화의 답 한 줄. null이면 결과를 읽고 답할 것이 있다 */
   static of(name: string, args: object, script: Json, label: string | null = null): string | null {
     if (QuickReplies.previewed(script)) return QuickReplies.PREVIEWED;

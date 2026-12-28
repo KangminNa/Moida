@@ -38,6 +38,7 @@ function make(ready = false) {
       chatId: `c-${taskId}`,
       title: `일 ${taskId}`,
       doing: '읽는 중',
+      spent: null,
       thought: '',
       text: '',
       state,

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { addSpent, type Spent } from '../ask/spent';
 import type { HubRuns, StartOptions } from '../hub-runs';
 import type { Permits } from '../permits';
 import type { UpType } from '../protocol';
@@ -45,6 +46,9 @@ interface LocalRecord {
   endedAt: string | null;
   /** 서버가 기록을 받지 않은 까닭 (error code) */
   refused: string | null;
+  /** 사람에게 물은 때와 답을 기다린 시간 */
+  askedAt: number | null;
+  personMs: number;
 }
 
 export class LocalScripts {
@@ -57,6 +61,8 @@ export class LocalScripts {
   private readonly waiters = new Map<string, Set<() => void>>();
   /** 일 id → 대화 id (러너의 한 줄에서) */
   private readonly chats = new Map<string, string>();
+  /** 일 id → 이 컴퓨터가 쓴 시간 (앱의 대화에 보인다) */
+  private readonly used = new Map<string, Spent>();
 
   constructor(
     private readonly runs: HubRuns,
@@ -100,6 +106,8 @@ export class LocalScripts {
       l2Turns: 0,
       endedAt: null,
       refused: null,
+      askedAt: null,
+      personMs: 0,
     };
     this.keep(record);
     if (key !== null) this.requests.set(key, id);
@@ -124,6 +132,19 @@ export class LocalScripts {
     this.chats.set(taskId, chatId);
     const oldest = this.chats.keys().next().value;
     if (this.chats.size > LocalScripts.MAX && oldest !== undefined) this.chats.delete(oldest);
+  }
+
+  /** 이 일에서 이 컴퓨터가 쓴 시간. 한 번 읽으면 비운다 */
+  takeSpent(taskId: string): Spent {
+    const spent = this.used.get(taskId) ?? {};
+    this.used.delete(taskId);
+    return spent;
+  }
+
+  private use(taskId: string, spent: Spent): void {
+    this.used.set(taskId, addSpent(this.used.get(taskId) ?? null, spent));
+    const oldest = this.used.keys().next().value;
+    if (this.used.size > LocalScripts.MAX && oldest !== undefined) this.used.delete(oldest);
   }
 
   /** 마지막으로 받은 권한 */
@@ -205,6 +226,11 @@ export class LocalScripts {
     result?: unknown,
   ): void {
     if (kind === 'step.start' || kind === 'confirm.done') record.waiting = null;
+    if (kind === 'confirm.wait') record.askedAt = Date.now();
+    if (kind === 'confirm.done' || kind === 'script.end') {
+      if (record.askedAt !== null) record.personMs += Date.now() - record.askedAt;
+      record.askedAt = null;
+    }
     if (kind === 'queued') record.waiting = { for: 'queue', ahead: data.ahead ?? 0 };
     if (kind === 'confirm.wait') record.waiting = { for: 'confirm', ...data };
     if (kind === 'l2.turn') record.l2Turns += 1;
@@ -221,8 +247,22 @@ export class LocalScripts {
       record.escalation = null;
       record.waiting = null;
       record.endedAt = new Date().toISOString();
+      const screen = LocalScripts.screenMs(result);
+      const all = Date.now() - Date.parse(record.createdAt);
+      const hands = Math.max(0, all - screen - record.personMs);
+      this.use(record.taskId, { screen, hands, person: record.personMs });
       this.wake(record.id);
     }
+  }
+
+  /** 화면을 보고 생각한 시간 (desktop.do의 결과) */
+  private static screenMs(result: unknown): number {
+    const outputs = (result as { outputs?: unknown } | null)?.outputs;
+    if (!Array.isArray(outputs)) return 0;
+    return outputs.reduce((sum: number, o) => {
+      const { look = 0, think = 0 } = (o?.ms ?? {}) as Partial<Record<string, number>>;
+      return sum + look + think;
+    }, 0);
   }
 
   private wake(id: string): void {

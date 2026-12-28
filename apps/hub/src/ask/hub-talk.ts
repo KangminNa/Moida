@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PushCaller } from '@moida/transcript';
 import type { LiveLine } from './live-line';
+import { addSpent, type Spent, spentLine } from './spent';
 
 // 허브 앱에서 바로 시키기 (T7 2026-12-18, docs/허브.md 8d장).
 // 앱 입력창의 말을 서버의 Moda에게 맡기고(MCP ask_agent), 그 대화의 소식을 긴 기다림으로 이어 받는다(agent_updates).
@@ -32,6 +33,8 @@ export interface TalkView {
   readonly message: string | null;
   /** 이 컴퓨터의 Moda가 지금 하는 일과 쓰는 중인 글. 없으면 null */
   readonly live: TalkLive | null;
+  /** 끝난 일에 걸린 시간 한 줄 */
+  readonly spent: string | null;
 }
 
 export interface TalkLive {
@@ -83,6 +86,7 @@ export class HubTalk {
   private error: TalkError | null = null;
   private message: string | null = null;
   private live: TalkLive | null = null;
+  private spent: Spent | null = null;
   private cursor: number | null = null;
   /** 지금 따라가는 대화 (바뀌면 이전 고리는 멈춘다) */
   private following: string | null = null;
@@ -103,6 +107,7 @@ export class HubTalk {
       error: this.error,
       message: this.message,
       live: this.live,
+      spent: this.state === 'done' || this.state === 'failed' ? spentLine(this.spent) : null,
     };
   }
 
@@ -116,6 +121,7 @@ export class HubTalk {
     if (text.length > HubTalk.TEXT_MAX) return this.fail('too_long');
     if (!this.loggedIn()) return this.fail('no_login');
     const before = this.state;
+    if (before !== 'working') this.spent = null;
     this.state = 'sending';
     this.error = null;
     this.message = null;
@@ -151,6 +157,8 @@ export class HubTalk {
   /** 러너의 live 줄 (AppLive). 이 대화의 것만 */
   heard(line: LiveLine): void {
     if (!this.chatId || line.chatId !== this.chatId) return;
+    if (line.spent) this.spent = addSpent(this.spent, line.spent);
+    if (line.state === 'ready') return;
     if (line.state === 'work') this.live = { doing: line.doing, text: line.text };
     // 끝: 서버의 답이 올 때까지 쓰던 글을 둔다
     else if (line.state === 'done') this.live = this.live && { doing: '', text: this.live.text };
@@ -169,6 +177,7 @@ export class HubTalk {
     this.error = null;
     this.message = null;
     this.live = null;
+    this.spent = null;
     this.emit();
   }
 

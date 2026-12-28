@@ -1,4 +1,5 @@
 import { readLive } from './ask/live-line';
+import { splitSpent } from './ask/spent';
 import type { SiteFlows } from './flow/site-flows';
 import type { LocalScripts } from './local/local-scripts';
 import { PcMcp } from './local/pc-mcp';
@@ -109,16 +110,21 @@ export class AppModa {
 
   /** 러너의 한 줄: O.D에 보이고, 일이 끝났거나 러너가 꺼졌으면 그 일이 돌린 pc_* 스크립트를 멈춘다 (부르던 AI가 없다) */
   private heard(scripts: LocalScripts, body: string | null): void {
-    this.live(body);
     if (body === null) {
+      this.live(null);
       scripts.left(null);
       return;
     }
     // 읽지 못한 한 줄은 넘긴다 (앱과 함께 묶인 러너라 모양은 같다)
     const line = readLive(body);
     if (!line) return;
-    if (line.chatId) scripts.heard(line.taskId, line.chatId);
-    if (['done', 'failed', 'gone'].includes(line.state)) scripts.left(line.taskId);
+    const { taskId, chatId, state } = line;
+    // Moda가 일한 시간에서 이 컴퓨터가 화면을 보고 움직인 시간을 뗀다
+    const spent = line.spent?.moda && state !== 'ready';
+    const split = spent && line.spent && splitSpent(line.spent, scripts.takeSpent(taskId));
+    this.live(split ? JSON.stringify({ ...line, spent: split }) : body);
+    if (chatId) scripts.heard(taskId, chatId);
+    if (['done', 'failed', 'gone'].includes(state)) scripts.left(taskId);
   }
 
   stop(): void {
