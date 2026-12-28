@@ -6,13 +6,17 @@ import { EarlyEyes, type Eyes } from './desk-eyes';
 import { DeskFlight } from './desk-flight';
 import { DeskNames } from './desk-names';
 import type { DeskNotes } from './desk-notes';
+import type { DeskOpen } from './desk-open';
 import type { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
+import type { DeskQuiet } from './desk-quiet';
+import type { DeskSeat } from './desk-seat';
 import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
 import type { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
 import type { FlightParts } from './flight-acts';
+import { FlightPlace } from './flight-place';
 import { FlightRun } from './flight-run';
 import { PilotSteps } from './pilot-steps';
 import type { PilotTask } from './pilot-task';
@@ -42,6 +46,12 @@ export class DeskPilot {
     private readonly shelf: DeskShelf,
     private readonly notes: DeskNotes,
     private readonly browser: DeskBrowser,
+    /** 앞에서 하는가 뒤에서 하는가 (5i-3장) */
+    private readonly where: {
+      readonly quiet: DeskQuiet;
+      readonly seat: DeskSeat;
+      readonly opener: DeskOpen;
+    },
     private readonly wait: (ms: number) => Promise<unknown>,
     /** 지금 다루는 창 (앱 화면 · 확인 창의 그림) */
     private readonly attach: (w: DeskWindow) => void,
@@ -49,8 +59,13 @@ export class DeskPilot {
   ) {}
 
   /** 데스크톱 손의 동작 둘: do(목표 하나를 끝까지) · point(마지막 screen 사진의 좌표로 한 번) */
-  verbs(here: () => string | null, after: () => void): Record<'do' | 'point', Verb> {
-    const ended = async <T>(run: Promise<T>): Promise<T> => run.finally(after);
+  verbs(
+    here: () => string | null,
+    need: () => DeskWindow,
+    after: (ctx: VerbContext) => Promise<void>,
+  ): Record<'do' | 'point', Verb> {
+    const ended = async <T>(run: Promise<T>, ctx: VerbContext): Promise<T> =>
+      run.finally(() => after(ctx));
     const app = (args: Args) => (args.app === undefined ? null : DeskPolicy.app(args.app));
     return {
       do: {
@@ -59,15 +74,13 @@ export class DeskPilot {
         ownerOnly: true,
         target: app,
         confirm: () => false,
-        run: (args, ctx) => ended(this.run(DeskPilot.task(args), ctx)),
+        run: (args, ctx) => ended(this.run(DeskPilot.task(args), ctx), ctx),
       },
       point: {
         mode: 'write',
         target: here,
         confirm: () => false,
         run: async (args, ctx) => {
-          if (ctx.background === 'on')
-            throw new HandError('needs_front', '좌표로 누르기는 창이 앞에 있어야 해요');
           const kind = args.do === 'double' || args.do === 'scroll' ? args.do : 'click';
           const spot = {
             x: Number(args.x),
@@ -77,7 +90,10 @@ export class DeskPilot {
           };
           if (!Number.isFinite(spot.x + spot.y))
             throw new HandError('not_found', 'x · y는 마지막 screen 사진의 픽셀이에요');
-          const { app } = await ended(this.touch.at(spot, kind, ctx));
+          const { quiet, seat } = this.where;
+          const behind = (await quiet.on(ctx)) ? need() : null;
+          if (behind) await seat.check(behind, ctx);
+          const { app } = await ended(this.touch.at(spot, kind, ctx, false, behind), ctx);
           return { app };
         },
       },
@@ -112,17 +128,18 @@ export class DeskPilot {
         '이 컴퓨터에 화면을 볼 claude가 없어요 (Claude Code를 깔고 로그인). look · act로 직접 하세요',
         { done: false, why: 'no_answer', turns: 0 },
       );
-    if (ctx.background === 'on')
-      throw new HandError('needs_front', '화면을 보며 하는 일은 창이 앞에 있어야 해요');
     this.sight.forget();
-    const here = { ...ctx, background: 'off' } as const;
-    const run = new FlightRun(task, this.notes, here, this.now);
+    const run = new FlightRun(task, this.notes, ctx, this.now);
     // 직접 연결로 할 수 있으면 화면을 보는 모델은 필요해질 때 띄운다
     const early = this.page?.willing ? null : new EarlyEyes(eyes);
     try {
-      const first = await this.shelf.start(task, here);
-      run.page = await this.paged(first, run, here);
-      return await new DeskFlight(this.parts(), early ?? eyes, run, here).fly(first);
+      const first = await this.shelf.start(task, ctx);
+      const place = new FlightPlace(this.parts(), ctx);
+      // 어느 앱의 일인지 모르면 사람의 화면 전체를 봐야 한다
+      if (!first && (await place.on()))
+        await run.out.timed('person', () => place.front('어느 창에서 할지 화면에서 찾아요'));
+      run.page = await this.paged(first, run, ctx);
+      return await new DeskFlight(this.parts(), early ?? eyes, run, ctx).fly(first);
     } finally {
       early?.close();
     }
@@ -146,6 +163,6 @@ export class DeskPilot {
   private parts(): FlightParts {
     const { desk, sight, touch, overview, shelf, notes, wait, attach, now } = this;
     const names = new DeskNames(desk, wait);
-    return { desk, sight, touch, names, overview, shelf, notes, wait, attach, now };
+    return { desk, sight, touch, names, overview, shelf, notes, ...this.where, wait, attach, now };
   }
 }

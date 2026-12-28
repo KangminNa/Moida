@@ -6,6 +6,7 @@ import { DeskNames } from './desk-names';
 import { DeskPolicy } from './desk-policy';
 import type { DeskSight } from './desk-sight';
 import type { DeskWindow } from './desk-watch';
+import { FlightPlace } from './flight-place';
 
 // 좌표로 손대기 (V1 2026-12-22, docs/허브.md 5m장). 접근성 나무가 없는 앱(메신저 · 게임 엔진 · 그림으로 그린 화면)도 다룬다.
 // 누르기 전에 그 점에 있는 앱을 읽어 막는 앱 · 범위 · 권한 · 사이트를 보고, 위험한 이름이면 그 컴퓨터의 사람에게 묻는다.
@@ -35,7 +36,17 @@ interface Touched {
   readonly name: string;
 }
 
+interface How {
+  readonly asked?: boolean;
+  /** 이름으로 찾은 요소면 그 앱과 이름 */
+  readonly want?: Touched | null;
+  readonly behind?: DeskWindow | null;
+}
+
 export class DeskTouch {
+  /** 허락받았지만 누르지 못한 자리: 앞에서 다시 할 때 또 묻지 않는다 */
+  private agreed = '';
+
   constructor(
     private readonly desk: DeskClient,
     private readonly sight: DeskSight,
@@ -50,18 +61,35 @@ export class DeskTouch {
     ctx: VerbContext,
     /** 이미 사람에게 물었다 (보내기) */
     asked = false,
+    /** 뒤에서 하면 그 창 (5i-3장) */
+    behind: DeskWindow | null = null,
   ): Promise<Touched> {
-    return this.touch(this.sight.place(spot.x, spot.y), spot, kind, ctx, asked);
+    return this.touch(this.sight.place(spot.x, spot.y), spot, kind, ctx, { asked, behind });
   }
 
   /** 이름으로 찾은 요소를 누른다 (배운 순서, D1c-2). 그 자리에 다른 것이 덮여 있으면 누르지 않는다 */
-  async named(ref: string, name: string, w: DeskWindow, ctx: VerbContext): Promise<Touched> {
+  async named(
+    ref: string,
+    name: string,
+    w: DeskWindow,
+    ctx: VerbContext,
+    behind = false,
+  ): Promise<Touched> {
+    if (behind) {
+      await this.site(w, ctx);
+      const key = `${w.window} ${ref}`;
+      if (DeskPolicy.riskyName(name)) await this.ask(name, key, ctx);
+      const act = { ref, do: 'tap', ms: 0, quiet: true };
+      await this.desk.call('act', act, ctx.signal);
+      this.agreed = '';
+      return { app: w.app, name };
+    }
     const out = (await this.desk.call('act', { ref, do: 'show', ms: GLIDE_MS }, ctx.signal)) as {
       cursor?: { x: number; y: number };
     } | null;
     if (!out?.cursor) throw new HandError('not_found', `"${name}"이(가) 화면 밖에 있어요`);
     const want = { app: w.app, name: DeskNames.plain(name) };
-    return this.touch(out.cursor, { on: name }, 'click', ctx, false, want);
+    return this.touch(out.cursor, { on: name }, 'click', ctx, { want });
   }
 
   private async touch(
@@ -69,10 +97,9 @@ export class DeskTouch {
     spot: { readonly on?: string; readonly dy?: number },
     kind: TouchKind,
     ctx: VerbContext,
-    asked: boolean,
-    want: Touched | null = null,
+    { asked = false, want = null, behind = null }: How,
   ): Promise<Touched> {
-    const at = { x: p.x, y: p.y };
+    const at = { x: p.x, y: p.y, ...FlightPlace.only(behind) };
     const hit = (await this.desk.call('at', at, ctx.signal)) as DeskWindow & { name?: string };
     const name = hit.name ?? '';
     if (want && !DeskTouch.meets(want, { app: hit.app, name: DeskNames.plain(name) }))
@@ -88,21 +115,30 @@ export class DeskTouch {
         (n) => !!n && n.length <= NAME_MAX && DeskPolicy.riskyName(n),
       );
       if (risky) {
-        if (!(await ctx.ask(`"${risky}" 누르기`)))
-          throw new HandError('declined', `"${risky}"를 거절했어요`);
-        await this.again(at, hit, ctx);
+        const key = `${hit.window} ${risky} ${at.x} ${at.y}`;
+        if (await this.ask(risky, key, ctx)) await this.again(at, hit, ctx);
       }
     }
     const unit = process.platform === 'darwin' ? 'pt' : 'px';
     const box = { x: p.x - MARK, y: p.y - MARK, w: MARK * 2, h: MARK * 2, unit } as const;
-    this.marker({ box, label: spot.on ?? '' });
+    if (!behind) this.marker({ box, label: spot.on ?? '' });
     try {
       const act = { ...at, app: hit.app, do: kind, ms: GLIDE_MS, dy: spot.dy ?? 0 };
       await this.desk.call('point', act, ctx.signal);
+      this.agreed = '';
     } finally {
-      this.marker(null);
+      if (!behind) this.marker(null);
     }
     return { app: hit.app, name };
+  }
+
+  /** 위험한 이름을 누르기 전에 묻는다. 이미 허락받은 자리면 false */
+  private async ask(name: string, key: string, ctx: VerbContext): Promise<boolean> {
+    if (this.agreed === key) return false;
+    if (!(await ctx.ask(`"${name}" 누르기`)))
+      throw new HandError('declined', `"${name}"를 거절했어요`);
+    this.agreed = key;
+    return true;
   }
 
   /** 사람이 답하는 사이 화면이 바뀌었을 수 있다: 그 자리가 물어본 그 단추일 때만 누른다 */

@@ -11,9 +11,9 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumChildWindows, EnumWindows, GetAncestor, GetClassNameW,
-    GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-    IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, GA_ROOT, GA_ROOTOWNER, GWL_EXSTYLE,
-    SW_RESTORE, WS_EX_TOOLWINDOW,
+    GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, GA_ROOT,
+    GWL_EXSTYLE, GW_OWNER, SW_RESTORE, WS_EX_TOOLWINDOW,
 };
 
 use super::desktops::Desktops;
@@ -48,6 +48,7 @@ pub(super) fn windows(app: Option<&str>) -> Vec<Value> {
                 "app": name,
                 "title": proto::cut(&title(hwnd), 200),
                 "front": hwnd == foreground,
+                "owner": owner(hwnd).map(id),
                 "minimized": unsafe { IsIconic(hwnd) }.as_bool(),
                 "desktop": desktop,
                 "here": here,
@@ -217,6 +218,20 @@ pub(super) fn focus(hwnd: HWND) -> DeskResult {
     Ok(json!({ "front": front_is() }))
 }
 
+/** 그 창을 띄운 창 (묻는 창 · 메뉴의 주인) */
+fn owner(hwnd: HWND) -> Option<HWND> {
+    unsafe { GetWindow(hwnd, GW_OWNER) }
+        .ok()
+        .filter(|w| !w.0.is_null())
+}
+
+/** 주인을 거슬러 올라가면 hwnd인가 (GA_ROOTOWNER는 WS_POPUP이 아닌 묻는 창의 주인을 모른다) */
+fn owned(w: HWND, hwnd: HWND) -> bool {
+    std::iter::successors(owner(w), |&up| owner(up))
+        .take(8)
+        .any(|up| up == hwnd)
+}
+
 /** 그 창의 앱이 창 밖에 띄운 메뉴 · 목록 (위에 있는 것부터): 같은 프로세스의 보이는 창 가운데
  * 창 목록에 나오지 않는 것(제목 없음 · 도구 창)이고, 메뉴(#32768)이거나 그 창이 주인인 것 */
 pub(super) fn popups(hwnd: HWND) -> Vec<HWND> {
@@ -227,7 +242,7 @@ pub(super) fn popups(hwnd: HWND) -> Vec<HWND> {
     let pid = pid_of(hwnd);
     all.into_iter()
         .filter(|&w| w != hwnd && pid_of(w) == pid && !listed(w))
-        .filter(|&w| class(w) == "#32768" || unsafe { GetAncestor(w, GA_ROOTOWNER) } == hwnd)
+        .filter(|&w| class(w) == "#32768" || owned(w, hwnd))
         .collect()
 }
 
@@ -241,9 +256,7 @@ pub(super) fn family(hwnd: HWND) -> Vec<HWND> {
     all.into_iter()
         .filter(|&w| {
             w == hwnd
-                || pid_of(w) == pid
-                    && !hidden_by_app(w)
-                    && (class(w) == "#32768" || unsafe { GetAncestor(w, GA_ROOTOWNER) } == hwnd)
+                || pid_of(w) == pid && !hidden_by_app(w) && (class(w) == "#32768" || owned(w, hwnd))
         })
         .collect()
 }

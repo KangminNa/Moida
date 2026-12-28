@@ -9,11 +9,13 @@ import { createInterface } from 'node:readline';
 import { type TestContext, test } from 'node:test';
 import { HandError, type VerbContext } from '../hands';
 import { DeskProcess } from './desk-client';
+import type { Eyes } from './desk-eyes';
 import type { DeskWindowFull } from './desk-overview';
 import { DesktopHand } from './desktop-hand';
 
 // Moda 자리 (docs/허브.md 5i-2장)를 실제 창에서: 사람 흉내(desk/person)가 자기 창에 쉬지 않고 a를 치는 동안
 // Moda가 다른 창을 옮겨 놓고 누르고 쓰고 돌려놓는다. 앞 창이 바뀌거나 마우스가 움직이거나 글자가 하나라도 빠지면 실패.
+// 화면을 보며 하기(do, 5i-3장)도 같은 자리에서: 모델은 정한 자리를 답하고, 사진 · 누르기 · 치기는 실제로 한다.
 // MOIDA_DESK_SMOKE=1 일 때만 돈다 (CI의 Windows · macOS, .github/workflows/ci.yml)
 
 const ON = process.env.MOIDA_DESK_SMOKE === '1';
@@ -40,6 +42,40 @@ interface Seen {
   readonly sent: number;
   readonly kept: number;
   readonly extra: number;
+}
+
+type Spot = readonly [number, number];
+type Step = { readonly click: Spot } | { readonly type: string };
+
+/** JPEG의 가로 · 세로 */
+function sized(image: string): Spot {
+  const b = Buffer.from(image.replace(/^data:[^,]*,/, ''), 'base64');
+  let i = 2;
+  while (i < b.length && ![0xc0, 0xc1, 0xc2].includes(b[i + 1] ?? 0))
+    i += 2 + b.readUInt16BE(i + 2);
+  return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+}
+
+/** 정한 차례대로 답하는 눈. 자리는 사진에서의 비율로 적고, 받은 사진의 크기를 남긴다 */
+function eyes(turns: readonly (readonly Step[])[], seen: Spot[]): Eyes {
+  const left = [...turns];
+  return {
+    ready: true,
+    models: ['fast'],
+    open: () => ({
+      look: async (_text, _scenes, now) => {
+        const [w, h] = sized(now);
+        seen.push([w, h]);
+        const turn = left.shift();
+        if (!turn) return JSON.stringify({ say: '', do: [], done: true, stuck: null });
+        const steps = turn.map((s) =>
+          'click' in s ? { click: [Math.round(s.click[0] * w), Math.round(s.click[1] * h)] } : s,
+        );
+        return JSON.stringify({ say: '', do: steps });
+      },
+      close: () => {},
+    }),
+  };
 }
 
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -124,10 +160,24 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     url,
   ];
   const works = [
-    { app: TARGET, exe: built.target, args: ['target'] },
-    { ...CHROME, args: chrome },
+    // 다섯 줄: BTN · SEL · ASK · TXT · LOG. Windows에서는 묻는 창의 YES까지
+    {
+      app: TARGET,
+      exe: built.target,
+      args: ['target'],
+      turns: [
+        [{ click: [0.5, 0.15] }],
+        [{ click: [0.5, 0.72] }, { type: 'do' }],
+        ...(WIN ? [[{ click: [0.5, 0.53] }], [{ click: [0.51, 0.54] }]] : []),
+      ] as Step[][],
+    },
+    {
+      ...CHROME,
+      args: chrome,
+      turns: [[{ click: [0.5, 0.35] }], [{ click: [0.5, 0.66] }, { type: 'do' }]] as Step[][],
+    },
   ];
-  for (const { app, exe, args } of works) {
+  for (const { app, exe, args, turns } of works) {
     const work = spawn(exe, args, { stdio: 'ignore' });
     running.push(work);
     const look = async () =>
@@ -143,7 +193,9 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     assert.ok(before?.rect, `${app}의 창이 뜨지 않았어요`);
     await nap(2000);
 
-    const hand = new DesktopHand(desk, undefined, undefined, null, undefined, () => 'right');
+    const photos: Spot[] = [];
+    const seeing = eyes(turns, photos);
+    const hand = new DesktopHand(desk, undefined, undefined, seeing, undefined, () => 'right');
     const asked: string[] = [];
     const ctx: VerbContext = {
       signal: new AbortController().signal,
@@ -172,12 +224,14 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     assert.equal(await user.say('start'), 'on');
     let failed: unknown = null;
     let there: DeskWindowFull | undefined;
+    let did: unknown;
     try {
       await run('open', { app });
       there = await look();
       await run('press', { role: 'button', name: 'BTN' });
       await run('type', { role: 'textbox', name: 'TXT', text: 'hi가\nyo' });
       if (WIN) await run('type', { role: 'textbox', name: 'TXT', text: '끝', submit: true });
+      did = await hand.verbs.do?.run({ goal: '누르고 쓰기', app }, ctx);
       await nap(500);
     } catch (e) {
       failed = e;
@@ -188,12 +242,14 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     await nap(500);
     const seen = JSON.parse(await user.say('stop')) as Seen;
     const after = await look();
-    console.log(app, JSON.stringify({ before, there, done, after, seen, asked }));
+    console.log(app, JSON.stringify({ before, there, done, after, seen, asked, did, photos }));
     if (failed) throw failed;
 
     // Chrome은 창 제목 뒤에 앱 이름을 붙이기도 한다
     const title = done?.title.replace(/ - Google Chrome.*$/, '');
-    assert.equal(title, WIN ? 'M c=1 t=끝' : 'M c=1 t=hi가yo');
+    const said = app === TARGET && WIN ? ' d=1' : '';
+    assert.equal(title, `M c=2 t=${WIN ? '끝' : 'hi가yo'}do${said}`);
+    assert.deepEqual(asked, [], '화면을 써도 되는지 물었어요');
     assert.ok(there?.rect && there.rect.x > before.rect.x + 50, '오른쪽으로 옮기지 않았어요');
     for (const k of ['x', 'y', 'w', 'h'] as const)
       assert.ok(Math.abs((after?.rect?.[k] ?? 1e6) - before.rect[k]) <= 8, '돌려놓지 않았어요');

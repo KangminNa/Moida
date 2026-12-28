@@ -186,11 +186,19 @@ test('probe', { timeout: 600_000 }, async () => {
       return all.windows;
     });
     await picture('ask1');
-    await step('press OK first', async () => {
-      const p = await scan(['YES', 'OK', '확인']);
+    const yes = async () => {
+      const all = (await desk.call('windows', { app })) as { windows: DeskWindowFull[] };
+      const box = all.windows.find((x) => x.window !== window)?.rect;
+      let p = box
+        ? { x: box.x + 138, y: box.y + 96 }
+        : { x: Math.round(r.x + r.w * 0.797), y: r.y + 196 };
+      if (!WIN) p = await scan(['YES', 'OK', '확인']);
+      const at = await desk.call('at', { ...q, ...p }).catch((e) => String(e));
       await click(p);
-      return p;
-    });
+      return at;
+    };
+    await step('press OK first', yes);
+    await picture('ask2');
     await step('open SEL', async () => {
       const s = row(1);
       await click(WIN && app === 'moidatarget' ? { x: s.x, y: s.y - 32 } : s);
@@ -211,11 +219,7 @@ test('probe', { timeout: 600_000 }, async () => {
       await nap(700);
       await picture('ask');
     });
-    await step('press YES', async () => {
-      const p = await scan(['YES', 'OK', '확인']);
-      await click(p);
-      return p;
-    });
+    await step('press YES', yes);
     await picture('end');
     running.pop()?.kill('SIGKILL');
     await nap(1000);

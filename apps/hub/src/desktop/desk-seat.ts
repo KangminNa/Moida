@@ -50,9 +50,9 @@ export class DeskSeat {
     private readonly holdMs = HOLD_MS,
   ) {}
 
-  /** 이 창을 자리로. 꺼져 있거나 옮길 수 없는 창이면 그대로 둔다 */
-  async bring(w: DeskWindow, ctx: VerbContext): Promise<void> {
-    if (this.side() === 'off') return;
+  /** 이 창을 자리로. 꺼져 있거나 옮길 수 없는 창이면 그대로 둔다. ours면 Moda가 띄운 창이라 앞에 나와 있어도 묻지 않는다 */
+  async bring(w: DeskWindow, ctx: VerbContext, ours = false): Promise<void> {
+    if (this.side() === 'off' && !ours) return;
     if (this.leaving) clearTimeout(this.leaving);
     this.leaving = null;
     await this.tail;
@@ -62,11 +62,11 @@ export class DeskSeat {
     // 다른 데스크톱(Space)의 창은 옮기지 않는다
     if (!full || full.here === false) return;
     if (full.front) {
-      if (!(await ctx.ask(`지금 쓰는 "${w.title || w.app}" 창을 Moda 자리로 옮기기`)))
+      if (!ours && !(await ctx.ask(`지금 쓰는 "${w.title || w.app}" 창을 Moda 자리로 옮기기`)))
         throw new HandError('declined', '쓰고 있는 창이라 옮기지 않았어요');
       await this.handBack(windows, w, ctx.signal);
     }
-    const area = await this.area(ctx.signal);
+    const area = this.side() === 'off' ? null : await this.area(ctx.signal);
     if (area) await this.place(w, area, ctx.signal);
   }
 

@@ -80,12 +80,22 @@ export class DeskOpen {
     return null;
   }
 
+  /** 배경 창 모드인가 */
+  behind(ctx: VerbContext): Promise<boolean> {
+    return this.parts.quiet.on(ctx);
+  }
+
   /** 이 창을 쓸 수 있는지 보고 앞으로 (배경 창 모드면 앞으로 가져오지 않고 Moda 자리로, 5i-2). 돌려주는 것은 결과 */
-  async use(pick: DeskWindow, ctx: VerbContext): Promise<Readonly<Record<string, unknown>>> {
+  async use(
+    pick: DeskWindow,
+    ctx: VerbContext,
+    /** Moda가 누른 뒤 뜬 창 */
+    ours = false,
+  ): Promise<Readonly<Record<string, unknown>>> {
     if (DeskPolicy.blocked(pick.app, pick.bundle))
       throw new HandError('secure', `${pick.app}은 다루지 않아요`);
     if (!ctx.allows(pick.app)) throw new HandError('out_of_scope', `${pick.app}은 범위 밖이에요`);
-    if (await this.parts.quiet.on(ctx)) await this.parts.seat.bring(pick, ctx);
+    if (await this.parts.quiet.on(ctx)) await this.parts.seat.bring(pick, ctx, ours);
     else {
       await this.parts.desk.call('focus', { window: pick.window }, ctx.signal);
       await this.parts.watch.mark(ctx);

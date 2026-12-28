@@ -2,10 +2,11 @@ import { HandError, type VerbContext } from '../hands';
 import type { Eyes } from './desk-eyes';
 import type { FlightNotes } from './desk-notes';
 import { DeskOverview } from './desk-overview';
-import { DeskSight, type Photo } from './desk-sight';
+import { DeskSight, type Frame, type Photo } from './desk-sight';
 import type { DeskWindow } from './desk-watch';
 import { FlightActs, type FlightParts } from './flight-acts';
 import { FlightPace } from './flight-pace';
+import { BEHIND_LINE, FlightPlace } from './flight-place';
 import type { FlightReport } from './flight-report';
 import type { FlightRoutine } from './flight-routine';
 import type { FlightRun } from './flight-run';
@@ -20,6 +21,9 @@ import { type PilotTask, pilotBrief } from './pilot-task';
 const TURNS_MAX = 40;
 /** 생각하는 사이 이만큼(화면의 5%) 바뀌었으면 답이 낡은 것 */
 const STALE_CELLS = 288;
+
+/** 사람의 일 */
+const PERSONS = new Set(['declined', 'os_permission', 'human_input']);
 
 /** 차례 하나에 한 것과 모델에게 할 말 */
 interface Performed {
@@ -37,7 +41,8 @@ export class DeskFlight {
   private readonly acts: FlightActs;
   /** 배운 순서 (D1c-2) */
   private readonly routine: FlightRoutine;
-  private monitor = 1;
+  private frame: Frame = 1;
+  private readonly place: FlightPlace;
   /** 여기서 화면을 보고 답한 차례 (앞에서 글로 본 것은 뺀다) */
   private turns = 0;
   private readonly reading: PilotReading;
@@ -65,7 +70,8 @@ export class DeskFlight {
         return ok;
       },
     };
-    this.acts = new FlightActs(p, this.ctx, this.reading);
+    this.place = new FlightPlace(p, this.ctx);
+    this.acts = new FlightActs(p, this.ctx, this.reading, this.place);
   }
 
   /** first는 일의 첫 창 (정하지 않았으면 지금 화면) */
@@ -85,6 +91,7 @@ export class DeskFlight {
           ...(await this.p.shelf.lines(task.app, ctx)),
           ...this.notes.begin(),
           ...(learned ? [learned] : []),
+          ...((await this.place.on()) ? [BEHIND_LINE] : []),
         ];
         let text = pilotBrief(task, around, this.out.log, stuck, this.steps.lines(stuck !== null));
         let close: string | null = null;
@@ -97,7 +104,7 @@ export class DeskFlight {
           const { answer, gray } = await this.out.timed('think', () =>
             this.p.sight.during(
               talk.look(text, scenes, photo.photo.image, ctx.signal, close),
-              this.monitor,
+              this.frame,
               ctx,
             ),
           );
@@ -164,7 +171,7 @@ export class DeskFlight {
     this.acts.part = null;
     if (!part) return null;
     try {
-      const shot = await this.p.sight.closeUp(part, this.monitor, this.ctx);
+      const shot = await this.p.sight.closeUp(part, this.frame, this.ctx);
       this.reading.closer();
       return shot;
     } catch (error) {
@@ -176,6 +183,8 @@ export class DeskFlight {
   /** 멈춘 화면을 찍는다. 앞 창이 다룰 수 없는 창(사람이 연 것 · 확인 창)이면 하던 창으로 돌아간다 */
   private look(): Promise<{ photo: Photo; gray: Uint8Array }> {
     return this.out.timed('look', async () => {
+      const behind = await this.behind();
+      if (behind) return behind;
       let windows = await this.p.overview.all(this.ctx);
       let front = windows.find((w) => w.front) ?? null;
       if (this.acts.home && (!front || DeskOverview.hidden(front, this.ctx))) {
@@ -185,10 +194,31 @@ export class DeskFlight {
       }
       if (front && !DeskOverview.hidden(front, this.ctx)) this.acts.settleOn(front);
       await this.notes.at(this.acts.home);
-      this.monitor = this.task.monitor ?? (await this.p.sight.monitorOf(front, this.ctx.signal));
-      const gray = await this.p.sight.settled(this.monitor, this.ctx);
-      return { photo: await this.p.sight.shoot(this.monitor, this.ctx), gray };
+      this.frame = this.task.monitor ?? (await this.p.sight.monitorOf(front, this.ctx.signal));
+      return this.still();
     });
+  }
+
+  /** 뒤에서 하는 중이면 그 창만 찍는다. 찍지 못하는 창이면 묻고 앞에서 (null) */
+  private async behind(): Promise<Awaited<ReturnType<DeskFlight['still']>> | null> {
+    const { home } = this.acts;
+    if (!home || !(await this.place.on())) return null;
+    const w = await this.place.window(home);
+    this.acts.settleOn(w);
+    await this.notes.at(w);
+    this.frame = { window: w.window };
+    try {
+      return await this.still();
+    } catch (error) {
+      await this.place.seen(error, w);
+      await this.acts.back();
+      return null;
+    }
+  }
+
+  private async still(): Promise<{ photo: Photo; gray: Uint8Array }> {
+    const gray = await this.p.sight.settled(this.frame, this.ctx);
+    return { photo: await this.p.sight.shoot(this.frame, this.ctx), gray };
   }
 
   /** 명령들을 차례로. 못 한 것이 있으면 거기서 멈추고 까닭을 모델에게 알린다 */
@@ -206,12 +236,12 @@ export class DeskFlight {
         this.routine.did(act, name, this.notes.here);
         // 이름으로 누를 때는 사진을 보지 않는다: 화면이 멈춘 뒤에 다음 이름을 찾는다
         if (act === acts.at(-1)) break;
-        if (act.kind === 'press') await this.p.sight.settled(this.monitor, this.ctx);
-        else await this.p.sight.glance(this.monitor, this.ctx);
+        if (act.kind === 'press') await this.p.sight.settled(this.frame, this.ctx);
+        else await this.p.sight.glance(this.frame, this.ctx);
       } catch (error) {
-        // 거절 · 비밀 칸 · OS 권한은 사람의 일이라 스크립트가 끝난다. 나머지는 모델이 다시 본다
+        // 거절 · 비밀 칸 · OS 권한 · 사람이 그 창을 쓰기 시작한 것은 스크립트가 끝난다. 나머지는 모델이 다시 본다
         const code = error instanceof HandError ? error.code : null;
-        if (code === null || code === 'declined' || code === 'os_permission') throw error;
+        if (code === null || PERSONS.has(code)) throw error;
         if (code === 'secure' && act.kind === 'type') throw error;
         did.push(`${actLabel(act)} → 못 함: ${(error as Error).message}`);
         failed = code;

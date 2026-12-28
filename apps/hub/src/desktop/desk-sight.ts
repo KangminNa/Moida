@@ -33,6 +33,9 @@ interface Monitor {
   readonly h: number;
 }
 
+/** 보는 자리: 모니터 번호, 아니면 창 하나와 그 창이 띄운 메뉴 · 묻는 창 (뒤에서 할 때, 5i-3장) */
+export type Frame = number | { readonly window: string };
+
 export interface Photo {
   readonly type: string;
   readonly image: string;
@@ -56,8 +59,8 @@ export class DeskSight {
   ) {}
 
   /** 지금 화면 한 장: 좌표의 바탕 */
-  async shoot(monitor: number, ctx: VerbContext): Promise<Photo> {
-    const photo = await this.take(monitor, PHOTO_AREA, ctx);
+  async shoot(frame: Frame, ctx: VerbContext): Promise<Photo> {
+    const photo = await this.take(frame, PHOTO_AREA, ctx);
     this.remember(photo);
     return photo;
   }
@@ -77,17 +80,21 @@ export class DeskSight {
   }
 
   /** 그 부분만 줄이지 않고 찍는다 (V5a). 좌표의 바탕은 바뀌지 않는다 */
-  async closeUp(crop: Box, monitor: number, ctx: VerbContext): Promise<string> {
-    return (await this.take(monitor, PHOTO_AREA, ctx, crop)).image;
+  async closeUp(crop: Box, frame: Frame, ctx: VerbContext): Promise<string> {
+    return (await this.take(frame, PHOTO_AREA, ctx, crop)).image;
   }
 
   /** 손 전체의 읽기 권한이 없으면 볼 수 있는 창의 자리만 남긴다. 가릴 창은 찍을 때마다 새로 읽는다 */
-  private async take(monitor: number, area: number, ctx: VerbContext, crop?: Box): Promise<Photo> {
+  private async take(frame: Frame, area: number, ctx: VerbContext, crop?: Box): Promise<Photo> {
+    if (typeof frame !== 'number') {
+      const args = { ...frame, family: true, max: PHOTO_MAX, area, ...(crop ? { crop } : {}) };
+      return (await this.desk.call('shot', args, ctx.signal)) as Photo;
+    }
     const windows = await this.overview.all(ctx);
     const hide = windows.filter((w) => DeskOverview.hidden(w, ctx)).map((w) => w.window);
     const only = !ctx.allows('');
     const args = {
-      monitor,
+      monitor: frame,
       max: PHOTO_MAX,
       area,
       hide,
@@ -98,10 +105,10 @@ export class DeskSight {
   }
 
   /** 앞에서 남긴 것과 많이 다르면 장면으로 남긴다. 돌려주는 것은 지금 모습 */
-  async glance(monitor: number, ctx: VerbContext, seen?: Uint8Array): Promise<Uint8Array> {
-    const now = seen ?? (await this.gray(monitor, ctx.signal));
+  async glance(frame: Frame, ctx: VerbContext, seen?: Uint8Array): Promise<Uint8Array> {
+    const now = seen ?? (await this.gray(frame, ctx.signal));
     if (this.kept && DeskSight.cells(this.kept, now) >= SCENE_CELLS) {
-      this.scenes.push((await this.take(monitor, SCENE_AREA, ctx)).image);
+      this.scenes.push((await this.take(frame, SCENE_AREA, ctx)).image);
       if (this.scenes.length > SCENES_MAX) this.scenes.shift();
       this.kept = now;
     }
@@ -118,7 +125,7 @@ export class DeskSight {
   /** 모델이 생각하는 동안 지켜본다. 돌려주는 것은 답과 그때의 모습 */
   async during<T>(
     thinking: Promise<T>,
-    monitor: number,
+    frame: Frame,
     ctx: VerbContext,
   ): Promise<{ answer: T; gray: Uint8Array | null }> {
     let over = false;
@@ -130,7 +137,7 @@ export class DeskSight {
     while (!over && !ctx.signal.aborted) {
       await Promise.race([watched, this.wait(WATCH_MS)]);
       // 답이 왔으면 화면이 그대로인지만 본다. 장면 사진은 다음에 볼 때 남긴다 (답을 손에 쥐고 기다리지 않게)
-      gray = over ? await this.gray(monitor, ctx.signal) : await this.glance(monitor, ctx);
+      gray = over ? await this.gray(frame, ctx.signal) : await this.glance(frame, ctx);
     }
     return { answer: await thinking, gray };
   }
@@ -176,25 +183,26 @@ export class DeskSight {
   }
 
   /** 화면이 멈출 때까지 기다린다. 돌려주는 것은 멈춘 모습(96x60 회색) */
-  async settled(monitor: number, ctx: VerbContext): Promise<Uint8Array> {
+  async settled(frame: Frame, ctx: VerbContext): Promise<Uint8Array> {
     // 찍는 데 걸린 시간도 센다: 찍기가 느린 컴퓨터에서 한도가 몇 배로 늘지 않게
     const from = this.now();
-    let before = await this.gray(monitor, ctx.signal);
+    let before = await this.gray(frame, ctx.signal);
     for (let waited = 0; waited < SETTLE_MS; ) {
       await this.wait(LOOK_MS);
-      const now = await this.gray(monitor, ctx.signal);
+      const now = await this.gray(frame, ctx.signal);
       waited = Math.max(waited + LOOK_MS, this.now() - from);
       const still = DeskSight.cells(before, now) < (waited >= CALM_MS ? SCENE_CELLS : MOVING_CELLS);
       before = now;
       if (still) break;
-      await this.glance(monitor, ctx, now);
+      await this.glance(frame, ctx, now);
     }
     this.kept = before;
     return before;
   }
 
-  private async gray(monitor: number, signal: AbortSignal): Promise<Uint8Array> {
-    const out = (await this.desk.call('thumb', { monitor }, signal)) as { gray?: unknown };
+  private async gray(frame: Frame, signal: AbortSignal): Promise<Uint8Array> {
+    const args = typeof frame === 'number' ? { monitor: frame } : { ...frame, family: true };
+    const out = (await this.desk.call('thumb', args, signal)) as { gray?: unknown };
     return Buffer.from(String(out.gray ?? ''), 'base64');
   }
 

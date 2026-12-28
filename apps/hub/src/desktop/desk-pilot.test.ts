@@ -24,6 +24,8 @@ class FakeScreen implements DeskClient {
   /** 브라우저 창의 탭 · 고르기 직전에 바뀐다 (V3a) */
   tabs: { n: number; title: string; active: boolean }[] = [];
   moved = false;
+  /** 뒤에서 하면(quiet) 받지 않는 동작. 키는 "keys enter"처럼 */
+  deaf = new Set<string>();
   /** 창마다 지금 주소 (없으면 읽지 못한 것) */
   urls: Record<string, string> = {};
   windows = [
@@ -34,6 +36,9 @@ class FakeScreen implements DeskClient {
 
   async call(op: string, args: Args = {}): Promise<unknown> {
     this.calls.push({ op, args });
+    if (args.quiet && (this.deaf.has(op) || this.deaf.has(`${op} ${args.keys}`)))
+      throw new HandError('needs_front', '뒤에서는 못 해요');
+    if (args.dry) return {};
     if (['point', 'keys', 'text'].includes(op) && !this.frozen) this.level += 20;
     switch (op) {
       case 'windows':
@@ -58,6 +63,14 @@ class FakeScreen implements DeskClient {
           width: 1000,
           height: 500,
           monitor: { n: 1, x: 100, y: 0, w: 2000, h: 1000 },
+        };
+      case 'shot':
+        return {
+          type: 'image/jpeg',
+          image: `w${this.level}`,
+          width: 500,
+          height: 500,
+          monitor: { n: 0, x: 1000, y: 40, w: 500, h: 500 },
         };
       case 'cursor':
         return { x: 0, y: 0 };
@@ -357,12 +370,10 @@ test('do: 볼 수 없는 창은 사진에서 가리고, 앱 하나의 권한이�
   assert.equal(shot?.only, true);
 });
 
-test('do: 화면을 볼 모델이 없거나 배경 창 모드면 하지 않는다', async () => {
+test('do: 화면을 볼 모델이 없으면 하지 않는다', async () => {
   const none = new DesktopHand(new FakeScreen(), async () => {});
-  const ctx = { signal: new AbortController().signal } as VerbContext;
+  const ctx = { scriptId: 's', signal: new AbortController().signal } as VerbContext;
   assert.equal(code(await none.verbs.do?.run({ goal: 'g' }, ctx).catch((e) => e)), 'not_found');
-  const quiet = setup([DONE], { background: 'on' });
-  assert.equal(code(await quiet.run('do', { goal: 'g' }).catch((e) => e)), 'needs_front');
 });
 
 test('point: 마지막 screen 사진의 좌표로 누른다', async () => {
@@ -372,6 +383,14 @@ test('point: 마지막 screen 사진의 좌표로 누른다', async () => {
   await s.run('point', { x: 500, y: 250 });
   assert.deepEqual([s.desk.did('point')[0]?.x, s.desk.did('point')[0]?.y], [1101, 501]);
   assert.equal(code(await s.run('point', { x: 1000, y: 1 }).catch((e) => e)), 'not_found');
+});
+
+test('point: 배경 창 모드면 지금 창에만 누른다', async () => {
+  const s = setup([], { background: 'on' });
+  await s.run('screen', {});
+  await s.run('open', { app: 'kakaotalk' });
+  await s.run('point', { x: 500, y: 250 });
+  assert.deepEqual([s.desk.did('point')[0]?.window, s.desk.did('point')[0]?.quiet], ['k1', true]);
 });
 
 test('답 읽기: 키 이름을 맞추고, 모르는 명령이 하나라도 있으면 전부 못 읽은 것', () => {
@@ -581,4 +600,113 @@ test('do: 앞에 Moida의 화면이 떠 있으면 누르기 · 글 · 키를 보
   assert.equal(out.done, false);
   for (const op of ['point', 'text', 'keys']) assert.deepEqual(desk.did(op), [], op);
   assert.match(String(seen[1]?.text), /Moida 화면은 사람이 직접 눌러요/);
+});
+
+/** 뒤에서 하는 일 (Moda 자리, 5i-3장) */
+const BEHIND: Partial<VerbContext> = { background: 'on' };
+
+test('do: 뒤에서 하면 그 창만 찍고 그 창에만 누르고 친다. 사람의 앞 창은 그대로', async () => {
+  const { desk, run, asked, seen } = setup(
+    [
+      { say: '칸', do: [{ click: [100, 50], on: '칸' }, { type: '안녕\n반가워' }] },
+      { say: '', do: [{ key: 'Enter', for: 'other' }] },
+      DONE,
+    ],
+    BEHIND,
+  );
+  desk.front = 'n1';
+  const out = await run('do', { goal: 'g', app: 'kakaotalk' });
+  assert.equal(out.done, true);
+  assert.equal(desk.front, 'n1');
+  assert.deepEqual(desk.did('focus'), []);
+  assert.deepEqual(desk.did('screen'), [], '사람의 화면은 찍지 않는다');
+  assert.deepEqual([desk.did('shot')[0]?.window, desk.did('shot')[0]?.family], ['k1', true]);
+  const [at] = desk.did('point');
+  assert.deepEqual([at?.x, at?.y, at?.window, at?.quiet], [1101, 91, 'k1', true]);
+  assert.deepEqual(desk.did('text'), [{ window: 'k1', quiet: true, text: '안녕\n반가워' }]);
+  assert.deepEqual(desk.did('keys').at(-1), { window: 'k1', quiet: true, keys: 'enter' });
+  assert.match(String(seen[0]?.text), /사람이 쓰는 화면 뒤에/);
+  assert.deepEqual(asked, ['Enter 누르기: 안녕\n반가워 (보내기 · 지우기일 수 있어요)']);
+});
+
+test('do: 뒤에서 못 누르면 한 번만 묻고 남은 일은 앞에서 한다. 허락받은 누르기는 또 묻지 않는다', async () => {
+  const { desk, run, asked } = setup(
+    [
+      { say: '', do: [{ click: [100, 50], on: '삭제' }] },
+      { say: '', do: [{ click: [10, 10] }] },
+      DONE,
+    ],
+    BEHIND,
+  );
+  desk.front = 'n1';
+  desk.deaf.add('point');
+  assert.equal((await run('do', { goal: 'g', app: 'kakaotalk' })).done, true);
+  assert.deepEqual(asked, [
+    '"삭제" 누르기',
+    '잠깐 화면 쓰기 (kakaotalk 창을 앞으로 가져와 이어서 해요)',
+  ]);
+  assert.equal(desk.front, 'k1');
+  assert.deepEqual(
+    desk.did('point').map((a) => [a.x, a.y, a.quiet]),
+    [
+      [1101, 91, true],
+      [1101, 91, undefined],
+      [121, 21, undefined],
+    ],
+  );
+});
+
+test('do: 화면을 쓰지 말라고 하면 거기서 끝난다', async () => {
+  const s = setup([{ say: '', do: [{ click: [1, 1] }] }], BEHIND, false);
+  s.desk.deaf.add('point');
+  s.desk.front = 'n1';
+  assert.equal(
+    code(await s.run('do', { goal: 'g', app: 'kakaotalk' }).catch((e) => e)),
+    'declined',
+  );
+  assert.equal(s.desk.front, 'n1');
+});
+
+test('do: 뒤에서 Enter를 받지 않으면 먼저 단추를 찾게 하고, 같은 글은 또 묻지 않는다', async () => {
+  const send = (at: unknown) => ({ say: '', do: [{ send: at, to: '김민수', text: '안녕' }] });
+  const { desk, run, asked, seen } = setup(
+    [
+      { say: '', do: [{ click: [1, 1] }, { type: '안녕' }] },
+      send('Enter'),
+      send([400, 400]),
+      ZOOM,
+      { ...DONE, sent: '안녕' },
+    ],
+    BEHIND,
+  );
+  desk.front = 'n1';
+  desk.deaf.add('keys enter');
+  assert.equal((await run('do', { goal: 'g', app: 'kakaotalk' })).done, true);
+  assert.match(String(seen[2]?.text), /보이는 단추/);
+  assert.deepEqual(asked, ['김민수에 보내기: 안녕']);
+  assert.equal(desk.front, 'n1');
+});
+
+test('do: 뒤에서 할 때 어느 앱의 일인지 모르면 시작할 때 묻고, 새로 뜬 대화창으로는 따라간다', async () => {
+  const none = setup([DONE], BEHIND);
+  await none.run('do', { goal: 'g' });
+  assert.deepEqual(none.asked, ['잠깐 화면 쓰기 (어느 창에서 할지 화면에서 찾아요)']);
+
+  const s = setup(
+    [
+      () => {
+        s.desk.windows.unshift({ window: 'k2', app: 'kakaotalk', title: '김민수' });
+        s.desk.front = 'k2';
+        return { say: '', do: [{ double: [1, 1] }] };
+      },
+      { say: '', do: [{ click: [2, 2] }] },
+      DONE,
+    ],
+    BEHIND,
+  );
+  s.desk.front = 'n1';
+  await s.run('do', { goal: 'g', app: 'kakaotalk' });
+  assert.equal(s.desk.did('point').at(-1)?.window, 'k2');
+  assert.deepEqual(s.asked, [], '우리가 띄운 창이라 묻지 않는다');
+  assert.notEqual(s.desk.front, 'k2', '키보드는 사람의 창으로 돌려준다');
 });
