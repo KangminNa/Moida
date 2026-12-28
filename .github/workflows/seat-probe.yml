@@ -1,0 +1,27 @@
+name: Mac Chrome의 배경 누르기 재 보기
+
+# 한 번 재고 이 파일과 .github/seat를 지운다
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/seat/**', '.github/workflows/seat-probe.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seat-probe
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .github/seat
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: swiftc -swift-version 5 -O ax.swift -o ax && ./ax
