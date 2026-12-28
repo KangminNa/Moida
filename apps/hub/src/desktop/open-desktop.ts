@@ -25,7 +25,7 @@ export interface OpenDesktop {
   /** 앱 화면에서 누른 것들. busy는 일하는 중인가 */
   commands(
     busy: () => boolean,
-  ): ReturnType<typeof pageCommands> & Pick<AppCommands, 'seat' | 'sheetOff' | 'way'>;
+  ): ReturnType<typeof pageCommands> & Pick<AppCommands, 'seat' | 'sheetOff'>;
   /** Moda 자리에 옮겨 둔 창을 바로 돌려놓는다 (5i-2장) */
   leave(): Promise<void>;
 }
@@ -48,7 +48,6 @@ export function openDesktop(
   const seat = new SeatChoice(hubHome, (view) => bridge().tell('seat', view));
   const mark = (m: Parameters<MarkLinger['mark']>[0]) => marks.mark(m);
   const ways = new DeskWays(join(hubHome, 'hub-ways.json'));
-  ways.changed = () => bridge().tell('ways', ways.view);
   const hand = desk
     ? new DesktopHand(desk, undefined, mark, eyes, server, () => seat.side, ways)
     : null;
@@ -73,12 +72,10 @@ export function openDesktop(
       page?.open();
       if (!hand) return;
       seat.show();
-      ways.changed();
     },
     commands: (busy) => ({
       ...pageCommands(page, busy),
       seat: (side) => hand && seat.set(side, hand.seat),
-      way: (app, ask) => ways.choose(app, ask),
       sheetOff: (id) => used?.notes.routines.forget(id),
     }),
     leave: async () => hand?.seat.leaveAll(),

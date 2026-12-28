@@ -141,8 +141,7 @@ export class DeskPilot {
       // 부른 이름과 창의 앱 이름이 다를 수 있다 (탭 · 앱의 다른 이름)
       await run.out.timed('person', () => place.entering(first?.app ?? null));
       // 어느 앱의 일인지 모르면 사람의 화면 전체를 봐야 한다
-      if (!first && (await place.on()))
-        await run.out.timed('person', () => place.front('어느 창에서 할지 화면에서 찾아요'));
+      if (!first && (await place.on())) await run.out.timed('person', () => place.front());
       run.page = await this.paged(first, run, ctx);
       return await new DeskFlight(this.parts(), early ?? eyes, run, ctx).fly(first);
     } finally {

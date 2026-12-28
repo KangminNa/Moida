@@ -676,20 +676,6 @@ test('do: 자리를 끈 채로 사람이 쓰는 창이면 앞으로 가져와 �
   assert.equal(desk.did('point')[0]?.quiet, undefined);
 });
 
-test('do: 매번 묻기를 고른 앱은 화면을 쓰지 말라고 하면 거기서 끝난다', async () => {
-  const ways = new DeskWays(null);
-  ways.deaf('kakaotalk', 'f1');
-  ways.choose('kakaotalk', 'each');
-  const s = setup([{ say: '', do: [{ click: [1, 1] }] }], BEHIND, false, ways);
-  s.desk.deaf.add('point');
-  s.desk.front = 'n1';
-  assert.equal(
-    code(await s.run('do', { goal: 'g', app: 'kakaotalk' }).catch((e) => e)),
-    'declined',
-  );
-  assert.equal(s.desk.front, 'n1');
-});
-
 test('do: 뒤에서 Enter를 받지 않으면 먼저 단추를 찾게 하고, 같은 글은 또 묻지 않는다', async () => {
   const send = (at: unknown) => ({ say: '', do: [{ send: at, to: '김민수', text: '안녕' }] });
   const { desk, run, asked, seen } = setup(
@@ -749,9 +735,7 @@ test('do: 뒤에서 안 되는 앱도 묻지 않고 끝까지 하고, 다음에�
   assert.equal(first.out.done, true);
   assert.deepEqual(first.asked, []);
   assert.deepEqual(first.tried, [true, undefined]);
-  assert.deepEqual(ways.view.items, [
-    { app: 'kakaotalk', front: true, keys: [], ask: 'never', old: false },
-  ]);
+  assert.equal(ways.broken('kakaotalk'), true);
 
   // 치는 중이면 잠깐 멈춘 틈에 가져온다
   const second = await go(false, 0);
@@ -763,14 +747,6 @@ test('do: 뒤에서 안 되는 앱도 묻지 않고 끝까지 하고, 다음에�
   const busy = await go(false, 0, false);
   assert.deepEqual(busy.asked, []);
   assert.equal(busy.out.done, true);
-
-  ways.choose('kakaotalk', 'each');
-  const third = await go(false);
-  assert.equal(code(third.out), 'declined');
-  assert.deepEqual(third.asked, [
-    '잠깐 화면을 써도 될까요? kakaotalk은 뒤에서 되지 않아 창을 앞으로 가져와야 해요',
-  ]);
-  assert.deepEqual(third.tried, []);
 });
 
 test('do: 누른 자리에 아무것도 없던 것은 앱 탓으로 적지 않고, 안 받는 키는 다음 일의 처음에 알린다', async () => {
@@ -779,7 +755,7 @@ test('do: 누른 자리에 아무것도 없던 것은 앱 탓으로 적지 않�
   miss.desk.front = 'n1';
   miss.desk.deaf.add('point');
   await miss.run('do', { goal: 'g', app: 'kakaotalk' });
-  assert.deepEqual(ways.view.items, []);
+  assert.deepEqual([ways.broken('kakaotalk'), ways.keys('kakaotalk')], [false, []]);
 
   // 글을 치던 칸이 없으면 키를 못 받는 것이 당연하다
   const enter = { say: '', do: [{ key: 'enter' }] };
@@ -787,7 +763,7 @@ test('do: 누른 자리에 아무것도 없던 것은 앱 탓으로 적지 않�
   bare.desk.front = 'n1';
   bare.desk.deaf.add('keys enter');
   await bare.run('do', { goal: 'g', app: 'kakaotalk' });
-  assert.deepEqual(ways.view.items, []);
+  assert.deepEqual([ways.broken('kakaotalk'), ways.keys('kakaotalk')], [false, []]);
 
   const typed = setup(
     [{ say: '', do: [{ click: [1, 1] }, { type: '안녕' }] }, enter, DONE],
