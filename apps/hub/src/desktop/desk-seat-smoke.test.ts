@@ -175,7 +175,7 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     try {
       await run('open', { app });
       there = await look();
-      await run('press', { name: 'BTN' });
+      await run('press', { role: 'button', name: 'BTN' });
       await run('type', { role: 'textbox', name: 'TXT', text: 'hi가\nyo' });
       if (WIN) await run('type', { role: 'textbox', name: 'TXT', text: '끝', submit: true });
       await nap(500);

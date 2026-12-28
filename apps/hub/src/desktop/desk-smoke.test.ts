@@ -55,7 +55,8 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   const desk = new DeskProcess(path);
   const hand = new DesktopHand(desk);
   const asked: string[] = [];
-  const c = ctx(asked);
+  // 앞의 시험(desk-seat-smoke)이 친 글자를 사람의 것으로 보지 않게 앞 창 모드로 정해 둔다
+  const c = ctx(asked, { background: 'off' });
   const run = (verb: string, args: Record<string, unknown> = {}) => {
     const v = hand.verbs[verb];
     assert.ok(v, verb);
