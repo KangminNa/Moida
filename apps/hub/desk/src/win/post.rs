@@ -120,16 +120,28 @@ pub(super) unsafe fn wheel(owner: HWND, p: POINT, dy: i64) -> DeskResult {
     Ok(json!({}))
 }
 
-/** Win32 글 칸이면 그 창에 바로 내용을 바꿔 넣는다. 글 칸 창이 아니면 false */
-pub(super) unsafe fn replace(edit: HWND, value: &str) -> Result<bool, DeskError> {
-    if edit.0.is_null() || !is_edit(&window::class(edit).to_lowercase()) {
-        return Ok(false);
+/** Win32 글 칸 창인가 */
+pub(super) fn is_edit_window(at: HWND) -> bool {
+    !at.0.is_null() && is_edit(&window::class(at).to_lowercase())
+}
+
+/** 그 앱 안에서 그 글 칸을 고른다. 다른 것이 그 자리를 덮고 있으면 누르지 않는다 */
+pub(super) unsafe fn focus(owner: HWND, edit: HWND, p: POINT) -> Result<(), DeskError> {
+    if reach(owner, p)? != edit {
+        return Err(needs_front());
     }
+    click(owner, p)?;
+    // 누르기가 뒤늦게 닿으면 바꿔 넣을 때 골라 둔 글이 풀린다
+    rest(80);
+    Ok(())
+}
+
+/** Win32 글 칸의 내용을 바꿔 넣는다 */
+pub(super) unsafe fn replace(edit: HWND, value: &str) -> Result<(), DeskError> {
     let text = value.replace("\r\n", "\n").replace('\n', "\r\n");
     let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
     ask(edit, EM_SETSEL, 0, -1)?;
-    ask(edit, EM_REPLACESEL, 1, wide.as_ptr() as isize)?;
-    Ok(true)
+    ask(edit, EM_REPLACESEL, 1, wide.as_ptr() as isize)
 }
 
 unsafe fn ask(to: HWND, msg: u32, w: usize, l: isize) -> Result<(), DeskError> {

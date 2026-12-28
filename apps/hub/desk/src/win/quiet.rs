@@ -47,18 +47,20 @@ impl Uia {
         Ok(json!({}))
     }
 
-    /** 글 칸의 내용을 바꾼다: Win32 글 칸은 바로, 나머지는 칸을 누르고 모두 고른 뒤 친다 */
+    /** 글 칸의 내용을 바꾼다: Win32 글 칸은 고른 뒤 바로, 나머지는 칸을 누르고 모두 고른 뒤 친다 */
     pub(super) unsafe fn quiet_fill(
         &mut self,
         el: &IUIAutomationElement,
         value: &str,
     ) -> Result<(), DeskError> {
         let own = el.CurrentNativeWindowHandle().unwrap_or_default();
-        if post::replace(own, value)? {
-            self.typed = Some(own);
-            return Ok(());
-        }
         let p = center(el)?;
+        if post::is_edit_window(own) {
+            // 칸을 고르지 않고 글만 바꾸면 이어지는 Enter가 방금 누른 단추로 간다. 고르지 못했으면 키를 보내지 않는다
+            let to = self.owner(el, p).and_then(|w| post::focus(w, own, p));
+            self.typed = to.ok().map(|()| own);
+            return post::replace(own, value);
+        }
         // 그 자리를 비밀 칸이 덮고 있으면 치지 않는다 (원칙 8)
         if self.at(p).is_some_and(|(_, secure)| secure) {
             return Err(DeskError::new(

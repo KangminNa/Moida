@@ -1,5 +1,6 @@
 import type { TodosView } from './ask/hub-todos';
 import type { WorksView } from './ask/hub-works';
+import type { RecentView } from './ask/recent-asks';
 import type { SeatView } from './desktop/open-seat';
 import type { DirectView } from './direct/open-direct';
 import type { HandoffView } from './handoff/handoff';
@@ -33,4 +34,5 @@ export interface Told {
   direct: DirectView;
   page: PageScreen;
   seat: SeatView;
+  asks: RecentView;
 }

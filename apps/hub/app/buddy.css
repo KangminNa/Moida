@@ -430,6 +430,88 @@ body {
   opacity: 0.45;
   cursor: default;
 }
+/* 빠른 입력 (5p-5): 창 한가운데의 입력 한 줄. O.D는 왼쪽 안에 앉고 아래로 최근에 시킨 말이 열린다 */
+#recent {
+  margin: 0;
+  padding: 6px 8px 8px;
+  border-top: 1px solid var(--chip);
+}
+#buddy:not(.bar) #recent {
+  display: none;
+}
+#recent div {
+  padding: 8px 12px 8px 52px;
+  border-radius: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--soft);
+  cursor: pointer;
+}
+#recent div:hover,
+#recent div[aria-selected="true"] {
+  background: var(--chip);
+  color: var(--ink);
+}
+.bar #chat {
+  left: calc(50% - 310px);
+  right: auto;
+  top: calc(50% - 32px);
+  bottom: auto;
+  width: 620px;
+  max-height: none;
+  border-radius: 20px;
+}
+.bar #chat footer {
+  order: 1;
+  align-items: center;
+  min-height: 64px;
+  margin: 0;
+  padding: 10px 12px 10px 72px;
+  box-sizing: border-box;
+  background: none;
+  font-size: 1.1875rem;
+}
+.bar #chat footer:focus-within {
+  outline: 0;
+}
+.bar #error {
+  order: 2;
+  padding-left: 72px;
+}
+.bar #recent {
+  order: 3;
+}
+.bar #lines,
+.bar #other,
+.bar #close,
+.bar #chat header b {
+  display: none;
+}
+.bar #chat header {
+  order: 4;
+  padding: 4px 8px 4px 20px;
+  border-top: 1px solid var(--chip);
+}
+.bar #state {
+  margin-left: 0;
+}
+/* 이어 가는 대화가 없으면 아래 줄도 없다 */
+.bar #chat header:has(#fresh[hidden]),
+.bar #shade,
+.bar #more {
+  display: none;
+}
+.bar #od {
+  left: calc(50% - 310px);
+  cursor: default;
+  z-index: 1;
+}
+.bar.chat #od svg,
+.bar.chat.hover #od svg {
+  transform: scale(0.6667);
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
   #od svg {
     transition: none;

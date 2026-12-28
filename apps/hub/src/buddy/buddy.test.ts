@@ -187,11 +187,11 @@ describe('따라다니는 O.D', () => {
   test('멈추면 2초 알리고 사라진다. 설정으로 끄거나 생각만 뺄 수 있다', () => {
     const { buddy, live, last } = make();
     live('a', 'work', { thought: '생각.' });
-    buddy.set({ show: true, thoughts: false, stay: true });
+    buddy.set({ show: true, thoughts: false, stay: true, bar: 'off' });
     assert.equal(last()?.thought, '');
-    buddy.set({ show: false, thoughts: true, stay: true });
+    buddy.set({ show: false, thoughts: true, stay: true, bar: 'off' });
     assert.equal(last()?.mood, null);
-    buddy.set({ show: true, thoughts: true, stay: true });
+    buddy.set({ show: true, thoughts: true, stay: true, bar: 'off' });
     buddy.halted();
     assert.deepEqual([last()?.mood, last()?.doing], ['halt', '멈췄어요']);
     mock.timers.tick(Buddy.HALT_MS + 1);
@@ -211,9 +211,9 @@ describe('따라다니는 O.D', () => {
     assert.equal(last()?.mood, 'work');
     live('a', 'gone');
     assert.equal(last()?.mood, 'idle');
-    buddy.set({ show: true, thoughts: true, stay: false });
+    buddy.set({ show: true, thoughts: true, stay: false, bar: 'off' });
     assert.equal(last()?.mood, null);
-    buddy.set({ show: false, thoughts: true, stay: true });
+    buddy.set({ show: false, thoughts: true, stay: true, bar: 'off' });
     assert.equal(last()?.mood, null);
   });
 });
@@ -221,10 +221,13 @@ describe('따라다니는 O.D', () => {
 test('설정: 읽지 못하면 모두 켬, 쓴 것을 다시 읽는다', () => {
   const path = join(mkdtempSync(join(tmpdir(), 'od-')), 'a', 'hub-buddy.json');
   const prefs = new BuddyPrefs(path);
-  assert.deepEqual(prefs.read(), { show: true, thoughts: true, stay: true });
-  prefs.write({ show: false, thoughts: true, stay: false });
-  assert.deepEqual(prefs.read(), { show: false, thoughts: true, stay: false });
+  assert.deepEqual(prefs.read(), { show: true, thoughts: true, stay: true, bar: 'alt-space' });
+  prefs.write({ show: false, thoughts: true, stay: false, bar: 'off' });
+  assert.deepEqual(prefs.read(), { show: false, thoughts: true, stay: false, bar: 'off' });
   assert.deepEqual(readChoice({ type: 'buddyPrefs', stay: true, show: 'x' }), { stay: true });
+  // 정해 둔 단축키만 받는다
+  assert.deepEqual(readChoice({ bar: 'ctrl-shift-space' }), { bar: 'ctrl-shift-space' });
+  assert.deepEqual(readChoice({ bar: 'enter' }), {});
   writeFileSync(path, '{');
-  assert.deepEqual(prefs.read(), { show: true, thoughts: true, stay: true });
+  assert.deepEqual(prefs.read(), { show: true, thoughts: true, stay: true, bar: 'alt-space' });
 });

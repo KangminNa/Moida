@@ -491,6 +491,9 @@ button:focus-visible,
   gap: 6px;
   padding: 0 2px 12px;
 }
+.seats.three {
+  grid-template-columns: 1fr 1.5fr 0.7fr;
+}
 .seats .btn {
   padding: 0 4px;
 }

@@ -1,5 +1,5 @@
 // 따라다니는 O.D의 화면 (V2). core의 buddy{mood, title, doing, thought, more, moda, outside, chatId}를 그리고,
-// 껍데기의 buddy-pose{lean, left, up, fold, hover, aside, chat, tall}로 자세를 바꾼다. 창의 자리는 껍데기가 옮긴다.
+// 껍데기의 buddy-pose{lean, left, up, fold, hover, aside, chat, bar, tall}로 자세를 바꾼다. 창의 자리는 껍데기가 옮긴다.
 // 누르면 대화창이 열린다 (5p-2, buddy-chat.js). 열렸는지는 껍데기가 정하고 여기서는 pose.chat을 그대로 그린다.
 // 글은 textContent로만 넣는다 (Moda의 생각 · 화면의 글이 섞인다)
 const root = $('buddy');
@@ -17,6 +17,7 @@ let pose = {
   hover: false,
   aside: false,
   chat: false,
+  bar: false,
   tall: 0,
 };
 
@@ -24,7 +25,7 @@ const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 function draw() {
   // 숨은 때 단축키로 연 대화창은 쉬는 모습으로
-  const now = view ?? (pose.chat ? { mood: 'idle' } : null);
+  const now = view ?? (pose.chat || pose.bar ? { mood: 'idle' } : null);
   root.hidden = now === null;
   drawChat(view, pose);
   if (now === null) return;
@@ -35,7 +36,8 @@ function draw() {
     pose.fold && 'fold',
     pose.hover && 'hover',
     pose.aside && 'aside',
-    pose.chat && 'chat',
+    (pose.chat || pose.bar) && 'chat',
+    pose.bar && 'bar',
   ]
     .filter(Boolean)
     .join(' ');
@@ -50,8 +52,8 @@ function draw() {
   // 멈춤은 Moda의 일에만 듣는다: 사람이 직접 연 세션은 그 터미널에서 멈춘다
   $('stop').textContent = now.moda > 1 ? '모두 멈춤' : '멈춤';
   $('stop').hidden = now.outside || ['idle', 'done', 'fail', 'halt'].includes(now.mood);
-  od.setAttribute('aria-expanded', pose.chat ? 'true' : 'false');
-  pixel(now.mood);
+  od.setAttribute('aria-expanded', pose.chat || pose.bar ? 'true' : 'false');
+  pixel(pose.bar ? 'bar' : now.mood);
   $('body').setAttribute('transform', `rotate(${Number(pose.lean) || 0} 16 16)`);
   place();
   wake();
@@ -70,9 +72,9 @@ function pixel(mood) {
 /** 말풍선 · 대화창이 마우스를 받을 자리를 껍데기에 알린다. O.D와의 틈까지 넣어 지나가는 사이 닫히지 않게 */
 let told = '';
 function place() {
-  const card = pose.chat ? chat : say;
+  const card = pose.chat || pose.bar ? chat : say;
   // 쉬는 모습의 말풍선은 마우스를 올렸을 때만 있다 (없으면 폭이 0)
-  const shown = card.offsetWidth > 0 && (pose.chat || !pose.fold);
+  const shown = card.offsetWidth > 0 && (pose.chat || pose.bar || !pose.fold);
   const top = card.offsetTop - (pose.up ? 0 : 16);
   const box = shown
     ? [card.offsetLeft, Math.max(0, top), card.offsetWidth, card.offsetHeight + 16]
@@ -98,6 +100,7 @@ const calm = () =>
   reduced.matches ||
   grab?.moved === true ||
   pose.chat ||
+  pose.bar ||
   pose.aside ||
   pose.hover;
 function float(now) {
@@ -119,7 +122,7 @@ function wake() {
 }
 
 od.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || pose.bar) return;
   od.setPointerCapture(e.pointerId);
   grab = { x: e.screenX, y: e.screenY, moved: false };
 });
@@ -138,7 +141,8 @@ const drop = () => {
 od.addEventListener('pointerup', drop);
 od.addEventListener('pointercancel', drop);
 od.addEventListener('click', () => {
-  if (!dragged) openChat(!pose.chat);
+  if (pose.bar) input.focus();
+  else if (!dragged) openChat(!pose.chat);
   dragged = false;
 });
 $('see').addEventListener('click', () => toWeb(view?.chatId));
@@ -153,6 +157,10 @@ tauri?.event?.listen('hub', (e) => {
     return;
   }
   if (msg?.type === 'talk') talked(msg);
+  if (msg?.type === 'asks' && Array.isArray(msg.items)) {
+    bar.asks = msg.items.map((t) => text(t, 200));
+    drawTalk();
+  }
   if (msg?.type !== 'buddy') return;
   view = MOODS.includes(msg.mood)
     ? {

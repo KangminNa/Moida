@@ -33,6 +33,8 @@
         "app/own.js",
         "app/page.js",
         "app/seat.js",
+        "app/bar-key.js",
+        "app/buddy-bar.js",
         "app/setup.js",
         "app/steps.js",
         "app/buddy-chat.js",

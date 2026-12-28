@@ -62,6 +62,12 @@ impl Area {
         (r.x + r.w * home.0, r.y + r.h * home.1)
     }
 
+    /** 빠른 입력이 뜰 때 O.D 창의 가운데: 화면 가운데의 위쪽 (아래로 최근 목록이 열린다) */
+    pub fn front(&self) -> (f64, f64) {
+        let w = self.work;
+        (w.x + w.w / 2.0, w.y + w.h * 0.28)
+    }
+
     /** 놓은 자리를 비율로 */
     pub fn home(&self, at: (f64, f64)) -> (f64, f64) {
         let (x, y) = self.keep(at);
@@ -224,6 +230,12 @@ mod tests {
         // 배율이 다른 옆 모니터에서도 안에 든다
         let b = area(1920.0, 2.0);
         assert!(b.work.has(b.rest(HOME)) && b.rest(HOME).0 > 1920.0);
+    }
+
+    #[test]
+    fn puts_the_quick_bar_in_the_upper_middle() {
+        assert_eq!(area(0.0, 1.0).front(), (960.0, 1040.0 * 0.28));
+        assert_eq!(area(1920.0, 2.0).front(), (2880.0, 1040.0 * 0.28));
     }
 
     #[test]
