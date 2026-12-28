@@ -39,7 +39,7 @@ import type { WatchView } from './watch/reply-watches';
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
 //   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · direct{on}(5p-3) · page{on}(Chrome 직접 연결. on이 null이면 지금 연결) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
-//             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · works{open} · workStop{chatId}(Moda 일) · todo{do, id, version, folder?}(할 일 카드) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
+//             ask{text, redirect?}(8000자까지, redirect는 H4h) · askNew(T7) · works{open} · workStop{chatId}(Moda 일) · todo{do, id, version, folder?}(할 일 카드) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
 //             skipLook(고를 폴더 찾기) · skipFolder{path, on} · claudeLogin{token|null}(O5a) · setup{do, code?}(처음 준비) ·
 //             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?, stay?} · web{chatId?}(웹에서 보기, V2. 답은 web{url}) · typing(O.D 대화창에 쓰는 중, 글은 싣지 않는다)

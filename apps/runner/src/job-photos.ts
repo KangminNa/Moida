@@ -2,6 +2,7 @@ import { mkdir, open, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Job } from './job';
 import { RefPhotos } from './job-refs';
+import { JobTexts } from './job-texts';
 import type { JobWorkspace } from './job-workspace';
 import { MaterialDownloader } from './material-downloader';
 import type { MoidaServer } from './moida-server';
@@ -29,6 +30,8 @@ export class JobPhotos {
   private static readonly JPEG = Buffer.from([0xff, 0xd8, 0xff]);
 
   private readonly downloader: MaterialDownloader;
+  /** 함께 넣은 글 파일 (texts/) */
+  private readonly texts: JobTexts;
   /** 받으려 한 사진 (receive). 사진이 없거나 칸의 일이면 null */
   private received: RefPhotos | null = null;
 
@@ -40,24 +43,27 @@ export class JobPhotos {
     private readonly sight: PhotoSight | null,
   ) {
     this.downloader = new MaterialDownloader(server, serverUrl, JobPhotos.MAX_BYTES);
+    this.texts = new JobTexts(job, server, serverUrl, sight === 'read');
   }
 
-  /** 참조의 사진을 photos/에 받는다. 멈추면(signal) 그 자리에서 그만둔다 */
+  /** 참조의 사진을 photos/에, 글 파일을 texts/에 받는다. 멈추면(signal) 그 자리에서 그만둔다 */
   async receive(
     workspace: JobWorkspace,
     signal: AbortSignal,
     note: (event: RunEvent) => void,
   ): Promise<void> {
-    const photos = this.job.sandboxed ? new Map<string, string>() : this.job.refs.photos;
-    if (photos.size === 0) return;
+    const { photos, texts } = this.job.refs;
+    if (this.job.sandboxed || photos.size + texts.size === 0) return;
     const { workDir } = workspace;
     const files = new Map<string, string>();
-    if (this.sight === null)
+    const until = AbortSignal.any([signal, AbortSignal.timeout(JobPhotos.RECEIVE_MS)]);
+    const read = await this.texts.receive(workspace, until, note);
+    if (signal.aborted) return;
+    if (photos.size > 0 && this.sight === null)
       note(new RunEvent(RunEvent.ERROR, '이 AI 도구는 사진을 보지 못해요', 0));
-    else {
+    else if (photos.size > 0) {
       await mkdir(join(workDir, JobPhotos.FOLDER), { mode: 0o700 });
       note(new RunEvent(RunEvent.READ, `사진 ${photos.size}장을 받아요`, 0));
-      const until = AbortSignal.any([signal, AbortSignal.timeout(JobPhotos.RECEIVE_MS)]);
       for (const [n, [id, title]] of [...photos].entries()) {
         try {
           files.set(id, await this.one(id, `photo-${n + 1}`, workDir, until));
@@ -69,7 +75,7 @@ export class JobPhotos {
       }
       note(new RunEvent(RunEvent.RESULT, `사진 ${files.size}장을 받았어요`, 0));
     }
-    this.received = new RefPhotos(this.sight === 'attach', workDir, files);
+    this.received = new RefPhotos(this.sight === 'attach', workDir, files, read);
   }
 
   /** 받은 사진을 실은 같은 일 (지시문의 사진 줄 · 지시에 붙일 파일). 받으려 한 사진이 없으면 그대로 */

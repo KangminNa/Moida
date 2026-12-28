@@ -29,7 +29,8 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 
 /** 화면이 core에 보내는 한 줄의 한도 */
-const MAX_LINE: usize = 4096;
+// 할 말 8000자(한글 24KB)와 JSON의 이스케이프까지
+const MAX_LINE: usize = 64 * 1024;
 /** 트레이 메뉴에 보이는 단축키 (keys.rs와 같다) */
 #[cfg(target_os = "macos")]
 const HALT_ACCEL: &str = "Cmd+Shift+.";

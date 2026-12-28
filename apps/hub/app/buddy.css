@@ -352,6 +352,11 @@ body {
   padding: 7px 12px;
   border-radius: 14px;
   background: var(--chip);
+  overflow-wrap: anywhere;
+  /* 붙여 넣은 긴 글은 안에서 굴린다 */
+  flex: none;
+  max-height: 160px;
+  overflow-y: auto;
 }
 #lines .progress {
   color: var(--soft);

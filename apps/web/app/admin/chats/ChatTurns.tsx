@@ -14,6 +14,7 @@ import { RefChips } from './ChatRefs';
 import { ChatRivals } from './ChatRivals';
 import { fixLine, Process, Reply, Rounds, Status } from './ChatTurnParts';
 import { LinkCards } from './LinkCards';
+import { MineBubble } from './MineBubble';
 import { ModaHead } from './ModaHead';
 import { groupRounds, looping } from './review-rounds';
 import { TodoCards } from './TodoCards';
@@ -118,7 +119,7 @@ export function ChatTurns({
     <ol className="chat-log" aria-label="대화 내용">
       {pending !== null && turns.length === 0 && (
         <li className="chat-turn">
-          <Mine who={me} text={pending} />
+          <MineBubble who={me} text={pending} />
           <RefChips refs={pendingRefs} />
           <Before items={before} me={me} />
         </li>
@@ -141,7 +142,7 @@ export function ChatTurns({
         const doing = now.find((x) => x.taskId === last.taskId)?.doing ?? null;
         return (
           <li key={t.taskId} className="chat-turn">
-            <Mine
+            <MineBubble
               who={
                 // 서버가 연 회차는 까닭 한 줄(note)이 말풍선에 있어 머리는 짧게 (O-3)
                 t.fixBy === 'review'
@@ -172,7 +173,7 @@ export function ChatTurns({
               .filter((n) => n.kind === 'appended' || n.kind === 'reply')
               .map((n) =>
                 n.kind === 'appended' ? (
-                  <Mine key={n.n} who={me} at={n.createdAt} text={n.text} />
+                  <MineBubble key={n.n} who={me} at={n.createdAt} text={n.text} />
                 ) : (
                   <div key={n.n} className="bubble theirs">
                     <span className="bubble-meta">
@@ -292,23 +293,11 @@ export function ChatTurns({
   );
 }
 
-function Mine({ who, at, text }: { who: string; at?: string; text: string }) {
-  return (
-    <div className="bubble mine">
-      <span className="bubble-meta">
-        {who}
-        {at ? ` · ${when(at)}` : ''}
-      </span>
-      <p className="text">{text}</p>
-    </div>
-  );
-}
-
 /** 맡기 전의 주고받음 (O-2 전 대화의 기록): 질문 · 글로 한 답 · 맡음 */
 function Before({ items, me }: { items: readonly ChatNews[]; me: string }) {
   return items.map((n) =>
     n.kind === 'appended' ? (
-      <Mine key={n.n} who={me} at={n.createdAt} text={n.text} />
+      <MineBubble key={n.n} who={me} at={n.createdAt} text={n.text} />
     ) : n.kind === 'question' ? (
       <div key={n.n} className="bubble theirs">
         <span className="bubble-meta">질문 · {when(n.createdAt)}</span>

@@ -2,7 +2,7 @@
 
 import {
   type ChangeEvent,
-  type ClipboardEvent,
+  type CSSProperties,
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
@@ -12,13 +12,17 @@ import {
 } from 'react';
 import { Icon } from '../../_ui/Icon';
 import { RefChips, type RefChoice, RefPicker } from './ChatRefs';
-import { PHOTO_TYPES, pickPhotos } from './chat-photos';
-import { SESSION_REFS_MAX } from './SessionRefPanel';
+import { isTextName, MESSAGE_MAX } from './chat-paste';
+import { PHOTO_TYPES } from './chat-photos';
+import { useChatFiles } from './use-chat-files';
 
-/** 메시지 한 개의 길이 (서버 Chat.MESSAGE_MAX) */
-const MESSAGE_MAX = 8000;
-/** 참조는 회차마다 이만큼 (서버 TaskRefs.MAX) */
-const REFS_MAX = 10;
+/** 고르기 창에서 보일 파일 (사진 · 글) */
+const FILE_TYPES = [
+  ...PHOTO_TYPES,
+  '.md,.markdown,.txt,.csv,.tsv,.json,.yaml,.yml,.log,.html,.xml,.srt',
+].join(',');
+/** 남은 글자를 보이기 시작하는 길이 */
+const COUNT_FROM = MESSAGE_MAX * 0.8;
 
 /** 입력 칸에 / 를 치면 뜨는 명령 하나 (작업 화면의 빗금 명령) */
 export type SlashItem = { cmd: string; label: string };
@@ -47,7 +51,8 @@ export type ChatMessageBody = {
 // 새 대화(ChatNewPanel)와 대화 하나(ChatThreadPanel)가 함께 쓴다 (2차 1-5: 입력은 하나).
 // 참조 넣기 (2026-11-15 B): + 단추나 @를 치면 고르기 칸이 열린다. 새 회차에만 (일하는 중 · 맡기 전에는 refs가 꺼진다)
 // 사진 (대화에 사진 넣기 ②-c): 사진 단추 · 붙여 넣기 · 끌어다 놓기. 패널이 결과물로 올려(onUpload) 참조로 붙고
-// 미리보기로 보인다. 한 메시지에 4장 · 장당 10MB · PNG · JPEG · WebP · GIF (chat-photos.ts의 pickPhotos)
+// 미리보기로 보인다. 글 파일(md 등)도 같은 길로 붙고, 칸보다 긴 글은 파일이 된다 (use-chat-files.ts, 2026-12-28).
+// 사진은 한 메시지에 4장 · 장당 10MB · PNG · JPEG · WebP · GIF (chat-photos.ts의 pickPhotos)
 export function ChatForm({
   busy,
   problem,
@@ -99,25 +104,36 @@ export function ChatForm({
   slash?: readonly SlashItem[];
 }) {
   const [message, setMessage] = useState(initialMessage);
-  const [refs, setRefs] = useState<RefChoice[]>([...initialRefs]);
   const [picking, setPicking] = useState(false);
-  /** 올리는 중인 사진 장수 (그동안 보내지 않는다: 보내면 사진이 빠진다) */
-  const [waiting, setWaiting] = useState(0);
-  /** 넣지 못한 사진의 까닭 (형식 · 크기 · 장수) */
-  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const photoInput = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const locked = busy || blocked !== null;
-  const photosOn = refsEnabled && onUpload !== null && !locked;
+  const attach = refsEnabled && onUpload !== null && !locked;
+  const attached = useChatFiles({
+    initial: initialRefs,
+    onUpload,
+    attach,
+    input,
+    message,
+    write,
+  });
+  const { refs } = attached;
+  const over = message.length > MESSAGE_MAX;
   const typing = /^\/(\S*)$/.exec(message)?.[1];
   const slashes = typing === undefined ? [] : slash.filter((c) => c.cmd.startsWith(typing));
+
+  function write(text: string) {
+    setMessage(text);
+    onTyped?.(text);
+  }
 
   /** fresh: 작업 화면([data-slash] 안)의 ⌘Enter는 새 세션으로 보낸다 (C2, 빗금 명령 /new로 바꿔 보낸다) */
   function send(e?: FormEvent, fresh = false, redirect = false) {
     e?.preventDefault();
     const typed = message.trim();
     const text = fresh && typed ? `/new ${typed}` : typed;
-    if (!text || locked || waiting > 0) return;
+    if (!text || locked || attached.waiting || over) return;
     const body: ChatMessageBody['refs'] = refs.map((r) =>
       r.kind === 'url'
         ? { kind: 'url', url: r.url ?? '', browser: r.browser }
@@ -145,47 +161,10 @@ export function ChatForm({
     );
   }
 
-  function pick(ref: RefChoice) {
-    setRefs((before) =>
-      before.length >= REFS_MAX ||
-      (ref.kind === 'session' &&
-        before.filter((r) => r.kind === 'session').length >= SESSION_REFS_MAX) ||
-      before.some(
-        (r) => r.kind === ref.kind && (r.id ?? r.url) === (ref.id ?? ref.url) && r.n === ref.n,
-      )
-        ? before
-        : [...before, ref],
-    );
-  }
-
-  /** 사진을 하나씩 올려 참조로 붙인다 (올리는 동작 하나씩: 패널의 useAction은 한 번에 하나) */
-  async function addPhotos(files: readonly File[]) {
-    if (files.length === 0 || !onUpload) return;
-    if (!photosOn)
-      return setPhotoProblem('지금은 사진을 넣지 못해요 (일하는 중이면 다음 메시지에)');
-    const already = refs.filter((r) => r.image).length + waiting;
-    const { photos, problem } = pickPhotos(files, already);
-    setPhotoProblem(problem);
-    setWaiting((n) => n + photos.length);
-    for (const file of photos) {
-      const ref = await onUpload(file);
-      setWaiting((n) => n - 1);
-      if (ref) pick(ref);
-    }
-  }
-
-  function choosePhotos(e: ChangeEvent<HTMLInputElement>) {
+  function chooseFiles(e: ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])];
     e.target.value = '';
-    void addPhotos(files);
-  }
-
-  /** 붙여 넣은 사진 (화면 캡처). 글이 함께 있으면 글은 그대로 붙는다 */
-  function paste(e: ClipboardEvent<HTMLTextAreaElement>) {
-    const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
-    if (files.length === 0) return;
-    if (!e.clipboardData.types.includes('text/plain')) e.preventDefault();
-    void addPhotos(files);
+    void attached.add(files);
   }
 
   function dragOver(e: DragEvent<HTMLFieldSetElement>) {
@@ -198,7 +177,7 @@ export function ChatForm({
     if (!e.dataTransfer.types.includes('Files')) return;
     e.preventDefault();
     setDragging(false);
-    void addPhotos([...e.dataTransfer.files]);
+    void attached.add([...e.dataTransfer.files]);
   }
 
   return (
@@ -209,20 +188,21 @@ export function ChatForm({
           {problem}
         </p>
       )}
-      {photoProblem && (
+      {attached.problem && (
         <p className="error" role="alert">
-          {photoProblem}
+          {attached.problem}
         </p>
       )}
       {refsEnabled && (
         <RefChips
           refs={refs}
-          waiting={waiting}
-          onRemove={(i) => setRefs((r) => r.filter((_, at) => at !== i))}
+          waiting={attached.photos}
+          reading={attached.texts}
+          onRemove={attached.remove}
         />
       )}
       {refsEnabled && picking && (
-        <RefPicker onPick={pick} onUpload={onUpload} onClose={() => setPicking(false)} />
+        <RefPicker onPick={attached.pick} onUpload={onUpload} onClose={() => setPicking(false)} />
       )}
       {slashes.length > 0 && (
         <ul className="chat-slash" aria-label="명령">
@@ -240,31 +220,38 @@ export function ChatForm({
         aria-label="메시지 입력"
         className={dragging ? 'chat-box dropping' : 'chat-box'}
         onDragOver={dragOver}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={(e) => {
+          // 칸 안의 글 · 단추 위로 옮겨 간 것은 나간 것이 아니다
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
         onDrop={drop}
       >
+        {dragging && (
+          <p className="chat-box-drop">여기에 놓으면 붙어요 · 사진, md · txt · csv 글 파일</p>
+        )}
         {lead}
         <textarea
+          ref={input}
           className="chat-box-input"
           aria-label="메시지"
           placeholder={
-            placeholder ??
-            (refsEnabled
-              ? onUpload
-                ? '맡길 일을 적어요 (+ 단추나 @로 파일 · 주소 넣기)'
-                : '맡길 일을 적어요 (+ 단추나 @로 지난 세션 넣기)'
-              : '메시지 (Enter로 보내기, Shift+Enter로 줄 바꿈)')
+            refs.some((r) => r.kind === 'output' && isTextName(r.title))
+              ? '이 파일로 무엇을 할까요?'
+              : (placeholder ??
+                (refsEnabled
+                  ? onUpload
+                    ? '맡길 일을 적어요 (+ 단추나 @로 파일 · 주소 넣기)'
+                    : '맡길 일을 적어요 (+ 단추나 @로 지난 세션 넣기)'
+                  : '메시지 (Enter로 보내기, Shift+Enter로 줄 바꿈)'))
           }
           rows={rows}
-          maxLength={MESSAGE_MAX}
+          style={{ '--rows': rows } as CSSProperties}
+          aria-invalid={over || undefined}
           value={message}
           disabled={blocked !== null}
-          onChange={(e) => {
-            setMessage(e.target.value);
-            onTyped?.(e.target.value);
-          }}
+          onChange={(e) => write(e.target.value)}
           onKeyDown={keys}
-          onPaste={paste}
+          onPaste={attached.paste}
         />
         <div className="chat-box-tools">
           {refsEnabled && (
@@ -284,28 +271,33 @@ export function ChatForm({
             <button
               type="button"
               className="round-button"
-              aria-label="사진 넣기"
-              title="사진 넣기"
-              disabled={!photosOn}
-              onClick={() => photoInput.current?.click()}
+              aria-label="사진 · 글 파일 넣기"
+              title="사진 · 글 파일 넣기 (끌어다 놓거나 붙여 넣어도 돼요)"
+              disabled={!attach}
+              onClick={() => fileInput.current?.click()}
             >
               <Icon name="photo" />
             </button>
           )}
           {tools && <span className="chat-box-picks">{tools}</span>}
           <input
-            ref={photoInput}
+            ref={fileInput}
             type="file"
-            accept={PHOTO_TYPES.join(',')}
+            accept={FILE_TYPES}
             multiple
             hidden
-            onChange={choosePhotos}
+            onChange={chooseFiles}
           />
+          {message.length > COUNT_FROM && (
+            <span className={over ? 'chat-box-count over' : 'chat-box-count'} aria-live="polite">
+              {message.length.toLocaleString('ko-KR')} / {MESSAGE_MAX.toLocaleString('ko-KR')}자
+            </span>
+          )}
           <button
             type="submit"
             className="round-button send"
-            aria-label={busy ? '보내는 중' : waiting > 0 ? '사진 올리는 중' : '보내기'}
-            disabled={locked || waiting > 0 || !message.trim()}
+            aria-label={busy ? '보내는 중' : attached.waiting ? '파일 올리는 중' : '보내기'}
+            disabled={locked || attached.waiting || over || !message.trim()}
           >
             <Icon name="up" />
           </button>

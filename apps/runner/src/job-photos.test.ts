@@ -8,6 +8,7 @@ import { after, before, describe, test } from 'node:test';
 import { CodexCli } from './codex-cli';
 import { Job } from './job';
 import { JobPhotos } from './job-photos';
+import { JobTexts } from './job-texts';
 import { JobWorkspace } from './job-workspace';
 import { Json } from './json';
 import { ToolRefused } from './mcp-client';
@@ -98,7 +99,7 @@ describe('사진 받기', () => {
   test('사진을 photos/에 photo-<n>.<형식>으로 받고, Claude에게는 그 경로를 읽게 한다', async () => {
     const job = chatJob([
       photo(1, '영수증.png'),
-      { kind: 'output', id: id(2), title: '메모.csv' },
+      { kind: 'output', id: id(2), title: '설계.pdf' },
       photo(3, '풍경'),
     ]);
     const files = new Map<string, Served>([
@@ -114,7 +115,7 @@ describe('사진 받기', () => {
         prompt.includes(`영수증.png: 사진 · ${join(dir, 'photo-1.png')}에 받아 두었습니다`),
       );
       assert.ok(prompt.includes(`풍경: 사진 · ${join(dir, 'photo-2.jpg')}에 받아 두었습니다`));
-      assert.match(prompt, /메모\.csv: 결과물 파일 \(id .*\) · 이 일에서는 열 수 없습니다/);
+      assert.match(prompt, /설계\.pdf: 결과물 파일 \(id .*\) · 이 일에서는 열 수 없습니다/);
       assert.deepEqual(job.refs.attachedPhotos, [], 'Claude는 붙이지 않는다');
       assert.deepEqual(notes, ['사진 2장을 받아요', '사진 2장을 받았어요']);
       // 다시 맡긴 실행(지시만 바꾼 같은 일)에도 사진이 남는다
@@ -173,6 +174,51 @@ describe('사진 받기', () => {
         assert.ok(prompt.includes(`사진 (id ${id(n)}) · 받지 못해 볼 수 없습니다`), `${n}`);
       assert.ok(prompt.includes(`됨: 사진 · ${join(dir, 'photo-4.png')}에`));
     });
+  });
+
+  test('글 파일은 texts/에 받아 Claude에게는 경로를 읽게 한다', async () => {
+    const body = Buffer.from('# 제목\n\n본문 **굵게**\n');
+    const job = chatJob([{ kind: 'output', id: id(1), title: '글.md' }]);
+    await received(job, new Map([[id(1), { body }]]), 'read', async ({ job, notes, workspace }) => {
+      const dir = join(workspace.workDir, JobTexts.FOLDER);
+      const [name] = await readdir(dir);
+      assert.deepEqual(await readFile(join(dir, String(name))), body);
+      const prompt = job.prompt(REPO_PROMPTS, false);
+      assert.ok(prompt.includes(`글.md: 글 파일 · ${join(dir, String(name))}에 받아 두었습니다`));
+      assert.ok(!prompt.includes('본문 **굵게**'));
+      assert.deepEqual(notes, ['글 파일을 받았어요 (글.md)']);
+    });
+  });
+
+  test('파일을 열지 못하는 엔진에는 내용을 지시문에 싣고, 길면 잘렸다고 적는다', async () => {
+    const text = '# 제목\n\n- {{id}} 그대로\n| 표 | 칸 |\n';
+    const long = '가'.repeat(JobTexts.INLINE_MAX + 10);
+    const job = chatJob(
+      [
+        { kind: 'output', id: id(1), title: '글.md' },
+        { kind: 'output', id: id(2), title: '긴 글.txt' },
+      ],
+      'general',
+      'codex',
+    );
+    const files = new Map<string, Served>([
+      [id(1), { body: Buffer.from(text) }],
+      [id(2), { body: Buffer.from(long) }],
+    ]);
+    await received(job, files, 'attach', async ({ job }) => {
+      const prompt = job.prompt(REPO_PROMPTS, false);
+      assert.ok(prompt.includes(text));
+      assert.match(prompt, /긴 글\.txt: 글 파일 .*앞부분만 실었습니다/);
+      assert.ok(!prompt.includes(long));
+    });
+  });
+
+  test('받지 못한 글 파일은 짐작하지 말라고 적는다', async () => {
+    const job = chatJob([{ kind: 'output', id: id(1), title: '글.md' }]);
+    const gone = new ToolRefused('not_found', '없거나 휴지통에 있는 결과물이에요');
+    await received(job, new Map([[id(1), gone]]), 'read', async ({ job }) =>
+      assert.match(job.prompt(REPO_PROMPTS, false), /글\.md: 글 파일 .*받지 못해 읽을 수 없습니다/),
+    );
   });
 
   test('칸의 일은 받지 않는다: 코드 작업은 이름만', async () => {

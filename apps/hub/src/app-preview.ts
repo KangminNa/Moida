@@ -15,6 +15,7 @@ const FILES: Readonly<Record<string, string>> = {
   '/': 'index.html',
   '/app.css': 'app.css',
   '/app.js': 'app.js',
+  '/paste.js': 'paste.js',
   '/talk.js': 'talk.js',
   '/commands.js': 'commands.js',
   '/share.js': 'share.js',
