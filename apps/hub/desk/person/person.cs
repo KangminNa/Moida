@@ -111,7 +111,10 @@ static class Person {
         Console.WriteLine(Windows(uint.Parse(line.Substring(8))));
       } else if (line == "start") {
         SetCursorPos(120, 200); Thread.Sleep(50); Click();
-        if (GetForegroundWindow() != h) { Press(0x1B); SetForegroundWindow(h); Click(); }
+        // 창이 바뀌는 데 시간이 걸린다: 앞에 올 때까지 기다린 뒤 치기 시작한다 (그 뒤에 바뀐 것은 flips가 센다)
+        for (var i = 0; i < 10 && GetForegroundWindow() != h; i++) {
+          if (i % 3 == 0) { Press(0x1B); SetForegroundWindow(h); Click(); } else Thread.Sleep(200);
+        }
         front = GetForegroundWindow() == h; flips = moves = sent = 0; GetCursorPos(out at);
         form.Invoke(new Action(() => box.Text = "")); run = true;
         watch = new Thread(() => { while (run) {
