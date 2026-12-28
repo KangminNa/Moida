@@ -52,6 +52,8 @@ export interface AppCommands {
   page(on: boolean | null): void;
   /** Moda 자리 고르기 (5i-2장). 모르는 값은 버린다 */
   seat(side: string | null): void;
+  /** 뒤에서 안 되는 앱 (5i-4장): 매번 묻기 each · 묻지 않고 앞에서 never · 지우기 null */
+  way(app: string, ask: string | null): void;
   /** 배운 순서 하나 지우기 (5m-2장) */
   sheetOff(id: string): void;
   /** 배운 읽기 API 하나 지우기 (8o장) */

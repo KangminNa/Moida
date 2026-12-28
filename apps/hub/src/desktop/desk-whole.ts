@@ -16,6 +16,7 @@ import { DeskSight } from './desk-sight';
 import { DeskTabs } from './desk-tabs';
 import { DeskTouch } from './desk-touch';
 import type { DeskWatch, DeskWindow } from './desk-watch';
+import type { DeskWays } from './desk-ways';
 
 // 창 하나에 붙지 않는 동작 (docs/허브.md 8k · 5m장): 화면 전체 · 설치된 앱 · 데스크톱 옮기기(H4e, 손 전체의 읽기 권한으로),
 // 화면의 흐름을 보며 하기 do · 좌표로 누르기 point (V1)
@@ -42,6 +43,7 @@ export class DeskWhole {
       readonly watch: DeskWatch;
       readonly quiet: DeskQuiet;
       readonly seat: DeskSeat;
+      readonly ways: DeskWays;
       readonly wait: (ms: number) => Promise<unknown>;
       readonly marker: (mark: DeskMark) => void;
       readonly eyes: Eyes | null;
@@ -61,7 +63,7 @@ export class DeskWhole {
       new DeskShelf(overview, opener, this.tabs),
       this.notes,
       browser,
-      { quiet: hand.quiet, seat: hand.seat, opener },
+      { quiet: hand.quiet, seat: hand.seat, opener, ways: hand.ways },
       hand.wait,
       attach,
     );

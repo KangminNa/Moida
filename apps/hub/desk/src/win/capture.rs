@@ -158,13 +158,15 @@ fn grab(hwnd: HWND) -> Result<(Vec<u8>, u32, u32), DeskError> {
             return Err(DeskError::new(
                 "secure",
                 "창을 찍지 못했어요 (캡처를 막은 창일 수 있어요)",
-            ));
+            )
+            .whole());
         }
         if blank {
             return Err(DeskError::new(
                 "secure",
                 "창이 검게만 찍혀요 (캡처를 막았거나 뒤에 있는 창). tree로 읽거나 창을 앞으로 가져오세요",
-            ));
+            )
+            .whole());
         }
         Ok((pixels, w as u32, h as u32))
     }

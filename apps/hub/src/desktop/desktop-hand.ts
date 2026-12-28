@@ -13,6 +13,7 @@ import { DeskTarget } from './desk-target';
 import { DeskTree } from './desk-tree';
 import { DeskType } from './desk-type';
 import { DeskWatch, type DeskWindow } from './desk-watch';
+import { DeskWays } from './desk-ways';
 import { DeskWhole } from './desk-whole';
 
 // 데스크톱 손 (H4, docs/허브.md 8j장). Windows 앱을 접근성 나무로 읽고 누른다. OS에 닿는 일은 손가락(moida-desk)이 한다.
@@ -66,6 +67,8 @@ export class DesktopHand implements HandDriver {
     server: () => string | null = () => null,
     /** 사람이 앱에서 고른 Moda 자리 */
     side: () => SeatSide = () => 'off',
+    /** 뒤에서 되지 않는 앱 */
+    ways = new DeskWays(null),
   ) {
     this.watch = new DeskWatch(desk);
     this.overview = new DeskOverview(desk);
@@ -80,7 +83,7 @@ export class DesktopHand implements HandDriver {
     const typing = new DeskType(desk, this.target, this.effect, this.aim, watch);
     this.whole = new DeskWhole(
       { desk, overview: this.overview, browser: this.browser, opener: this.opener },
-      { watch: this.watch, quiet: this.quiet, seat: this.seat, wait, marker, eyes },
+      { watch: this.watch, quiet: this.quiet, seat: this.seat, ways, wait, marker, eyes },
       (w) => this.attach(w),
     );
     const tree = this.target.tree;

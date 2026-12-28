@@ -56,6 +56,7 @@ function commands(log: string[]): AppCommands {
     direct: (on) => log.push(`direct:${on}`),
     page: (on) => log.push(`page:${on}`),
     seat: (side: string | null) => log.push(`seat ${side}`),
+    way: (app: string, ask: string | null) => log.push(`way ${app} ${ask}`),
     sheetOff: (id) => log.push(`sheetOff:${id}`),
     siteApiOff: (id) => log.push(`siteApiOff:${id}`),
     siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),

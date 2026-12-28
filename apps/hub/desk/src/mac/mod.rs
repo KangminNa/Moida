@@ -302,6 +302,7 @@ impl Desk for MacDesk {
                 let front = self.list(false).first().map(|f| f.pid) == Some(w.pid);
                 self.ax.tree(&w, max, front)
             }
+            "box" => self.ax.boxed(proto::text(args, "ref")?),
             "act" => {
                 let r#ref = proto::text(args, "ref")?;
                 let what = proto::text(args, "do")?;

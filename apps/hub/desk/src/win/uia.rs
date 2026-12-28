@@ -14,7 +14,7 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
 
-use super::press::{click, invoke, needs_front, scroll, show, tap};
+use super::press::{boxed, click, invoke, needs_front, scroll, show, tap};
 use super::walk::Walk;
 use super::window;
 use crate::proto::{self, DeskError, DeskResult};
@@ -160,6 +160,15 @@ impl Uia {
                 .map(|b| b.as_bool())
                 .unwrap_or(false)
         }
+    }
+
+    /** ref 하나의 상자 */
+    pub fn boxed(&self, r#ref: &str) -> DeskResult {
+        let el = self
+            .refs
+            .get(r#ref)
+            .ok_or_else(|| DeskError::new("stale_target", format!("{ref}는 지난 나무에 없어요")))?;
+        unsafe { boxed(el) }
     }
 
     /** ref 하나에 동작 하나. quiet(배경 창 모드)면 마우스 · 포커스를 건드리는 동작은 needs_front */

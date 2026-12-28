@@ -36,8 +36,9 @@ import type { WatchView } from './watch/reply-watches';
 //             skip{folders, seen}(모으지 않을 폴더) · claude{on, error, cli, version, installError, installLine, signin, check, first}(처음 준비 · 내 Claude 로그인) ·
 //             buddy{mood, title, doing, thought, more, moda, outside, chatId}(따라다니는 O.D, mood가 null이면 숨김, idle은 쉬는 모습) · buddyPrefs{show, thoughts, stay, bar}(bar는 빠른 입력의 단축키, 5p-5) · asks{items}(최근에 시킨 말) · keys{ok, bar}(단축키를 잡았나, 껍데기가) · aside{on, id}(누르기 전에 비키기, V2)
 //             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다)
+//             ways{items[{app, front, keys, ask, old}]}(뒤에서 안 되는 앱, 5i-4) · seatAt{box}(지금 일하는 창의 자리, null이면 끝남. 껍데기의 O.D가 간다) ·
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
-//   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · direct{on}(5p-3) · page{on}(Chrome 직접 연결. on이 null이면 지금 연결) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
+//   앱 → core: answer{id, ok, text?} · way{id(앱 이름), ask(each · never, null이면 지우기)}(5i-4) · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · direct{on}(5p-3) · page{on}(Chrome 직접 연결. on이 null이면 지금 연결) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(8000자까지, redirect는 H4h) · askNew(T7) · works{open} · workStop{chatId}(Moda 일) · todo{do, id, version, folder?}(할 일 카드) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
@@ -329,6 +330,7 @@ export class AppBridge implements Confirm {
     if (msg.type === 'page') commands.page(on);
     if (msg.type === 'seat') commands.seat(str('side'));
     if (msg.type === 'sheetOff' && id) commands.sheetOff(id);
+    if (msg.type === 'way' && id) commands.way(id, str('ask'));
     if (msg.type === 'siteApiOff' && id) commands.siteApiOff(id);
     if (msg.type === 'siteFlow' && id) commands.siteFlow(id, on);
     const [planId, sessionId] = [str('planId'), str('sessionId')];

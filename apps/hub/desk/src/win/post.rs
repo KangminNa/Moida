@@ -73,7 +73,7 @@ unsafe fn reach(owner: HWND, p: POINT) -> Result<HWND, DeskError> {
         at = next;
     }
     if !listens(&window::class(at)) {
-        return Err(needs_front());
+        return Err(needs_front().whole());
     }
     Ok(at)
 }

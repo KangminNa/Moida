@@ -117,7 +117,8 @@ fn grab(window: u32, fit: Option<CGSize>, alone: bool) -> Result<(Vec<u8>, u32, 
         return Err(DeskError::new(
             "secure",
             "창이 검게만 찍혀요 (캡처를 막은 창일 수 있어요). tree로 읽어 보세요",
-        ));
+        )
+        .whole());
     }
     Ok((pixels, w, h))
 }

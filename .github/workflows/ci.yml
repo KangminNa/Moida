@@ -58,6 +58,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       desk: ${{ steps.look.outputs.desk }}
+      shell: ${{ steps.look.outputs.shell }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -71,10 +72,13 @@ jobs:
         run: |
           if [ "$ON_MAIN" = true ]; then base="$BEFORE"; else base=$(git merge-base origin/main HEAD || true); fi
           desk=true
+          shell=true
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
             if git diff --quiet "$base" HEAD -- apps/hub/desk apps/hub/src/desktop apps/hub/src/page/chrome-*.ts apps/hub/src/setup apps/hub/src/shell apps/runner/src/signin-terminal.ts apps/runner/src/cli-command.ts .github/workflows/ci.yml; then desk=false; fi
+            if git diff --quiet "$base" HEAD -- apps/hub/tauri apps/hub/app/buddy.html apps/hub/app/acting.html apps/hub/desk/person apps/hub/src/desktop/desk-seat-smoke.test.ts .github/workflows/ci.yml; then shell=false; fi
           fi
           echo "desk=$desk" >> "$GITHUB_OUTPUT"
+          echo "shell=$shell" >> "$GITHUB_OUTPUT"
 
   # macOS 실행 서버는 자리가 없어 15분씩 기다리곤 한다: 데스크톱 손가락이 바뀔 때만 돌린다
   hub-desk:
@@ -131,6 +135,42 @@ jobs:
         env:
           MOIDA_DESK_SMOKE: '1'
           MOIDA_HUB_DESK: ${{ github.workspace }}/apps/hub/desk/target/debug/moida-desk${{ runner.os == 'Windows' && '.exe' || '' }}
+
+  # 사람이 치는 동안 진짜 O.D 창 · 누를 곳 표시가 다녀도 글자와 앞 창이 그대로인지 (docs/허브.md 5i-4장). 껍데기가 바뀔 때만
+  hub-window:
+    name: 허브 O.D 창 (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.shell == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/hub/tauri -> target
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @moida/hub
+      # 화면 파일을 실행 파일에 담는다(custom-protocol). core와 Node는 테스트가 옆에 놓는다
+      - run: cargo build --locked --features tauri/custom-protocol
+        working-directory: apps/hub/tauri
+        env:
+          TAURI_CONFIG: '{"bundle":{"externalBin":[],"resources":[]}}'
+      - run: node --test -r @swc-node/register src/desktop/desk-seat-smoke.test.ts
+        working-directory: apps/hub
+        shell: bash
+        env:
+          MOIDA_HUB_SHELL: ${{ github.workspace }}/apps/hub/tauri/target/debug/moida-hub${{ runner.os == 'Windows' && '.exe' || '' }}
 
   migrations:
     name: DB (마이그레이션 왕복, 모듈 경계)

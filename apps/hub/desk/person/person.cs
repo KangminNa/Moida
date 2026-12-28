@@ -14,6 +14,12 @@ static class Person {
   [StructLayout(LayoutKind.Sequential)] struct Input { public uint Type; public Key Ki; }
   [DllImport("user32")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] struct Box { public int L, T, R, B; }
+  delegate bool OnWindow(IntPtr h, IntPtr at);
+  [DllImport("user32")] static extern bool EnumWindows(OnWindow f, IntPtr at);
+  [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Box r);
+  [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] static extern bool GetCursorPos(out Point p);
   [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
@@ -24,6 +30,17 @@ static class Person {
     i[0].Type = 1; i[0].Ki.Vk = vk;
     i[1].Type = 1; i[1].Ki.Vk = vk; i[1].Ki.Flags = 2;
     SendInput(2, i, Marshal.SizeOf(typeof(Input)));
+  }
+
+  /** 그 프로세스의 보이는 창들 [x, y, w, h] */
+  static string Windows(uint pid) {
+    var all = new System.Collections.Generic.List<string>();
+    EnumWindows((h, at) => {
+      uint own; Box r; GetWindowThreadProcessId(h, out own);
+      if (own == pid && IsWindowVisible(h) && GetWindowRect(h, out r)) all.Add("[" + r.L + "," + r.T + "," + (r.R - r.L) + "," + (r.B - r.T) + "]");
+      return true;
+    }, IntPtr.Zero);
+    return "[" + string.Join(",", all.ToArray()) + "]";
   }
 
   static void Click() {
@@ -90,7 +107,9 @@ static class Person {
     Thread watch = null, type = null; string line;
     Console.WriteLine("ready");
     while ((line = Console.ReadLine()) != null) {
-      if (line == "start") {
+      if (line.StartsWith("windows ")) {
+        Console.WriteLine(Windows(uint.Parse(line.Substring(8))));
+      } else if (line == "start") {
         SetCursorPos(120, 200); Thread.Sleep(50); Click();
         if (GetForegroundWindow() != h) { Press(0x1B); SetForegroundWindow(h); Click(); }
         front = GetForegroundWindow() == h; flips = moves = sent = 0; GetCursorPos(out at);

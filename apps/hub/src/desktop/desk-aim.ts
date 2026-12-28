@@ -69,7 +69,7 @@ export class DeskAim {
     }
   }
 
-  /** 표시하고 멈춘 뒤 손대고, 끝나면(실패해도) 표시를 끈다. 배경 창 모드(quiet)면 표시 없이 바로 */
+  /** 표시하고 멈춘 뒤 손대고, 끝나면(실패해도) 표시를 끈다. 배경 창 모드(quiet)면 커서 없이 표시만 하고 멈추지 않는다 */
   async around<T>(
     ref: string,
     label: string,
@@ -77,13 +77,26 @@ export class DeskAim {
     act: () => Promise<T>,
     quiet = false,
   ): Promise<T> {
-    if (quiet) return act();
-    await this.at(ref, label, ctx);
+    if (quiet) await DeskAim.behind(this.desk, this.marker, ref, label, ctx.signal);
+    else await this.at(ref, label, ctx);
     try {
       return await act();
     } finally {
       this.off();
     }
+  }
+
+  /** 뒤에서 누를 요소에 표시만 한다. 자리를 모르면 표시 없이 */
+  static async behind(
+    desk: DeskClient,
+    marker: (mark: DeskMark) => void,
+    ref: string,
+    label: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const out = await desk.call('box', { ref }, signal).catch(() => null);
+    const box = DeskAim.box((out as { box?: unknown } | null)?.box);
+    if (box) marker({ box, label: label.slice(0, 80) });
   }
 
   /** 미리 보기 (H4h): 표시하고 멈춘 뒤 손대지 않고 끈다 */

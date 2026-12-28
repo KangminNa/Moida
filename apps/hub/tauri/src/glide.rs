@@ -75,6 +75,12 @@ impl Area {
         ((x - r.x) / r.w, (y - r.y) / r.h)
     }
 
+    /** 일하는 창(Moda 자리)의 오른쪽 아래 안쪽: 사람이 쓰는 화면을 가리지 않는다 */
+    pub fn inside(&self, b: Rect) -> (f64, f64) {
+        let pad = (HALF + EDGE) * self.u;
+        self.keep((b.x + b.w - pad, b.y + b.h - pad))
+    }
+
     /** 누를 곳의 옆. 겹치지 않는 자리를 오른쪽 · 왼쪽 · 아래 · 위 차례로 고르고, 없으면(화면만 한 요소) 쉬는 자리 */
     pub fn beside(&self, b: Rect, home: (f64, f64)) -> (f64, f64) {
         let off = (HALF + GAP) * self.u;
@@ -261,6 +267,22 @@ mod tests {
         }
         // 화면만 한 요소면 쉬는 자리에
         assert_eq!(a.beside(a.full, HOME), a.rest(HOME));
+    }
+
+    #[test]
+    fn waits_inside_the_seat() {
+        let a = area(0.0, 1.0);
+        let seat = Rect {
+            x: 1280.0,
+            y: 0.0,
+            w: 640.0,
+            h: 900.0,
+        };
+        let p = a.inside(seat);
+        assert_eq!(p, (1868.0, 848.0));
+        assert!(seat.has(p));
+        // 화면 밖으로 걸친 창이어도 화면 안에
+        assert!(a.work.has(a.inside(Rect { x: 1700.0, ..seat })));
     }
 
     #[test]

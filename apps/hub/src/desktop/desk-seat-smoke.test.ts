@@ -1,24 +1,29 @@
 import assert from 'node:assert/strict';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, mkdtempSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, createServer as listenTcp, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { type TestContext, test } from 'node:test';
 import { HandError, type VerbContext } from '../hands';
+import type { DeskMark } from './desk-aim';
 import { DeskProcess } from './desk-client';
 import type { Eyes } from './desk-eyes';
 import type { DeskWindowFull } from './desk-overview';
+import { DeskWays } from './desk-ways';
 import { DesktopHand } from './desktop-hand';
 
 // Moda 자리 (docs/허브.md 5i-2장)를 실제 창에서: 사람 흉내(desk/person)가 자기 창에 쉬지 않고 a를 치는 동안
 // Moda가 다른 창을 옮겨 놓고 누르고 쓰고 돌려놓는다. 앞 창이 바뀌거나 마우스가 움직이거나 글자가 하나라도 빠지면 실패.
 // 화면을 보며 하기(do, 5i-3장)도 같은 자리에서: 모델은 정한 자리를 답하고, 사진 · 누르기 · 치기는 실제로 한다.
+// 뒤에서 되지 않는 앱(WPF)을 두 번 시키면 두 번째는 창을 옮기기 전에 묻는지도 본다 (5i-4장, Windows).
 // MOIDA_DESK_SMOKE=1 일 때만 돈다 (CI의 Windows · macOS, .github/workflows/ci.yml)
+// MOIDA_HUB_SHELL=<앱 껍데기 실행 파일>이면 진짜 O.D 창 · 누를 곳 표시가 다녀도 글자와 앞 창이 그대로인지 본다
 
 const ON = process.env.MOIDA_DESK_SMOKE === '1';
+const SHELL = process.env.MOIDA_HUB_SHELL ?? '';
 const WIN = process.platform === 'win32';
 const EXE = WIN ? '.exe' : '';
 const TARGET = 'moidatarget';
@@ -195,7 +200,11 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
 
     const photos: Spot[] = [];
     const seeing = eyes(turns, photos);
-    const hand = new DesktopHand(desk, undefined, undefined, seeing, undefined, () => 'right');
+    const marks: DeskMark[] = [];
+    const mark = (m: DeskMark) => void (m && marks.push(m));
+    const hand = new DesktopHand(desk, undefined, mark, seeing, undefined, () => 'right');
+    const seats: unknown[] = [];
+    hand.seat.moved = (at) => seats.push(at);
     const asked: string[] = [];
     const ctx: VerbContext = {
       signal: new AbortController().signal,
@@ -242,7 +251,10 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     await nap(500);
     const seen = JSON.parse(await user.say('stop')) as Seen;
     const after = await look();
-    console.log(app, JSON.stringify({ before, there, done, after, seen, asked, did, photos }));
+    console.log(
+      app,
+      JSON.stringify({ before, there, done, after, seen, asked, did, photos, marks, seats }),
+    );
     if (failed) throw failed;
 
     // Chrome은 창 제목 뒤에 앱 이름을 붙이기도 한다
@@ -255,6 +267,11 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     assert.ok(there?.rect && there.rect.x > before.rect.x + 50, '오른쪽으로 옮기지 않았어요');
     for (const k of ['x', 'y', 'w', 'h'] as const)
       assert.ok(Math.abs((after?.rect?.[k] ?? 1e6) - before.rect[k]) <= 8, '돌려놓지 않았어요');
+    assert.ok(seats[0] && seats.at(-1) === null, 'O.D에게 자리를 알리지 않았어요');
+    const at = there.rect;
+    assert.ok(marks.length >= 3, '누를 곳을 표시하지 않았어요');
+    for (const m of marks)
+      assert.ok(m && m.box.x >= at.x - 20 && m.box.x <= at.x + at.w, '표시가 창 밖이에요');
     assert.equal(seen.front, true, '사람 창이 앞에 없었어요');
     assert.deepEqual(
       { flips: seen.flips, moves: seen.moves, extra: seen.extra, lost: seen.sent - seen.kept },
@@ -263,4 +280,171 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     work.kill('SIGKILL');
     await nap(700);
   }
+});
+
+test('뒤에서 안 되는 앱: 처음에는 해 보고 묻고, 다음에는 창을 옮기기 전에 묻는다', {
+  skip: !ON || !WIN,
+  timeout: 120_000,
+}, async (t: TestContext) => {
+  const path = DeskProcess.find();
+  assert.ok(path);
+  const desk = new DeskProcess(path);
+  const app = 'moidablind';
+  const exe = join(mkdtempSync(join(tmpdir(), 'moida-blind-')), `${app}.exe`);
+  const net = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319';
+  execFileSync(join(net, 'csc.exe'), [
+    '/nologo',
+    '/codepage:65001',
+    '/platform:x64',
+    '/target:winexe',
+    `/out:${exe}`,
+    ...['PresentationFramework', 'PresentationCore', 'WindowsBase'].map(
+      (n) => `/r:${join(net, 'WPF', `${n}.dll`)}`,
+    ),
+    `/r:${join(net, 'System.Xaml.dll')}`,
+    join(__dirname, '../../desk/person/blind.cs'),
+  ]);
+  const child = spawn(exe, [], { stdio: 'ignore' });
+  t.after(() => {
+    desk.close();
+    child.kill('SIGKILL');
+  });
+  const look = async () =>
+    ((await desk.call('windows', { app })) as { windows: DeskWindowFull[] }).windows[0];
+  for (let i = 0; i < 80 && !(await look()); i++) await nap(250);
+  await nap(1000);
+  assert.ok(await look(), '창이 뜨지 않았어요');
+
+  const ways = new DeskWays(null);
+  const once = async (n: number) => {
+    const photos: Spot[] = [];
+    const seats: unknown[] = [];
+    const asked: string[] = [];
+    const seeing = eyes([[{ click: [0.5, 0.5] }]], photos);
+    const hand = new DesktopHand(
+      desk,
+      undefined,
+      undefined,
+      seeing,
+      undefined,
+      () => 'right',
+      ways,
+    );
+    hand.seat.moved = (at) => seats.push(at);
+    const ctx: VerbContext = {
+      signal: new AbortController().signal,
+      scriptId: `blind-${n}`,
+      background: 'on',
+      site: () => true,
+      allows: () => true,
+      ask: async (what) => {
+        asked.push(what);
+        return false;
+      },
+    };
+    const error = await hand.verbs.do?.run({ goal: '누르기', app }, ctx).catch((e) => e);
+    await hand.seat.leaveAll();
+    console.log(app, JSON.stringify({ n, asked, photos, seats, error: String(error) }));
+    assert.equal(error instanceof HandError && error.code, 'declined');
+    assert.equal(asked.length, 1);
+    return { photos: photos.length, moved: seats.some((at) => at !== null) };
+  };
+  assert.deepEqual(await once(1), { photos: 1, moved: true });
+  assert.equal(ways.asks(app), 'each');
+  assert.deepEqual(await once(2), { photos: 0, moved: false });
+  assert.match((await look())?.title ?? '', /^M c=0/);
+});
+
+test('O.D: 사람이 치는 동안 일하는 창으로 가고 표시가 떠도 글자 · 앞 창 · 마우스가 그대로', {
+  skip: !SHELL,
+  timeout: 120_000,
+}, async (t: TestContext) => {
+  // 진짜 껍데기에 core 대신 우리가 적은 줄을 그대로 넘기는 것을 끼운다
+  const dir = dirname(SHELL);
+  copyFileSync(process.execPath, join(dir, `moida-hub-node${EXE}`));
+  mkdirSync(join(dir, 'core/src'), { recursive: true });
+  writeFileSync(
+    join(dir, 'core/src/main.js'),
+    "require('node:net').connect(+process.env.MOIDA_TEST_PORT, '127.0.0.1').on('close', () => process.exit()).pipe(process.stdout);process.stdin.resume();",
+  );
+  let arrived: (s: Socket) => void = () => {};
+  const joined = new Promise<Socket>((r) => {
+    arrived = r;
+  });
+  const line = listenTcp((s) => arrived(s.on('error', () => {})));
+  await new Promise<void>((r) => line.listen(0, '127.0.0.1', r));
+  const user = spawn(build().person, ['user'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const shell = spawn(SHELL, [], {
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      MOIDA_TEST_PORT: String((line.address() as AddressInfo).port),
+      MOIDA_HUB_HOME: mkdtempSync(join(tmpdir(), 'moida-shell-')),
+    },
+  });
+  let core: Socket | undefined;
+  t.after(() => {
+    shell.kill('SIGKILL');
+    user.kill('SIGKILL');
+    core?.destroy();
+    line.close();
+  });
+  const person = listen(user);
+  await person.next();
+  core = await joined;
+  const tell = (msg: object) => core?.write(`${JSON.stringify(msg)}\n`);
+  /** O.D 얼굴의 자리 (680x980 창의 가운데, buddy.rs) */
+  const od = async (): Promise<Spot | null> => {
+    const all = JSON.parse(await person.say(`windows ${shell.pid}`)) as number[][];
+    const w = all.find(([, , w, h]) => w === 680 && h === 980);
+    return w ? [(w[0] ?? 0) + 340, (w[1] ?? 0) + 490] : null;
+  };
+  const settled = async (): Promise<Spot> => {
+    let was = await od();
+    for (let i = 0; i < 40; i++) {
+      await nap(300);
+      const now = await od();
+      if (now && was && Math.hypot(now[0] - was[0], now[1] - was[1]) < 1) return now;
+      was = now;
+    }
+    throw new Error(`O.D가 멈추지 않았어요: ${was}`);
+  };
+  const unit = WIN ? 'px' : 'pt';
+  const seat = { x: 420, y: 60, w: 480, h: 520, unit };
+  tell({ type: 'buddy', mood: 'idle' });
+  const rest = await settled();
+
+  assert.equal(await person.say('start'), 'on');
+  tell({ type: 'buddy', mood: 'work' });
+  tell({ type: 'run', run: { label: 'BTN 누르기' } });
+  tell({ type: 'seatAt', box: seat });
+  const there = await settled();
+  const beside: Spot[] = [];
+  for (const y of [120, 260, 400]) {
+    tell({ type: 'mark', box: { x: 480, y, w: 120, h: 40, unit }, label: 'BTN 누르기' });
+    beside.push(await settled());
+    tell({ type: 'markOff' });
+  }
+  tell({ type: 'run', run: null });
+  tell({ type: 'seatAt', box: null });
+  tell({ type: 'buddy', mood: 'idle' });
+  await nap(3000);
+  const back = await settled();
+  const seen = JSON.parse(await person.say('stop')) as Seen;
+  console.log('O.D', JSON.stringify({ rest, there, beside, back, seen }));
+
+  const inside = ([x, y]: Spot) =>
+    x > seat.x && x < seat.x + seat.w && y > seat.y && y < seat.y + seat.h;
+  assert.ok(inside(there) && there[0] > 780 && there[1] > 460, '창의 오른쪽 아래로 가지 않았어요');
+  for (const [i, [x, y]] of beside.entries())
+    assert.ok(
+      x > 600 && x < 720 && Math.abs(y - (140 + i * 140)) < 30,
+      '단추 옆으로 가지 않았어요',
+    );
+  assert.ok(Math.hypot(back[0] - rest[0], back[1] - rest[1]) < 5, '쉬는 자리로 돌아가지 않았어요');
+  assert.equal(seen.front, true, '사람 창이 앞에 없었어요');
+  assert.deepEqual(
+    { flips: seen.flips, moves: seen.moves, extra: seen.extra, lost: seen.sent - seen.kept },
+    { flips: 0, moves: 0, extra: 0, lost: 0 },
+  );
 });

@@ -18,6 +18,8 @@ pub struct Request {
 pub struct DeskError {
     pub code: &'static str,
     pub message: String,
+    /** 요소 하나가 아니라 그 앱이 뒤에서 되지 않는다 (배경 창 모드). core가 기억한다 */
+    pub whole: bool,
 }
 
 impl DeskError {
@@ -25,7 +27,15 @@ impl DeskError {
         Self {
             code,
             message: message.into(),
+            whole: false,
         }
+    }
+
+    /** 그 앱의 어느 자리든 되지 않는다 */
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+    pub fn whole(mut self) -> Self {
+        self.whole = true;
+        self
     }
 }
 
@@ -64,7 +74,11 @@ pub fn reply(id: &str, result: DeskResult) -> String {
     match result {
         Ok(data) => json!({ "id": id, "ok": true, "data": data }).to_string(),
         Err(e) => {
-            json!({ "id": id, "ok": false, "code": e.code, "message": e.message }).to_string()
+            let mut out = json!({ "id": id, "ok": false, "code": e.code, "message": e.message });
+            if e.whole {
+                out["whole"] = json!(true);
+            }
+            out.to_string()
         }
     }
 }
@@ -164,6 +178,9 @@ mod tests {
         assert_eq!(ok, r#"{"data":{"a":1},"id":"1","ok":true}"#);
         let err = reply("1", Err(DeskError::new("not_found", "없음")));
         assert!(err.contains(r#""code":"not_found""#));
+        assert!(!err.contains("whole"));
+        let all = reply("1", Err(DeskError::new("needs_front", "뒤").whole()));
+        assert!(all.contains(r#""whole":true"#));
     }
 
     #[test]

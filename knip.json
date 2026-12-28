@@ -34,6 +34,7 @@
         "app/page.js",
         "app/seat.js",
         "app/sheets.js",
+        "app/ways.js",
         "app/bar-key.js",
         "app/buddy-bar.js",
         "app/setup.js",

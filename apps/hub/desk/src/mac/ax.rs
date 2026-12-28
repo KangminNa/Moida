@@ -12,7 +12,7 @@ use core_foundation::url::CFURL;
 use serde_json::{json, Value};
 
 use super::ffi::{self, AXError, CGRect, CGSize};
-use super::press::{choose, click, fill, in_web, open_or_close, scroll, show, tap};
+use super::press::{boxed, choose, click, fill, in_web, open_or_close, scroll, show, tap};
 use super::tree::Walk;
 use super::Win;
 use super::{full, guard, keep};
@@ -122,6 +122,15 @@ impl Ax {
             .map(|(r, el, secure)| (r, (el, secure)))
             .collect();
         Ok(json!({ "nodes": walk.nodes, "cut": walk.cut }))
+    }
+
+    /** ref 하나의 상자 */
+    pub fn boxed(&self, r#ref: &str) -> DeskResult {
+        let el = self
+            .refs
+            .get(r#ref)
+            .ok_or_else(|| DeskError::new("stale_target", format!("{ref}는 지난 나무에 없어요")))?;
+        boxed(&el.0)
     }
 
     /** ref 하나에 동작 하나 */

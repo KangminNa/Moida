@@ -20,6 +20,8 @@ const PARENTS: usize = 8;
 /** 웹에서 굴릴 때: 올라가는 층과 한 층에서 보는 요소의 수 */
 const WEB_PARENTS: usize = 30;
 const WEB_NEAR: usize = 300;
+/** 누를 것이 하나도 없는 앱인지 볼 때 보는 요소의 수 */
+const BLIND_NEAR: usize = 300;
 
 #[derive(Default)]
 pub struct Quiet {
@@ -113,11 +115,46 @@ fn children(el: &CFType) -> Vec<CFType> {
         .unwrap_or_default()
 }
 
-fn missing() -> DeskError {
-    DeskError::new(
+fn missing(w: &Win) -> DeskError {
+    let error = DeskError::new(
         "needs_front",
         "그 자리에서 누를 것을 찾지 못했어요. 창을 앞으로 가져와야 해요 (배경 창 모드)",
-    )
+    );
+    if blind(w) {
+        error.whole()
+    } else {
+        error
+    }
+}
+
+/** 그 창에 누르거나 칠 것이 하나도 없는가: 화면을 스스로 그리고 접근성에 알리지 않는 앱이다 (창 단추는 빼고 센다) */
+fn blind(w: &Win) -> bool {
+    let Some(window) = window_of(w) else {
+        return false;
+    };
+    let mut next = children(&window);
+    let mut seen = 0;
+    while let Some(el) = next.pop() {
+        seen += 1;
+        if seen > BLIND_NEAR {
+            return false;
+        }
+        let kind = read(&el, "AXSubrole").unwrap_or_default();
+        let frame_button = [
+            "AXCloseButton",
+            "AXMinimizeButton",
+            "AXZoomButton",
+            "AXFullScreenButton",
+        ]
+        .contains(&kind.as_str());
+        if !frame_button && (text_field(&el).is_some() || pressable(&el).is_some()) {
+            return false;
+        }
+        if !frame_button {
+            next.extend(children(&el));
+        }
+    }
+    true
 }
 
 fn secret() -> DeskError {
@@ -142,7 +179,7 @@ impl Quiet {
     /** { window, x, y } → 그 점의 요소 이름 · 비밀 칸인가 */
     pub fn at(&self, w: &Win, family: &[Win], args: &Value) -> DeskResult {
         trusted()?;
-        let el = hit(w, family, spot(args)).ok_or_else(missing)?;
+        let el = hit(w, family, spot(args)).ok_or_else(|| missing(w))?;
         let of = |el: &CFType| read(el, "AXTitle").or_else(|| read(el, "AXDescription"));
         let name = of(&el).or_else(|| pressable(&el).as_ref().and_then(of));
         Ok(json!({
@@ -166,7 +203,7 @@ impl Quiet {
             "scroll" => return scroll(w, family, p, proto::number(args, "dy", 600)),
             _ => return Err(needs_front()),
         }
-        let mut el = hit(w, family, p).ok_or_else(missing)?;
+        let mut el = hit(w, family, p).ok_or_else(|| missing(w))?;
         // Chrome은 접근성을 전체로 켠 뒤 2초쯤 지나야 웹의 단추를 받는다
         let ready = |el: &CFType| text_field(el).is_some() || pressable(el).is_some();
         if !ready(&el) && full::on(&el) {
@@ -185,7 +222,7 @@ impl Quiet {
             }
             return Ok(json!({}));
         }
-        invoke_quiet(&pressable(&el).ok_or_else(missing)?)
+        invoke_quiet(&pressable(&el).ok_or_else(|| missing(w))?)
     }
 
     /** 방금 누른 칸에 이어 친다 */
@@ -234,7 +271,7 @@ impl Quiet {
 
 /** 그 점을 담은 굴림 칸의 막대를 옮긴다. 막대가 없는 화면(웹)은 화면 밖의 요소를 보이게 한다 */
 fn scroll(w: &Win, family: &[Win], p: CGPoint, dy: i64) -> DeskResult {
-    let mut at = hit(w, family, p).ok_or_else(missing)?;
+    let mut at = hit(w, family, p).ok_or_else(|| missing(w))?;
     if in_web(&at) {
         return reveal(&at, dy);
     }

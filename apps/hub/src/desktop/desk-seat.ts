@@ -9,7 +9,7 @@ import type { DeskWindow } from './desk-watch';
 
 export type SeatSide = 'off' | 'left' | 'right' | 'second';
 
-interface Rect {
+export interface Rect {
   readonly x: number;
   readonly y: number;
   readonly w: number;
@@ -42,6 +42,8 @@ export class DeskSeat {
   private leaving: NodeJS.Timeout | null = null;
   /** 옮기기 · 돌려놓기는 한 번에 하나 */
   private tail: Promise<unknown> = Promise.resolve();
+  /** 일하는 창의 자리가 정해지거나(네모) 일이 끝나면(null) 알린다: O.D가 그 창으로 간다 (5p장) */
+  moved: (at: Rect | null) => void = () => {};
 
   constructor(
     private readonly desk: DeskClient,
@@ -56,7 +58,11 @@ export class DeskSeat {
     if (this.leaving) clearTimeout(this.leaving);
     this.leaving = null;
     await this.tail;
-    if (this.seated.has(w.window)) return;
+    const mine = this.seated.get(w.window);
+    if (mine) {
+      this.moved(mine.now);
+      return;
+    }
     const windows = await this.windows(ctx.signal);
     const full = windows.find((x) => x.window === w.window);
     // 다른 데스크톱(Space)의 창은 옮기지 않는다
@@ -86,12 +92,14 @@ export class DeskSeat {
       throw new HandError('human_input', '사람이 그 창을 쓰기 시작해서 돌려놓고 멈췄어요');
     }
     await this.desk.call('place', { window: w.window, ...mine.now }, ctx.signal);
+    this.moved(mine.now);
   }
 
   /** 스크립트가 끝났다: 잠깐 뒤에 모두 돌려놓는다 */
   settle(): void {
     if (this.leaving) clearTimeout(this.leaving);
     this.leaving = null;
+    this.moved(null);
     if (this.seated.size === 0) return;
     this.leaving = setTimeout(() => {
       this.leaving = null;
@@ -102,6 +110,7 @@ export class DeskSeat {
 
   /** 옮겨 둔 창을 모두 옛 자리로 (사람이 멈춤 · 설정 끄기 · 앱 끄기는 바로) */
   async leaveAll(): Promise<void> {
+    this.moved(null);
     await Promise.all([...this.seated.keys()].map((window) => this.leave(window)));
   }
 
@@ -135,6 +144,7 @@ export class DeskSeat {
     const over = now.x + now.w - (area.x + area.w);
     if (over > SLACK) now = (await put({ ...now, x: area.x - over })).now;
     this.seated.set(w.window, { was: first.was, now, minimized: first.minimized === true });
+    this.moved(now);
   }
 
   /** 쓰던 창을 내주었으니 키보드는 그 아래 창으로: 사람이 치는 글자가 Moda의 창에 섞이지 않게 */

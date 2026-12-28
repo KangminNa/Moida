@@ -191,6 +191,17 @@ pub(super) fn scroll(el: &CFType, dy: i64) -> DeskResult {
     Ok(json!({ "cursor": { "x": now.x.round() as i64, "y": now.y.round() as i64 } }))
 }
 
+/** 요소의 상자만 읽는다 (포인트). 배경 창 모드의 누를 곳 표시에 쓴다: 커서는 그대로 */
+pub(super) fn boxed(el: &CFType) -> DeskResult {
+    let f = frame(el).ok_or_else(|| DeskError::new("not_found", "요소의 자리를 모르겠어요"))?;
+    Ok(json!({
+        "box": {
+            "x": f.origin.x.round() as i64, "y": f.origin.y.round() as i64,
+            "w": f.size.width.round() as i64, "h": f.size.height.round() as i64, "unit": "pt"
+        }
+    }))
+}
+
 /** 보이는 손 (H4e): 요소 가운데로 커서를 미끄러뜨리기만 한다 (글 · 고르기 · 누르기 앞).
  * 누를 곳 표시(H4g)를 그리게 요소의 상자(포인트)도 돌려준다 */
 pub(super) fn show(el: &CFType, ms: i64) -> DeskResult {

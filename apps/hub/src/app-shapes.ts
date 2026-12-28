@@ -1,6 +1,8 @@
 import type { TodosView } from './ask/hub-todos';
 import type { WorksView } from './ask/hub-works';
 import type { RecentView } from './ask/recent-asks';
+import type { Rect } from './desktop/desk-seat';
+import type { WaysView } from './desktop/desk-ways';
 import type { SeatView } from './desktop/open-seat';
 import type { SheetsView } from './desktop/open-sheets';
 import type { DirectView } from './direct/open-direct';
@@ -35,6 +37,9 @@ export interface Told {
   direct: DirectView;
   page: PageScreen;
   seat: SeatView;
+  /** 지금 일하는 창의 자리 (손가락의 단위). O.D가 그리로 간다. 일이 끝나면 null */
+  seatAt: { readonly box: Rect | null };
+  ways: WaysView;
   sheets: SheetsView;
   asks: RecentView;
 }
