@@ -12,9 +12,8 @@ use super::input;
 use super::uia::{done, fail, pattern};
 use crate::proto::{DeskError, DeskResult};
 
-/** 누르기: Invoke → Toggle → 고르기 → 펼치기 → 기본 동작 → 마우스.
- * quiet(배경 창 모드)면 마우스로 넘어가지 않고 needs_front로 답한다 */
-pub(super) unsafe fn invoke(el: &IUIAutomationElement, quiet: bool) -> DeskResult {
+/** 누르기: Invoke → Toggle → 고르기 → 펼치기 → 기본 동작 → 마우스 */
+pub(super) unsafe fn invoke(el: &IUIAutomationElement) -> DeskResult {
     if let Ok(p) = pattern::<IUIAutomationInvokePattern>(el, UIA_InvokePatternId) {
         return p.Invoke().map_err(fail).map(done);
     }
@@ -33,9 +32,6 @@ pub(super) unsafe fn invoke(el: &IUIAutomationElement, quiet: bool) -> DeskResul
         if p.DoDefaultAction().is_ok() {
             return Ok(json!({}));
         }
-    }
-    if quiet {
-        return Err(needs_front());
     }
     click(el)
 }
@@ -72,14 +68,14 @@ pub(super) unsafe fn show(el: &IUIAutomationElement, ms: i64) -> DeskResult {
 /** 보이는 손 (H4e): 미끄러져 가서 그 자리가 이 요소의 것이면 진짜로 누르고, 가려졌거나 자리가 없으면 패턴으로 누른다 */
 pub(super) unsafe fn tap(el: &IUIAutomationElement, ms: i64) -> DeskResult {
     let Ok(p) = center(el) else {
-        return invoke(el, false);
+        return invoke(el);
     };
     input::glide(p.x, p.y, ms);
     if uncovered(el, p).is_ok() {
         input::click()?;
         return Ok(json!({ "cursor": { "x": p.x, "y": p.y }, "clicked": true }));
     }
-    let mut out = invoke(el, false)?;
+    let mut out = invoke(el)?;
     let mut now = POINT::default();
     let _ = GetCursorPos(&mut now);
     out["cursor"] = json!({ "x": now.x, "y": now.y });

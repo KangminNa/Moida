@@ -176,7 +176,7 @@ impl Uia {
             }
             match what {
                 "invoke" | "tap" if quiet => self.quiet_press(&el),
-                "invoke" => invoke(&el, quiet),
+                "invoke" => invoke(&el),
                 "toggle" => pattern::<IUIAutomationTogglePattern>(&el, UIA_TogglePatternId)?
                     .Toggle()
                     .map_err(fail)
@@ -225,7 +225,9 @@ impl Uia {
                         _ => json!({}),
                     })
                 }
-                "choose" => self.choose(&el, proto::text(args, "value")?, quiet),
+                // 고르기는 UIA로만 되고 그때 앱이 앞으로 나온다 (2026-12-28에 잰 결과)
+                "choose" if quiet => Err(needs_front()),
+                "choose" => self.choose(&el, proto::text(args, "value")?),
                 "click" => click(&el),
                 "show" => show(&el, proto::number(args, "ms", 450)),
                 "tap" => tap(&el, proto::number(args, "ms", 450)),
@@ -241,19 +243,19 @@ impl Uia {
 
     /** 펼쳐서 이름이 value인 항목을 고른다 (콤보 상자 · 목록).
      * 그 아래에 없으면 그 앱이 창 밖에 띄운 목록에서 찾는다 (새 앱의 콤보 상자는 목록을 따로 띄운다) */
-    unsafe fn choose(&self, el: &IUIAutomationElement, value: &str, quiet: bool) -> DeskResult {
+    unsafe fn choose(&self, el: &IUIAutomationElement, value: &str) -> DeskResult {
         let fold =
             pattern::<IUIAutomationExpandCollapsePattern>(el, UIA_ExpandCollapsePatternId).ok();
         if let Some(p) = &fold {
             let _ = p.Expand();
             std::thread::sleep(std::time::Duration::from_millis(150));
         }
-        let mut found = self.pick(el, value, false, quiet)?;
+        let mut found = self.pick(el, value, false)?;
         if !found {
             let popups = self.window.map(window::popups).unwrap_or_default();
             for popup in popups.into_iter().take(POPUPS) {
                 if let Ok(root) = self.auto.ElementFromHandle(popup) {
-                    found = self.pick(&root, value, true, quiet)?;
+                    found = self.pick(&root, value, true)?;
                     if found {
                         break;
                     }
@@ -278,7 +280,6 @@ impl Uia {
         root: &IUIAutomationElement,
         value: &str,
         with_root: bool,
-        quiet: bool,
     ) -> Result<bool, DeskError> {
         let mut stack = vec![(root.clone(), 0usize)];
         let mut seen = 0;
@@ -293,7 +294,7 @@ impl Uia {
                 {
                     item.Select().map_err(fail)?;
                 } else {
-                    invoke(&node, quiet)?;
+                    invoke(&node)?;
                 }
                 return Ok(true);
             }

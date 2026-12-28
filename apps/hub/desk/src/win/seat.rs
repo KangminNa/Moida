@@ -5,9 +5,9 @@ use serde_json::{json, Value};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetWindowLongW, GetWindowPlacement, IsIconic, SetWindowPos, ShowWindow,
-    GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOPMOST, SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WINDOWPLACEMENT,
-    WS_EX_TOPMOST,
+    GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST, HWND_TOPMOST, SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, WINDOWPLACEMENT,
+    WS_EX_TOPMOST, WS_THICKFRAME,
 };
 
 use super::window;
@@ -37,6 +37,9 @@ fn put(hwnd: HWND, r: RECT, after: Option<HWND>) -> Result<(), DeskError> {
     } else {
         SWP_NOZORDER
     };
+    // 크기를 바꿀 수 없는 창(대화 상자)은 자리만 옮긴다
+    let fixed = unsafe { GetWindowLongW(hwnd, GWL_STYLE) as u32 } & WS_THICKFRAME.0 == 0;
+    let size = if fixed { SWP_NOSIZE } else { order };
     unsafe {
         SetWindowPos(
             hwnd,
@@ -45,7 +48,7 @@ fn put(hwnd: HWND, r: RECT, after: Option<HWND>) -> Result<(), DeskError> {
             r.top,
             r.right - r.left,
             r.bottom - r.top,
-            SWP_NOACTIVATE | order,
+            SWP_NOACTIVATE | order | size,
         )
     }
     .map_err(|_| DeskError::new("secure", "옮길 수 없는 창이에요 (관리자 권한으로 도는 앱)"))

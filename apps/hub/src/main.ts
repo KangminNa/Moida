@@ -22,7 +22,6 @@ import { HubLogin } from './hub-login';
 import { loginCommand } from './login-command';
 import { OwnClaude } from './own-claude';
 import { OwnCodex } from './own-codex';
-import { pageCommands } from './page/open-page';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { HubMcp } from './sessions/hub-mcp';
@@ -128,7 +127,8 @@ function run(preview: boolean): void {
   // 누를 곳 표시(H4g)는 앱 창이 그린다. 화면의 흐름을 보고 다루는 모델(V1)은 이 컴퓨터의 claude가 있을 때만
   const own = () => moda.claudeEnv();
   const here = { model, here: () => models.here(), env: own };
-  const { eyes, hand: desktop, page } = openDesktop(hubHome, desk, here, () => bridge, at);
+  const screen = openDesktop(hubHome, desk, here, () => bridge, at);
+  const { eyes, hand: desktop, page } = screen;
   const hands = new Hands([
     new FilesHand(undefined, undo, undefined, transfers),
     shell,
@@ -160,7 +160,7 @@ function run(preview: boolean): void {
   previewMode.set(false);
   bridge.skip(tab.skip.view());
   tools.open();
-  page?.open();
+  screen.open();
   const board = new RunBoard({
     thumb: () => hands.thumb(),
     changed: (what) => (what === 'run' ? od.ran(board.run) : bridge.today(board.today)),
@@ -254,10 +254,10 @@ function run(preview: boolean): void {
       tools.halt();
       moda.stop();
       permit?.stop();
-      putAway();
+      void screen.leave().finally(putAway);
       link?.close();
       models.stop();
-      setTimeout(() => process.exit(0), 200);
+      setTimeout(() => process.exit(0), 400);
     },
     login: (site) => {
       if (loggingIn) return;
@@ -306,7 +306,7 @@ function run(preview: boolean): void {
     ...tab.commands,
     claudeLogin: (value) => void setup.use(value),
     setup: models.step,
-    ...pageCommands(page, () => board.run !== null),
+    ...screen.commands(() => board.run !== null),
     ...tools.commands,
     ...ask.commands,
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
@@ -314,6 +314,7 @@ function run(preview: boolean): void {
       link?.halt(reason);
       shell.procs.stopAll();
       workspaces.halt();
+      void screen.leave();
       watch.watches?.stopAll('halted');
       od.buddy.halted();
     },

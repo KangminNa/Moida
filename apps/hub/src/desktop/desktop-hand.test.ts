@@ -828,27 +828,44 @@ test('배경 창 모드: 앞으로 가져오지 않고 보이는 손 없이 접�
   assert.equal(desk.did('act').filter((a) => a.do === 'show').length, 0);
   assert.deepEqual(marks, []);
   await run('type', { role: 'textbox', name: '본문', text: '새 글' }, quiet);
-  assert.deepEqual(desk.did('act').at(-1), { ref: 'd2', do: 'set', value: '새 글' });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd2', do: 'set', value: '새 글', quiet: true });
   await run('scroll', { dy: 100 }, quiet);
   assert.equal(desk.did('act').at(-1)?.quiet, true);
   assert.equal(desk.did('focus').length, 0);
 });
 
-test('배경 창 모드: 대상 없는 글 · 키 · Enter · 데스크톱 옮기기는 needs_front (5i)', async () => {
+test('배경 창 모드: 대상 없는 글 · 조합 키 · 데스크톱 옮기기는 needs_front (5i)', async () => {
   const { desk, run } = setup();
   const quiet = ctx(true, [], undefined, [], 'on');
   await run('open', { app: 'notepad' }, quiet);
   const fails = [
     await run('type', { text: '안녕' }, quiet).catch((e) => e),
-    await run('type', { role: 'textbox', name: '본문', text: '안녕', submit: true }, quiet).catch(
-      (e) => e,
-    ),
     await run('type', { text: '저장', role: 'button', name: '저장' }, quiet).catch((e) => e),
     await run('key', { key: 'ctrl+s' }, quiet).catch((e) => e),
     await run('desktop', { n: 2 }, quiet).catch((e) => e),
   ];
-  assert.deepEqual(fails.map(code), Array(5).fill('needs_front'));
+  assert.deepEqual(fails.map(code), Array(4).fill('needs_front'));
   assert.equal(desk.did('text').length + desk.did('keys').length, 0);
+});
+
+test('배경 창 모드: Enter · 키 하나는 그 창에만 보내고 Enter는 묻는다 (5i-2)', async () => {
+  const { desk, run } = setup();
+  const asked: string[] = [];
+  const quiet = ctx(true, asked, undefined, [], 'on');
+  await run('open', { app: 'notepad' }, quiet);
+  const send = { role: 'textbox', name: '본문', text: '안녕', submit: true };
+  if (process.platform === 'darwin') {
+    await assert.rejects(run('type', send, quiet), (e) => code(e) === 'needs_front');
+    return;
+  }
+  await run('type', send, quiet);
+  await run('key', { key: 'escape' }, quiet);
+  assert.deepEqual(asked, ['Enter 누르기 (보내기일 수 있어요)']);
+  assert.deepEqual(desk.did('keys'), [
+    { window: '11', keys: 'enter', quiet: true },
+    { window: '11', keys: 'escape', quiet: true },
+  ]);
+  assert.equal(desk.did('focus').length, 0);
 });
 
 test('배경 창 모드: 새로 띄운 앱이 앞을 가져가면 쓰던 창을 다시 앞으로 (5i)', async () => {

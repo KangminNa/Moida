@@ -123,6 +123,7 @@ extern "C" {
     ) -> AXError;
     pub fn AXUIElementSetMessagingTimeout(el: AXUIElementRef, seconds: f32) -> AXError;
     pub fn AXValueGetTypeID() -> CFTypeID;
+    pub fn AXValueCreate(kind: u32, value: *const c_void) -> CFTypeRef;
     pub fn AXValueGetValue(value: CFTypeRef, kind: u32, out: *mut c_void) -> u8;
 }
 
@@ -254,6 +255,26 @@ pub fn entry(dict: &CFType, key: &str) -> Option<CFType> {
 
 pub fn is_element(v: &CFType) -> bool {
     unsafe { CFGetTypeID(v.as_CFTypeRef()) == AXUIElementGetTypeID() }
+}
+
+/** 점 → AXValue */
+pub fn of_point(p: CGPoint) -> Option<CFType> {
+    unsafe {
+        take(AXValueCreate(
+            AX_VALUE_POINT,
+            &p as *const _ as *const c_void,
+        ))
+    }
+}
+
+/** 크기 → AXValue */
+pub fn of_size(s: CGSize) -> Option<CFType> {
+    unsafe {
+        take(AXValueCreate(
+            AX_VALUE_SIZE,
+            &s as *const _ as *const c_void,
+        ))
+    }
 }
 
 /** AXValue(점 · 크기) 읽기 */

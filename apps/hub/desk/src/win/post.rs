@@ -42,9 +42,14 @@ fn is_edit(class: &str) -> bool {
     class == "edit" || class.starts_with("richedit") || class.contains(".edit.")
 }
 
+/** 그 점의 맨 위 창 */
+pub(super) unsafe fn top(p: POINT) -> HWND {
+    GetAncestor(WindowFromPoint(p), GA_ROOT)
+}
+
 /** 그 점의 맨 안쪽 창. 맨 위 창이 owner(나 그 앱이 띄운 메뉴 · 목록)가 아니면 가려진 것이다 */
 unsafe fn reach(owner: HWND, p: POINT) -> Result<HWND, DeskError> {
-    let top = GetAncestor(WindowFromPoint(p), GA_ROOT);
+    let top = top(p);
     if top != owner && !window::popups(owner).contains(&top) {
         return Err(DeskError::new(
             "needs_front",
@@ -142,10 +147,8 @@ pub(super) unsafe fn text(to: HWND, value: &str) -> Result<(), DeskError> {
         if i > 0 && i % CHUNK == 0 {
             rest(8);
         }
-        if c == '\n' {
-            key(to, VIRTUAL_KEY(0x0D))?;
-            continue;
-        }
+        // 줄 바꿈도 글자로 보낸다: 키로 보내면 앱이 풀어 만든 글자가 뒤 글자보다 늦게 온다
+        let c = if c == '\n' { '\r' } else { c };
         let mut buf = [0u16; 2];
         for unit in c.encode_utf16(&mut buf) {
             post(to, WM_CHAR, usize::from(*unit), LPARAM(1))?;

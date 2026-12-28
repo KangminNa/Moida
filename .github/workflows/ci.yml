@@ -101,7 +101,7 @@ jobs:
         working-directory: apps/hub/desk
       - run: cargo test --locked
         working-directory: apps/hub/desk
-      # 진짜 창 시험: 빌드한 손가락으로 메모장 · 텍스트 편집기를 열고 읽고 치고 찍는다 (desk-smoke.test.ts)
+      # 진짜 창 시험: 빌드한 손가락으로 메모장 · 텍스트 편집기를 열고 읽고 치고 찍는다 (desk-smoke.test.ts). 사람이 치는 동안 Moda 자리에서 일하기 (desk-seat-smoke.test.ts)
       - run: cargo build --locked
         working-directory: apps/hub/desk
       - uses: pnpm/action-setup@v4
@@ -125,7 +125,7 @@ jobs:
         env:
           MOIDA_FENCE_SMOKE: '1'
       - name: 진짜 창 시험
-        run: node --test --test-concurrency=1 -r @swc-node/register src/desktop/desk-smoke.test.ts src/page/chrome-help-smoke.test.ts
+        run: node --test --test-concurrency=1 -r @swc-node/register src/desktop/desk-smoke.test.ts src/desktop/desk-seat-smoke.test.ts src/page/chrome-help-smoke.test.ts
         working-directory: apps/hub
         shell: bash
         env:

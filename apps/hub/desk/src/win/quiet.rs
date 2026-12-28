@@ -1,24 +1,49 @@
 // 배경 창 모드의 누르기 · 글 넣기 · 굴리기 · 키 (docs/허브.md 5i-2장). 보내는 길은 post.rs
 
 use serde_json::json;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GA_ROOT};
 
 use super::press::{center, needs_front, scrolled};
 use super::uia::{fail, pattern, Uia};
-use super::{input, post};
+use super::{input, post, window};
 use crate::keys::Combo;
 use crate::proto::{DeskError, DeskResult};
 
+/** 요소에서 창까지 거슬러 올라가는 층의 한도 */
+const PARENTS: usize = 60;
+
 impl Uia {
-    fn owner(&self) -> Result<HWND, DeskError> {
-        self.window
-            .ok_or_else(|| DeskError::new("stale_target", "나무를 먼저 읽어 주세요"))
+    /** 요소가 있는 맨 위 창. 창의 나무에는 그 앱이 위에 띄운 묻는 창도 들어 있다: 그 안의 요소면 그 묻는 창이다 */
+    unsafe fn owner(&self, el: &IUIAutomationElement, p: POINT) -> Result<HWND, DeskError> {
+        let owner = self
+            .window
+            .ok_or_else(|| DeskError::new("stale_target", "나무를 먼저 읽어 주세요"))?;
+        let top = post::top(p);
+        if top == owner || window::pid_of(top) != window::pid_of(owner) {
+            return Ok(owner);
+        }
+        let walker = self.auto.RawViewWalker().map_err(fail)?;
+        let mut at = el.clone();
+        for _ in 0..PARENTS {
+            let own = at.CurrentNativeWindowHandle().unwrap_or_default();
+            if !own.0.is_null() {
+                let root = GetAncestor(own, GA_ROOT);
+                return Ok(if root == top { top } else { owner });
+            }
+            let Ok(up) = walker.GetParentElement(&at) else {
+                break;
+            };
+            at = up;
+        }
+        Ok(owner)
     }
 
     /** 요소 가운데를 그 창에만 누른다 */
     pub(super) unsafe fn quiet_press(&mut self, el: &IUIAutomationElement) -> DeskResult {
-        self.typed = Some(post::click(self.owner()?, center(el)?)?);
+        let p = center(el)?;
+        self.typed = Some(post::click(self.owner(el, p)?, p)?);
         Ok(json!({}))
     }
 
@@ -41,7 +66,7 @@ impl Uia {
                 "비밀 칸이에요. 그 컴퓨터에서 사람이 넣어야 해요",
             ));
         }
-        let to = post::click(self.owner()?, p)?;
+        let to = post::click(self.owner(el, p)?, p)?;
         self.typed = Some(to);
         std::thread::sleep(std::time::Duration::from_millis(80));
         let before = pattern::<IUIAutomationValuePattern>(el, UIA_ValuePatternId)
@@ -65,7 +90,8 @@ impl Uia {
         if scrolled(el, dy)? {
             return Ok(json!({}));
         }
-        post::wheel(self.owner()?, center(el)?, dy)
+        let p = center(el)?;
+        post::wheel(self.owner(el, p)?, p, dy)
     }
 
     /** 방금 누르거나 글을 넣은 칸에 키 하나. 조합 키는 그 창에만 보낼 수 없다 */

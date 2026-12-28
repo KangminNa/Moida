@@ -1,6 +1,7 @@
 import type { DeskClient } from '../desktop/desk-client';
 import type { DeskNode } from '../desktop/desk-tree';
 import type { DeskWindow } from '../desktop/desk-watch';
+import { HandError } from '../hands';
 import type { Door } from './chrome-door';
 import { ALLOW_WORDS } from './chrome-words';
 
@@ -82,8 +83,7 @@ export class DeskChromeHelp implements ChromeHelp {
         if (found.length > 1) return false;
         const one = found[0];
         // 그 창의 나무를 다시 읽은 것이 마지막이어야 ref가 맞다
-        if (one && going() && (await this.sure(one.window)) === one.ref)
-          await this.desk.call('act', { ref: one.ref, do: 'invoke', quiet: true });
+        if (one && going() && (await this.sure(one.window)) === one.ref) await this.press(one.ref);
         await this.wait(LOOK_MS);
       }
       return !going();
@@ -93,6 +93,14 @@ export class DeskChromeHelp implements ChromeHelp {
       // Chrome은 묻는 창을 띄우며 앞으로 나온다: 사람이 쓰던 창을 돌려준다
       if (!going()) await this.back(before);
     }
+  }
+
+  /** 허용 누르기. 그 창에만 보낼 수 없으면 접근성 동작으로 (묻는 창은 뜰 때 이미 앞으로 나온다). 안 됐으면 다음에 다시 */
+  private async press(ref: string): Promise<void> {
+    const act = { ref, do: 'invoke' };
+    await this.desk.call('act', { ...act, quiet: true }).catch(async (e: unknown) => {
+      if (e instanceof HandError && e.code === 'needs_front') await this.desk.call('act', act);
+    });
   }
 
   /** 설정 화면을 새 탭에 열어 상자를 on으로 맞추고 그 탭을 닫는다 */

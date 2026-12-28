@@ -55,6 +55,7 @@ function commands(log: string[]): AppCommands {
     mask: (on) => log.push(`mask:${on}`),
     direct: (on) => log.push(`direct:${on}`),
     page: (on) => log.push(`page:${on}`),
+    seat: (side: string | null) => log.push(`seat ${side}`),
     siteApiOff: (id) => log.push(`siteApiOff:${id}`),
     siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),
     shareMark: (at) => log.push(`shareMark:${Object.values(at).join(':')}`),

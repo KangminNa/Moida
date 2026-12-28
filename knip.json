@@ -32,6 +32,7 @@
         "app/direct.js",
         "app/own.js",
         "app/page.js",
+        "app/seat.js",
         "app/setup.js",
         "app/steps.js",
         "app/buddy-chat.js",

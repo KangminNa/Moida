@@ -8,8 +8,10 @@ import { DeskOpen } from './desk-open';
 import { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
 import { DeskQuiet } from './desk-quiet';
+import { DeskSeat, type SeatSide } from './desk-seat';
 import { DeskTarget } from './desk-target';
 import { DeskTree } from './desk-tree';
+import { DeskType } from './desk-type';
 import { DeskWatch, type DeskWindow } from './desk-watch';
 import { DeskWhole } from './desk-whole';
 
@@ -24,7 +26,8 @@ import { DeskWhole } from './desk-whole';
 // 화면에서 읽은 글(tree · read)은 그 앱이 보여 준 자료다. 결과에 그렇다고 적어 보낸다 (H4c).
 // 쓰기의 결과에는 손댄 뒤 화면이 바뀌었는지(changed)를 싣는다. 대상 찾기는 desk-target.ts, 바뀌었는지는 desk-effect.ts (H4d)
 // 배경 창 모드 (5i, desk-quiet.ts): 사람이 쓰는 중이면 창을 앞으로 가져오지 않고 보이는 손 없이 접근성 동작으로만 한다.
-// 그때는 사람 손 감지(human_input)를 하지 않고, 대상 없는 글 · 키 · 데스크톱 옮기기는 needs_front로 멈춘다
+// 그때는 사람 손 감지(human_input)를 하지 않고, 대상 없는 글 · 조합 키 · 데스크톱 옮기기는 needs_front로 멈춘다.
+// Moda 자리(5i-2, desk-seat.ts)를 켜 두면 그 창을 화면 한쪽으로 옮겨 놓고 일하고, 사람이 그 창을 만지면 멈춘다
 
 type Args = Readonly<Record<string, unknown>>;
 
@@ -50,6 +53,7 @@ export class DesktopHand implements HandDriver {
   readonly whole: DeskWhole;
   /** 배경 창 모드를 정한다 · 사람이 쉰 초 (앱이 서버에 알린다) */
   readonly quiet: DeskQuiet;
+  readonly seat: DeskSeat;
   private current: DeskWindow | null = null;
   private lastThumb: Uint8Array | null = null;
 
@@ -60,6 +64,8 @@ export class DesktopHand implements HandDriver {
     eyes: Eyes | null = null,
     /** 로그인한 Moida 서버의 주소: 그 화면은 누르지 않는다 */
     server: () => string | null = () => null,
+    /** 사람이 앱에서 고른 Moda 자리 */
+    side: () => SeatSide = () => 'off',
   ) {
     this.watch = new DeskWatch(desk);
     this.overview = new DeskOverview(desk);
@@ -68,7 +74,10 @@ export class DesktopHand implements HandDriver {
     this.effect = new DeskEffect(desk, this.target, wait);
     this.aim = new DeskAim(desk, this.watch, wait, marker);
     this.quiet = new DeskQuiet(desk);
-    this.opener = new DeskOpen(desk, this.watch, this.overview, this.browser, this.quiet, wait);
+    this.seat = new DeskSeat(desk, side);
+    const { watch, overview, browser, quiet, seat } = this;
+    this.opener = new DeskOpen({ desk, watch, overview, browser, quiet, seat }, wait);
+    const typing = new DeskType(desk, this.target, this.effect, this.aim, watch);
     this.whole = new DeskWhole(
       { desk, overview: this.overview, browser: this.browser, opener: this.opener },
       { watch: this.watch, quiet: this.quiet, wait, marker, eyes },
@@ -93,6 +102,7 @@ export class DesktopHand implements HandDriver {
       run: async (args, ctx) => {
         const quiet = await this.quiet.on(ctx);
         const w = await this.watch.guard(this.need(), ctx, quiet);
+        if (quiet) await this.seat.check(w, ctx);
         await this.browser.guard(w, ctx);
         const out = await run(w, args, ctx, quiet);
         if (quiet) return out;
@@ -189,41 +199,7 @@ export class DesktopHand implements HandDriver {
         this.watch.moved(await this.aim.around(node.ref, DeskTree.identity(node), ctx, tap, quiet));
         return { app: w.app, pressed: node.name, ...(await this.effect.changed(w, ctx.signal)) };
       }),
-      type: write(async (w, args, ctx, quiet) => {
-        if (typeof args.text !== 'string') throw new HandError('not_found', 'text가 없어요');
-        const text = args.text;
-        // text는 쓸 글이라 대상 찾기에 쓰지 않는다
-        const { text: _, ...target } = args;
-        const node = DeskTarget.has(target) ? await this.target.pick(w, target, ctx.signal) : null;
-        if (node?.secure)
-          throw new HandError('secure', '비밀 칸이에요. 그 컴퓨터에서 사람이 넣어야 해요');
-        const enter = text.includes('\n') || args.submit === true;
-        // 배경 창 모드: 글 칸의 값 넣기만 (치기 · Enter는 앞 창으로 간다)
-        if (quiet && (node?.role !== 'textbox' || args.submit === true))
-          throw DeskQuiet.front(node ? `${node.role}에 치기 · Enter` : '대상 없이 치기');
-        if (enter) {
-          if (!(await ctx.ask('Enter 누르기 (보내기일 수 있어요)')))
-            throw new HandError('declined', 'Enter를 거절했어요');
-          if (node) await this.target.again(w, target, node, ctx.signal);
-        }
-        // 대상을 준 글 칸은 내용을 바꾼다(set). 대상이 없으면 지금 커서 자리에 친다
-        await this.effect.mark(w, ctx.signal, !node);
-        const put = async (): Promise<unknown> => {
-          if (node?.role === 'textbox')
-            return this.desk.call('act', { ref: node.ref, do: 'set', value: text }, ctx.signal);
-          if (node) await this.desk.call('act', { ref: node.ref, do: 'focus' }, ctx.signal);
-          await this.watch.typed(w, ctx, () => this.desk.call('text', { text }, ctx.signal));
-          return null;
-        };
-        const set = node
-          ? await this.aim.around(node.ref, DeskTree.identity(node), ctx, put, quiet)
-          : await put();
-        if (args.submit === true)
-          await this.watch.typed(w, ctx, () =>
-            this.desk.call('keys', { keys: 'enter' }, ctx.signal),
-          );
-        return { ...(await this.effect.changed(w, ctx.signal)), ...DeskEffect.settled(set, text) };
-      }),
+      type: write((w, args, ctx, quiet) => typing.type(w, args, ctx, quiet)),
       select: write(async (w, args, ctx, quiet) => {
         const node = await this.target.pick(w, args, ctx.signal);
         const value = String(args.value ?? '');
@@ -244,16 +220,7 @@ export class DesktopHand implements HandDriver {
         );
         return { app: w.app, ...(await this.effect.changed(w, ctx.signal)) };
       }),
-      key: write(async (w, args, ctx, quiet) => {
-        if (quiet) throw DeskQuiet.front('키 누르기');
-        const key = DeskPolicy.key(args.key);
-        if (!key) throw new HandError('not_found', `모르는 키예요: ${String(args.key)}`);
-        if (DeskPolicy.riskyKey(key) && !(await ctx.ask(`${key} 키 (보내기 · 지우기일 수 있어요)`)))
-          throw new HandError('declined', `${key}를 거절했어요`);
-        await this.effect.mark(w, ctx.signal, true);
-        await this.watch.typed(w, ctx, () => this.desk.call('keys', { keys: key }, ctx.signal));
-        return { app: w.app, ...(await this.effect.changed(w, ctx.signal)) };
-      }),
+      key: write((w, args, ctx, quiet) => typing.key(w, args, ctx, quiet)),
     };
   }
 
@@ -305,6 +272,7 @@ export class DesktopHand implements HandDriver {
   }
 
   settle(): void {
+    this.seat.settle();
     this.current = null;
     this.lastThumb = null;
     this.whole.forget();

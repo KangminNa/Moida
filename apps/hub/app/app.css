@@ -485,6 +485,19 @@ button:focus-visible,
   font-size: 12px;
   line-height: 1.5;
 }
+.seats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 2px 12px;
+}
+.seats .btn {
+  padding: 0 4px;
+}
+.seats .btn[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--panel);
+}
 .pageset .field {
   width: 100%;
   height: 32px;

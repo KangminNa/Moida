@@ -23,15 +23,18 @@ use crate::proto::{self, DeskError, DeskResult};
 /** MONITORINFOF_PRIMARY */
 const PRIMARY: u32 = 1;
 
+/** 자리 · 주 모니터인가 · 작업 표시줄을 뺀 자리 */
+type Monitor = (RECT, bool, RECT);
+
 /** 모니터들 (주 모니터가 1번) */
-pub(super) fn monitors() -> Vec<(RECT, bool)> {
-    let mut list: Vec<(RECT, bool)> = Vec::new();
+pub(super) fn monitors() -> Vec<Monitor> {
+    let mut list: Vec<Monitor> = Vec::new();
     unsafe {
         let _ = EnumDisplayMonitors(
             None,
             None,
             Some(each),
-            LPARAM(&mut list as *mut Vec<(RECT, bool)> as isize),
+            LPARAM(&mut list as *mut Vec<Monitor> as isize),
         );
     }
     list.sort_by_key(|m| !m.1);
@@ -39,13 +42,13 @@ pub(super) fn monitors() -> Vec<(RECT, bool)> {
 }
 
 unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, lparam: LPARAM) -> BOOL {
-    let list = &mut *(lparam.0 as *mut Vec<(RECT, bool)>);
+    let list = &mut *(lparam.0 as *mut Vec<Monitor>);
     let mut info = MONITORINFO {
         cbSize: std::mem::size_of::<MONITORINFO>() as u32,
         ..Default::default()
     };
     if GetMonitorInfoW(m, &mut info).as_bool() {
-        list.push((info.rcMonitor, info.dwFlags & PRIMARY != 0));
+        list.push((info.rcMonitor, info.dwFlags & PRIMARY != 0, info.rcWork));
     }
     BOOL(1)
 }
@@ -54,8 +57,8 @@ pub(super) fn monitors_json() -> Value {
     let list: Vec<Value> = monitors()
         .iter()
         .enumerate()
-        .map(|(i, (r, primary))| {
-            json!({ "n": i + 1, "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top, "primary": primary })
+        .map(|(i, (r, primary, work))| {
+            json!({ "work": { "x": work.left, "y": work.top, "w": work.right - work.left, "h": work.bottom - work.top }, "n": i + 1, "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top, "primary": primary })
         })
         .collect();
     Value::Array(list)
@@ -65,7 +68,7 @@ pub(super) fn monitors_json() -> Value {
 fn monitor(args: &Value) -> Result<(usize, RECT, i32, i32), DeskError> {
     let list = monitors();
     let n = proto::number(args, "monitor", 1).max(1) as usize;
-    let (mon, _) = *list.get(n - 1).ok_or_else(|| {
+    let (mon, _, _) = *list.get(n - 1).ok_or_else(|| {
         DeskError::new(
             "not_found",
             format!("{n}번 모니터가 없어요 (1~{})", list.len()),
