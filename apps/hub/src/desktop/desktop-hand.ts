@@ -6,7 +6,7 @@ import { DeskEffect } from './desk-effect';
 import type { Eyes } from './desk-eyes';
 import { DeskFront } from './desk-front';
 import { DeskOpen } from './desk-open';
-import { DeskOverview } from './desk-overview';
+import { DeskOverview, PHOTO_AREA } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
 import { DeskQuiet } from './desk-quiet';
 import { DeskSeat, type SeatSide } from './desk-seat';
@@ -35,7 +35,7 @@ type Args = Readonly<Record<string, unknown>>;
 
 const TREE_MAX = 8000;
 const TEXT_MAX = 8000;
-const SHOT_MAX = 96_000;
+const SHOT_MAX = 120_000;
 const THUMB_MAX = 48_000;
 /** 썸네일 차이가 이보다 작으면 L2에게 "같은 화면" (Freefall) */
 const SAME_SCREEN = 1.5;
@@ -127,7 +127,10 @@ export class DesktopHand implements HandDriver {
       wait,
     );
     this.verbs = front.all({
-      ...this.whole.verbs(here, () => this.need()),
+      ...this.whole.verbs(
+        () => this.current,
+        () => this.need(),
+      ),
       open: {
         mode: 'read',
         target: (args) => DeskPolicy.app(args.app),
@@ -173,12 +176,12 @@ export class DesktopHand implements HandDriver {
         };
       }),
       shot: read(async (w, _args, ctx) => {
-        const out = (await this.desk.call(
-          'shot',
-          { window: w.window, max: SHOT_MAX },
-          ctx.signal,
-        )) as Record<string, unknown>;
-        return { app: w.app, type: out.type, image: out.image };
+        // 창이 띄운 메뉴 · 묻는 창까지. 줄이지 않고 볼 크기라야 사진의 자리가 맞는다 (desktop.point)
+        const args = { window: w.window, family: true, max: SHOT_MAX, area: PHOTO_AREA };
+        const out = (await this.desk.call('shot', args, ctx.signal)) as Record<string, unknown>;
+        const { type, image, width, height } = out;
+        const kept = await this.whole.photos.keep(out, w, ctx);
+        return { app: w.app, type, image, width, height, ...kept };
       }),
       scroll: read(async (w, args, ctx) => {
         await this.target.read(w, ctx.signal);

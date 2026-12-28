@@ -8,7 +8,9 @@ import type { Eyes } from './desk-eyes';
 import { DeskNotes } from './desk-notes';
 import type { DeskOpen } from './desk-open';
 import type { DeskOverview } from './desk-overview';
+import { DeskPhotos } from './desk-photos';
 import { DeskPilot } from './desk-pilot';
+import { DeskPoint } from './desk-point';
 import { DeskQuiet } from './desk-quiet';
 import type { DeskSeat } from './desk-seat';
 import { DeskShelf } from './desk-shelf';
@@ -28,6 +30,8 @@ export class DeskWhole {
   private readonly sight: DeskSight;
   private readonly pilot: DeskPilot;
   private readonly tabs: DeskTabs;
+  private readonly touch: DeskTouch;
+  readonly photos: DeskPhotos;
   private sites: SiteApis | null = null;
   /** 앱별 사용법 (V3b): 서버에 붙으면 앱이 책을 준다 */
   readonly notes: DeskNotes;
@@ -53,12 +57,14 @@ export class DeskWhole {
     const { desk, overview, browser, opener } = parts;
     this.tabs = new DeskTabs(desk, browser, hand.wait);
     this.sight = new DeskSight(desk, overview, hand.wait);
+    this.photos = new DeskPhotos(desk, this.sight);
+    this.touch = new DeskTouch(desk, this.sight, browser, hand.marker);
     this.notes = new DeskNotes(browser, this.tabs, this.sight);
     this.pilot = new DeskPilot(
       desk,
       hand.eyes,
       this.sight,
-      new DeskTouch(desk, this.sight, browser, hand.marker),
+      this.touch,
       overview,
       new DeskShelf(overview, opener, this.tabs),
       this.notes,
@@ -94,10 +100,15 @@ export class DeskWhole {
     this.parts.browser.console(url);
   }
 
-  verbs(here: () => string | null, need: () => DeskWindow): Record<string, Verb> {
+  verbs(current: () => DeskWindow | null, need: () => DeskWindow): Record<string, Verb> {
+    const here = () => current()?.app ?? null;
     const { overview, opener } = this.parts;
     const { tabs } = this;
     const { watch, quiet } = this.hand;
+    const after = async (ctx: VerbContext) => {
+      watch.clear();
+      if (!(await quiet.on(ctx))) quiet.touched();
+    };
     const whole = (run: (args: Args, ctx: VerbContext) => Promise<unknown>): Verb => ({
       mode: 'read',
       target: () => null,
@@ -107,10 +118,10 @@ export class DeskWhole {
     return {
       screen: whole(async (args, ctx) => {
         const out = await overview.screen(args, ctx);
-        this.sight.remember(out);
+        const kept = await this.photos.keep(out, null, ctx);
         const note = await this.notes.about(args.app, out.windows, ctx);
         const windows = await tabs.onto(out.windows, ctx);
-        return { ...out, windows, ...(note ? { note } : {}) };
+        return { ...out, ...kept, windows, ...(note ? { note } : {}) };
       }),
       ...tabs.verbs(
         here,
@@ -140,10 +151,15 @@ export class DeskWhole {
         return out;
       }),
       // 커서 자리를 잊는다: 다음 동작이 이 손이 옮긴 커서를 사람 손으로 오해하지 않게
-      ...this.pilot.verbs(here, need, async (ctx) => {
-        watch.clear();
-        if (!(await quiet.on(ctx))) quiet.touched();
-      }),
+      do: this.pilot.verb(after),
+      point: new DeskPoint(this.sight, this.photos, this.touch, {
+        ...this.hand,
+        opener,
+        attach: this.attach,
+        current,
+        need,
+        after,
+      }).verb(),
     };
   }
 

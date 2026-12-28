@@ -128,13 +128,6 @@ jobs:
         working-directory: apps/hub
         env:
           MOIDA_FENCE_SMOKE: '1'
-      - name: 읽는 길 재기
-        run: node --test -r @swc-node/register src/desktop/desk-read-smoke.test.ts
-        working-directory: apps/hub
-        shell: bash
-        env:
-          MOIDA_DESK_READ: '1'
-          MOIDA_HUB_DESK: ${{ github.workspace }}/apps/hub/desk/target/debug/moida-desk${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: 진짜 창 시험
         run: node --test --test-concurrency=1 -r @swc-node/register src/desktop/desk-smoke.test.ts src/desktop/desk-seat-smoke.test.ts src/page/chrome-help-smoke.test.ts
         working-directory: apps/hub

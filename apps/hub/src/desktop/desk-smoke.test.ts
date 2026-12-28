@@ -143,6 +143,28 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   if (typeof shot.image === 'string') {
     assert.ok(shot.image.startsWith('/9j/'), 'JPEG이 아니에요');
     console.log('shot', shot.image.length);
+    // 사진의 자리로 누르기: 창을 옮긴 뒤에도 그 창의 같은 자리를 누른다
+    const list = async () =>
+      ((await desk.call('windows', { app: APP })) as { windows: Placed[] }).windows;
+    const mine = (await list()).find((w) => w.front) ?? (await list())[0];
+    assert.ok(mine?.rect, '창의 자리를 모르겠어요');
+    const { x, y, w, h } = mine.rect;
+    const box = { x: x + 40, y: y + 40, w: Math.min(w, 700), h: Math.min(h, 500) };
+    await desk.call('place', { window: mine.window, ...box });
+    await new Promise((r) => setTimeout(r, 1000));
+    const small = await run('shot');
+    const from = (await list()).find((o) => o.window === mine.window)?.rect;
+    assert.ok(from);
+    await desk.call('place', { window: mine.window, ...from, x: from.x + 60 });
+    await new Promise((r) => setTimeout(r, 1000));
+    const at = { x: Math.round(Number(small.width) / 2), y: Math.round(Number(small.height) / 2) };
+    const began = Date.now();
+    const out = await run('point', { photo: small.photo, ...at, on: 'text' });
+    console.log('point', JSON.stringify(out), Date.now() - began, 'ms');
+    const cursor = (await desk.call('cursor')) as { x: number; y: number };
+    const middle = { x: from.x + 60 + from.w / 2, y: from.y + from.h / 2 };
+    console.log('cursor', JSON.stringify({ cursor, middle, from }));
+    assert.ok(Math.abs(cursor.x - middle.x) < 25 && Math.abs(cursor.y - middle.y) < 25);
   } else {
     // macOS는 화면 기록 권한이 따로다
     console.log('shot 건너뜀', JSON.stringify(shot));
@@ -179,6 +201,12 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   assert.equal(idle.changed, false, '아무 일도 없었는데 바뀌었대요');
   assert.deepEqual(asked, []);
 });
+
+interface Placed {
+  window: string;
+  front?: boolean;
+  rect?: { x: number; y: number; w: number; h: number };
+}
 
 async function tabsOf(t: TestContext, app: string, exe: string | null): Promise<void> {
   const path = DeskProcess.find();

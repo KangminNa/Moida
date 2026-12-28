@@ -20,7 +20,7 @@ export const PC_TOOLS = [
   {
     name: 'pc_act',
     description:
-      '이 컴퓨터의 데스크톱 손으로 몇 단계(3개까지)만 하고 바뀐 화면을 받는다 (hub_act와 같다). pc_look → 생각 → pc_act를 되풀이한다. 막히면 묻지 않고 failed로 끝나고 summary에 code와 까닭이 있다.',
+      '이 컴퓨터의 데스크톱 손으로 몇 단계(3개까지)만 하고 바뀐 화면을 받는다 (hub_act와 같다). pc_look → 생각 → pc_act를 되풀이한다. 누를 것이 그림에 보이면 tree를 읽지 말고 desktop.point{photo(그 그림의 번호), x, y(그 그림의 픽셀), on(보이는 글)}으로 바로 누른다. 막히면 묻지 않고 failed로 끝나고 summary에 code와 까닭이 있다.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -61,7 +61,7 @@ export class DeskSight {
   /** 지금 화면 한 장: 좌표의 바탕 */
   async shoot(frame: Frame, ctx: VerbContext): Promise<Photo> {
     const photo = await this.take(frame, PHOTO_AREA, ctx);
-    this.remember(photo);
+    this.last = { width: photo.width, height: photo.height, monitor: photo.monitor };
     return photo;
   }
 
@@ -142,15 +142,6 @@ export class DeskSight {
     return { answer: await thinking, gray };
   }
 
-  /** desktop.screen이 찍은 것도 좌표의 바탕이 된다 (desktop.point) */
-  remember(photo: unknown): void {
-    const p = photo as Partial<Photo> | null;
-    this.last =
-      p?.width && p.height && p.monitor?.w
-        ? { width: p.width, height: p.height, monitor: p.monitor }
-        : null;
-  }
-
   /** 새 일: 앞의 일의 화면을 잊는다 */
   forget(): void {
     this.last = null;
@@ -161,7 +152,7 @@ export class DeskSight {
   /** 사진 속 자리 → 화면의 자리 (Windows는 물리 px, macOS는 점) */
   place(x: number, y: number): { x: number; y: number } {
     const p = this.last;
-    if (!p) throw new HandError('not_found', '먼저 desktop.screen으로 화면을 보세요');
+    if (!p) throw new HandError('not_found', '먼저 화면을 보세요');
     if (x < 0 || y < 0 || x >= p.width || y >= p.height)
       throw new HandError('not_found', `(${x}, ${y})는 사진(${p.width}x${p.height}) 밖이에요`);
     return {
@@ -200,7 +191,8 @@ export class DeskSight {
     return before;
   }
 
-  private async gray(frame: Frame, signal: AbortSignal): Promise<Uint8Array> {
+  /** 지금 모습 (96x60 회색) */
+  async gray(frame: Frame, signal: AbortSignal): Promise<Uint8Array> {
     const args = typeof frame === 'number' ? { monitor: frame } : { ...frame, family: true };
     const out = (await this.desk.call('thumb', args, signal)) as { gray?: unknown };
     return Buffer.from(String(out.gray ?? ''), 'base64');
