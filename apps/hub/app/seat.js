@@ -11,7 +11,7 @@ const SEAT_NOTE = {
   left: '내가 컴퓨터를 쓰는 동안에는 일할 창을 화면 왼쪽으로 옮겨 놓고 일해요',
   second:
     '내가 컴퓨터를 쓰는 동안에는 일할 창을 둘째 모니터로 옮겨 놓고 일해요. 모니터가 하나면 오른쪽을 써요',
-  off: '창을 옮기지 않아요. 가려진 창에서 일할 때는 앞으로 가져와도 되는지 물어요',
+  off: '창을 옮기지 않아요. 뒤에서 안 되면 창을 앞으로 가져와 해요',
 };
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js가 부른다

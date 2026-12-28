@@ -11,6 +11,7 @@ import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
 import { DeskTouch, type TouchKind } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import type { DeskWays } from './desk-ways';
 import { FlightPlace } from './flight-place';
 import type { Box, PilotAct } from './pilot-answer';
 import type { PilotReading } from './pilot-reading';
@@ -31,6 +32,7 @@ export interface FlightParts {
   readonly quiet: DeskQuiet;
   readonly seat: DeskSeat;
   readonly opener: DeskOpen;
+  readonly ways: DeskWays;
   readonly wait: (ms: number) => Promise<unknown>;
   readonly attach: (w: DeskWindow) => void;
   readonly now: () => number;
@@ -118,6 +120,7 @@ export class FlightActs {
       case 'tab':
       case 'open':
         this.typed = '';
+        if (act.kind === 'open') await this.place.entering(act.app);
         return this.settleOn(await p.shelf.to(act, ctx));
       case 'type': {
         const w = await this.front();
@@ -142,7 +145,7 @@ export class FlightActs {
         // 확인 창에는 모델의 말이 아니라 방금 친 진짜 글을 보인다
         const text = this.typed || act.text;
         const key = `${act.to}\n${text}`;
-        if (!act.at) await this.place.takes('enter', await this.front());
+        if (!act.at) await this.place.takes('enter', await this.front(), this.typed !== '');
         if (!this.approved.has(key)) {
           // 치지 않은 글: 칸이 비었거나 다른 글이 있을 수 있다. 한 번 되돌리고, 그래도 보내면 그 사실을 함께 묻는다
           const blind = !this.typed && act.text !== '';
@@ -173,7 +176,7 @@ export class FlightActs {
     const key = DeskPolicy.key(raw);
     if (!key) throw new HandError('not_found', `모르는 키예요: ${raw}`);
     const w = await this.front();
-    await this.place.takes(key, w);
+    await this.place.takes(key, w, this.typed !== '');
     const search = key === 'enter' && DeskTouch.searching(why, this.typed, w.app);
     // 글을 치던 중이 아닌 Delete는 고른 파일 · 메일을 지운다 (무엇을 골랐는지 접근성으로 알 수 없다)
     const wipes = /^(delete|del)$/.test(key) && !this.typed;

@@ -214,13 +214,9 @@ fn mark(app: &AppHandle, core: &Core, v: &serde_json::Value) {
     let Some(win) = app.get_webview_window("mark") else {
         return;
     };
-    let n = |k: &str| v.get("box").and_then(|b| b.get(k)).and_then(|x| x.as_f64());
-    let (Some(x), Some(y), Some(w), Some(h)) = (n("x"), n("y"), n("w"), n("h")) else {
+    let Some(glide::Rect { x, y, w, h }) = buddy::rect(v.get("box")) else {
         return;
     };
-    if w <= 0.0 || h <= 0.0 || w > 20000.0 || h > 20000.0 {
-        return;
-    }
     buddy::aim(core, x, y, w, h);
     let (left, top) = (MARK_PAD, MARK_PAD + MARK_LABEL);
     let pt = v
@@ -280,6 +276,7 @@ fn on_line(app: &AppHandle, core: &Arc<Core>, line: &str) {
                 keys::set_bar(app, core, name);
             }
         }
+        Some("seatAt") => buddy::seat(core, &v),
         Some("aside") => buddy::aside(app, core, &v),
         // 결과 · 승인은 웹에서 본다: 사람이 쓰는 브라우저로 연다 (앱은 대신 로그인하지 않는다)
         Some("web") => {

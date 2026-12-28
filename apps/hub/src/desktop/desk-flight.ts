@@ -6,7 +6,7 @@ import { DeskSight, type Frame, type Photo } from './desk-sight';
 import type { DeskWindow } from './desk-watch';
 import { FlightActs, type FlightParts } from './flight-acts';
 import { FlightPace } from './flight-pace';
-import { BEHIND_LINE, FlightPlace } from './flight-place';
+import { FlightPlace } from './flight-place';
 import type { FlightReport } from './flight-report';
 import type { FlightRoutine } from './flight-routine';
 import type { FlightRun } from './flight-run';
@@ -91,7 +91,7 @@ export class DeskFlight {
           ...(await this.p.shelf.lines(task.app, ctx)),
           ...this.notes.begin(),
           ...(learned ? [learned] : []),
-          ...((await this.place.on()) ? [BEHIND_LINE] : []),
+          ...(await this.place.lines(this.acts.home)),
         ];
         let text = pilotBrief(task, around, this.out.log, stuck, this.steps.lines(stuck !== null));
         let close: string | null = null;

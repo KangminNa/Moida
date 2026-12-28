@@ -1,6 +1,6 @@
 // 따라다니는 O.D (V2, docs/허브.md 5p장). 작은 캐릭터 창 하나가 지금 쓰는 모니터 · 데스크톱을 따라다니며 하는 일을 말풍선으로 보인다.
 // 무엇을 보일지는 core가 정한다(buddy 줄, 화면은 app/buddy.*). 여기서는 자리만 다룬다:
-//   쉬는 자리(사람이 놓은 곳, 처음에는 오른쪽 아래) · 누를 곳의 옆(mark) · 사람이 끄는 중
+//   쉬는 자리(사람이 놓은 곳, 처음에는 오른쪽 아래) · 일하는 창의 안쪽(seatAt, Moda 자리) · 누를 곳의 옆(mark) · 사람이 끄는 중
 // O.D를 누르거나 단축키를 누르면 옆에 대화창이 열린다 (5p-2). 열려 있는 동안만 키보드를 받을 수 있고, 보내거나 닫거나
 // Moda가 손대기 전에는 쓰던 앱에 키보드를 돌려준다. 대화창이 열려 있으면 날아다니지 않고 그 모니터에 머문다
 // 빠른 입력(5p-5)은 같은 창이 화면 가운데로 와서 입력 바가 된 것이다. 보내거나 닫거나 다른 창으로 가면 쉬는 자리로 돌아간다
@@ -59,6 +59,8 @@ pub struct Buddy {
     /** 말풍선의 자리 (창 안의 논리 좌표). 접혔으면 없다 */
     say: Mutex<Option<Rect>>,
     target: Mutex<Option<(Rect, Instant)>>,
+    /** 뒤에서 일하는 창. 일이 끝나면 없다 */
+    seat: Mutex<Option<Rect>>,
     home: Mutex<Option<(f64, f64)>>,
 }
 
@@ -77,6 +79,7 @@ impl Default for Buddy {
             aside: Mutex::new(None),
             say: Mutex::new(None),
             target: Mutex::new(None),
+            seat: Mutex::new(None),
             home: Mutex::new(None),
         }
     }
@@ -122,6 +125,9 @@ fn read_home(app: &AppHandle) -> (f64, f64) {
 /** core의 buddy 줄: mood가 있으면 보이고 null이면 숨긴다 (대화창이 열려 있으면 남는다). 글은 화면이 읽는다 */
 pub fn show(app: &AppHandle, core: &Arc<Core>, mood: Option<&str>) {
     core.buddy.on.store(mood.is_some(), Ordering::SeqCst);
+    if mood.is_none() {
+        *core.buddy.seat.lock().unwrap() = None;
+    }
     core.buddy
         .idle
         .store(mood == Some("idle"), Ordering::SeqCst);
@@ -178,6 +184,23 @@ fn start(app: &AppHandle, core: &Arc<Core>) {
 /** 누를 곳 (mark). 단위는 core가 준 그대로 화면의 단위다 (Windows 물리 px, macOS 포인트) */
 pub fn aim(core: &Core, x: f64, y: f64, w: f64, h: f64) {
     *core.buddy.target.lock().unwrap() = Some((Rect { x, y, w, h }, Instant::now()));
+}
+
+/** 네모 {x, y, w, h}. 너무 크거나 비었으면 없다 */
+pub fn rect(v: Option<&Value>) -> Option<Rect> {
+    let n = |k: &str| v?.get(k)?.as_f64();
+    let r = Rect {
+        x: n("x")?,
+        y: n("y")?,
+        w: n("w")?,
+        h: n("h")?,
+    };
+    (r.w > 0.0 && r.h > 0.0 && r.w <= 20000.0 && r.h <= 20000.0).then_some(r)
+}
+
+/** 뒤에서 일하는 창의 자리 (seatAt). null이면 쉬는 자리로 돌아간다 */
+pub fn seat(core: &Core, v: &Value) {
+    *core.buddy.seat.lock().unwrap() = rect(v.get("box"));
 }
 
 /** 비키기: 마우스를 받는 창을 모두 지나가게 한 뒤에야 답한다. 답은 창을 다루는 스레드에서 바꾼 다음에 나간다 */
@@ -328,6 +351,11 @@ fn fly(app: &AppHandle, core: &Arc<Core>) -> bool {
                     area = areas[i];
                 }
                 area.beside(r, home)
+            } else if let Some(r) = b.seat.lock().unwrap().filter(|_| !talking) {
+                if let Some(i) = area_of(&areas, (r.x + r.w / 2.0, r.y + r.h / 2.0)) {
+                    area = areas[i];
+                }
+                area.inside(r)
             } else {
                 area.rest(home)
             }

@@ -107,6 +107,17 @@ final class Own: NSObject, NSApplicationDelegate {
     return p
   }
 
+  /** 그 프로세스의 보이는 창들 [x, y, w, h] */
+  func windows(_ pid: Int) -> String {
+    let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    let mine = all.filter { ($0[kCGWindowOwnerPID as String] as? Int) == pid }.compactMap { w -> String? in
+      guard let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b)
+      else { return nil }
+      return "[\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))]"
+    }
+    return "[\(mine.joined(separator: ","))]"
+  }
+
   func listen() {
     let me = getpid()
     var run = false
@@ -114,7 +125,9 @@ final class Own: NSObject, NSApplicationDelegate {
     let group = DispatchGroup()
     print("ready")
     while let line = readLine() {
-      if line == "start" {
+      if line.hasPrefix("windows ") {
+        print(windows(Int(line.dropFirst(8)) ?? 0))
+      } else if line == "start" {
         let r = DispatchQueue.main.sync { () -> NSRect in area.string = ""; return window.frame }
         let h = CGDisplayBounds(CGMainDisplayID()).height
         let at = CGPoint(x: r.minX + 100, y: h - r.maxY + 200)

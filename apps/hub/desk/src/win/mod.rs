@@ -101,6 +101,7 @@ impl Desk for WinDesk {
                 let max = proto::number(args, "max", 400).clamp(1, 2000) as usize;
                 self.uia()?.tree(hwnd, max)
             }
+            "box" => self.uia()?.boxed(proto::text(args, "ref")?),
             "act" => {
                 let r#ref = proto::text(args, "ref")?;
                 let what = proto::text(args, "do")?;

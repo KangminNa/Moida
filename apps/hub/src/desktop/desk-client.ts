@@ -43,6 +43,17 @@ interface Pending {
   child: ChildProcess;
 }
 
+/** 손가락이 하지 못한 것. whole이면 요소 하나가 아니라 그 앱이 뒤에서 되지 않는다 (DeskWays가 기억한다) */
+export class DeskFail extends HandError {
+  constructor(
+    code: HandFailCode,
+    message: string,
+    readonly whole = false,
+  ) {
+    super(code, message);
+  }
+}
+
 export class DeskProcess implements DeskClient {
   private child: ChildProcess | null = null;
   private readonly pending = new Map<string, Pending>();
@@ -138,7 +149,14 @@ export class DeskProcess implements DeskClient {
   }
 
   private receive(line: string): void {
-    let reply: { id?: unknown; ok?: unknown; data?: unknown; code?: unknown; message?: unknown };
+    let reply: {
+      id?: unknown;
+      ok?: unknown;
+      data?: unknown;
+      code?: unknown;
+      message?: unknown;
+      whole?: unknown;
+    };
     try {
       reply = JSON.parse(line);
     } catch {
@@ -148,17 +166,17 @@ export class DeskProcess implements DeskClient {
     if (!pending) return;
     if (reply.ok === true) pending.resolve(reply.data ?? {});
     else {
-      pending.reject(DeskProcess.error(reply.code, reply.message));
+      pending.reject(DeskProcess.error(reply.code, reply.message, reply.whole));
       // macOS는 화면 기록 · 키 보내기 권한을 프로세스가 뜰 때 한 번 읽는다: 켠 뒤에도 이 손가락은 계속 꺼짐으로 본다.
       // 권한 오류를 낸 손가락은 끝내고 다음 부름이 새로 띄운다
       if (reply.code === 'os_permission') this.drop(pending.child);
     }
   }
 
-  static error(code: unknown, message: unknown): Error {
+  static error(code: unknown, message: unknown, whole: unknown = false): Error {
     const text = typeof message === 'string' ? message.slice(0, 300) : '데스크톱 손가락의 오류';
     return typeof code === 'string' && CODES.has(code as HandFailCode)
-      ? new HandError(code as HandFailCode, text)
+      ? new DeskFail(code as HandFailCode, text, whole === true)
       : new Error(text);
   }
 }

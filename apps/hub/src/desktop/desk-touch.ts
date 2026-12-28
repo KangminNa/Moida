@@ -1,5 +1,5 @@
 import { HandError, type VerbContext } from '../hands';
-import type { DeskMark } from './desk-aim';
+import { DeskAim, type DeskMark } from './desk-aim';
 import type { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import { DeskNames } from './desk-names';
@@ -80,7 +80,12 @@ export class DeskTouch {
       const key = `${w.window} ${ref}`;
       if (DeskPolicy.riskyName(name)) await this.ask(name, key, ctx);
       const act = { ref, do: 'tap', ms: 0, quiet: true };
-      await this.desk.call('act', act, ctx.signal);
+      await DeskAim.behind(this.desk, this.marker, ref, name, ctx.signal);
+      try {
+        await this.desk.call('act', act, ctx.signal);
+      } finally {
+        this.marker(null);
+      }
       this.agreed = '';
       return { app: w.app, name };
     }
@@ -121,13 +126,13 @@ export class DeskTouch {
     }
     const unit = process.platform === 'darwin' ? 'pt' : 'px';
     const box = { x: p.x - MARK, y: p.y - MARK, w: MARK * 2, h: MARK * 2, unit } as const;
-    if (!behind) this.marker({ box, label: spot.on ?? '' });
+    this.marker({ box, label: spot.on ?? '' });
     try {
       const act = { ...at, app: hit.app, do: kind, ms: GLIDE_MS, dy: spot.dy ?? 0 };
       await this.desk.call('point', act, ctx.signal);
       this.agreed = '';
     } finally {
-      if (!behind) this.marker(null);
+      this.marker(null);
     }
     return { app: hit.app, name };
   }

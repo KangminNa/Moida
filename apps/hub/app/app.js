@@ -179,6 +179,7 @@ function take(line) {
   if (msg.type === 'page') state.page = msg;
   if (msg.type === 'seat') state.seat = msg;
   if (msg.type === 'sheets') state.sheets = msg;
+  if (msg.type === 'ways') state.ways = msg;
   if (msg.type === 'watches') {
     state.watches = Array.isArray(msg.items) ? msg.items : [];
     const live = new Set(state.watches.map((w) => w.draft?.id));
@@ -581,6 +582,7 @@ function grantsView() {
       shareRows(),
       readyView(),
       seatView(),
+      waysView(),
       pageView(),
       previewCard(),
       sheetsView(),

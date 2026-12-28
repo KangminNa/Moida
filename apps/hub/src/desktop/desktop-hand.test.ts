@@ -153,6 +153,8 @@ class FakeDesk implements DeskClient {
         return { front: true };
       case 'front':
         return this.windows.find((w) => w.window === this.front) ?? null;
+      case 'box':
+        return this.box ? { box: this.box } : {};
       case 'cursor':
         return { ...this.cursor };
       case 'idle':
@@ -810,7 +812,7 @@ test('누를 곳 표시: 멈춘 사이 사람이 마우스를 움직이면 누�
   assert.equal(marks.at(-1), null);
 });
 
-test('배경 창 모드: 앞으로 가져오지 않고 보이는 손 없이 접근성 동작만 (5i)', async () => {
+test('배경 창 모드: 앞으로 가져오지 않고 보이는 손 없이 접근성 동작만, 누를 곳은 표시만 (5i)', async () => {
   const { desk, run, marks } = setup();
   desk.box = { x: 1, y: 2, w: 3, h: 4, unit: 'px' };
   const quiet = ctx(true, [], undefined, [], 'on');
@@ -826,7 +828,11 @@ test('배경 창 모드: 앞으로 가져오지 않고 보이는 손 없이 접�
   await run('press', { text: '저장' }, quiet);
   assert.deepEqual(desk.did('act').at(-1), { ref: 'd3', do: 'tap', ms: 0, quiet: true });
   assert.equal(desk.did('act').filter((a) => a.do === 'show').length, 0);
-  assert.deepEqual(marks, []);
+  assert.deepEqual(marks, [{ box: desk.box, label: 'button "저장"' }, null]);
+  // 자리를 읽지 못하는 요소면 표시 없이 그대로 누른다
+  desk.box = null;
+  await run('press', { text: '저장' }, quiet);
+  assert.equal(marks.filter(Boolean).length, 1);
   await run('type', { role: 'textbox', name: '본문', text: '새 글' }, quiet);
   assert.deepEqual(desk.did('act').at(-1), { ref: 'd2', do: 'set', value: '새 글', quiet: true });
   await run('scroll', { dy: 100 }, quiet);

@@ -53,6 +53,15 @@ pub(super) unsafe fn click(el: &IUIAutomationElement) -> DeskResult {
     Ok(json!({ "cursor": { "x": p.x, "y": p.y } }))
 }
 
+/** 요소의 상자만 읽는다 (물리 px). 배경 창 모드의 누를 곳 표시에 쓴다: 커서는 그대로 */
+pub(super) unsafe fn boxed(el: &IUIAutomationElement) -> DeskResult {
+    center(el)?;
+    let r = el.CurrentBoundingRectangle().map_err(fail)?;
+    Ok(json!({
+        "box": { "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top, "unit": "px" }
+    }))
+}
+
 /** 보이는 손 (H4e): 요소 가운데로 커서를 미끄러뜨리기만 한다 (글 · 고르기 · 누르기 앞).
  * 누를 곳 표시(H4g)를 그리게 요소의 상자(물리 px)도 돌려준다 */
 pub(super) unsafe fn show(el: &IUIAutomationElement, ms: i64) -> DeskResult {

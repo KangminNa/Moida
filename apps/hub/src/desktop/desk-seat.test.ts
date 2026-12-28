@@ -194,3 +194,17 @@ test('Moda 자리 고르기: 저장하고, 바꾸면 바로 돌려놓고, 모르
   writeFileSync(join(home, 'hub-seat.json'), '{망가짐');
   assert.equal(new SeatChoice(home, () => {}).side, 'right');
 });
+
+test('Moda 자리: 일하는 창의 자리를 알리고 끝나면 비운다', async () => {
+  const { desk, seat } = setup('right', 60);
+  const at: unknown[] = [];
+  seat.moved = (r) => at.push(r);
+  await seat.bring(desk.get('1'), ctx());
+  assert.deepEqual(at, [desk.get('1').rect]);
+  seat.settle();
+  assert.equal(at.at(-1), null);
+  await seat.bring(desk.get('1'), ctx());
+  assert.deepEqual(at.at(-1), desk.get('1').rect);
+  await seat.leaveAll();
+  assert.equal(at.at(-1), null);
+});

@@ -15,6 +15,7 @@ import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
 import type { DeskTouch } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import type { DeskWays } from './desk-ways';
 import type { FlightParts } from './flight-acts';
 import { FlightPlace } from './flight-place';
 import { FlightRun } from './flight-run';
@@ -51,6 +52,7 @@ export class DeskPilot {
       readonly quiet: DeskQuiet;
       readonly seat: DeskSeat;
       readonly opener: DeskOpen;
+      readonly ways: DeskWays;
     },
     private readonly wait: (ms: number) => Promise<unknown>,
     /** 지금 다루는 창 (앱 화면 · 확인 창의 그림) */
@@ -133,8 +135,11 @@ export class DeskPilot {
     // 직접 연결로 할 수 있으면 화면을 보는 모델은 필요해질 때 띄운다
     const early = this.page?.willing ? null : new EarlyEyes(eyes);
     try {
-      const first = await this.shelf.start(task, ctx);
       const place = new FlightPlace(this.parts(), ctx);
+      await run.out.timed('person', () => place.entering(task.app));
+      const first = await this.shelf.start(task, ctx);
+      // 부른 이름과 창의 앱 이름이 다를 수 있다 (탭 · 앱의 다른 이름)
+      await run.out.timed('person', () => place.entering(first?.app ?? null));
       // 어느 앱의 일인지 모르면 사람의 화면 전체를 봐야 한다
       if (!first && (await place.on()))
         await run.out.timed('person', () => place.front('어느 창에서 할지 화면에서 찾아요'));

@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HandError, type VerbContext } from '../hands';
 import type { NoteBook } from '../note-book';
-import type { DeskClient } from './desk-client';
+import { type DeskClient, DeskFail } from './desk-client';
 import type { Eyes } from './desk-eyes';
 import { DeskPolicy } from './desk-policy';
+import { DeskWays } from './desk-ways';
 import { DesktopHand } from './desktop-hand';
 import { readPilot } from './pilot-answer';
 
@@ -26,6 +27,11 @@ class FakeScreen implements DeskClient {
   moved = false;
   /** 뒤에서 하면(quiet) 받지 않는 동작. 키는 "keys enter"처럼 */
   deaf = new Set<string>();
+  /** 받지 않는 까닭이 앱 전체인가 */
+  whole = false;
+  /** 사람이 손을 뗀 초 */
+  idle = 100;
+  rests = true;
   /** 창마다 지금 주소 (없으면 읽지 못한 것) */
   urls: Record<string, string> = {};
   windows = [
@@ -37,7 +43,7 @@ class FakeScreen implements DeskClient {
   async call(op: string, args: Args = {}): Promise<unknown> {
     this.calls.push({ op, args });
     if (args.quiet && (this.deaf.has(op) || this.deaf.has(`${op} ${args.keys}`)))
-      throw new HandError('needs_front', '뒤에서는 못 해요');
+      throw new DeskFail('needs_front', '뒤에서는 못 해요', this.whole);
     if (args.dry) return {};
     if (['point', 'keys', 'text'].includes(op) && !this.frozen) this.level += 20;
     switch (op) {
@@ -72,6 +78,8 @@ class FakeScreen implements DeskClient {
           height: 500,
           monitor: { n: 0, x: 1000, y: 40, w: 500, h: 500 },
         };
+      case 'idle':
+        return { idle_s: this.rests ? this.idle++ : 0 };
       case 'cursor':
         return { x: 0, y: 0 };
       case 'apps':
@@ -134,7 +142,12 @@ function eyes(answers: (object | string | ((s: Seen) => object))[], seen: Seen[]
 const DONE = { say: '확인', do: [], done: true, stuck: null };
 const ZOOM = { say: '크게 보기', do: [{ zoom: [400, 100, 1000, 500] }] };
 
-function setup(answers: Parameters<typeof eyes>[0], over: Partial<VerbContext> = {}, yes = true) {
+function setup(
+  answers: Parameters<typeof eyes>[0],
+  over: Partial<VerbContext> = {},
+  yes = true,
+  ways = new DeskWays(null),
+) {
   const desk = new FakeScreen();
   const seen: Seen[] = [];
   const asked: string[] = [];
@@ -145,6 +158,8 @@ function setup(answers: Parameters<typeof eyes>[0], over: Partial<VerbContext> =
     () => {},
     eyes(answers, seen),
     () => 'https://moida.example.com',
+    undefined,
+    ways,
   );
   const ctx: VerbContext = {
     scriptId: 's',
@@ -629,7 +644,7 @@ test('do: 뒤에서 하면 그 창만 찍고 그 창에만 누르고 친다. 사
   assert.deepEqual(asked, ['Enter 누르기: 안녕\n반가워 (보내기 · 지우기일 수 있어요)']);
 });
 
-test('do: 뒤에서 못 누르면 한 번만 묻고 남은 일은 앞에서 한다. 허락받은 누르기는 또 묻지 않는다', async () => {
+test('do: 뒤에서 못 누르면 묻지 않고 남은 일을 앞에서 한다. 허락받은 누르기는 또 묻지 않는다', async () => {
   const { desk, run, asked } = setup(
     [
       { say: '', do: [{ click: [100, 50], on: '삭제' }] },
@@ -641,10 +656,7 @@ test('do: 뒤에서 못 누르면 한 번만 묻고 남은 일은 앞에서 한�
   desk.front = 'n1';
   desk.deaf.add('point');
   assert.equal((await run('do', { goal: 'g', app: 'kakaotalk' })).done, true);
-  assert.deepEqual(asked, [
-    '"삭제" 누르기',
-    '잠깐 화면을 써도 될까요? kakaotalk 창을 앞으로 가져와 이어서 해요',
-  ]);
+  assert.deepEqual(asked, ['"삭제" 누르기']);
   assert.equal(desk.front, 'k1');
   assert.deepEqual(
     desk.did('point').map((a) => [a.x, a.y, a.quiet]),
@@ -656,16 +668,19 @@ test('do: 뒤에서 못 누르면 한 번만 묻고 남은 일은 앞에서 한�
   );
 });
 
-test('do: 자리를 끈 채로 사람이 쓰는 창이면 누르기 전에 묻는다', async () => {
+test('do: 자리를 끈 채로 사람이 쓰는 창이면 앞으로 가져와 한다', async () => {
   const { desk, run, asked } = setup([{ say: '', do: [{ click: [1, 1] }] }, DONE], BEHIND);
   assert.equal(desk.front, 'k1');
   await run('do', { goal: 'g', app: 'kakaotalk' });
-  assert.deepEqual(asked, ['잠깐 화면을 써도 될까요? kakaotalk 창을 앞으로 가져와 이어서 해요']);
+  assert.deepEqual(asked, []);
   assert.equal(desk.did('point')[0]?.quiet, undefined);
 });
 
-test('do: 화면을 쓰지 말라고 하면 거기서 끝난다', async () => {
-  const s = setup([{ say: '', do: [{ click: [1, 1] }] }], BEHIND, false);
+test('do: 매번 묻기를 고른 앱은 화면을 쓰지 말라고 하면 거기서 끝난다', async () => {
+  const ways = new DeskWays(null);
+  ways.deaf('kakaotalk', 'f1');
+  ways.choose('kakaotalk', 'each');
+  const s = setup([{ say: '', do: [{ click: [1, 1] }] }], BEHIND, false, ways);
   s.desk.deaf.add('point');
   s.desk.front = 'n1';
   assert.equal(
@@ -695,10 +710,11 @@ test('do: 뒤에서 Enter를 받지 않으면 먼저 단추를 찾게 하고, �
   assert.equal(desk.front, 'n1');
 });
 
-test('do: 뒤에서 할 때 어느 앱의 일인지 모르면 시작할 때 묻고, 새로 뜬 대화창으로는 따라간다', async () => {
+test('do: 뒤에서 할 때 어느 앱의 일인지 모르면 앞에서 하고, 새로 뜬 대화창으로는 따라간다', async () => {
   const none = setup([DONE], BEHIND);
   await none.run('do', { goal: 'g' });
-  assert.deepEqual(none.asked, ['잠깐 화면을 써도 될까요? 어느 창에서 할지 화면에서 찾아요']);
+  assert.deepEqual(none.asked, []);
+  assert.ok(none.desk.did('screen').length > 0);
 
   const s = setup(
     [
@@ -717,4 +733,77 @@ test('do: 뒤에서 할 때 어느 앱의 일인지 모르면 시작할 때 묻�
   assert.equal(s.desk.did('point').at(-1)?.window, 'k2');
   assert.deepEqual(s.asked, [], '우리가 띄운 창이라 묻지 않는다');
   assert.notEqual(s.desk.front, 'k2', '키보드는 사람의 창으로 돌려준다');
+});
+
+test('do: 뒤에서 안 되는 앱도 묻지 않고 끝까지 하고, 다음에는 처음부터 앞에서 한다', async () => {
+  const ways = new DeskWays(null);
+  const go = async (yes: boolean, idle = 100, rests = true) => {
+    const s = setup([{ say: '', do: [{ click: [1, 1] }] }, DONE], BEHIND, yes, ways);
+    Object.assign(s.desk, { front: 'n1', whole: true, idle, rests });
+    s.desk.deaf.add('point');
+    const out = await s.run('do', { goal: 'g', app: 'kakaotalk' }).catch((e) => e);
+    return { ...s, out, tried: s.desk.did('point').map((a) => a.quiet) };
+  };
+  // 답할 사람이 없어도(거절) 끝낸다
+  const first = await go(false);
+  assert.equal(first.out.done, true);
+  assert.deepEqual(first.asked, []);
+  assert.deepEqual(first.tried, [true, undefined]);
+  assert.deepEqual(ways.view.items, [
+    { app: 'kakaotalk', front: true, keys: [], ask: 'never', old: false },
+  ]);
+
+  // 치는 중이면 잠깐 멈춘 틈에 가져온다
+  const second = await go(false, 0);
+  assert.equal(second.out.done, true);
+  assert.deepEqual(second.tried, [undefined]);
+  assert.ok(second.desk.did('idle').length >= 2);
+
+  // 계속 쳐도 묻지 않고 가져온다
+  const busy = await go(false, 0, false);
+  assert.deepEqual(busy.asked, []);
+  assert.equal(busy.out.done, true);
+
+  ways.choose('kakaotalk', 'each');
+  const third = await go(false);
+  assert.equal(code(third.out), 'declined');
+  assert.deepEqual(third.asked, [
+    '잠깐 화면을 써도 될까요? kakaotalk은 뒤에서 되지 않아 창을 앞으로 가져와야 해요',
+  ]);
+  assert.deepEqual(third.tried, []);
+});
+
+test('do: 누른 자리에 아무것도 없던 것은 앱 탓으로 적지 않고, 안 받는 키는 다음 일의 처음에 알린다', async () => {
+  const ways = new DeskWays(null);
+  const miss = setup([{ say: '', do: [{ click: [1, 1] }] }, DONE], BEHIND, true, ways);
+  miss.desk.front = 'n1';
+  miss.desk.deaf.add('point');
+  await miss.run('do', { goal: 'g', app: 'kakaotalk' });
+  assert.deepEqual(ways.view.items, []);
+
+  // 글을 치던 칸이 없으면 키를 못 받는 것이 당연하다
+  const enter = { say: '', do: [{ key: 'enter' }] };
+  const bare = setup([enter, DONE], BEHIND, true, ways);
+  bare.desk.front = 'n1';
+  bare.desk.deaf.add('keys enter');
+  await bare.run('do', { goal: 'g', app: 'kakaotalk' });
+  assert.deepEqual(ways.view.items, []);
+
+  const typed = setup(
+    [{ say: '', do: [{ click: [1, 1] }, { type: '안녕' }] }, enter, DONE],
+    BEHIND,
+    true,
+    ways,
+  );
+  typed.desk.front = 'n1';
+  typed.desk.deaf.add('keys enter');
+  await typed.run('do', { goal: 'g', app: 'kakaotalk' });
+  assert.deepEqual(ways.keys('kakaotalk'), ['enter']);
+  assert.doesNotMatch(String(typed.seen[0]?.text), /키를 받지 않습니다/);
+
+  const next = setup([DONE], BEHIND, true, ways);
+  next.desk.front = 'n1';
+  await next.run('do', { goal: 'g', app: 'kakaotalk' });
+  assert.match(String(next.seen[0]?.text), /뒤에 있을 때 enter 키를 받지 않습니다/);
+  assert.deepEqual(next.asked, []);
 });
