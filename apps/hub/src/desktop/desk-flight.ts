@@ -203,14 +203,14 @@ export class DeskFlight {
   private async behind(): Promise<Awaited<ReturnType<DeskFlight['still']>> | null> {
     const { home } = this.acts;
     if (!home || !(await this.place.on())) return null;
-    const w = await this.place.window(home);
-    this.acts.settleOn(w);
-    await this.notes.at(w);
-    this.frame = { window: w.window };
     try {
+      const w = await this.place.window(home);
+      this.acts.settleOn(w);
+      await this.notes.at(w);
+      this.frame = { window: w.window };
       return await this.still();
     } catch (error) {
-      await this.place.seen(error, w);
+      await this.place.seen(error, this.acts.home);
       await this.acts.back();
       return null;
     }

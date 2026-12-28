@@ -225,6 +225,11 @@ fn owner(hwnd: HWND) -> Option<HWND> {
         .filter(|w| !w.0.is_null())
 }
 
+/** 주인을 알 수 없는 메뉴(#32768)와 콤보 상자의 펼친 목록 */
+fn floats(class: &str) -> bool {
+    matches!(class, "#32768" | "ComboLBox")
+}
+
 /** 주인을 거슬러 올라가면 hwnd인가 (GA_ROOTOWNER는 WS_POPUP이 아닌 묻는 창의 주인을 모른다) */
 fn owned(w: HWND, hwnd: HWND) -> bool {
     std::iter::successors(owner(w), |&up| owner(up))
@@ -233,7 +238,7 @@ fn owned(w: HWND, hwnd: HWND) -> bool {
 }
 
 /** 그 창의 앱이 창 밖에 띄운 메뉴 · 목록 (위에 있는 것부터): 같은 프로세스의 보이는 창 가운데
- * 창 목록에 나오지 않는 것(제목 없음 · 도구 창)이고, 메뉴(#32768)이거나 그 창이 주인인 것 */
+ * 창 목록에 나오지 않는 것(제목 없음 · 도구 창)이고, 메뉴 · 콤보 상자의 목록이거나 그 창이 주인인 것 */
 pub(super) fn popups(hwnd: HWND) -> Vec<HWND> {
     let mut all: Vec<HWND> = Vec::new();
     unsafe {
@@ -242,7 +247,7 @@ pub(super) fn popups(hwnd: HWND) -> Vec<HWND> {
     let pid = pid_of(hwnd);
     all.into_iter()
         .filter(|&w| w != hwnd && pid_of(w) == pid && !listed(w))
-        .filter(|&w| class(w) == "#32768" || owned(w, hwnd))
+        .filter(|&w| floats(&class(w)) || owned(w, hwnd))
         .collect()
 }
 
@@ -256,7 +261,7 @@ pub(super) fn family(hwnd: HWND) -> Vec<HWND> {
     all.into_iter()
         .filter(|&w| {
             w == hwnd
-                || pid_of(w) == pid && !hidden_by_app(w) && (class(w) == "#32768" || owned(w, hwnd))
+                || pid_of(w) == pid && !hidden_by_app(w) && (floats(&class(w)) || owned(w, hwnd))
         })
         .collect()
 }

@@ -68,8 +68,11 @@ export class FlightPlace {
     const same = mine.find((w) => w.window === home.window);
     const next = fresh ?? same ?? mine[0];
     if (!next) throw new HandError('not_found', `${home.app}의 창이 닫혔어요`);
-    if (next === same) await this.p.seat.check(next, this.ctx);
-    else await this.p.opener.use(next, this.ctx, next === fresh);
+    if (next === same) {
+      await this.p.seat.check(next, this.ctx);
+      // 자리로 옮기지 않은 창(자리를 껐거나 옮길 수 없는 창)을 사람이 쓰는 중이다
+      if (next.front) throw new HandError('needs_front', '사람이 쓰는 창이에요');
+    } else await this.p.opener.use(next, this.ctx, next === fresh);
     return next;
   }
 
@@ -106,7 +109,7 @@ export class FlightPlace {
 
   /** 화면을 써도 되는지 묻는다. 좋다고 하면 이 일이 끝날 때까지 앞에서 한다 */
   async front(why: string): Promise<void> {
-    if (!(await this.ctx.ask(`잠깐 화면 쓰기 (${why})`)))
+    if (!(await this.ctx.ask(`잠깐 화면을 써도 될까요? ${why}`)))
       throw new HandError('declined', '화면을 쓰지 않기로 해서 멈췄어요');
     this.p.quiet.allow(this.ctx);
   }

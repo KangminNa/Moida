@@ -8,6 +8,7 @@ import { HUB_HAND } from '../hub.tables';
 //     limits?: { seconds, retries, l2_turns }, background?: 'auto' | 'on' | 'off' }
 //   background(배경 창 모드, docs/허브.md 5i): on이면 창을 앞으로 가져오지 않고 접근성 동작으로만 한다.
 //   auto(기본)는 그 컴퓨터의 사람이 1분 안에 손댔으면 on. 마우스 · 키보드로만 되는 동작은 needs_front로 멈춘다
+//   (desktop.do는 그 컴퓨터의 사람에게 한 번 묻고 앞에서 잇는다, 5i-3)
 //   Step = { kind: 'exact', hand, verb, args?, expect? } | { kind: 'intent', text, expect? }
 //   Condition = { text?, url?, path?, event? }
 

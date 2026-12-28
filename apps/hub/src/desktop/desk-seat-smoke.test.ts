@@ -249,7 +249,9 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     const title = done?.title.replace(/ - Google Chrome.*$/, '');
     const said = app === TARGET && WIN ? ' d=1' : '';
     assert.equal(title, `M c=2 t=${WIN ? '끝' : 'hi가yo'}do${said}`);
-    assert.deepEqual(asked, [], '화면을 써도 되는지 물었어요');
+    // Enter 확인(보내기일 수 있어요)은 묻는 것이 맞다
+    const front = asked.filter((a) => !a.startsWith('Enter 누르기'));
+    assert.deepEqual(front, [], '뒤에서 다 하지 못하고 물었어요');
     assert.ok(there?.rect && there.rect.x > before.rect.x + 50, '오른쪽으로 옮기지 않았어요');
     for (const k of ['x', 'y', 'w', 'h'] as const)
       assert.ok(Math.abs((after?.rect?.[k] ?? 1e6) - before.rect[k]) <= 8, '돌려놓지 않았어요');
