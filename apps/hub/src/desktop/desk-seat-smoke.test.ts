@@ -18,7 +18,7 @@ import { DesktopHand } from './desktop-hand';
 // Moda 자리 (docs/허브.md 5i-2장)를 실제 창에서: 사람 흉내(desk/person)가 자기 창에 쉬지 않고 a를 치는 동안
 // Moda가 다른 창을 옮겨 놓고 누르고 쓰고 돌려놓는다. 앞 창이 바뀌거나 마우스가 움직이거나 글자가 하나라도 빠지면 실패.
 // 화면을 보며 하기(do, 5i-3장)도 같은 자리에서: 모델은 정한 자리를 답하고, 사진 · 누르기 · 치기는 실제로 한다.
-// 뒤에서 되지 않는 앱(WPF)을 두 번 시키면 두 번째는 창을 옮기기 전에 묻는지도 본다 (5i-4장, Windows).
+// 뒤에서 되지 않는 앱(WPF)을 두 번 시키면 묻지 않고 둘 다 끝내고 두 번째는 처음부터 앞에서 하는지도 본다 (5i-4장, Windows).
 // MOIDA_DESK_SMOKE=1 일 때만 돈다 (CI의 Windows · macOS, .github/workflows/ci.yml)
 // MOIDA_HUB_SHELL=<앱 껍데기 실행 파일>이면 진짜 O.D 창 · 누를 곳 표시가 다녀도 글자와 앞 창이 그대로인지 본다
 
@@ -282,7 +282,7 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
   }
 });
 
-test('뒤에서 안 되는 앱: 처음에는 해 보고 묻고, 다음에는 창을 옮기기 전에 묻는다', {
+test('뒤에서 안 되는 앱: 묻지 않고 끝까지 누르고, 다음에는 처음부터 앞에서 한다', {
   skip: !ON || !WIN,
   timeout: 120_000,
 }, async (t: TestContext) => {
@@ -342,17 +342,17 @@ test('뒤에서 안 되는 앱: 처음에는 해 보고 묻고, 다음에는 창
         return false;
       },
     };
-    const error = await hand.verbs.do?.run({ goal: '누르기', app }, ctx).catch((e) => e);
+    const out = await hand.verbs.do?.run({ goal: '누르기', app }, ctx).catch((e) => String(e));
+    await nap(500);
     await hand.seat.leaveAll();
-    console.log(app, JSON.stringify({ n, asked, photos, seats, error: String(error) }));
-    assert.equal(error instanceof HandError && error.code, 'declined');
-    assert.equal(asked.length, 1);
-    return { photos: photos.length, moved: seats.some((at) => at !== null) };
+    console.log(app, JSON.stringify({ n, asked, photos, seats, out }));
+    assert.deepEqual(asked, []);
+    assert.match((await look())?.title ?? '', new RegExp(`^M c=${n}`), '눌리지 않았어요');
+    return seats.some((at) => at !== null);
   };
-  assert.deepEqual(await once(1), { photos: 1, moved: true });
-  assert.equal(ways.asks(app), 'each');
-  assert.deepEqual(await once(2), { photos: 0, moved: false });
-  assert.match((await look())?.title ?? '', /^M c=0/);
+  assert.equal(await once(1), true);
+  assert.equal(ways.broken(app), true);
+  assert.equal(await once(2), false, '뒤에서 또 해 봤어요');
 });
 
 test('O.D: 사람이 치는 동안 일하는 창으로 가고 표시가 떠도 글자 · 앞 창 · 마우스가 그대로', {

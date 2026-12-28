@@ -15,16 +15,16 @@ test('뒤에서 안 되는 앱: 다시 켜도 기억하고, 앱 이름과 키만
   ways.changed = () => told++;
   ways.fails('KakaoTalk');
   ways.deaf('slack', 'enter');
-  ways.choose('kakaotalk', 'never');
+  ways.choose('kakaotalk', 'each');
   assert.equal(told, 3);
   const again = new DeskWays(path, () => 2000);
-  assert.equal(again.asks('KAKAOTALK'), 'never');
-  assert.equal(again.asks('slack'), null, '키만 안 되는 앱은 묻지 않는다');
+  assert.deepEqual([again.broken('KAKAOTALK'), again.asks('KAKAOTALK')], [true, true]);
+  assert.deepEqual([again.broken('slack'), again.asks('slack')], [false, false]);
   assert.deepEqual(again.keys('Slack'), ['enter']);
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {
     ways: [
-      { app: 'KakaoTalk', front: 1000, keys: {}, ask: 'never' },
-      { app: 'slack', front: null, keys: { enter: 1000 }, ask: 'each' },
+      { app: 'KakaoTalk', front: 1000, keys: {}, ask: 'each' },
+      { app: 'slack', front: null, keys: { enter: 1000 }, ask: 'never' },
     ],
   });
 });
@@ -33,23 +33,23 @@ test('뒤에서 안 되는 앱: 14일이 지나면 다시 해 보고, 또 안 �
   let now = 0;
   const ways = new DeskWays(null, () => now);
   ways.fails('a');
-  ways.choose('a', 'never');
+  ways.choose('a', 'each');
   now = 13 * DAY;
-  assert.equal(ways.asks('a'), 'never');
+  assert.equal(ways.broken('a'), true);
   now = 14 * DAY;
-  assert.equal(ways.asks('a'), null);
+  assert.equal(ways.broken('a'), false);
   assert.equal(ways.view.items[0]?.old, true);
   ways.fails('a');
-  assert.equal(ways.asks('a'), 'never');
+  assert.deepEqual([ways.broken('a'), ways.asks('a')], [true, true]);
 });
 
 test('뒤에서 안 되는 앱: 모르는 앱 · 값은 버리고 지울 수 있다. 깨진 파일은 빈 채로', () => {
   const ways = new DeskWays(null);
-  ways.choose('a', 'never');
+  ways.choose('a', 'each');
   assert.deepEqual(ways.view.items, []);
   ways.fails('a');
   ways.choose('a', 'always');
-  assert.equal(ways.asks('a'), 'each');
+  assert.equal(ways.asks('a'), false);
   ways.choose('A', null);
   assert.deepEqual(ways.view.items, []);
 

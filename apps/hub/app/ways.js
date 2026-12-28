@@ -1,8 +1,8 @@
-// 뒤에서 안 되는 앱 (docs/허브.md 5i-4장). core의 ways{items[{app, front, keys[], ask, old}]}. app.js의 h · send · state를 쓴다 (함께 읽힌다)
+// 화면을 잠깐 써야 하는 앱: 뒤에 있으면 되지 않는 앱 (docs/허브.md 5i-4장). core의 ways{items[{app, front, keys[], ask, old}]}. app.js의 h · send · state를 쓴다 (함께 읽힌다)
 
 const WAYS = [
+  ['never', '손을 떼면 바로 하기'],
   ['each', '매번 묻기'],
-  ['never', '묻지 않고 앞에서 하기'],
 ];
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js가 부른다
@@ -10,19 +10,19 @@ function waysView() {
   const items = Array.isArray(state.ways?.items) ? state.ways.items : [];
   if (items.length === 0) return null;
   return [
-    h('div', { class: 'lab' }, '뒤에서 안 되는 앱'),
+    h('div', { class: 'lab' }, '화면을 잠깐 써야 하는 앱'),
     h('div', { class: 'card grants' }, items.map(wayRow)),
     h(
       'div',
       { class: 'hint' },
       icon('lock', 14),
-      '이 컴퓨터에만 저장해요. 14일마다 뒤에서 다시 해 봐요',
+      '다른 창을 쓰는 동안에는 Moda가 다룰 수 없는 앱이에요. 이 컴퓨터에만 저장해요',
     ),
   ];
 }
 
 function wayNote(w) {
-  if (w.old) return '다음 일은 뒤에서 다시 해 봐요';
+  if (w.old) return '오래돼서 다음에는 화면을 쓰지 않고 다시 해 봐요';
   const keys = w.keys.length > 0 ? `${w.keys.map(wayKey).join(' · ')} 키 대신 단추를 눌러요` : '';
   if (!w.front) return keys;
   return w.ask === 'never'

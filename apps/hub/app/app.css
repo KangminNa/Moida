@@ -499,7 +499,7 @@ button:focus-visible,
   padding: 0 2px 12px;
 }
 .seats.two {
-  grid-template-columns: 1fr 1.6fr;
+  grid-template-columns: 1.6fr 1fr;
 }
 .seats.three {
   grid-template-columns: 1fr 1.5fr 0.7fr;

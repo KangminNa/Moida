@@ -2,8 +2,9 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 // 뒤에서 되지 않는 앱 기억하기 (2026-12-28, docs/허브.md 5i-4장). 창이 검게만 찍히거나 어느 자리도 눌리지 않는 앱은 front,
-// Enter 같은 키만 받지 않는 앱은 keys에 적는다. 다음 일은 헛수고 없이 바로 묻거나(front) 처음부터 단추를 찾는다(keys).
-// 앱 이름과 되지 않은 키만 이 컴퓨터에 둔다. 묻지 않기는 사람이 앱 화면에서만 켠다: 서버 · 웹 · Moda로 바꾸는 길은 없다.
+// Enter 같은 키만 받지 않는 앱은 keys에 적는다. 다음 일은 헛수고 없이 바로 앞에서 하거나(front) 처음부터 단추를 찾는다(keys).
+// 앱 이름과 되지 않은 키만 이 컴퓨터에 둔다. 처음 값은 묻지 않고 앞에서 하기다: 묻고 멈추는 것보다 끝까지 하는 것이 먼저다 (사용자, 2026-12-28).
+// 매번 묻기는 사람이 앱 화면에서만 고른다: 서버 · 웹 · Moda로 바꾸는 길은 없다.
 // 앱이 업데이트되면 될 수 있으니 14일이 지난 기억은 쓰지 않고 뒤에서 다시 해 본다 (사람이 고른 것은 남긴다)
 
 const FRESH_MS = 14 * 24 * 3600 * 1000;
@@ -46,10 +47,14 @@ export class DeskWays {
     this.list = this.saved();
   }
 
-  /** 뒤에서 되지 않는 앱이면 어떻게 앞으로 가져오는가. 모르거나 오래됐으면 null */
-  asks(app: string): WayAsk | null {
-    const w = this.find(app);
-    return w && this.fresh(w.front) ? w.ask : null;
+  /** 뒤에서 되지 않는 앱인가. 모르거나 오래됐으면 false */
+  broken(app: string): boolean {
+    return this.fresh(this.find(app)?.front);
+  }
+
+  /** 화면을 쓰기 전에 매번 물으라고 고른 앱인가 */
+  asks(app: string): boolean {
+    return this.find(app)?.ask === 'each';
   }
 
   /** 뒤에서 받지 않는 키 */
@@ -93,7 +98,7 @@ export class DeskWays {
 
   private put(app: string, next: (w: Way) => Way): void {
     if (!app || app.length > NAME_MAX) return;
-    const was = this.find(app) ?? { app, front: null, keys: {}, ask: 'each' };
+    const was = this.find(app) ?? { app, front: null, keys: {}, ask: 'never' };
     this.save([next(was), ...this.list.filter((w) => !DeskWays.same(w.app, app))]);
   }
 

@@ -8,7 +8,8 @@ import type { FlightParts } from './flight-acts';
 // desktop.do가 일하는 자리 (docs/허브.md 5i-3장). 사람이 컴퓨터를 쓰는 중이면 Moda 자리에서 그 창만 보고 그 창에만 누른다.
 // 그 앱이 뒤에서 받지 않으면 화면을 써도 되는지 한 번 묻고, 좋다고 하면 그 일이 끝날 때까지 앞에서 한다.
 // 사람이 그 창을 쓰기 시작하면 멈춘다 (desk-seat.ts).
-// 앱 전체가 뒤에서 되지 않으면 기억해 두고(desk-ways.ts) 다음 일은 창을 옮기기 전에 묻는다
+// 앱 전체가 뒤에서 되지 않으면 기억해 두고(desk-ways.ts) 다음 일은 처음부터 앞에서 한다.
+// 화면을 써야 하면 사람이 손을 뗀 틈에 가져온다. 사람이 매번 묻기를 고른 앱이거나 손을 떼지 않을 때만 묻는다
 
 /** 창을 보지 못한 까닭 가운데 앞으로 가져오면 될 것 (뒤에서 검게만 찍히는 창이 있다) */
 const UNSEEN = ['needs_front', 'secure'];
@@ -22,7 +23,7 @@ export const BEHIND_LINE =
 
 type Parts = Pick<FlightParts, 'quiet' | 'seat' | 'opener' | 'overview' | 'desk' | 'ways' | 'wait'>;
 
-/** 묻지 않고 앞에서 하기로 한 앱: 사람이 이만큼 손을 떼면 창을 가져온다 (초). 1초마다 보고, 1분이 지나면 묻는다 */
+/** 사람이 이만큼 손을 떼면 창을 가져온다 (초). 1초마다 보고, 1분이 지나면 묻는다 */
 const REST_S = 3;
 const REST_TRIES = 60;
 
@@ -42,9 +43,9 @@ export class FlightPlace {
     return this.p.quiet.on(this.ctx);
   }
 
-  /** 그 앱의 창을 열거나 옮기기 전: 뒤에서 되지 않는 앱이면 헛수고하지 않고 바로 묻는다 */
+  /** 그 앱의 창을 열거나 옮기기 전: 뒤에서 되지 않는 앱이면 헛수고하지 않고 바로 앞에서 */
   async entering(app: string | null): Promise<void> {
-    if (!app || !this.p.ways.asks(app) || !(await this.on())) return;
+    if (!app || !this.p.ways.broken(app) || !(await this.on())) return;
     await this.front(`${app}은 뒤에서 되지 않아 창을 앞으로 가져와야 해요`, app);
   }
 
@@ -133,9 +134,9 @@ export class FlightPlace {
     await this.front(`${home?.app ?? '이'} 창을 앞으로 가져와 이어서 해요`, home?.app);
   }
 
-  /** 화면을 써도 되는지 묻는다. 좋다고 하면 이 일이 끝날 때까지 앞에서 한다. 묻지 않기로 한 앱이면 손을 뗄 때까지 기다렸다가 */
+  /** 사람이 손을 떼면 이 일이 끝날 때까지 앞에서 한다. 매번 묻기를 고른 앱이거나 손을 떼지 않으면 써도 되는지 묻는다 */
   async front(why: string, app: string | null = null): Promise<void> {
-    const free = app !== null && this.p.ways.asks(app) === 'never' && (await this.resting());
+    const free = !(app && this.p.ways.asks(app)) && (await this.resting());
     if (!free && !(await this.ctx.ask(`잠깐 화면을 써도 될까요? ${why}`)))
       throw new HandError('declined', '화면을 쓰지 않기로 해서 멈췄어요');
     this.p.quiet.allow(this.ctx);
