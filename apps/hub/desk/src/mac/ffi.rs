@@ -143,6 +143,7 @@ extern "C" {
     pub fn CGPreflightPostEventAccess() -> bool;
     pub fn CGRequestPostEventAccess() -> bool;
     pub fn CGEventSourceCreate(state: i32) -> CGEventSourceRef;
+    pub fn CGEventSourceFlagsState(state: i32) -> u64;
     pub fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64;
     pub fn CGEventCreate(source: CGEventSourceRef) -> CGEventRef;
     pub fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
@@ -166,6 +167,7 @@ extern "C" {
     pub fn CGEventSetIntegerValueField(event: CGEventRef, field: u32, value: i64);
     pub fn CGEventKeyboardSetUnicodeString(event: CGEventRef, length: usize, text: *const u16);
     pub fn CGEventPost(tap: u32, event: CGEventRef);
+    pub fn CGEventPostToPid(pid: i32, event: CGEventRef);
     pub fn CGImageGetWidth(image: CGImageRef) -> usize;
     pub fn CGImageGetHeight(image: CGImageRef) -> usize;
     pub fn CGImageRelease(image: CGImageRef);

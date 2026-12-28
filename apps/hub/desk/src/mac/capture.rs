@@ -12,7 +12,8 @@ use core_foundation::data::CFData;
 use serde_json::{json, Value};
 
 use super::ffi::{self, CGPoint, CGRect, CGSize};
-use crate::picture;
+use super::Win;
+use crate::picture::{self, Area, Layer};
 use crate::proto::{DeskError, DeskResult};
 
 /** kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little = BGRA */
@@ -23,7 +24,7 @@ const CAPTURE_MS: u64 = 5000;
 
 /** args의 area · crop이면 화면 사진처럼 그 크기로 (picture::sized) */
 pub fn shot(window: u32, bounds: CGRect, max: usize, args: &Value) -> DeskResult {
-    let (pixels, w, h) = grab(window, Some(bounds.size))?;
+    let (pixels, w, h) = grab(window, Some(bounds.size), false)?;
     let (pixels, w, h) = picture::sized(pixels, w, h, args)?;
     let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
         .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))?;
@@ -35,24 +36,82 @@ pub fn shot(window: u32, bounds: CGRect, max: usize, args: &Value) -> DeskResult
     }))
 }
 
+/** 창과 그 창이 띄운 메뉴 · 목록 · 묻는 창을 한 장으로 (Moda 자리). all은 위에서 아래로, monitor는 그림이 화면에서 차지하는 자리 */
+pub fn family_shot(all: &[Win], own: u32, max: usize, args: &Value) -> DeskResult {
+    let (pixels, at) = family(all, own)?;
+    let (pixels, w, h) = picture::sized(pixels, at.w as u32, at.h as u32, args)?;
+    let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
+        .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))?;
+    Ok(json!({
+        "type": "image/jpeg",
+        "image": base64::engine::general_purpose::STANDARD.encode(jpeg),
+        "width": width,
+        "height": height,
+        "monitor": { "n": 0, "x": at.x, "y": at.y, "w": at.w, "h": at.h },
+    }))
+}
+
+pub fn family_thumb(all: &[Win], own: u32) -> DeskResult {
+    let (pixels, at) = family(all, own)?;
+    let gray = picture::gray_thumb(&pixels, at.w as u32, at.h as u32);
+    Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
+}
+
+/** 창마다 screencapture를 띄우므로 나란히 찍는다 */
+fn family(all: &[Win], own: u32) -> Result<(Vec<u8>, Area), DeskError> {
+    let shots: Vec<_> = std::thread::scope(|s| {
+        let jobs: Vec<_> = all
+            .iter()
+            .rev()
+            .map(|w| (w, s.spawn(|| grab(w.number, Some(w.bounds.size), true))))
+            .collect();
+        jobs.into_iter()
+            .map(|(w, job)| {
+                let lost = || Err(DeskError::new("error", "창을 찍지 못했어요"));
+                (w, job.join().unwrap_or_else(|_| lost()))
+            })
+            .collect()
+    });
+    let mut layers = Vec::new();
+    for (w, shot) in shots {
+        match shot {
+            Ok((pixels, width, height)) => {
+                let area = Area {
+                    x: w.bounds.origin.x.round() as i64,
+                    y: w.bounds.origin.y.round() as i64,
+                    w: width.into(),
+                    h: height.into(),
+                };
+                layers.push(Layer { pixels, area });
+            }
+            Err(e) if w.number == own => return Err(e),
+            // 뜨는 중이거나 닫히는 중인 창
+            Err(_) => {}
+        }
+    }
+    picture::compose(&layers)
+        .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))
+}
+
 pub fn thumb(window: u32) -> DeskResult {
-    let (pixels, w, h) = grab(window, None)?;
+    let (pixels, w, h) = grab(window, None, false)?;
     let gray = picture::gray_thumb(&pixels, w, h);
     Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
 }
 
-/** 창의 BGRA 픽셀 (위에서 아래로) */
-fn grab(window: u32, fit: Option<CGSize>) -> Result<(Vec<u8>, u32, u32), DeskError> {
+/** 창의 BGRA 픽셀 (위에서 아래로). alone이면 그 창이 띄운 묻는 창 · 메뉴를 빼고 찍는다 */
+fn grab(window: u32, fit: Option<CGSize>, alone: bool) -> Result<(Vec<u8>, u32, u32), DeskError> {
     if !unsafe { ffi::CGPreflightScreenCaptureAccess() } {
         return Err(DeskError::new(
             "os_permission",
             "화면 기록 권한이 없어요. 허브 앱에서 권한을 켜 주세요",
         ));
     }
-    let png = screencapture(
-        &["-o".into(), "-l".into(), window.to_string()],
-        &window.to_string(),
-    )?;
+    let mut how = vec!["-o".into(), "-l".into(), window.to_string()];
+    if alone {
+        how.push("-a".into());
+    }
+    let png = screencapture(&how, &window.to_string())?;
     let (pixels, w, h) = decode(&png, fit)?;
     if picture::blank(&pixels) {
         return Err(DeskError::new(

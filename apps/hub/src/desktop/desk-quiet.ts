@@ -29,6 +29,11 @@ export class DeskQuiet {
     return quiet;
   }
 
+  /** 사람이 화면을 써도 된다고 했다: 이 스크립트가 끝날 때까지 앞에서 한다 */
+  allow(ctx: VerbContext): void {
+    this.decided = { scriptId: ctx.scriptId, quiet: false };
+  }
+
   /** 배경에서는 못 하는 동작 */
   static front(what: string): HandError {
     return new HandError(

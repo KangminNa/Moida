@@ -80,7 +80,7 @@ export class DesktopHand implements HandDriver {
     const typing = new DeskType(desk, this.target, this.effect, this.aim, watch);
     this.whole = new DeskWhole(
       { desk, overview: this.overview, browser: this.browser, opener: this.opener },
-      { watch: this.watch, quiet: this.quiet, wait, marker, eyes },
+      { watch: this.watch, quiet: this.quiet, seat: this.seat, wait, marker, eyes },
       (w) => this.attach(w),
     );
     const tree = this.target.tree;

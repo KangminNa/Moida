@@ -15,6 +15,9 @@ final class Own: NSObject, NSApplicationDelegate {
   var window: NSWindow!
   var clicks = 0
   let area = Area()
+  let pick = NSPopUpButton(frame: .zero, pullsDown: false)
+  let log = NSTextView.scrollableTextView()
+  var said = 0
 
   init(_ user: Bool) { self.user = user }
 
@@ -23,9 +26,21 @@ final class Own: NSObject, NSApplicationDelegate {
     show()
   }
 
-  func show() {
+  @objc func show() {
     let text = area.string.replacingOccurrences(of: "\n", with: "")
-    window.title = user ? "USER" : "M c=\(clicks) t=\(text)"
+    let picked = pick.indexOfSelectedItem > 0 ? " s=\(pick.titleOfSelectedItem!)" : ""
+    let down = log.contentView.bounds.minY > 1 ? " y=1" : ""
+    window.title = user ? "USER" : "M c=\(clicks) t=\(text)\(picked)\(said > 0 ? " d=\(said)" : "")\(down)"
+  }
+
+  @objc func ask() {
+    let a = NSAlert()
+    a.messageText = "ASK"
+    a.addButton(withTitle: "YES")
+    a.beginSheetModal(for: window) { _ in
+      self.said += 1
+      self.show()
+    }
   }
 
   func applicationDidFinishLaunching(_ n: Notification) {
@@ -34,9 +49,13 @@ final class Own: NSObject, NSApplicationDelegate {
     window = NSWindow(
       contentRect: r, styleMask: [.titled, .resizable, .miniaturizable], backing: .buffered, defer: false)
     let box = NSView(frame: NSRect(origin: .zero, size: r.size))
-    let half = user ? r.height : r.height / 2
-    area.frame = NSRect(x: 0, y: 0, width: r.width, height: half)
+    // 같은 높이의 다섯 줄, 위에서부터 BTN · SEL · ASK · TXT · LOG (desk-seat-smoke.test.ts의 ROWS)
+    let h5 = r.height / 5
+    let row = { (i: CGFloat) in NSRect(x: 0, y: h5 * (4 - i), width: r.width, height: h5) }
+    area.frame = user ? NSRect(origin: .zero, size: r.size) : row(3)
     area.setAccessibilityLabel("TXT")
+    // 글이 없을 때 한 줄로 줄어들지 않게
+    area.isVerticallyResizable = user
     area.isAutomaticSpellingCorrectionEnabled = false
     area.isAutomaticTextCompletionEnabled = false
     area.changed = { [weak self] in self?.show() }
@@ -44,8 +63,26 @@ final class Own: NSObject, NSApplicationDelegate {
     if !user {
       let b = NSButton(title: "BTN", target: self, action: #selector(hit))
       b.bezelStyle = .regularSquare
-      b.frame = NSRect(x: 0, y: half, width: r.width, height: half)
-      box.addSubview(b)
+      b.frame = row(0)
+      pick.addItems(withTitles: ["one", "two", "three"])
+      pick.setAccessibilityLabel("SEL")
+      pick.target = self
+      pick.action = #selector(show)
+      pick.frame = row(1)
+      let q = NSButton(title: "ASK", target: self, action: #selector(ask))
+      q.bezelStyle = .regularSquare
+      q.frame = row(2)
+      (log.documentView as! NSTextView).string = (0..<200).map { "line \($0)" }.joined(separator: "\n")
+      (log.documentView as! NSTextView).isEditable = false
+      log.frame = row(4)
+      log.contentView.postsBoundsChangedNotifications = true
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(show), name: NSView.boundsDidChangeNotification, object: log.contentView)
+      for v in [b, pick, q, log] {
+        v.autoresizingMask = [.width, .height, .minYMargin, .maxYMargin]
+        box.addSubview(v)
+      }
+      area.autoresizingMask = [.width, .height, .minYMargin, .maxYMargin]
     }
     window.contentView = box
     show()

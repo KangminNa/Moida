@@ -204,8 +204,7 @@ function run(preview: boolean): void {
     sessions.scan();
     auto.kick();
     const books = new HubBooks(hubHome, mark, (commands) => bridge.commands(commands));
-    desktop?.whole.notes.use(books.notes);
-    page?.use(books);
+    screen.use(books);
     link = new HubLink({
       server: site,
       token: key,

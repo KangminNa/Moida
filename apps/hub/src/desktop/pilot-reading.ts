@@ -58,6 +58,11 @@ export class PilotReading {
     this.last = { to, text, seen: false, near: false, told: false, still: false };
   }
 
+  /** 보낸 것과, 그 글이 대화창에 뜬 것을 봤는지 */
+  get delivered(): { readonly to: string; readonly text: string; readonly seen: boolean } | null {
+    return this.last;
+  }
+
   /** 보냈는데 화면이 그대로다: 앞에 있던 같은 글을 보낸 글로 보지 않는다 */
   still(): void {
     if (this.last) this.last.still = true;

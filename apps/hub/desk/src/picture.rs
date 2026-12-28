@@ -99,6 +99,42 @@ pub struct Area {
     pub h: i64,
 }
 
+/** 창 하나의 그림과 화면에서의 자리 */
+pub struct Layer {
+    pub pixels: Vec<u8>,
+    pub area: Area,
+}
+
+/** 아래에서 위로 겹쳐 한 장으로 (Moda 자리: 창과 그 창이 띄운 메뉴 · 묻는 창). 빈 곳은 칠한다. 돌려주는 자리는 모두를 담는 네모 */
+pub fn compose(layers: &[Layer]) -> Option<(Vec<u8>, Area)> {
+    let first = layers.first()?.area;
+    let (mut x0, mut y0) = (first.x, first.y);
+    let (mut x1, mut y1) = (first.x + first.w, first.y + first.h);
+    for Layer { area, .. } in layers {
+        (x0, y0) = (x0.min(area.x), y0.min(area.y));
+        (x1, y1) = (x1.max(area.x + area.w), y1.max(area.y + area.h));
+    }
+    let (w, h) = (x1 - x0, y1 - y0);
+    if !(1..=SIDE_MAX).contains(&w) || !(1..=SIDE_MAX).contains(&h) {
+        return None;
+    }
+    let mut out = PAINT.repeat((w * h) as usize);
+    for Layer { pixels, area } in layers {
+        let row = (area.w.max(0) * 4) as usize;
+        if row == 0 || pixels.len() < row * area.h.max(0) as usize {
+            continue;
+        }
+        for (y, line) in pixels.chunks_exact(row).take(area.h as usize).enumerate() {
+            let at = (((area.y - y0 + y as i64) * w + area.x - x0) * 4) as usize;
+            out[at..at + row].copy_from_slice(line);
+        }
+    }
+    Some((out, Area { x: x0, y: y0, w, h }))
+}
+
+/** 겹친 그림의 한 변 한도 (px) */
+const SIDE_MAX: i64 = 8000;
+
 /** 칠하는 색 (BGRA) */
 const PAINT: [u8; 4] = [40, 40, 40, 255];
 
@@ -280,6 +316,22 @@ fn resize_rgb(bgra: &[u8], w: u32, h: u32, sw: u32, sh: u32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 창과_그_창이_띄운_메뉴를_한_장으로_겹친다() {
+        let one = |v: u8, x, y, w: i64, h: i64| Layer {
+            pixels: vec![v; (w * h * 4) as usize],
+            area: Area { x, y, w, h },
+        };
+        // 창(4x2, 왼쪽 위 10 · 10) 위에 오른쪽 아래로 삐져나온 메뉴(2x2)
+        let (px, area) = compose(&[one(1, 10, 10, 4, 2), one(2, 13, 11, 2, 2)]).unwrap();
+        assert_eq!((area.x, area.y, area.w, area.h), (10, 10, 5, 3));
+        let at = |x: usize, y: usize| px[(y * 5 + x) * 4];
+        assert_eq!([at(0, 0), at(3, 0), at(4, 0)], [1, 1, PAINT[0]]);
+        assert_eq!([at(2, 1), at(3, 1), at(4, 2)], [1, 2, 2]);
+        assert!(compose(&[]).is_none());
+        assert!(compose(&[one(1, 0, 0, 1, 1), one(1, 9000, 0, 1, 1)]).is_none());
+    }
 
     fn noise(w: u32, h: u32) -> Vec<u8> {
         let mut seed = 7u32;

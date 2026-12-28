@@ -2,12 +2,16 @@ import { HandError, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
 import type { DeskNames } from './desk-names';
 import type { DeskNotes } from './desk-notes';
+import type { DeskOpen } from './desk-open';
 import type { DeskOverview } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
+import type { DeskQuiet } from './desk-quiet';
+import type { DeskSeat } from './desk-seat';
 import type { DeskShelf } from './desk-shelf';
 import type { DeskSight } from './desk-sight';
-import { DeskTouch } from './desk-touch';
+import { DeskTouch, type TouchKind } from './desk-touch';
 import type { DeskWindow } from './desk-watch';
+import { FlightPlace } from './flight-place';
 import type { Box, PilotAct } from './pilot-answer';
 import type { PilotReading } from './pilot-reading';
 
@@ -24,6 +28,9 @@ export interface FlightParts {
   readonly overview: DeskOverview;
   readonly shelf: DeskShelf;
   readonly notes: DeskNotes;
+  readonly quiet: DeskQuiet;
+  readonly seat: DeskSeat;
+  readonly opener: DeskOpen;
   readonly wait: (ms: number) => Promise<unknown>;
   readonly attach: (w: DeskWindow) => void;
   readonly now: () => number;
@@ -45,6 +52,8 @@ export class FlightActs {
     private readonly p: FlightParts,
     private readonly ctx: VerbContext,
     private readonly reading: PilotReading,
+    /** 앞에서 하는가 뒤에서 하는가 (5i-3장) */
+    private readonly place: FlightPlace,
   ) {}
 
   /** 화면이 바뀌었다: 앞의 허락은 다 썼다 */
@@ -58,26 +67,37 @@ export class FlightActs {
     this.p.attach(w);
   }
 
-  /** 하던 창을 다시 앞으로 */
+  /** 하던 창을 다시 앞으로 (뒤에서 하는 중이면 그대로) */
   async back(): Promise<void> {
-    if (!this.home) return;
+    if (!this.home || (await this.place.on())) return;
     await this.p.desk
       .call('focus', { window: this.home.window }, this.ctx.signal)
       .catch(() => null);
     await this.p.wait(BACK_MS);
   }
 
-  /** 동작 하나. 돌려주는 것은 누른 자리의 접근성 이름 (누르기가 아니거나 이름이 없으면 빈 글자) */
+  /** 동작 하나. 뒤에서 못 하면 묻고 앞에서 다시 한다 */
   async one(act: PilotAct): Promise<string> {
+    try {
+      return await this.act(act);
+    } catch (error) {
+      await this.place.acted(error, this.home);
+      await this.back();
+      return this.act(act);
+    }
+  }
+
+  /** 돌려주는 것은 누른 자리의 접근성 이름 (누르기가 아니거나 이름이 없으면 빈 글자) */
+  private async act(act: PilotAct): Promise<string> {
     if (act.kind === 'click' || act.kind === 'press') this.typed = '';
-    if (act.kind === 'click') return (await this.p.touch.at(act, 'click', this.ctx)).name;
+    if (act.kind === 'click') return (await this.touch(act, 'click')).name;
     if (act.kind !== 'press') {
       await this.other(act);
       return '';
     }
     const w = await this.front();
     const node = await this.p.names.find(w, act.on, act.row || null, this.ctx.signal);
-    await this.p.touch.named(node.ref, act.on, w, this.ctx);
+    await this.p.touch.named(node.ref, act.on, w, this.ctx, await this.place.on());
     return act.on;
   }
 
@@ -87,7 +107,7 @@ export class FlightActs {
       case 'double':
       case 'scroll':
         if (act.kind === 'double') this.typed = '';
-        await p.touch.at(act, act.kind, ctx);
+        await this.touch(act, act.kind);
         return;
       case 'wait':
         await p.wait(act.ms);
@@ -102,6 +122,12 @@ export class FlightActs {
       case 'type': {
         const w = await this.front();
         await p.touch.site(w, ctx);
+        if (await this.place.on()) {
+          const args = { ...FlightPlace.only(w), text: act.text };
+          await p.desk.call('text', args, ctx.signal);
+          this.typed += act.text;
+          return;
+        }
         // 줄바꿈의 Enter는 보내기가 될 수 있다: 메신저 · 편집기가 함께 쓰는 Shift+Enter로 줄만 바꾼다
         for (const [i, line] of act.text.replace(/\r\n/g, '\n').split('\n').entries()) {
           if (i > 0) await p.desk.call('keys', { keys: 'shift+enter' }, ctx.signal);
@@ -116,6 +142,7 @@ export class FlightActs {
         // 확인 창에는 모델의 말이 아니라 방금 친 진짜 글을 보인다
         const text = this.typed || act.text;
         const key = `${act.to}\n${text}`;
+        if (!act.at) await this.place.takes('enter', await this.front());
         if (!this.approved.has(key)) {
           // 치지 않은 글: 칸이 비었거나 다른 글이 있을 수 있다. 한 번 되돌리고, 그래도 보내면 그 사실을 함께 묻는다
           const blind = !this.typed && act.text !== '';
@@ -134,7 +161,7 @@ export class FlightActs {
             throw new HandError('declined', '보내기를 거절했어요');
           this.approved.add(key);
         }
-        if (act.at) await p.touch.at(act.at, 'click', ctx, true);
+        if (act.at) await this.touch(act.at, 'click', true);
         else await this.press('enter');
         this.reading.sent(act.to, text);
         this.typed = '';
@@ -146,25 +173,40 @@ export class FlightActs {
     const key = DeskPolicy.key(raw);
     if (!key) throw new HandError('not_found', `모르는 키예요: ${raw}`);
     const w = await this.front();
+    await this.place.takes(key, w);
     const search = key === 'enter' && DeskTouch.searching(why, this.typed, w.app);
     // 글을 치던 중이 아닌 Delete는 고른 파일 · 메일을 지운다 (무엇을 골랐는지 접근성으로 알 수 없다)
     const wipes = /^(delete|del)$/.test(key) && !this.typed;
-    if (wipes || (DeskPolicy.riskyKey(key) && !search)) {
+    if ((wipes || (DeskPolicy.riskyKey(key) && !search)) && !this.approved.has(key)) {
       const what = key === 'enter' && this.typed ? `Enter 누르기: ${this.typed}` : `${key} 키`;
       if (!(await this.ctx.ask(`${what} (보내기 · 지우기일 수 있어요)`)))
         throw new HandError('declined', `${key}를 거절했어요`);
+      this.approved.add(key);
     }
     await this.press(key);
+    this.approved.delete(key);
     if (key === 'enter') this.typed = '';
   }
 
   private async press(key: string): Promise<void> {
-    await this.p.touch.site(await this.front(), this.ctx);
-    await this.p.desk.call('keys', { keys: key }, this.ctx.signal);
+    const w = await this.front();
+    await this.p.touch.site(w, this.ctx);
+    const only = FlightPlace.only((await this.place.on()) ? w : null);
+    await this.p.desk.call('keys', { ...only, keys: key }, this.ctx.signal);
+  }
+
+  private async touch(
+    spot: { readonly x: number; readonly y: number },
+    kind: TouchKind,
+    asked = false,
+  ) {
+    return this.p.touch.at(spot, kind, this.ctx, asked, await this.place.behind(this.home));
   }
 
   /** 글 · 키가 갈 창. 사람이 다른 앱을 앞으로 가져왔으면 하던 창으로 돌아온다 */
   private async front(): Promise<DeskWindow> {
+    const behind = await this.place.behind(this.home);
+    if (behind) return behind;
     const read = async () =>
       (await this.p.desk.call('front', {}, this.ctx.signal)) as DeskWindow | null;
     let w = await read();

@@ -34,6 +34,8 @@ pub struct Uia {
     pub(super) window: Option<HWND>,
     /** 배경 창 모드에서 마지막으로 누르거나 글을 넣은 창 안의 창 (이어서 보내는 키가 갈 곳) */
     pub(super) typed: Option<HWND>,
+    /** 그때 누른 자리가 글을 칠 수 있는 곳이면 그 자리 (이어서 치는 글이 갈 곳) */
+    pub(super) field: Option<POINT>,
 }
 
 impl Uia {
@@ -78,6 +80,7 @@ impl Uia {
                 refs: HashMap::new(),
                 window: None,
                 typed: None,
+                field: None,
             })
         }
     }

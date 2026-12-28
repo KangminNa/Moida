@@ -1,11 +1,13 @@
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
+import type { HubBooks } from '../hub-books';
 import { type OpenPage, openPage, pageCommands } from '../page/open-page';
 import { MarkLinger } from './desk-aim';
 import type { DeskClient } from './desk-client';
 import { ClaudeEyes, type Eyes } from './desk-eyes';
 import { DesktopHand } from './desktop-hand';
 import { SeatChoice } from './open-seat';
+import { sheetsView } from './open-sheets';
 
 export interface OpenDesktop {
   /** 화면의 흐름을 보고 다루는 모델 (V1) */
@@ -14,10 +16,14 @@ export interface OpenDesktop {
   readonly hand: DesktopHand | null;
   /** Chrome 직접 연결 (8n장) */
   readonly page: OpenPage | null;
+  /** 서버에 붙을 때마다 그 서버의 책으로 */
+  use(books: HubBooks): void;
   /** 앱 화면에 지금 모습을 알린다 */
   open(): void;
   /** 앱 화면에서 누른 것들. busy는 일하는 중인가 */
-  commands(busy: () => boolean): ReturnType<typeof pageCommands> & Pick<AppCommands, 'seat'>;
+  commands(
+    busy: () => boolean,
+  ): ReturnType<typeof pageCommands> & Pick<AppCommands, 'seat' | 'sheetOff'>;
   /** Moda 자리에 옮겨 둔 창을 바로 돌려놓는다 (5i-2장) */
   leave(): Promise<void>;
 }
@@ -43,10 +49,19 @@ export function openDesktop(
   const page = openPage(hubHome, claude.model, desk, hand, claude.env, (view) =>
     bridge().tell('page', view),
   );
+  let used: HubBooks | null = null;
   return {
     eyes,
     hand,
     page,
+    use: (books) => {
+      used = books;
+      const { routines } = books.notes;
+      hand?.whole.notes.use(books.notes);
+      page?.use(books);
+      routines.changed = () => bridge().tell('sheets', sheetsView(routines));
+      if (hand) routines.changed();
+    },
     open: () => {
       page?.open();
       if (hand) seat.show();
@@ -54,6 +69,7 @@ export function openDesktop(
     commands: (busy) => ({
       ...pageCommands(page, busy),
       seat: (side) => hand && seat.set(side, hand.seat),
+      sheetOff: (id) => used?.notes.routines.forget(id),
     }),
     leave: async () => hand?.seat.leaveAll(),
   };

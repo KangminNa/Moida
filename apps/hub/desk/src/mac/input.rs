@@ -30,7 +30,11 @@ const CLICK_STATE: u32 = 1;
 const TEXT_CHUNK: usize = 10;
 
 /** 사건 하나를 만들고 표를 달아 보낸다 */
-struct Source(Option<CFType>);
+struct Source {
+    own: Option<CFType>,
+    /** 이 앱에만 (Moda 자리). 없으면 앞에 있는 창으로 */
+    pid: Option<i32>,
+}
 
 impl Source {
     fn open() -> Result<Self, DeskError> {
@@ -41,13 +45,19 @@ impl Source {
             ));
         }
         // kCGEventSourceStatePrivate: 사람이 누르고 있는 키와 섞이지 않게
-        Ok(Self(unsafe {
-            ffi::take(ffi::CGEventSourceCreate(-1) as _)
-        }))
+        Ok(Self {
+            own: unsafe { ffi::take(ffi::CGEventSourceCreate(-1) as _) },
+            pid: None,
+        })
+    }
+
+    fn only(pid: i32) -> Result<Self, DeskError> {
+        let pid = Some(pid);
+        Self::open().map(|s| Self { pid, ..s })
     }
 
     fn raw(&self) -> ffi::CGEventSourceRef {
-        self.0
+        self.own
             .as_ref()
             .map_or(std::ptr::null_mut(), |s| s.as_CFTypeRef() as _)
     }
@@ -59,7 +69,10 @@ impl Source {
         unsafe {
             let raw = event.as_CFTypeRef() as ffi::CGEventRef;
             ffi::CGEventSetIntegerValueField(raw, USER_DATA, MARK | i64::from(std::process::id()));
-            ffi::CGEventPost(HID, raw);
+            match self.pid {
+                Some(pid) => ffi::CGEventPostToPid(pid, raw),
+                None => ffi::CGEventPost(HID, raw),
+            }
         }
         std::thread::sleep(std::time::Duration::from_millis(4));
         Ok(())
@@ -90,6 +103,15 @@ impl Source {
 }
 
 pub fn keys(text: &str) -> DeskResult {
+    type_keys(&Source::open()?, text)
+}
+
+/** 그 앱에만 키를 보낸다. 앞에 있는 앱은 그대로다 */
+pub fn keys_to(pid: i32, text: &str) -> DeskResult {
+    type_keys(&Source::only(pid)?, text)
+}
+
+fn type_keys(source: &Source, text: &str) -> DeskResult {
     let combo = Combo::parse(text)
         .ok_or_else(|| DeskError::new("not_found", format!("모르는 키예요: {text}")))?;
     let (code, shifted) = code_of(combo.key)?;
@@ -108,7 +130,6 @@ pub fn keys(text: &str) -> DeskResult {
     if shifted && !held.iter().any(|h| h.1 == FLAG_SHIFT) {
         held.push((56, FLAG_SHIFT));
     }
-    let source = Source::open()?;
     let mut flags = 0;
     let mut down = 0;
     let mut sent = Ok(());
@@ -135,14 +156,22 @@ pub fn keys(text: &str) -> DeskResult {
 
 /** 글을 글자 그대로 (유니코드 문자열을 실은 키 사건). 줄바꿈은 Return: 보내기일 수 있어 core가 먼저 묻는다 */
 pub fn text(text: &str) -> DeskResult {
+    type_text(&Source::open()?, text, 0)
+}
+
+/** 그 앱에만 글을 친다. 줄바꿈은 보내기가 되지 않게 Shift+Return으로 */
+pub fn text_to(pid: i32, text: &str) -> DeskResult {
+    type_text(&Source::only(pid)?, text, FLAG_SHIFT)
+}
+
+fn type_text(source: &Source, text: &str, newline: u64) -> DeskResult {
     if text.chars().count() > TEXT_MAX {
         return Err(DeskError::new("too_large", "글이 너무 길어요 (4000자까지)"));
     }
-    let source = Source::open()?;
     for (i, line) in text.replace("\r\n", "\n").split('\n').enumerate() {
         if i > 0 {
-            source.key(RETURN, true, 0)?;
-            source.key(RETURN, false, 0)?;
+            source.key(RETURN, true, newline)?;
+            source.key(RETURN, false, newline)?;
         }
         // 탭은 글자로 실으면 들어가지 않는다: Tab 키로
         for (j, part) in line.split('\t').enumerate() {

@@ -12,10 +12,11 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetForegroundWindow, GetWindowRect, IsIconic, GA_ROOT,
+    GetAncestor, GetForegroundWindow, GetWindowRect, IsIconic, IsWindowVisible, GA_ROOT,
 };
 
-use crate::picture;
+use super::window;
+use crate::picture::{self, Area, Layer};
 use crate::proto::{DeskError, DeskResult};
 
 /** PW_RENDERFULLCONTENT: 하드웨어로 그리는 창(브라우저 · 새 앱)도 */
@@ -39,6 +40,50 @@ pub fn thumb(hwnd: HWND) -> DeskResult {
     let (pixels, w, h) = grab(hwnd)?;
     let gray = picture::gray_thumb(&pixels, w, h);
     Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
+}
+
+/** 창과 그 창이 띄운 메뉴 · 목록 · 묻는 창을 한 장으로 (Moda 자리). monitor는 그림이 화면에서 차지하는 자리 */
+pub fn family_shot(hwnd: HWND, max: usize, args: &Value) -> DeskResult {
+    let (pixels, at) = family(hwnd)?;
+    let (pixels, w, h) = picture::sized(pixels, at.w as u32, at.h as u32, args)?;
+    let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
+        .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))?;
+    Ok(json!({
+        "type": "image/jpeg",
+        "image": base64::engine::general_purpose::STANDARD.encode(jpeg),
+        "width": width,
+        "height": height,
+        "monitor": { "n": 0, "x": at.x, "y": at.y, "w": at.w, "h": at.h },
+    }))
+}
+
+pub fn family_thumb(hwnd: HWND) -> DeskResult {
+    let (pixels, at) = family(hwnd)?;
+    let gray = picture::gray_thumb(&pixels, at.w as u32, at.h as u32);
+    Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
+}
+
+fn family(hwnd: HWND) -> Result<(Vec<u8>, Area), DeskError> {
+    let mut layers = Vec::new();
+    for w in window::family(hwnd).into_iter().rev() {
+        match grab(w) {
+            Ok((pixels, width, height)) => {
+                let r = window::rect(w);
+                let area = Area {
+                    x: r.left.into(),
+                    y: r.top.into(),
+                    w: width.into(),
+                    h: height.into(),
+                };
+                layers.push(Layer { pixels, area });
+            }
+            Err(e) if w == hwnd => return Err(e),
+            // 뜨는 중이거나 그림자만 있는 창
+            Err(_) => {}
+        }
+    }
+    picture::compose(&layers)
+        .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))
 }
 
 /** 창의 BGRA 픽셀 (위에서 아래로) */
@@ -92,9 +137,13 @@ fn grab(hwnd: HWND) -> Result<(Vec<u8>, u32, u32), DeskError> {
             )
         };
         let mut lines = read(&mut pixels);
-        // 검은 그림: 맨 앞 창이면 화면의 그 자리에서 옮겨 찍는다 (그 위를 덮은 창이 없다)
+        // 검은 그림: 맨 앞 창이거나 그 위를 덮은 창이 없으면(Moda 자리) 화면의 그 자리에서 옮겨 찍는다
         let mut blank = printed && lines != 0 && picture::blank(&pixels);
-        if blank && GetAncestor(GetForegroundWindow(), GA_ROOT) == hwnd {
+        let open = || {
+            GetAncestor(GetForegroundWindow(), GA_ROOT) == hwnd
+                || IsWindowVisible(hwnd).as_bool() && !window::covered(hwnd)
+        };
+        if blank && open() {
             let copied = BitBlt(dc, 0, 0, w, h, Some(screen), rect.left, rect.top, SRCCOPY).is_ok();
             if copied {
                 lines = read(&mut pixels);

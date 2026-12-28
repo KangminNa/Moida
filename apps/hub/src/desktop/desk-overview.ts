@@ -13,6 +13,8 @@ type Args = Readonly<Record<string, unknown>>;
 /** 손가락이 주는 창 하나 (windows) */
 export interface DeskWindowFull extends DeskWindow {
   readonly minimized?: boolean;
+  /** 이 창을 띄운 창 (묻는 창). Windows만 */
+  readonly owner?: string | null;
   /** 가상 데스크톱 번호 (1부터). macOS는 지금 Space면 1, 다른 Space면 null */
   readonly desktop?: number | null;
   /** 지금 데스크톱(Space)에 있나 */

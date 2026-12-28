@@ -109,7 +109,7 @@ export class DeskShelf {
     if (!ctx.allows(found.window.app, 'write'))
       throw new HandError('out_of_scope', `${found.window.app}은 권한 밖이에요`);
     await this.opener.use(found.window, ctx);
-    const title = await this.tab.go(found.window, found, ctx);
+    const title = await this.tab.go(found.window, found, ctx, await this.opener.behind(ctx));
     return { ...found.window, title };
   }
 

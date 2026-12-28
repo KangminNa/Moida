@@ -49,8 +49,8 @@ export class DeskNotes {
   }
 
   /** 이 일에서 쓰고 배우는 순서 (D1c-2) */
-  routine(feature: string | null): FlightRoutine {
-    return new FlightRoutine(this.book?.routines ?? null, feature);
+  routine(feature: string | null, goal: string): FlightRoutine {
+    return new FlightRoutine(this.book?.routines ?? null, feature, goal);
   }
 
   /** hub_look의 app: 그 앱(브라우저면 보이는 창의 사이트)의 사용법과 기능 카드의 이름 */

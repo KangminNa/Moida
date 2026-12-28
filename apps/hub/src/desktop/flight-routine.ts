@@ -1,7 +1,9 @@
 import type { NotePlace } from '../note-book';
 import type { Routine, RoutineBook, RoutineStep } from '../routine-book';
 import { DeskPolicy } from './desk-policy';
+import { FlightSheet } from './flight-sheet';
 import { actLabel, type PilotAct, type PilotAnswer } from './pilot-answer';
+import type { PilotReading } from './pilot-reading';
 
 // 배운 순서로 누르기 (D1c-2 2026-12-24, docs/허브.md 5m장). 기능 하나를 해내면 앱이 실제로 누른 순서를 이 컴퓨터에 두고,
 // 다음에 같은 기능이면 모델이 이번 일의 값으로 채운 순서(play)를 이름으로 누른다. 화면을 한 번씩 보지 않으니 빠르지만
@@ -44,11 +46,16 @@ export class FlightRoutine {
   private played = false;
   private missed = false;
   private readonly count = { all: 0, named: 0, routine: 0 };
+  /** 이름으로 이어 누를 수 없는 일(보내기 · 두 번 누르기)과 막힌 곳 */
+  private readonly sheet: FlightSheet;
 
   constructor(
     private readonly book: RoutineBook | null,
     private readonly feature: string | null,
-  ) {}
+    goal = '',
+  ) {
+    this.sheet = new FlightSheet(book, feature, goal);
+  }
 
   /** 새 모델이 처음 읽는다. 앞 모델이 막혔으면 헛누른 것이 섞였다: 배우지 않는다 */
   begin(place: NotePlace | null, again: boolean): string {
@@ -62,11 +69,13 @@ export class FlightRoutine {
 
   /** 지금 자리의 순서. 이 모델에게 아직 알리지 않았을 때만 */
   more(place: NotePlace | null): string {
+    if (this.told) return '';
+    const sheet = this.sheet.lines(place);
     const saved = place && this.feature ? this.book?.find(place, this.feature) : null;
-    if (!saved || this.told) return '';
-    this.told = true;
+    this.told = sheet !== '' || !!saved;
+    if (!saved || saved.steps.length === 0 || FlightSheet.is(saved.steps)) return sheet;
     this.shown = saved;
-    return `순서 (${this.feature}, 전에 해낸 차례): ${FlightRoutine.words(saved.steps)}. ${USE_IT}`;
+    return `${sheet}${sheet && '\n'}순서 (${this.feature}, 전에 해낸 차례): ${FlightRoutine.words(saved.steps)}. ${USE_IT}`;
   }
 
   /** 이번 차례에 할 동작. play면 확인할 곳의 바로 앞까지 */
@@ -89,6 +98,7 @@ export class FlightRoutine {
 
   /** 동작 하나를 했다. name은 그 자리의 접근성 이름 */
   did(act: PilotAct, name: string, place: NotePlace | null): void {
+    this.sheet.did(act, name, place);
     if (this.playing) this.now = this.now.slice(1);
     else this.pass(act, name);
     if (act.kind === 'click' || act.kind === 'press') {
@@ -104,6 +114,16 @@ export class FlightRoutine {
     const here = place?.app === this.place?.app && place?.site === this.place?.site;
     if (!step || !place || !here || this.steps.length >= STEPS_MAX) this.learnable = false;
     else this.steps.push(step);
+  }
+
+  /** 동작 하나를 못 했다 */
+  missedAct(act: PilotAct, place: NotePlace | null): void {
+    this.sheet.failed(act, place);
+  }
+
+  /** 차례가 끝나고 화면을 다시 봤다 */
+  turned(moved: boolean, code: string | null): void {
+    this.sheet.turned(moved, code);
   }
 
   /** 이번 차례의 동작이 끝났다. 모델에게 이어 할 말 */
@@ -128,8 +148,9 @@ export class FlightRoutine {
   }
 
   /** 일이 끝났다 */
-  end(done: boolean): void {
+  end(done: boolean, sent: PilotReading['delivered'] = null): void {
     this.stop();
+    if (this.sheet.end(done, sent)) return;
     const again = done && this.learnable && this.steps.length > 0 ? this.steps : null;
     if (!this.book || !this.feature) return;
     if (!this.shown) {
@@ -216,8 +237,6 @@ export class FlightRoutine {
   }
 
   private static word(s: RoutineStep): string {
-    if ('press' in s) return `"${s.press}" 누르기${s.row ? ' (줄을 정해서)' : ''}`;
-    if ('type' in s) return s.type ? `"${s.type}"에 글 쓰기` : '글 쓰기';
-    return `${s.key} 키${s.why ? ` (${s.why})` : ''}`;
+    return FlightSheet.word(s);
   }
 }

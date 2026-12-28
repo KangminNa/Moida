@@ -178,6 +178,7 @@ function take(line) {
   if (msg.type === 'direct') state.direct = msg;
   if (msg.type === 'page') state.page = msg;
   if (msg.type === 'seat') state.seat = msg;
+  if (msg.type === 'sheets') state.sheets = msg;
   if (msg.type === 'watches') {
     state.watches = Array.isArray(msg.items) ? msg.items : [];
     const live = new Set(state.watches.map((w) => w.draft?.id));
@@ -582,6 +583,7 @@ function grantsView() {
       seatView(),
       pageView(),
       previewCard(),
+      sheetsView(),
       // 멈춤 단축키를 잡지 못했으면 (H4h) 트레이로 멈추는 길을 알린다
       state.keysFailed &&
         h('div', { class: 'note bad' }, '단축키를 잡지 못했어요. 트레이에서 멈춰 주세요'),

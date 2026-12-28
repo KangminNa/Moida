@@ -10,6 +10,7 @@ import type { DeskOpen } from './desk-open';
 import type { DeskOverview } from './desk-overview';
 import { DeskPilot } from './desk-pilot';
 import { DeskQuiet } from './desk-quiet';
+import type { DeskSeat } from './desk-seat';
 import { DeskShelf } from './desk-shelf';
 import { DeskSight } from './desk-sight';
 import { DeskTabs } from './desk-tabs';
@@ -40,6 +41,7 @@ export class DeskWhole {
     private readonly hand: {
       readonly watch: DeskWatch;
       readonly quiet: DeskQuiet;
+      readonly seat: DeskSeat;
       readonly wait: (ms: number) => Promise<unknown>;
       readonly marker: (mark: DeskMark) => void;
       readonly eyes: Eyes | null;
@@ -59,6 +61,7 @@ export class DeskWhole {
       new DeskShelf(overview, opener, this.tabs),
       this.notes,
       browser,
+      { quiet: hand.quiet, seat: hand.seat, opener },
       hand.wait,
       attach,
     );
@@ -135,9 +138,9 @@ export class DeskWhole {
         return out;
       }),
       // 커서 자리를 잊는다: 다음 동작이 이 손이 옮긴 커서를 사람 손으로 오해하지 않게
-      ...this.pilot.verbs(here, () => {
+      ...this.pilot.verbs(here, need, async (ctx) => {
         watch.clear();
-        quiet.touched();
+        if (!(await quiet.on(ctx))) quiet.touched();
       }),
     };
   }

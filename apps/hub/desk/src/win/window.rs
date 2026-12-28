@@ -11,9 +11,9 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumChildWindows, EnumWindows, GetAncestor, GetClassNameW,
-    GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-    IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, GA_ROOT, GA_ROOTOWNER, GWL_EXSTYLE,
-    SW_RESTORE, WS_EX_TOOLWINDOW,
+    GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, GA_ROOT,
+    GWL_EXSTYLE, GW_OWNER, SW_RESTORE, WS_EX_TOOLWINDOW,
 };
 
 use super::desktops::Desktops;
@@ -48,6 +48,7 @@ pub(super) fn windows(app: Option<&str>) -> Vec<Value> {
                 "app": name,
                 "title": proto::cut(&title(hwnd), 200),
                 "front": hwnd == foreground,
+                "owner": owner(hwnd).map(id),
                 "minimized": unsafe { IsIconic(hwnd) }.as_bool(),
                 "desktop": desktop,
                 "here": here,
@@ -217,8 +218,27 @@ pub(super) fn focus(hwnd: HWND) -> DeskResult {
     Ok(json!({ "front": front_is() }))
 }
 
+/** 그 창을 띄운 창 (묻는 창 · 메뉴의 주인) */
+fn owner(hwnd: HWND) -> Option<HWND> {
+    unsafe { GetWindow(hwnd, GW_OWNER) }
+        .ok()
+        .filter(|w| !w.0.is_null())
+}
+
+/** 주인을 알 수 없는 메뉴(#32768)와 콤보 상자의 펼친 목록 */
+fn floats(class: &str) -> bool {
+    matches!(class, "#32768" | "ComboLBox")
+}
+
+/** 주인을 거슬러 올라가면 hwnd인가 (GA_ROOTOWNER는 WS_POPUP이 아닌 묻는 창의 주인을 모른다) */
+fn owned(w: HWND, hwnd: HWND) -> bool {
+    std::iter::successors(owner(w), |&up| owner(up))
+        .take(8)
+        .any(|up| up == hwnd)
+}
+
 /** 그 창의 앱이 창 밖에 띄운 메뉴 · 목록 (위에 있는 것부터): 같은 프로세스의 보이는 창 가운데
- * 창 목록에 나오지 않는 것(제목 없음 · 도구 창)이고, 메뉴(#32768)이거나 그 창이 주인인 것 */
+ * 창 목록에 나오지 않는 것(제목 없음 · 도구 창)이고, 메뉴 · 콤보 상자의 목록이거나 그 창이 주인인 것 */
 pub(super) fn popups(hwnd: HWND) -> Vec<HWND> {
     let mut all: Vec<HWND> = Vec::new();
     unsafe {
@@ -227,8 +247,37 @@ pub(super) fn popups(hwnd: HWND) -> Vec<HWND> {
     let pid = pid_of(hwnd);
     all.into_iter()
         .filter(|&w| w != hwnd && pid_of(w) == pid && !listed(w))
-        .filter(|&w| class(w) == "#32768" || unsafe { GetAncestor(w, GA_ROOTOWNER) } == hwnd)
+        .filter(|&w| floats(&class(w)) || owned(w, hwnd))
         .collect()
+}
+
+/** 그 창과 그 창이 띄운 것 모두 (위에서 아래로): 메뉴 · 목록과, 제목이 있는 묻는 창까지 (Moda 자리) */
+pub(super) fn family(hwnd: HWND) -> Vec<HWND> {
+    let mut all: Vec<HWND> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(every), LPARAM(&mut all as *mut Vec<HWND> as isize));
+    }
+    let pid = pid_of(hwnd);
+    all.into_iter()
+        .filter(|&w| {
+            w == hwnd
+                || pid_of(w) == pid && !hidden_by_app(w) && (floats(&class(w)) || owned(w, hwnd))
+        })
+        .collect()
+}
+
+/** 다른 앱의 창이 그 창 위에 걸쳐 있는가 */
+pub(super) fn covered(hwnd: HWND) -> bool {
+    let mut all: Vec<HWND> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(every), LPARAM(&mut all as *mut Vec<HWND> as isize));
+    }
+    let (me, pid) = (rect(hwnd), pid_of(hwnd));
+    all.into_iter()
+        .take_while(|&w| w != hwnd)
+        .filter(|&w| pid_of(w) != pid && !hidden_by_app(w) && !unsafe { IsIconic(w) }.as_bool())
+        .map(rect)
+        .any(|r| r.left < me.right && me.left < r.right && r.top < me.bottom && me.top < r.bottom)
 }
 
 unsafe extern "system" fn every(hwnd: HWND, lparam: LPARAM) -> BOOL {
