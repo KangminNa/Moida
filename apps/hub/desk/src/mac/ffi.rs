@@ -166,6 +166,7 @@ extern "C" {
     pub fn CGEventSetIntegerValueField(event: CGEventRef, field: u32, value: i64);
     pub fn CGEventKeyboardSetUnicodeString(event: CGEventRef, length: usize, text: *const u16);
     pub fn CGEventPost(tap: u32, event: CGEventRef);
+    pub fn CGEventPostToPid(pid: i32, event: CGEventRef);
     pub fn CGImageGetWidth(image: CGImageRef) -> usize;
     pub fn CGImageGetHeight(image: CGImageRef) -> usize;
     pub fn CGImageRelease(image: CGImageRef);

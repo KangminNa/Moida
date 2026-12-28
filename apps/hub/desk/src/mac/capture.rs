@@ -12,7 +12,8 @@ use core_foundation::data::CFData;
 use serde_json::{json, Value};
 
 use super::ffi::{self, CGPoint, CGRect, CGSize};
-use crate::picture;
+use super::Win;
+use crate::picture::{self, Area, Layer};
 use crate::proto::{DeskError, DeskResult};
 
 /** kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little = BGRA */
@@ -33,6 +34,63 @@ pub fn shot(window: u32, bounds: CGRect, max: usize, args: &Value) -> DeskResult
         "width": width,
         "height": height,
     }))
+}
+
+/** 창과 그 창이 띄운 메뉴 · 목록 · 묻는 창을 한 장으로 (Moda 자리). all은 위에서 아래로, monitor는 그림이 화면에서 차지하는 자리 */
+pub fn family_shot(all: &[Win], own: u32, max: usize, args: &Value) -> DeskResult {
+    let (pixels, at) = family(all, own)?;
+    let (pixels, w, h) = picture::sized(pixels, at.w as u32, at.h as u32, args)?;
+    let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
+        .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))?;
+    Ok(json!({
+        "type": "image/jpeg",
+        "image": base64::engine::general_purpose::STANDARD.encode(jpeg),
+        "width": width,
+        "height": height,
+        "monitor": { "n": 0, "x": at.x, "y": at.y, "w": at.w, "h": at.h },
+    }))
+}
+
+pub fn family_thumb(all: &[Win], own: u32) -> DeskResult {
+    let (pixels, at) = family(all, own)?;
+    let gray = picture::gray_thumb(&pixels, at.w as u32, at.h as u32);
+    Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
+}
+
+/** 창마다 screencapture를 띄우므로 나란히 찍는다 */
+fn family(all: &[Win], own: u32) -> Result<(Vec<u8>, Area), DeskError> {
+    let shots: Vec<_> = std::thread::scope(|s| {
+        let jobs: Vec<_> = all
+            .iter()
+            .rev()
+            .map(|w| (w, s.spawn(|| grab(w.number, Some(w.bounds.size)))))
+            .collect();
+        jobs.into_iter()
+            .map(|(w, job)| {
+                let lost = || Err(DeskError::new("error", "창을 찍지 못했어요"));
+                (w, job.join().unwrap_or_else(|_| lost()))
+            })
+            .collect()
+    });
+    let mut layers = Vec::new();
+    for (w, shot) in shots {
+        match shot {
+            Ok((pixels, width, height)) => {
+                let area = Area {
+                    x: w.bounds.origin.x.round() as i64,
+                    y: w.bounds.origin.y.round() as i64,
+                    w: width.into(),
+                    h: height.into(),
+                };
+                layers.push(Layer { pixels, area });
+            }
+            Err(e) if w.number == own => return Err(e),
+            // 뜨는 중이거나 닫히는 중인 창
+            Err(_) => {}
+        }
+    }
+    picture::compose(&layers)
+        .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))
 }
 
 pub fn thumb(window: u32) -> DeskResult {

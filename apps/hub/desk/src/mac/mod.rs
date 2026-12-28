@@ -10,6 +10,7 @@ mod guard;
 mod input;
 mod point;
 mod press;
+mod quiet;
 mod screen;
 mod seat;
 mod tabs;
@@ -38,12 +39,18 @@ pub struct Win {
     pub bounds: CGRect,
     /** 앱 묶음 id (com.apple.Notes). core가 막는 앱을 이름과 함께 이것으로도 본다 */
     pub bundle: Option<String>,
+    /** 창의 층: 0은 보통 창, 메뉴 · 떠 있는 목록은 그 위 */
+    pub layer: i64,
 }
+
+/** 메뉴 막대 · 상태 막대의 층 (떠 있는 메뉴가 아니다) */
+const BARS: [i64; 2] = [24, 25];
 
 pub struct MacDesk {
     ax: ax::Ax,
     /** 실행 파일 경로 → 앱 묶음 id (Info.plist를 창마다 다시 읽지 않게) */
     bundles: HashMap<String, Option<String>>,
+    quiet: quiet::Quiet,
 }
 
 impl MacDesk {
@@ -56,11 +63,36 @@ impl MacDesk {
         Self {
             ax: ax::Ax::default(),
             bundles: HashMap::new(),
+            quiet: quiet::Quiet::default(),
         }
     }
 
     /** 보이는 일반 창들 (앞에서 뒤로). all이면 내려 둔 창도 */
     fn list(&mut self, all: bool) -> Vec<Win> {
+        let mut out = self.every(all);
+        out.retain(|w| w.layer == 0);
+        out
+    }
+
+    /** 그 창과 그 앱이 그 위에 띄운 것 (메뉴 · 목록 · 묻는 창, 위에서 아래로) */
+    fn family(&mut self, own: &Win) -> Vec<Win> {
+        let mut all = self.every(false);
+        let at = all.iter().position(|w| w.number == own.number);
+        all.truncate(at.map_or(0, |i| i + 1));
+        all.retain(|w| {
+            w.number == own.number
+                || w.pid == own.pid
+                    && !BARS.contains(&w.layer)
+                    && (w.layer > 0 || w.bounds.intersects(&own.bounds))
+        });
+        if all.is_empty() {
+            all.push(own.clone());
+        }
+        all
+    }
+
+    /** 층을 가리지 않은 창들 */
+    fn every(&mut self, all: bool) -> Vec<Win> {
         let option = if all {
             ffi::WINDOWS_ALL
         } else {
@@ -74,7 +106,7 @@ impl MacDesk {
         for dict in ffi::items(&raw) {
             let layer = ffi::entry(&dict, "kCGWindowLayer").and_then(|v| ffi::number(&v));
             let alpha = ffi::entry(&dict, "kCGWindowAlpha").and_then(|v| ffi::number(&v));
-            if layer != Some(0.0) || alpha == Some(0.0) {
+            if layer.is_none_or(|l| l < 0.0) || alpha == Some(0.0) {
                 continue;
             }
             let Some(number) = ffi::entry(&dict, "kCGWindowNumber").and_then(|v| ffi::number(&v))
@@ -115,6 +147,7 @@ impl MacDesk {
                 title,
                 bounds,
                 bundle,
+                layer: layer.unwrap_or_default() as i64,
             });
         }
         out
@@ -258,11 +291,17 @@ impl Desk for MacDesk {
             "act" => {
                 let r#ref = proto::text(args, "ref")?;
                 let what = proto::text(args, "do")?;
+                self.quiet = quiet::Quiet::default();
                 self.ax.act(r#ref, what, args)
             }
             // 배경 창 모드의 키: 웹 화면은 앞에 있는 앱의 키만 듣는다
-            "keys" if args.get("quiet").and_then(Value::as_bool) == Some(true) => {
-                Err(ax::needs_front())
+            "keys" if flag(args, "quiet") => {
+                let w = self.window(args)?;
+                self.quiet.keys(&w, proto::text(args, "keys")?)
+            }
+            "text" if flag(args, "quiet") => {
+                let w = self.window(args)?;
+                self.quiet.text(&w, proto::text(args, "text")?)
             }
             "keys" => input::keys(proto::text(args, "keys")?),
             "place" => seat::place(&self.window(args)?, args),
@@ -275,9 +314,22 @@ impl Desk for MacDesk {
             "shot" => {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
                 let w = self.window(args)?;
+                if flag(args, "family") {
+                    return capture::family_shot(&self.family(&w), w.number, max, args);
+                }
                 capture::shot(w.number, w.bounds, max, args)
             }
             "thumb" if args.get("monitor").is_some() => screen::thumb(args),
+            "at" if flag(args, "quiet") => {
+                let w = self.window(args)?;
+                let family = self.family(&w);
+                self.quiet.at(&w, &family, args)
+            }
+            "point" if flag(args, "quiet") => {
+                let w = self.window(args)?;
+                let family = self.family(&w);
+                self.quiet.point(&w, &family, args)
+            }
             "at" => {
                 let on = self.list(false);
                 point::at(args, &on)
@@ -285,6 +337,10 @@ impl Desk for MacDesk {
             "point" => {
                 let on = self.list(false);
                 point::point(args, &on)
+            }
+            "thumb" if flag(args, "family") => {
+                let w = self.window(args)?;
+                capture::family_thumb(&self.family(&w), w.number)
             }
             "thumb" => capture::thumb(self.window(args)?.number),
             "idle" => Ok(json!({ "idle_s": input::idle() })),
@@ -295,6 +351,10 @@ impl Desk for MacDesk {
             _ => Err(DeskError::new("error", format!("모르는 동작이에요: {op}"))),
         }
     }
+}
+
+fn flag(args: &Value, name: &str) -> bool {
+    args.get(name).and_then(Value::as_bool).unwrap_or(false)
 }
 
 /** 권한 셋의 지금 모습 (묻는 창은 띄우지 않는다) */

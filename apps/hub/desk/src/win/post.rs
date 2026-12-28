@@ -12,7 +12,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{MapVirtualKeyW, MAPVK_VK_TO_VS
 use windows::Win32::UI::WindowsAndMessaging::{
     ChildWindowFromPointEx, GetAncestor, IsWindow, PostMessageW, SendMessageTimeoutW,
     WindowFromPoint, CWP_SKIPINVISIBLE, GA_ROOT, SMTO_ABORTIFHUNG, WM_CHAR, WM_KEYDOWN, WM_KEYUP,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
 };
 
 use super::press::needs_front;
@@ -47,10 +47,15 @@ pub(super) unsafe fn top(p: POINT) -> HWND {
     GetAncestor(WindowFromPoint(p), GA_ROOT)
 }
 
+/** 맨 위 창 top이 owner나 owner가 띄운 메뉴 · 목록 · 묻는 창인가 */
+pub(super) fn mine(owner: HWND, top: HWND) -> bool {
+    top == owner || window::family(owner).contains(&top)
+}
+
 /** 그 점의 맨 안쪽 창. 맨 위 창이 owner(나 그 앱이 띄운 메뉴 · 목록)가 아니면 가려진 것이다 */
 unsafe fn reach(owner: HWND, p: POINT) -> Result<HWND, DeskError> {
     let top = top(p);
-    if top != owner && !window::popups(owner).contains(&top) {
+    if !mine(owner, top) {
         return Err(DeskError::new(
             "needs_front",
             "다른 창이 그 자리를 가리고 있어요. 창을 앞으로 가져와야 해요 (배경 창 모드)",
@@ -73,9 +78,9 @@ unsafe fn reach(owner: HWND, p: POINT) -> Result<HWND, DeskError> {
     Ok(at)
 }
 
-/** 그 창 안의 살아 있는 창인가 */
+/** 그 창(이나 그 창이 띄운 것) 안의 살아 있는 창인가 */
 pub(super) fn inside(owner: HWND, at: HWND) -> bool {
-    unsafe { IsWindow(Some(at)).as_bool() && GetAncestor(at, GA_ROOT) == owner }
+    unsafe { IsWindow(Some(at)).as_bool() && mine(owner, GetAncestor(at, GA_ROOT)) }
 }
 
 /** 두 좌표를 한 칸에 (아래 16비트가 x) */
@@ -104,6 +109,17 @@ pub(super) unsafe fn click(owner: HWND, p: POINT) -> Result<HWND, DeskError> {
     rest(40);
     post(to, WM_LBUTTONUP, 0, l)?;
     rest(20);
+    Ok(to)
+}
+
+/** 두 번 누르기: 두 번째는 두 번 누름으로 보낸다 */
+pub(super) unsafe fn double(owner: HWND, p: POINT) -> Result<HWND, DeskError> {
+    let to = click(owner, p)?;
+    let mut q = p;
+    let _ = ScreenToClient(to, &mut q);
+    post(to, WM_LBUTTONDBLCLK, LEFT, pack(q.x, q.y))?;
+    rest(20);
+    post(to, WM_LBUTTONUP, 0, pack(q.x, q.y))?;
     Ok(to)
 }
 

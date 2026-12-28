@@ -113,6 +113,10 @@ impl Desk for WinDesk {
             "keys" => input::keys(proto::text(args, "keys")?),
             "place" => seat::place(window(args)?, args),
             "place_back" => seat::back(window(args)?, args),
+            "text" if quiet(args) => {
+                let hwnd = window(args)?;
+                self.uia()?.quiet_text(hwnd, proto::text(args, "text")?)
+            }
             "text" => {
                 // 글을 치는 사이 키보드가 비밀 칸으로 갔을 수 있다 (Tab · 자동 포커스)
                 if self.uia.as_ref().is_some_and(uia::Uia::focused_secure) {
@@ -125,10 +129,24 @@ impl Desk for WinDesk {
             }
             "shot" => {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
-                capture::shot(window(args)?, max, args)
+                let shot = if family(args) {
+                    capture::family_shot
+                } else {
+                    capture::shot
+                };
+                shot(window(args)?, max, args)
             }
             "thumb" if args.get("monitor").is_some() => screen::thumb(args),
+            "thumb" if family(args) => capture::family_thumb(window(args)?),
             "thumb" => capture::thumb(window(args)?),
+            "at" if quiet(args) => {
+                let hwnd = window(args)?;
+                self.uia()?.quiet_at(hwnd, args)
+            }
+            "point" if quiet(args) => {
+                let hwnd = window(args)?;
+                self.uia()?.quiet_point(hwnd, args)
+            }
             "at" => point::at(self.uia.as_ref(), args),
             "point" => point::point(args),
             "cursor" => cursor(),
@@ -150,6 +168,11 @@ fn focus(hwnd: HWND) -> DeskResult {
 /** 배경 창 모드인가 */
 fn quiet(args: &Value) -> bool {
     args.get("quiet").and_then(Value::as_bool).unwrap_or(false)
+}
+
+/** 그 창이 띄운 메뉴 · 목록 · 묻는 창도 함께 찍는가 */
+fn family(args: &Value) -> bool {
+    args.get("family").and_then(Value::as_bool).unwrap_or(false)
 }
 
 /** args.window → 살아 있는 창 */

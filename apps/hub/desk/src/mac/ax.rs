@@ -325,7 +325,7 @@ fn press(el: &CFType) -> DeskResult {
 }
 
 /** 받는다고 적은 동작들. 읽지 못하면 비어 있다 */
-fn actions(el: &CFType) -> Vec<String> {
+pub(super) fn actions(el: &CFType) -> Vec<String> {
     let mut raw = std::ptr::null();
     let error = unsafe { ffi::AXUIElementCopyActionNames(el.as_CFTypeRef(), &mut raw) };
     if error != 0 || raw.is_null() {

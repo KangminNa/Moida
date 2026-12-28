@@ -36,16 +36,43 @@ static class Person {
     return new Form { Text = title, StartPosition = FormStartPosition.Manual, Left = left, Top = 20, Width = width, Height = 500 };
   }
 
+  /** 제목이 있는 묻는 창 */
+  sealed class Ask : Form {
+    public Ask() {
+      Text = "묻는 창"; ClientSize = new System.Drawing.Size(260, 120); StartPosition = FormStartPosition.CenterParent;
+      FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false;
+      Controls.Add(new Button { Text = "YES", DialogResult = DialogResult.OK, Left = 70, Top = 40, Width = 120, Height = 50 });
+    }
+  }
+
   static void Target() {
     var clicks = 0;
     var form = Window("M", 330, 500);
     var button = new Button { Text = "BTN", Dock = DockStyle.Top, Height = 200 };
-    var box = new TextBox { Multiline = true, AccessibleName = "TXT", Dock = DockStyle.Fill };
-    Action show = () => form.Text = "M c=" + clicks + " t=" + Regex.Replace(box.Text, "\\s", "");
+    var box = new TextBox { Multiline = true, AccessibleName = "TXT" };
+    var pick = new ComboBox { AccessibleName = "SEL", DropDownStyle = ComboBoxStyle.DropDownList };
+    pick.Items.AddRange(new object[] { "one", "two", "three" });
+    pick.SelectedIndex = 0;
+    var ask = new Button { Text = "ASK" };
+    var log = new ListBox { AccessibleName = "LOG" };
+    for (var i = 0; i < 200; i++) log.Items.Add("line " + i);
+    var said = 0; var down = 0;
+    Action show = () => form.Text = "M c=" + clicks + " t=" + Regex.Replace(box.Text, "\\s", "")
+      + (pick.SelectedIndex > 0 ? " s=" + pick.Text : "") + (said > 0 ? " d=" + said : "") + (down > 0 ? " y=1" : "");
     button.Click += (o, e) => { clicks++; show(); };
+    ask.Click += (o, e) => { if (new Ask().ShowDialog(form) == DialogResult.OK) { said++; show(); } };
     box.TextChanged += (o, e) => show();
-    form.Controls.Add(box);
-    form.Controls.Add(button);
+    pick.SelectedIndexChanged += (o, e) => show();
+    new System.Windows.Forms.Timer { Interval = 100, Enabled = true }.Tick += (o, e) => { if (log.TopIndex > down) { down = log.TopIndex; show(); } };
+    // 같은 높이의 다섯 줄 (desk-seat-smoke.test.ts의 ROWS)
+    var rows = new Control[] { button, pick, ask, box, log };
+    Action lay = () => { var h = form.ClientSize.Height / rows.Length;
+      for (var i = 0; i < rows.Length; i++) rows[i].SetBounds(0, h * i, form.ClientSize.Width, h); };
+    pick.DrawMode = DrawMode.Normal;
+    pick.Font = new System.Drawing.Font("Segoe UI", 20);
+    form.Controls.AddRange(rows);
+    form.Resize += (o, e) => lay();
+    lay();
     show();
     Application.Run(form);
   }

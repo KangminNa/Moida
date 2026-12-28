@@ -231,6 +231,37 @@ pub(super) fn popups(hwnd: HWND) -> Vec<HWND> {
         .collect()
 }
 
+/** 그 창과 그 창이 띄운 것 모두 (위에서 아래로): 메뉴 · 목록과, 제목이 있는 묻는 창까지 (Moda 자리) */
+pub(super) fn family(hwnd: HWND) -> Vec<HWND> {
+    let mut all: Vec<HWND> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(every), LPARAM(&mut all as *mut Vec<HWND> as isize));
+    }
+    let pid = pid_of(hwnd);
+    all.into_iter()
+        .filter(|&w| {
+            w == hwnd
+                || pid_of(w) == pid
+                    && !hidden_by_app(w)
+                    && (class(w) == "#32768" || unsafe { GetAncestor(w, GA_ROOTOWNER) } == hwnd)
+        })
+        .collect()
+}
+
+/** 다른 앱의 창이 그 창 위에 걸쳐 있는가 */
+pub(super) fn covered(hwnd: HWND) -> bool {
+    let mut all: Vec<HWND> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(every), LPARAM(&mut all as *mut Vec<HWND> as isize));
+    }
+    let (me, pid) = (rect(hwnd), pid_of(hwnd));
+    all.into_iter()
+        .take_while(|&w| w != hwnd)
+        .filter(|&w| pid_of(w) != pid && !hidden_by_app(w) && !unsafe { IsIconic(w) }.as_bool())
+        .map(rect)
+        .any(|r| r.left < me.right && me.left < r.right && r.top < me.bottom && me.top < r.bottom)
+}
+
 unsafe extern "system" fn every(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let list = &mut *(lparam.0 as *mut Vec<HWND>);
     if IsWindowVisible(hwnd).as_bool() {
