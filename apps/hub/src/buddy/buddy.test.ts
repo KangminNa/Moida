@@ -60,6 +60,8 @@ describe('따라다니는 O.D', () => {
       doing: '읽는 중',
       thought: '만료 확인이 늦어요.',
       more: 0,
+      moda: 1,
+      outside: false,
       chatId: 'c-a',
     });
     live('a', 'done', { doing: '고쳤어요' });
@@ -72,6 +74,28 @@ describe('따라다니는 O.D', () => {
     const n = views.length;
     live('b', 'gone');
     assert.equal(views.length, n, '바뀌지 않으면 보내지 않는다');
+  });
+
+  test('직접 연 세션: 기다림이 먼저, 같은 모습이면 Moda가 먼저, 멈춤 · 로그아웃이 지우지 않는다', () => {
+    const { buddy, live, last } = make();
+    const at = (mood: 'work' | 'wait' | 'done') =>
+      buddy.direct('direct:codex:s', { title: 'Codex · moida', doing: mood, mood });
+    at('work');
+    assert.deepEqual([last()?.outside, last()?.moda, buddy.working], [true, 0, false]);
+    live('a', 'work');
+    assert.deepEqual([last()?.title, last()?.more, last()?.moda], ['일 a', 1, 1]);
+    at('wait');
+    assert.deepEqual([last()?.mood, last()?.outside, last()?.moda], ['wait', true, 1]);
+    buddy.ran(RUN);
+    assert.equal(last()?.mood, 'hand', '손대는 동안은 Moda의 손을 보인다');
+    buddy.ran(null);
+    buddy.halted();
+    mock.timers.tick(Buddy.HALT_MS + 1);
+    buddy.clear();
+    assert.equal(last()?.title, 'Codex · moida');
+    at('done');
+    mock.timers.tick(Buddy.DONE_MS + 1);
+    assert.equal(last()?.mood, null);
   });
 
   test('답을 기다리는 대화가 먼저다. 끝나며 물은 것도 답할 때까지 남는다', async () => {

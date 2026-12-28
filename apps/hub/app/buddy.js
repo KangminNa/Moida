@@ -1,4 +1,4 @@
-// 따라다니는 O.D의 화면 (V2). core의 buddy{mood, title, doing, thought, more, chatId}를 그리고,
+// 따라다니는 O.D의 화면 (V2). core의 buddy{mood, title, doing, thought, more, moda, outside, chatId}를 그리고,
 // 껍데기의 buddy-pose{lean, left, up, fold, hover, aside, chat, tall}로 자세를 바꾼다. 창의 자리는 껍데기가 옮긴다.
 // 누르면 대화창이 열린다 (5p-2, buddy-chat.js). 열렸는지는 껍데기가 정하고 여기서는 pose.chat을 그대로 그린다.
 // 글은 textContent로만 넣는다 (Moda의 생각 · 화면의 글이 섞인다)
@@ -47,8 +47,9 @@ function draw() {
   $('more').textContent = `+${more}`;
   $('more').title = `다른 세션 ${more}개`;
   $('see').hidden = !now.chatId;
-  $('stop').textContent = more > 0 ? '모두 멈춤' : '멈춤';
-  $('stop').hidden = ['idle', 'done', 'fail', 'halt'].includes(now.mood);
+  // 멈춤은 Moda의 일에만 듣는다: 사람이 직접 연 세션은 그 터미널에서 멈춘다
+  $('stop').textContent = now.moda > 1 ? '모두 멈춤' : '멈춤';
+  $('stop').hidden = now.outside || ['idle', 'done', 'fail', 'halt'].includes(now.mood);
   od.setAttribute('aria-expanded', pose.chat ? 'true' : 'false');
   pixel(now.mood);
   $('body').setAttribute('transform', `rotate(${Number(pose.lean) || 0} 16 16)`);
@@ -160,6 +161,8 @@ tauri?.event?.listen('hub', (e) => {
         doing: text(msg.doing, 200),
         thought: text(msg.thought, 120),
         more: Math.max(0, Number(msg.more) || 0),
+        moda: Math.max(0, Number(msg.moda) || 0),
+        outside: msg.outside === true,
         chatId: text(msg.chatId, 40),
       }
     : null;

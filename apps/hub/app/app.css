@@ -606,7 +606,8 @@ button:focus-visible,
 .login .field:focus {
   outline: 2px solid var(--accent);
 }
-.note.bad {
+.note.bad,
+.gl .w > .bad {
   color: var(--danger);
 }
 .btn:disabled {

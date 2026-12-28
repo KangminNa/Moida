@@ -46,6 +46,8 @@ export interface AppCommands {
   handoff(tools: Tool[]): void;
   /** Claude Code 비밀값 가리기 켜기 · 끄기 */
   mask(on: boolean): void;
+  /** 직접 연 세션도 보기 켜기 · 끄기 (5p-3) */
+  direct(on: boolean): void;
   /** Chrome 직접 연결 켜기 · 끄기. null이면 지금 연결 (8n장) */
   page(on: boolean | null): void;
   /** 배운 읽기 API 하나 지우기 (8o장) */

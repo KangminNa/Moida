@@ -16,6 +16,8 @@ export interface HookKind {
   readonly status?: string;
   readonly event?: string;
   readonly matcher?: string;
+  /** 도구를 기다리게 하지 않고 뒤에서 돈다 (Claude Code) */
+  readonly background?: boolean;
 }
 
 type Shape = Record<string, unknown>;
@@ -115,8 +117,12 @@ export class ToolHook {
 
   /** 넣을 훅. Windows의 Claude Code는 셸이 사람마다 달라(Git Bash · PowerShell) 셸 없이 cmd로 바로 부른다 */
   private handler(): Shape {
-    const { status } = this.kind;
-    const rest = { timeout: ToolHook.TIMEOUT_S, ...(status ? { statusMessage: status } : {}) };
+    const { status, background } = this.kind;
+    const rest = {
+      timeout: ToolHook.TIMEOUT_S,
+      ...(status ? { statusMessage: status } : {}),
+      ...(background ? { async: true } : {}),
+    };
     if (this.platform !== 'win32') {
       const quoted = `'${this.bin.replaceAll("'", "'\\''")}'`;
       return { type: 'command', command: `${quoted} ${this.tool}`, ...rest };

@@ -28,6 +28,7 @@
         "app/works.js",
         "app/links.js",
         "app/mask.js",
+        "app/direct.js",
         "app/own.js",
         "app/page.js",
         "app/setup.js",

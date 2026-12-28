@@ -7,6 +7,7 @@ import type { BuddyChoice } from './buddy-prefs';
 //   앱 안의 Moda가 알리는 줄 live{taskId, chatId, title, doing, thought, state} (러너의 AppLive)
 //   이 컴퓨터에서 도는 스크립트 (RunBoard). 서버의 Moda가 시킨 것도 여기에 걸린다
 //   서버의 상태판: 끝났거나 기다리는 대화가 사람의 답 · 승인을 기다리는지 (board)
+//   사람이 직접 연 Claude Code · Codex의 상태 (5p-3, DirectSessions). Moda의 일이 아니라서 멈춤 · 말 걸기와 이어지지 않는다
 // 일이 없으면 쉬는 모습(idle)으로 남아 누르면 바로 말할 수 있다 (5p-2). 로그인했고 설정이 켜져 있고 사람이 숨기지 않았을 때만
 // O.D는 하나다. 답을 기다리는 대화 → 막 끝난 일(8초) → 손대는 일 → 생각하는 일 → 실패 차례로 하나를 보이고 나머지는 +N
 
@@ -19,6 +20,10 @@ export interface BuddyView {
   readonly thought: string;
   /** 보이지 않은 다른 세션 수 */
   readonly more: number;
+  /** Moda가 하는 일의 수 (보이는 것까지). 직접 연 세션은 세지 않는다 */
+  readonly moda: number;
+  /** 보이는 것이 사람이 직접 연 세션인가 */
+  readonly outside: boolean;
   readonly chatId: string | null;
 }
 
@@ -35,6 +40,7 @@ interface Item {
   doing: string;
   thought: string;
   mood: 'work' | 'wait' | 'done' | 'fail';
+  readonly outside?: boolean;
   /** 이때 저절로 사라진다 */
   until: number | null;
 }
@@ -47,13 +53,24 @@ export interface BuddyOptions {
   readonly ready: () => boolean;
 }
 
-const NONE: BuddyView = { mood: null, title: '', doing: '', thought: '', more: 0, chatId: null };
+const NONE: BuddyView = {
+  mood: null,
+  title: '',
+  doing: '',
+  thought: '',
+  more: 0,
+  moda: 0,
+  outside: false,
+  chatId: null,
+};
 const IDLE: BuddyView = { ...NONE, mood: 'idle' };
 
 export class Buddy {
   static readonly DONE_MS = 8_000;
   /** 스크립트 하나가 끝나고 다음 것이 오기까지 남아 있는 시간 (깜빡이지 않게) */
   static readonly LINGER_MS = 4_000;
+  /** 직접 연 세션의 오류를 보이는 시간 */
+  static readonly FAIL_MS = 60_000;
   static readonly HALT_MS = 2_000;
   /** 대화를 알 수 없는 일(나눈 일)이 기다릴 때 남기는 시간 */
   static readonly WAIT_MAX_MS = 10 * 60_000;
@@ -96,7 +113,7 @@ export class Buddy {
 
   /** 이 컴퓨터에서 Moda가 하는 일이 있나 (A2: 그동안 온 맡기기는 늘 묻는다) */
   get working(): boolean {
-    return this.run !== null || [...this.items.values()].some((i) => i.mood === 'work');
+    return this.run !== null || this.own().some((i) => i.mood === 'work');
   }
 
   /** 러너의 live 줄 */
@@ -164,9 +181,18 @@ export class Buddy {
     this.draw();
   }
 
+  /** 사람이 직접 연 세션 하나의 상태가 바뀌었다 (5p-3). null이면 치운다 */
+  direct(key: string, now: Pick<Item, 'title' | 'doing' | 'mood'> | null): void {
+    this.items.delete(key);
+    const keep = now?.mood === 'done' ? Buddy.DONE_MS : now?.mood === 'fail' ? Buddy.FAIL_MS : 0;
+    const until = keep > 0 ? Date.now() + keep : null;
+    if (now) this.items.set(key, { ...now, key, chatId: null, thought: '', outside: true, until });
+    this.draw();
+  }
+
   /** 사람이 멈췄다 */
   halted(): void {
-    this.items.clear();
+    this.forget();
     this.trail = null;
     this.haltedUntil = Date.now() + Buddy.HALT_MS;
     this.draw();
@@ -190,11 +216,20 @@ export class Buddy {
 
   /** 로그아웃 · 앱 끄기 · 러너가 끝남 */
   clear(): void {
-    this.items.clear();
+    this.forget();
     this.trail = null;
     this.draw();
     if (this.asking) clearTimeout(this.asking);
     this.asking = null;
+  }
+
+  /** Moda의 일들 */
+  private own(): Item[] {
+    return [...this.items.values()].filter((i) => !i.outside);
+  }
+
+  private forget(): void {
+    for (const i of this.own()) this.items.delete(i.key);
   }
 
   view(): BuddyView {
@@ -209,13 +244,15 @@ export class Buddy {
     if (Date.now() < this.haltedUntil) return { ...NONE, mood: 'halt', doing: '멈췄어요' };
     // 같은 차례면 나중에 시작한 것부터 (줄이 올 때마다 바뀌지 않게 시작한 차례로)
     const items = [...this.items.values()].reverse().filter((i) => !this.muted?.has(i.key));
-    items.sort((a, b) => Buddy.RANK[a.mood] - Buddy.RANK[b.mood]);
+    // 같은 모습이면 Moda의 일이 먼저다
+    const rank = (i: Item) => Buddy.RANK[i.mood] * 2 + (i.outside ? 1 : 0);
+    items.sort((a, b) => rank(a) - rank(b));
     const first = items[0];
     const still = this.muted === null ? (this.trail?.view ?? null) : null;
     if (
       this.run &&
       this.muted === null &&
-      (!first || first.mood === 'work' || first.mood === 'fail')
+      (!first || first.outside || first.mood === 'work' || first.mood === 'fail')
     )
       return this.hand(this.run);
     if (first && !(first.mood === 'fail' && still))
@@ -225,6 +262,8 @@ export class Buddy {
         doing: first.doing,
         thought: this.thoughts ? first.thought : '',
         more: items.length - 1,
+        moda: items.filter((i) => !i.outside).length,
+        outside: first.outside === true,
         chatId: first.chatId,
       };
     return still ?? NONE;
@@ -233,7 +272,7 @@ export class Buddy {
   /** 손대는 모습. 일하는 세션이 하나면 그 세션의 손이다. 여럿이면 어느 세션인지 몰라 목표만 적는다 */
   private hand(run: RunView): BuddyView {
     const all = [...this.items.values()];
-    const working = all.filter((i) => i.mood === 'work');
+    const working = this.own().filter((i) => i.mood === 'work');
     // 허락받은 남의 일이면 내 세션의 손이 아니다 (O5b)
     const own = working.length === 1 && !run.by ? working[0] : undefined;
     const now = run.steps.find((s) => s.state === 'now')?.label;
@@ -243,6 +282,8 @@ export class Buddy {
       doing: (now ?? run.goal).slice(0, 80),
       thought: this.thoughts ? (own?.thought ?? '') : '',
       more: all.length - (own ? 1 : 0),
+      moda: this.own().length + (own ? 0 : 1),
+      outside: false,
       chatId: own?.chatId ?? null,
     };
   }
