@@ -5,6 +5,7 @@
 mod ax;
 mod capture;
 mod ffi;
+mod full;
 mod guard;
 mod input;
 mod point;

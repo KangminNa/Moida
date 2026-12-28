@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 use super::ax::{attr, fail, frame, perform, set, trusted, window_of, yes};
 use super::ffi::{self, CGPoint, CGRect, CGSize};
-use super::Win;
+use super::{full, Win};
 use crate::proto::{self, DeskError, DeskResult};
 
 fn json_of(r: &CGRect) -> Value {
@@ -78,6 +78,7 @@ pub fn place(w: &Win, args: &Value) -> DeskResult {
 pub fn back(w: &Win, args: &Value) -> DeskResult {
     let to = spot(args)?;
     let el = window(w)?;
+    full::off(w.pid);
     put(&el, &to)?;
     if args.get("minimized").and_then(Value::as_bool) == Some(true) {
         let _ = set(&el, "AXMinimized", yes());

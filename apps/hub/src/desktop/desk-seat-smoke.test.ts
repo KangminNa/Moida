@@ -191,7 +191,9 @@ test('Moda 자리: 사람이 치는 동안 다른 창에서 일해도 글자 · 
     console.log(app, JSON.stringify({ before, there, done, after, seen, asked }));
     if (failed) throw failed;
 
-    assert.equal(done?.title, WIN ? 'M c=1 t=끝' : 'M c=1 t=hi가yo');
+    // Chrome은 창 제목 뒤에 앱 이름을 붙이기도 한다
+    const title = done?.title.replace(/ - Google Chrome.*$/, '');
+    assert.equal(title, WIN ? 'M c=1 t=끝' : 'M c=1 t=hi가yo');
     assert.ok(there?.rect && there.rect.x > before.rect.x + 50, '오른쪽으로 옮기지 않았어요');
     for (const k of ['x', 'y', 'w', 'h'] as const)
       assert.ok(Math.abs((after?.rect?.[k] ?? 1e6) - before.rect[k]) <= 8, '돌려놓지 않았어요');
