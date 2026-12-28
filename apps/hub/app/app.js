@@ -75,6 +75,8 @@ const state = {
   buddyPrefs: null,
   /** 처음 준비에서 보고 있는 단계 (2 · 3) */
   step: 2,
+  /** 빠른 입력의 단축키를 잡지 못했으면 true (5p-5) */
+  barFailed: false,
   /** 멈춤 단축키를 잡지 못했으면 true (H4h) */
   keysFailed: false,
   confirms: new Map(),
@@ -175,6 +177,7 @@ function take(line) {
   if (msg.type === 'mask') state.mask = msg;
   if (msg.type === 'direct') state.direct = msg;
   if (msg.type === 'page') state.page = msg;
+  if (msg.type === 'seat') state.seat = msg;
   if (msg.type === 'watches') {
     state.watches = Array.isArray(msg.items) ? msg.items : [];
     const live = new Set(state.watches.map((w) => w.draft?.id));
@@ -188,6 +191,7 @@ function take(line) {
       show: msg.show === true,
       thoughts: msg.thoughts === true,
       stay: msg.stay === true,
+      bar: typeof msg.bar === 'string' ? msg.bar : null,
     };
   if (msg.type === 'ready') state.ready = msg;
   if (msg.type === 'talk') state.talk = msg;
@@ -197,7 +201,10 @@ function take(line) {
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'preview')
     state.preview = { on: msg.on === true, skipped: Number(msg.skipped) || 0 };
-  if (msg.type === 'keys') state.keysFailed = msg.ok === false;
+  if (msg.type === 'keys') {
+    state.keysFailed = msg.ok === false;
+    state.barFailed = msg.bar === false;
+  }
   // 웹에서 볼 주소 (5f): 앱 껍데기에서는 Rust가 사람의 브라우저로 열고, 개발 화면에서만 여기서 새 탭으로
   if (msg.type === 'web' && !window.__TAURI__?.core) openUrl(msg.url);
   render();
@@ -572,6 +579,7 @@ function grantsView() {
       fenceView(),
       shareRows(),
       readyView(),
+      seatView(),
       pageView(),
       previewCard(),
       // 멈춤 단축키를 잡지 못했으면 (H4h) 트레이로 멈추는 길을 알린다

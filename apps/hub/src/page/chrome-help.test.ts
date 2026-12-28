@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DeskClient } from '../desktop/desk-client';
+import { HandError } from '../hands';
 import { DeskChromeHelp } from './chrome-help';
 import { ALLOW_WORDS } from './chrome-words';
 
@@ -41,6 +42,8 @@ class Desk implements DeskClient {
   onKeys: (keys: string) => void = () => {};
   onText: () => void = () => {};
 
+  /** 그 창에만 보내는 누르기를 받지 않는다 */
+  covered = false;
   async call(op: string, args: Readonly<Record<string, unknown>> = {}): Promise<unknown> {
     const window = String(args.window ?? '');
     if (op === 'front')
@@ -89,6 +92,7 @@ class Desk implements DeskClient {
       const [w = '', at] = String(args.ref).split('-');
       const { nodes } = (await this.call('tree', { window: w })) as { nodes: Node[] };
       const name = nodes[Number(at)]?.name ?? '';
+      if (this.covered && args.quiet) throw new HandError('needs_front', '가려졌어요');
       this.calls.push(`press ${name}`);
       if (name === BOX) {
         this.on = !this.on;
@@ -116,6 +120,16 @@ test('새로 뜬 허용 창만 누르고, 사람이 쓰던 창을 돌려준다',
   desk.front = 'w1';
   assert.equal(await allow(() => !desk.calls.includes('press 허용')), true);
   assert.deepEqual(desk.calls, ['press 허용', 'focus note']);
+});
+
+test('허용 창에만 보내는 누르기가 막히면 접근성 동작으로 누른다', async () => {
+  const desk = new Desk();
+  desk.covered = true;
+  const allow = await help(desk).ready();
+  assert.ok(allow);
+  desk.trees.w1 = dialog(KO);
+  assert.equal(await allow(() => !desk.calls.includes('press 허용')), true);
+  assert.equal(desk.calls.filter((c) => c === 'press 허용').length, 1);
 });
 
 test('Windows처럼 창 하나가 제 창과 Chrome 창 안에 함께 보여도 하나로 센다. 제 창이 둘이면 누르지 않는다', async () => {

@@ -55,7 +55,8 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   const desk = new DeskProcess(path);
   const hand = new DesktopHand(desk);
   const asked: string[] = [];
-  const c = ctx(asked);
+  // 앞의 시험(desk-seat-smoke)이 친 글자를 사람의 것으로 보지 않게 앞 창 모드로 정해 둔다
+  const c = ctx(asked, { background: 'off' });
   const run = (verb: string, args: Record<string, unknown> = {}) => {
     const v = hand.verbs[verb];
     assert.ok(v, verb);
@@ -256,6 +257,11 @@ async function tabsOf(t: TestContext, app: string, exe: string | null): Promise<
     .windows;
   const mine = all.find((w) => w.app !== app.toLowerCase() && w.app !== app);
   if (!mine) return console.log('quiet: 다른 창이 없어 보지 못했다', JSON.stringify(all));
+  // 앞에 둔 창이 탭 막대를 덮으면 배경에서 누르지 않는다(needs_front): 아래쪽으로 치워 둔다
+  if (exe)
+    await desk
+      .call('place', { window: mine.window, x: 500, y: 420, w: 480, h: 280 })
+      .catch((e) => console.log('quiet: 앞에 둘 창을 치우지 못했다', String(e)));
   await desk.call('focus', { window: mine.window });
   const before = (await desk.call('front')) as { window?: string } | null;
   if (before?.window !== mine.window)

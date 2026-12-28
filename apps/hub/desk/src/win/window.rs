@@ -245,7 +245,7 @@ fn listed(hwnd: HWND) -> bool {
     !tool && !title(hwnd).is_empty()
 }
 
-fn class(hwnd: HWND) -> String {
+pub(super) fn class(hwnd: HWND) -> String {
     let mut buf = [0u16; 128];
     let n = unsafe { GetClassNameW(hwnd, &mut buf) };
     String::from_utf16_lossy(&buf[..n.max(0) as usize])

@@ -58,6 +58,7 @@ struct Core {
     opened: AtomicBool,
     /** 전역 단축키를 잡지 못했나 (H4h, 앱 화면에 알린다) */
     keys_failed: AtomicBool,
+    bar_key: keys::BarKey,
     /** 따라다니는 O.D의 자리 (V2) */
     buddy: buddy::Buddy,
 }
@@ -274,6 +275,11 @@ fn on_line(app: &AppHandle, core: &Arc<Core>, line: &str) {
         Some("mark") => mark(app, core, &v),
         Some("markOff") => mark_off(app, core),
         Some("buddy") => buddy::show(app, core, v.get("mood").and_then(|m| m.as_str())),
+        Some("buddyPrefs") => {
+            if let Some(name) = v.get("bar").and_then(|b| b.as_str()) {
+                keys::set_bar(app, core, name);
+            }
+        }
         Some("aside") => buddy::aside(app, core, &v),
         // 결과 · 승인은 웹에서 본다: 사람이 쓰는 브라우저로 연다 (앱은 대신 로그인하지 않는다)
         Some("web") => {
@@ -394,6 +400,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Moida 열기", true, None::<&str>)?;
     // 멈추기 (H4h): 단축키를 잡지 못해도 여기서 같은 일을 한다
     let halt = MenuItem::with_id(app, "halt", "멈추기", true, Some(HALT_ACCEL))?;
+    let bar = MenuItem::with_id(app, "bar", "바로 시키기", true, None::<&str>)?;
     let chat = MenuItem::with_id(app, "chat", "Moda와 대화", true, Some(CHAT_ACCEL))?;
     let logout = MenuItem::with_id(app, "logout", "로그아웃", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
@@ -401,7 +408,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let gap = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
-        &[&open, &gap, &chat, &halt, &line, &logout, &quit_item],
+        &[&open, &gap, &bar, &chat, &halt, &line, &logout, &quit_item],
     )?;
     let builder = TrayIconBuilder::with_id("main");
     // macOS는 메뉴 막대 색을 따르는 검은 O.D, 나머지는 어두운 바탕 앱 아이콘 (어두운 작업 표시줄에서도 보이게)
@@ -418,6 +425,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             match event.id.as_ref() {
                 "open" => show(app),
                 "halt" => keys::halt(&core, "tray"),
+                "bar" => buddy::toggle_bar(app, &core),
                 "chat" => buddy::toggle_chat(app, &core),
                 "logout" => {
                     let _ = core.write(r#"{"type":"logout"}"#);
@@ -456,6 +464,7 @@ fn main() {
             buddy::buddy_box,
             buddy::buddy_grab,
             buddy::buddy_chat,
+            buddy::buddy_blur,
         ])
         .setup(move |app| {
             tray(app.handle())?;

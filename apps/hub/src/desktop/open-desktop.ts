@@ -1,9 +1,11 @@
 import type { AppBridge } from '../app-bridge';
-import { type OpenPage, openPage } from '../page/open-page';
+import type { AppCommands } from '../app-commands';
+import { type OpenPage, openPage, pageCommands } from '../page/open-page';
 import { MarkLinger } from './desk-aim';
 import type { DeskClient } from './desk-client';
 import { ClaudeEyes, type Eyes } from './desk-eyes';
 import { DesktopHand } from './desktop-hand';
+import { SeatChoice } from './open-seat';
 
 export interface OpenDesktop {
   /** 화면의 흐름을 보고 다루는 모델 (V1) */
@@ -12,6 +14,12 @@ export interface OpenDesktop {
   readonly hand: DesktopHand | null;
   /** Chrome 직접 연결 (8n장) */
   readonly page: OpenPage | null;
+  /** 앱 화면에 지금 모습을 알린다 */
+  open(): void;
+  /** 앱 화면에서 누른 것들. busy는 일하는 중인가 */
+  commands(busy: () => boolean): ReturnType<typeof pageCommands> & Pick<AppCommands, 'seat'>;
+  /** Moda 자리에 옮겨 둔 창을 바로 돌려놓는다 (5i-2장) */
+  leave(): Promise<void>;
 }
 
 /** 데스크톱 손 한 벌. bridge는 나중에 만들어지고 표시는 일할 때만 오니 늦게 묶는다 */
@@ -29,9 +37,24 @@ export function openDesktop(
 ): OpenDesktop {
   const eyes = new ClaudeEyes([claude.model, 'sonnet'], claude.here, 'claude', claude.env);
   const marks = new MarkLinger((m) => bridge().mark(m));
-  const hand = desk ? new DesktopHand(desk, undefined, (m) => marks.mark(m), eyes, server) : null;
+  const seat = new SeatChoice(hubHome, (view) => bridge().tell('seat', view));
+  const mark = (m: Parameters<MarkLinger['mark']>[0]) => marks.mark(m);
+  const hand = desk ? new DesktopHand(desk, undefined, mark, eyes, server, () => seat.side) : null;
   const page = openPage(hubHome, claude.model, desk, hand, claude.env, (view) =>
     bridge().tell('page', view),
   );
-  return { eyes, hand, page };
+  return {
+    eyes,
+    hand,
+    page,
+    open: () => {
+      page?.open();
+      if (hand) seat.show();
+    },
+    commands: (busy) => ({
+      ...pageCommands(page, busy),
+      seat: (side) => hand && seat.set(side, hand.seat),
+    }),
+    leave: async () => hand?.seat.leaveAll(),
+  };
 }

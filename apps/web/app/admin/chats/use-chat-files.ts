@@ -2,7 +2,17 @@
 
 import { type ClipboardEvent, type RefObject, useRef, useState } from 'react';
 import type { RefChoice } from './ChatRefs';
-import { insertAt, MESSAGE_MAX, pasteName, readText, sortFiles, tooLong } from './chat-paste';
+import {
+  cardOf,
+  insertAt,
+  isLong,
+  MESSAGE_MAX,
+  pasteName,
+  readText,
+  sortFiles,
+  type TextCard,
+  tooLong,
+} from './chat-paste';
 import { pickPhotos } from './chat-photos';
 import { SESSION_REFS_MAX } from './SessionRefPanel';
 
@@ -10,7 +20,7 @@ import { SESSION_REFS_MAX } from './SessionRefPanel';
 const REFS_MAX = 10;
 
 // 입력 칸에 넣은 참조 · 사진 · 글 파일 (2026-12-28에 ChatForm에서 나눴다). 붙여 넣기 · 끌어다 놓기 · 고르기가 같은 길을 쓴다.
-// 글 파일은 파일로 붙이고, 올리지 못할 때(일하는 중 · 팀원)는 칸에 글로 넣는다. 다 들어가지 않으면 자르지 않고 까닭을 보인다
+// 글 파일과 긴 글은 파일로 올려 카드로 보이고, 올리지 못할 때(일하는 중 · 팀원)는 칸에 글로 넣는다. 다 들어가지 않으면 자르지 않고 까닭을 보인다
 export function useChatFiles({
   initial,
   onUpload,
@@ -28,9 +38,11 @@ export function useChatFiles({
   write: (message: string) => void;
 }) {
   const [refs, setRefs] = useState<RefChoice[]>([...initial]);
-  /** 올리는 중인 사진 장수 · 글 파일의 이름 (그동안 보내지 않는다: 보내면 빠진다) */
+  /** 올린 글의 카드 (결과물 id → 첫 줄 · 줄 수) */
+  const [cards, setCards] = useState<ReadonlyMap<string, TextCard>>(new Map());
+  /** 올리는 중인 사진 장수 · 글의 카드 (그동안 보내지 않는다: 보내면 빠진다) */
   const [photos, setPhotos] = useState(0);
-  const [texts, setTexts] = useState<readonly string[]>([]);
+  const [texts, setTexts] = useState<readonly TextCard[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   /** 연달아 넣은 파일도 하나씩 (패널의 올리기는 한 번에 하나라 겹치면 빠진다) */
   const line = useRef<Promise<void>>(Promise.resolve());
@@ -64,12 +76,15 @@ export function useChatFiles({
     return null;
   }
 
-  async function attachText(name: string, text: string) {
-    setTexts((t) => [...t, name]);
+  async function attachText(name: string, card: TextCard) {
+    setTexts((t) => [...t, card]);
     // 어떤 글자표로 왔든 UTF-8로 올린다 (AI가 읽을 때 깨지지 않게)
-    const ref = await onUpload?.(new File([text], name, { type: 'text/plain' }));
-    setTexts((t) => t.filter((_, i) => i !== t.indexOf(name)));
-    if (ref) pick(ref);
+    const ref = await onUpload?.(new File([card.text ?? ''], name, { type: 'text/plain' }));
+    setTexts((t) => t.filter((c) => c !== card));
+    if (!ref) return;
+    const { id } = ref;
+    if (id) setCards((c) => new Map(c).set(id, card));
+    pick(ref);
   }
 
   async function addTexts(files: readonly File[]): Promise<string | null> {
@@ -77,7 +92,7 @@ export function useChatFiles({
     for (const file of files) {
       const got = await readText(file);
       if ('problem' in got) why ??= got.problem;
-      else if (attach) await attachText(file.name, got.text);
+      else if (attach) await attachText(file.name, cardOf(got.text, file.name));
       else why ??= insert(got.text);
     }
     return why;
@@ -99,12 +114,28 @@ export function useChatFiles({
   }
 
   async function add(files: readonly File[]) {
-    if (files.length === 0) return;
+    if (files.length > 0) await queue(files.length, () => addAll(files));
+  }
+
+  async function queue(count: number, run: () => Promise<void>) {
     setProblem(null);
-    const full = attach && refs.length + photos + texts.length + files.length > REFS_MAX;
+    const full = attach && refs.length + photos + texts.length + count > REFS_MAX;
     if (full) return setProblem(`파일 · 참조는 한 메시지에 ${REFS_MAX}개까지예요`);
-    line.current = line.current.then(() => addAll(files));
+    line.current = line.current.then(run);
     await line.current;
+  }
+
+  const remove = (at: number) => setRefs((r) => r.filter((_, i) => i !== at));
+
+  /** 카드를 누르면 글로 풀어 칸에 넣는다. 다 들어가지 않으면 카드로 둔다 */
+  function unfold(at: number) {
+    const text = cards.get(refs[at]?.id ?? '')?.text;
+    if (!text) return;
+    const why = insert(text);
+    setProblem(why);
+    if (why) return;
+    remove(at);
+    input.current?.focus();
   }
 
   async function addAll(files: readonly File[]) {
@@ -117,7 +148,7 @@ export function useChatFiles({
     setProblem(why.find((w) => w !== null) ?? null);
   }
 
-  /** 붙여 넣기: 파일이면 붙이고, 칸에 다 들어가지 않는 글은 파일로 만들어 붙인다 */
+  /** 붙여 넣기: 파일이면 붙이고, 긴 글은 파일로 만들어 카드로 붙인다 */
   function paste(e: ClipboardEvent<HTMLTextAreaElement>) {
     const files = [...e.clipboardData.files];
     const text = e.clipboardData.getData('text/plain');
@@ -131,16 +162,18 @@ export function useChatFiles({
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const length = value.length - (selectionEnd - selectionStart) + text.length;
     setProblem(null);
-    if (length <= MESSAGE_MAX) return;
+    if (length <= MESSAGE_MAX && !(attach && isLong(text))) return;
     e.preventDefault();
-    if (attach) void add([new File([text], pasteName(text), { type: 'text/plain' })]);
+    if (attach) void queue(1, () => attachText(pasteName(text), cardOf(text, null)));
     else setProblem(tooLong(length));
   }
 
   return {
     refs,
     pick,
-    remove: (at: number) => setRefs((r) => r.filter((_, i) => i !== at)),
+    remove,
+    cards,
+    unfold,
     photos,
     texts,
     waiting: photos + texts.length > 0,

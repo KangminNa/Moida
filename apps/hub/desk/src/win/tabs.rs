@@ -7,7 +7,8 @@ use serde_json::json;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::*;
 
-use super::press::{invoke, needs_front};
+use super::post;
+use super::press::{center, needs_front};
 use super::uia::{fail, pattern, Uia};
 use super::window;
 use crate::proto::DeskResult;
@@ -32,7 +33,7 @@ impl Uia {
         Ok(tabs::list(&all))
     }
 
-    /** n번 탭을 고른다. 이름이 다르면 고르지 않는다. quiet면 마우스를 쓰지 않는다 */
+    /** n번 탭을 고른다. 이름이 다르면 고르지 않는다. quiet면 그 창에만 누르기를 보낸다 */
     pub fn tab(&self, hwnd: HWND, n: usize, title: &str, quiet: bool) -> DeskResult {
         if self.private(hwnd) {
             return Err(tabs::none());
@@ -51,6 +52,10 @@ impl Uia {
             return Ok(out);
         }
         unsafe {
+            if quiet {
+                post::click(hwnd, center(el)?)?;
+                return if on() { Ok(out) } else { Err(needs_front()) };
+            }
             if let Ok(p) =
                 pattern::<IUIAutomationSelectionItemPattern>(el, UIA_SelectionItemPatternId)
             {
@@ -59,16 +64,14 @@ impl Uia {
             if on() {
                 return Ok(out);
             }
-            if quiet {
-                let _ = invoke(el, true);
-            } else if let Some(cursor) = super::press::click(el)?.get("cursor") {
+            if let Some(cursor) = super::press::click(el)?.get("cursor") {
                 out["cursor"] = cursor.clone();
             }
         }
         if on() {
             return Ok(out);
         }
-        Err(if quiet { needs_front() } else { tabs::none() })
+        Err(tabs::none())
     }
 
     /** 시크릿 창의 표시는 접근성 이름에만 있는 브라우저도 있어 둘 다 본다 */

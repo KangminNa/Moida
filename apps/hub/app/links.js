@@ -59,6 +59,7 @@ function linksView() {
       sessionRows(),
       state.buddyPrefs && h('div', { class: 'lab' }, '화면의 O.D'),
       buddyCard(),
+      barKeyCard(),
       directCard(),
     ),
   ];

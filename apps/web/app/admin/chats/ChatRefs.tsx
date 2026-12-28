@@ -4,43 +4,66 @@ import { type ChangeEvent, useState } from 'react';
 import { useTeam } from '../../_account/team';
 import { REF_KINDS } from '../../_task/labels';
 import type { ChatRef } from '../../_task/types';
-import { isTextName } from './chat-paste';
+import { isTextName, type TextCard } from './chat-paste';
 import { PhotoThumbs } from './PhotoThumbs';
 import { RefSearchPanel } from './RefSearchPanel';
 import { SessionRefPanel } from './SessionRefPanel';
+import { TextCards } from './TextCards';
 
 /** 보낼 참조 하나 (서버가 비공개 여부를 정한다) */
 export type RefChoice = Omit<ChatRef, 'private'>;
 
 /**
  * 고른 참조의 칩들. onRemove가 있으면 빼기 단추 (보낸 메시지 아래에서는 없음).
- * 사진(image)은 칩 대신 미리보기로 그린다 (대화에 사진 넣기 ②-c). waiting: 올리는 중인 사진 장수
+ * 사진(image)은 칩 대신 미리보기로, 글 파일은 카드로 그린다 (대화에 사진 넣기 ②-c). waiting: 올리는 중인 사진 장수
  */
 export function RefChips({
   refs,
   waiting = 0,
   reading = [],
+  cards,
   onRemove,
+  onUnfold,
 }: {
   refs: readonly (RefChoice & { private?: boolean })[];
   waiting?: number;
-  /** 올리는 중인 글 파일의 이름 */
-  reading?: readonly string[];
+  /** 올리는 중인 글 */
+  reading?: readonly TextCard[];
+  /** 이 칸에서 붙인 글의 카드 (결과물 id로). 없으면 이름만 */
+  cards?: ReadonlyMap<string, TextCard>;
   onRemove?: (index: number) => void;
+  onUnfold?: (index: number) => void;
 }) {
   const photos = refs.flatMap((r, at) =>
     r.image && r.id ? [{ id: r.id, title: r.title, at }] : [],
   );
-  const chips = refs.flatMap((r, at) => (r.image && r.id ? [] : [{ r, at }]));
+  const isText = (r: RefChoice) => r.kind === 'output' && !r.image && isTextName(r.title);
+  const texts = refs.flatMap((r, at) =>
+    isText(r)
+      ? [
+          {
+            ...(cards?.get(r.id ?? '') ?? {
+              title: r.title,
+              lines: null,
+              pasted: false,
+              text: null,
+            }),
+            key: r.id ?? r.title,
+            at,
+          },
+        ]
+      : [],
+  );
+  const chips = refs.flatMap((r, at) => ((r.image && r.id) || isText(r) ? [] : [{ r, at }]));
   return (
     <>
+      <TextCards
+        items={[...texts, ...reading.map((c, i) => ({ ...c, key: `reading-${i}`, at: null }))]}
+        onRemove={onRemove}
+        onUnfold={onUnfold}
+      />
       <PhotoThumbs photos={photos} waiting={waiting} onRemove={onRemove} />
       {chips.length > 0 && <Chips chips={chips} onRemove={onRemove} />}
-      {reading.length > 0 && (
-        <p className="note" role="status">
-          {reading.join(' · ')} 올리는 중
-        </p>
-      )}
     </>
   );
 }
@@ -57,9 +80,7 @@ function Chips({
     <ul className="picked" aria-label="참조">
       {chips.map(({ r, at }) => (
         <li key={`${r.kind}:${r.id ?? r.url}`} className="pill chip">
-          <span>
-            {r.kind === 'output' && isTextName(r.title) ? '글 파일' : (REF_KINDS[r.kind] ?? r.kind)}
-          </span>
+          <span>{REF_KINDS[r.kind] ?? r.kind}</span>
           <span className="clamp-1">
             {r.title || r.url || '제목 없음'}
             {r.n ? ` · ${r.n}회차` : ''}

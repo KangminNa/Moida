@@ -174,6 +174,13 @@ pub fn wheel(dy: i64) -> DeskResult {
     send(&[mouse(MOUSEEVENTF_WHEEL, crate::keys::notches(dy) * 120)])
 }
 
+/** 조합 키 없는 키 하나의 가상 키 (그 창에만 보내기, post.rs) */
+pub(super) fn vk(text: &str) -> Result<VIRTUAL_KEY, DeskError> {
+    let combo = Combo::parse(text)
+        .ok_or_else(|| DeskError::new("not_found", format!("모르는 키예요: {text}")))?;
+    vk_of(combo.key).map(|(vk, _, _)| vk)
+}
+
 fn send(inputs: &[INPUT]) -> DeskResult {
     let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
     if sent as usize != inputs.len() {

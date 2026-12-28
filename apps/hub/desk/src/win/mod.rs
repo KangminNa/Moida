@@ -7,8 +7,11 @@ mod capture;
 mod desktops;
 mod input;
 mod point;
+mod post;
 mod press;
+mod quiet;
 mod screen;
+mod seat;
 mod store;
 mod tabs;
 mod uia;
@@ -90,8 +93,8 @@ impl Desk for WinDesk {
             "tab" => {
                 let hwnd = window(args)?;
                 let n = proto::number(args, "n", 0).max(0) as usize;
-                let quiet = args.get("quiet").and_then(Value::as_bool).unwrap_or(false);
-                self.uia()?.tab(hwnd, n, proto::text(args, "title")?, quiet)
+                self.uia()?
+                    .tab(hwnd, n, proto::text(args, "title")?, quiet(args))
             }
             "tree" => {
                 let hwnd = window(args)?;
@@ -103,7 +106,13 @@ impl Desk for WinDesk {
                 let what = proto::text(args, "do")?;
                 self.uia()?.act(r#ref, what, args)
             }
+            "keys" if quiet(args) => {
+                let hwnd = window(args)?;
+                self.uia()?.quiet_keys(hwnd, proto::text(args, "keys")?)
+            }
             "keys" => input::keys(proto::text(args, "keys")?),
+            "place" => seat::place(window(args)?, args),
+            "place_back" => seat::back(window(args)?, args),
             "text" => {
                 // 글을 치는 사이 키보드가 비밀 칸으로 갔을 수 있다 (Tab · 자동 포커스)
                 if self.uia.as_ref().is_some_and(uia::Uia::focused_secure) {
@@ -136,6 +145,11 @@ fn focus(hwnd: HWND) -> DeskResult {
         desks.go(window::current_desktop(&desks), n)?;
     }
     window::focus(hwnd)
+}
+
+/** 배경 창 모드인가 */
+fn quiet(args: &Value) -> bool {
+    args.get("quiet").and_then(Value::as_bool).unwrap_or(false)
 }
 
 /** args.window → 살아 있는 창 */

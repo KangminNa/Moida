@@ -50,6 +50,8 @@ export interface AppCommands {
   direct(on: boolean): void;
   /** Chrome 직접 연결 켜기 · 끄기. null이면 지금 연결 (8n장) */
   page(on: boolean | null): void;
+  /** Moda 자리 고르기 (5i-2장). 모르는 값은 버린다 */
+  seat(side: string | null): void;
   /** 배운 읽기 API 하나 지우기 (8o장) */
   siteApiOff(id: string): void;
   /** 새것 확인 켜고 끄기. null이면 지우기 (8p장) */

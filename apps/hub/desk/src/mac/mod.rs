@@ -5,11 +5,13 @@
 mod ax;
 mod capture;
 mod ffi;
+mod full;
 mod guard;
 mod input;
 mod point;
 mod press;
 mod screen;
+mod seat;
 mod tabs;
 mod tree;
 
@@ -258,7 +260,13 @@ impl Desk for MacDesk {
                 let what = proto::text(args, "do")?;
                 self.ax.act(r#ref, what, args)
             }
+            // 배경 창 모드의 키: 웹 화면은 앞에 있는 앱의 키만 듣는다
+            "keys" if args.get("quiet").and_then(Value::as_bool) == Some(true) => {
+                Err(ax::needs_front())
+            }
             "keys" => input::keys(proto::text(args, "keys")?),
+            "place" => seat::place(&self.window(args)?, args),
+            "place_back" => seat::back(&self.window(args)?, args),
             "text" => {
                 // 글을 치는 사이 키보드가 비밀 칸으로 갔을 수 있다 (Tab · 자동 포커스)
                 guard::open_focus()?;

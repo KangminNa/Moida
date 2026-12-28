@@ -85,6 +85,9 @@ const OdPixel = (() => {
           art(26, 6, ['####', '..#.', '.#..', '####'], SLEEP) +
           art(31, 3, ['###', '.#.', '###'], SLEEP)
         );
+      // 빠른 입력의 입력 칸을 본다
+      case 'bar':
+        return plain + open(9, 11, [1, 0]);
       case 'work':
         return lump(6, 6, 20, 14) + open(9, 9, DOWN) + keyboard();
       case 'hand':

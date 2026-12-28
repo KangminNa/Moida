@@ -86,14 +86,12 @@ pub(super) fn choose(el: &CFType, value: &str, quiet: bool) -> DeskResult {
 const VALUE_MAX: usize = 8000;
 
 /** 글 칸의 내용을 value로 바꾸고, 다시 읽은 값을 돌려준다 (앱이 받지 않았거나 고쳐 썼으면 core가 알린다).
- * 웹 화면(AXWebArea) 안의 칸은 AXValue를 넣어도 페이지의 스크립트가 모르므로 모두 골라 키보드로 친다 */
+ * 웹 화면(AXWebArea) 안의 칸은 AXValue를 넣어도 페이지의 스크립트가 모르기도 해서 모두 골라 키보드로 친다.
+ * 배경 창 모드에서는 키보드를 쓸 수 없어 AXValue를 넣고, 읽어 보아 그대로 들어갔을 때만 됐다고 한다 (Chrome · Electron은 듣는다) */
 pub(super) fn fill(el: &CFType, value: &str, quiet: bool) -> DeskResult {
-    // 웹 칸은 키보드로 치므로 배경 창 모드에서는 못 한다
-    if quiet && in_web(el) {
-        return Err(needs_front());
-    }
+    let web = in_web(el);
     let focused = !quiet && set(el, "AXFocused", yes()).is_ok();
-    if in_web(el) {
+    if web && !quiet {
         std::thread::sleep(std::time::Duration::from_millis(60));
         let here = attr(el, "AXFocused")
             .ok()
@@ -128,10 +126,25 @@ pub(super) fn fill(el: &CFType, value: &str, quiet: bool) -> DeskResult {
         }
         set(el, "AXValue", CFString::new(value).as_CFType()).map_err(fail)?;
     }
-    let now = attr(el, "AXValue")
-        .ok()
-        .flatten()
-        .and_then(|v| ffi::text(&v));
+    let read = || {
+        attr(el, "AXValue")
+            .ok()
+            .flatten()
+            .and_then(|v| ffi::text(&v))
+    };
+    let mut now = read();
+    if web && quiet {
+        for _ in 0..10 {
+            if now.as_deref() == Some(value) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            now = read();
+        }
+        if now.as_deref() != Some(value) {
+            return Err(needs_front());
+        }
+    }
     Ok(match now {
         Some(v) if v.chars().count() <= VALUE_MAX => json!({ "value": v }),
         _ => json!({}),
@@ -139,7 +152,7 @@ pub(super) fn fill(el: &CFType, value: &str, quiet: bool) -> DeskResult {
 }
 
 /** 웹 화면 안의 요소인가 (조상에 AXWebArea) */
-fn in_web(el: &CFType) -> bool {
+pub(super) fn in_web(el: &CFType) -> bool {
     let mut node = el.clone();
     for _ in 0..40 {
         let Some(parent) = attr(&node, "AXParent").ok().flatten() else {

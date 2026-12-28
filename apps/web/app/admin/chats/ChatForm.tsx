@@ -51,7 +51,7 @@ export type ChatMessageBody = {
 // 새 대화(ChatNewPanel)와 대화 하나(ChatThreadPanel)가 함께 쓴다 (2차 1-5: 입력은 하나).
 // 참조 넣기 (2026-11-15 B): + 단추나 @를 치면 고르기 칸이 열린다. 새 회차에만 (일하는 중 · 맡기 전에는 refs가 꺼진다)
 // 사진 (대화에 사진 넣기 ②-c): 사진 단추 · 붙여 넣기 · 끌어다 놓기. 패널이 결과물로 올려(onUpload) 참조로 붙고
-// 미리보기로 보인다. 글 파일(md 등)도 같은 길로 붙고, 칸보다 긴 글은 파일이 된다 (use-chat-files.ts, 2026-12-28).
+// 미리보기로 보인다. 글 파일(md 등)과 긴 글도 같은 길로 붙어 상자 안의 카드가 된다 (use-chat-files.ts, 2026-12-28).
 // 사진은 한 메시지에 4장 · 장당 10MB · PNG · JPEG · WebP · GIF (chat-photos.ts의 pickPhotos)
 export function ChatForm({
   busy,
@@ -193,14 +193,6 @@ export function ChatForm({
           {attached.problem}
         </p>
       )}
-      {refsEnabled && (
-        <RefChips
-          refs={refs}
-          waiting={attached.photos}
-          reading={attached.texts}
-          onRemove={attached.remove}
-        />
-      )}
       {refsEnabled && picking && (
         <RefPicker onPick={attached.pick} onUpload={onUpload} onClose={() => setPicking(false)} />
       )}
@@ -229,6 +221,16 @@ export function ChatForm({
         {dragging && (
           <p className="chat-box-drop">여기에 놓으면 붙어요 · 사진, md · txt · csv 글 파일</p>
         )}
+        {refsEnabled && (
+          <RefChips
+            refs={refs}
+            waiting={attached.photos}
+            reading={attached.texts}
+            cards={attached.cards}
+            onRemove={attached.remove}
+            onUnfold={attached.unfold}
+          />
+        )}
         {lead}
         <textarea
           ref={input}
@@ -236,7 +238,7 @@ export function ChatForm({
           aria-label="메시지"
           placeholder={
             refs.some((r) => r.kind === 'output' && isTextName(r.title))
-              ? '이 파일로 무엇을 할까요?'
+              ? '이 글로 무엇을 할까요?'
               : (placeholder ??
                 (refsEnabled
                   ? onUpload
