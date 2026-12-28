@@ -7,7 +7,9 @@ use std::time::Duration;
 use core_foundation::base::{CFType, TCFType};
 use serde_json::{json, Value};
 
-use super::ax::{actions, app, attr, invoke_quiet, needs_front, set, trusted, window_of, yes};
+use super::ax::{
+    actions, app, attr, frame, invoke_quiet, needs_front, perform, set, trusted, window_of, yes,
+};
 use super::ffi::{self, CGPoint};
 use super::press::{fill, in_web};
 use super::{full, guard, input, Win};
@@ -15,6 +17,9 @@ use crate::proto::{self, DeskError, DeskResult};
 
 /** 누를 수 있는 조상을 찾아 올라가는 층 */
 const PARENTS: usize = 8;
+/** 웹에서 굴릴 때: 올라가는 층과 한 층에서 보는 요소의 수 */
+const WEB_PARENTS: usize = 30;
+const WEB_NEAR: usize = 300;
 
 #[derive(Default)]
 pub struct Quiet {
@@ -88,10 +93,24 @@ fn text_field(el: &CFType) -> Option<CFType> {
         match read(&at, "AXRole").unwrap_or_default().as_str() {
             "AXTextField" | "AXTextArea" | "AXComboBox" | "AXSearchField" => return Some(at),
             "AXWindow" | "AXWebArea" | "AXButton" => return None,
+            // 글보다 큰 글 칸의 빈 자리: 굴림 칸이 답한다
+            "AXScrollArea" => {
+                return children(&at)
+                    .into_iter()
+                    .find(|c| read(c, "AXRole").as_deref() == Some("AXTextArea"))
+            }
             _ => at = above(&at)?,
         }
     }
     None
+}
+
+fn children(el: &CFType) -> Vec<CFType> {
+    attr(el, "AXChildren")
+        .ok()
+        .flatten()
+        .map(|v| ffi::items(&v))
+        .unwrap_or_default()
 }
 
 fn missing() -> DeskError {
@@ -148,22 +167,23 @@ impl Quiet {
             _ => return Err(needs_front()),
         }
         let mut el = hit(w, family, p).ok_or_else(missing)?;
+        // Chrome은 접근성을 전체로 켠 뒤 2초쯤 지나야 웹의 단추를 받는다
+        let ready = |el: &CFType| text_field(el).is_some() || pressable(el).is_some();
+        if !ready(&el) && full::on(&el) {
+            for _ in 0..25 {
+                std::thread::sleep(Duration::from_millis(200));
+                el = hit(w, family, p).unwrap_or(el);
+                if ready(&el) {
+                    break;
+                }
+            }
+        }
         if let Some(field) = text_field(&el) {
             if !guard::is_secure(&field) {
                 let _ = set(&field, "AXFocused", yes());
                 self.field = Some(field);
             }
             return Ok(json!({}));
-        }
-        // Chrome은 접근성을 전체로 켠 뒤 2초쯤 지나야 웹의 단추를 받는다
-        if in_web(&el) && full::on(&el) {
-            for _ in 0..25 {
-                std::thread::sleep(Duration::from_millis(200));
-                el = hit(w, family, p).unwrap_or(el);
-                if pressable(&el).is_some() {
-                    break;
-                }
-            }
         }
         invoke_quiet(&pressable(&el).ok_or_else(missing)?)
     }
@@ -192,11 +212,11 @@ impl Quiet {
         input::text_to(w.pid, value)
     }
 
-    /** 방금 누른 칸에 키 하나. 웹은 받지 않는다 */
-    pub fn keys(&mut self, w: &Win, keys: &str) -> DeskResult {
+    /** 방금 누른 칸에 키 하나. 웹은 받지 않는다. dry면 보낼 수 있는지만 본다 */
+    pub fn keys(&mut self, w: &Win, keys: &str, dry: bool) -> DeskResult {
         let el = self.field.clone().ok_or_else(needs_front)?;
         if keys.eq_ignore_ascii_case("cmd+a") {
-            self.all = true;
+            self.all = !dry;
             return Ok(json!({}));
         }
         if in_web(&el) || !holds(w, &el) {
@@ -205,13 +225,19 @@ impl Quiet {
         if guard::is_secure(&el) {
             return Err(secret());
         }
+        if dry {
+            return Ok(json!({}));
+        }
         input::keys_to(w.pid, keys)
     }
 }
 
-/** 그 점을 담은 굴림 칸의 막대를 옮긴다. 막대가 없는 화면(웹)은 needs_front */
+/** 그 점을 담은 굴림 칸의 막대를 옮긴다. 막대가 없는 화면(웹)은 화면 밖의 요소를 보이게 한다 */
 fn scroll(w: &Win, family: &[Win], p: CGPoint, dy: i64) -> DeskResult {
     let mut at = hit(w, family, p).ok_or_else(missing)?;
+    if in_web(&at) {
+        return reveal(&at, dy);
+    }
     for _ in 0..40 {
         if read(&at, "AXRole").as_deref() == Some("AXScrollArea") {
             if let Some(bar) = attr(&at, "AXVerticalScrollBar").ok().flatten() {
@@ -223,8 +249,39 @@ fn scroll(w: &Win, family: &[Win], p: CGPoint, dy: i64) -> DeskResult {
     Err(needs_front())
 }
 
+/** 웹: 가까운 조상부터 보며 dy만큼 떨어진 화면 밖의 요소를 찾아 보이게 한다 */
+fn reveal(from: &CFType, dy: i64) -> DeskResult {
+    let mut at = from.clone();
+    for _ in 0..WEB_PARENTS {
+        let up = above(&at).ok_or_else(needs_front)?;
+        let edge = |f: &ffi::CGRect| match dy > 0 {
+            true => f.origin.y + f.size.height,
+            false => f.origin.y,
+        };
+        let Some(own) = frame(from).map(|f| edge(&f)) else {
+            return Err(needs_front());
+        };
+        let want = own + dy as f64;
+        let near = children(&up)
+            .into_iter()
+            .take(WEB_NEAR)
+            .filter_map(|c| frame(&c).map(|f| (c, edge(&f))))
+            .filter(|(_, y)| if dy > 0 { *y > own } else { *y < own })
+            .min_by(|a, b| (a.1 - want).abs().total_cmp(&(b.1 - want).abs()));
+        if let Some((el, y)) = near {
+            // 조금만 떨어진 것은 이미 보이는 것일 수 있다
+            if (y - own).abs() >= dy.abs() as f64 / 2.0 {
+                return perform(&el, "AXScrollToVisible")
+                    .map(|()| json!({}))
+                    .map_err(|_| needs_front());
+            }
+        }
+        at = up;
+    }
+    Err(needs_front())
+}
+
 fn shift(area: &CFType, bar: &CFType, dy: i64) -> DeskResult {
-    use super::ax::frame;
     use core_foundation::number::CFNumber;
     let now = attr(bar, "AXValue")
         .ok()

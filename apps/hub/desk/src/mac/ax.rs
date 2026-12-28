@@ -363,6 +363,20 @@ pub(super) fn invoke(el: &CFType) -> DeskResult {
 
 /** 배경 창 모드의 누르기: AX 동작만. 웹의 단추가 받지 않으면 접근성을 전체로 켜고 5초까지 다시 본다 (Chrome은 2초쯤 뒤에 받는다). 마우스가 있어야 하면 needs_front */
 pub(super) fn invoke_quiet(el: &CFType) -> DeskResult {
+    // 메뉴가 떠 있는 동안은 앞에 있는 앱의 키보드도 그 메뉴로 간다: 사람이 치던 글자를 잃는다 (2026-12-28에 잰 것)
+    let role = attr(el, "AXRole")
+        .ok()
+        .flatten()
+        .and_then(|v| ffi::text(&v));
+    if matches!(
+        role.as_deref(),
+        Some("AXPopUpButton" | "AXMenuButton" | "AXMenuBarItem")
+    ) {
+        return Err(DeskError::new(
+            "needs_front",
+            "고르는 목록 · 메뉴를 열면 사람의 키보드가 그리로 가요. 창을 앞으로 가져와야 해요 (배경 창 모드)",
+        ));
+    }
     if act(el)? {
         return Ok(json!({}));
     }

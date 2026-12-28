@@ -297,7 +297,8 @@ impl Desk for MacDesk {
             // 배경 창 모드의 키: 웹 화면은 앞에 있는 앱의 키만 듣는다
             "keys" if flag(args, "quiet") => {
                 let w = self.window(args)?;
-                self.quiet.keys(&w, proto::text(args, "keys")?)
+                self.quiet
+                    .keys(&w, proto::text(args, "keys")?, flag(args, "dry"))
             }
             "text" if flag(args, "quiet") => {
                 let w = self.window(args)?;

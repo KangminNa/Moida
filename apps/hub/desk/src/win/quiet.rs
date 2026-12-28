@@ -108,7 +108,11 @@ impl Uia {
     }
 
     /** 누른 칸의 글을 모두 고른다 (Ctrl+A는 그 창에만 보낼 수 없다) */
-    fn quiet_all(&self) -> DeskResult {
+    fn quiet_all(&self, to: HWND) -> DeskResult {
+        if post::is_edit_window(to) {
+            unsafe { post::select_all(to)? };
+            return Ok(json!({}));
+        }
         let el = self
             .field
             .and_then(|p| unsafe { self.auto.ElementFromPoint(p) }.ok())
@@ -173,8 +177,8 @@ impl Uia {
         post::wheel(self.owner(el, p)?, p, dy)
     }
 
-    /** 방금 누르거나 글을 넣은 칸에 키 하나. 조합 키는 그 창에만 보낼 수 없다 */
-    pub(super) fn quiet_keys(&mut self, hwnd: HWND, keys: &str) -> DeskResult {
+    /** 방금 누르거나 글을 넣은 칸에 키 하나. 조합 키는 그 창에만 보낼 수 없다. dry면 보낼 수 있는지만 본다 */
+    pub(super) fn quiet_keys(&mut self, hwnd: HWND, keys: &str, dry: bool) -> DeskResult {
         let combo = Combo::parse(keys)
             .ok_or_else(|| DeskError::new("not_found", format!("모르는 키예요: {keys}")))?;
         let to = self
@@ -182,10 +186,17 @@ impl Uia {
             .filter(|to| post::inside(hwnd, *to))
             .ok_or_else(needs_front)?;
         if keys.eq_ignore_ascii_case("ctrl+a") {
-            return self.quiet_all();
+            return if dry {
+                Ok(json!({}))
+            } else {
+                self.quiet_all(to)
+            };
         }
         if !combo.modifiers.is_empty() {
             return Err(needs_front());
+        }
+        if dry {
+            return Ok(json!({}));
         }
         unsafe { post::key(to, input::vk(keys)?)? };
         // 다른 칸으로 옮겨 갔을 수 있다: 글은 칸을 다시 누른 뒤에만

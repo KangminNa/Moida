@@ -24,7 +24,7 @@ const CAPTURE_MS: u64 = 5000;
 
 /** args의 area · crop이면 화면 사진처럼 그 크기로 (picture::sized) */
 pub fn shot(window: u32, bounds: CGRect, max: usize, args: &Value) -> DeskResult {
-    let (pixels, w, h) = grab(window, Some(bounds.size))?;
+    let (pixels, w, h) = grab(window, Some(bounds.size), false)?;
     let (pixels, w, h) = picture::sized(pixels, w, h, args)?;
     let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
         .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))?;
@@ -63,7 +63,7 @@ fn family(all: &[Win], own: u32) -> Result<(Vec<u8>, Area), DeskError> {
         let jobs: Vec<_> = all
             .iter()
             .rev()
-            .map(|w| (w, s.spawn(|| grab(w.number, Some(w.bounds.size)))))
+            .map(|w| (w, s.spawn(|| grab(w.number, Some(w.bounds.size), true))))
             .collect();
         jobs.into_iter()
             .map(|(w, job)| {
@@ -94,23 +94,24 @@ fn family(all: &[Win], own: u32) -> Result<(Vec<u8>, Area), DeskError> {
 }
 
 pub fn thumb(window: u32) -> DeskResult {
-    let (pixels, w, h) = grab(window, None)?;
+    let (pixels, w, h) = grab(window, None, false)?;
     let gray = picture::gray_thumb(&pixels, w, h);
     Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
 }
 
-/** 창의 BGRA 픽셀 (위에서 아래로) */
-fn grab(window: u32, fit: Option<CGSize>) -> Result<(Vec<u8>, u32, u32), DeskError> {
+/** 창의 BGRA 픽셀 (위에서 아래로). alone이면 그 창이 띄운 묻는 창 · 메뉴를 빼고 찍는다 */
+fn grab(window: u32, fit: Option<CGSize>, alone: bool) -> Result<(Vec<u8>, u32, u32), DeskError> {
     if !unsafe { ffi::CGPreflightScreenCaptureAccess() } {
         return Err(DeskError::new(
             "os_permission",
             "화면 기록 권한이 없어요. 허브 앱에서 권한을 켜 주세요",
         ));
     }
-    let png = screencapture(
-        &["-o".into(), "-l".into(), window.to_string()],
-        &window.to_string(),
-    )?;
+    let mut how = vec!["-o".into(), "-l".into(), window.to_string()];
+    if alone {
+        how.push("-a".into());
+    }
+    let png = screencapture(&how, &window.to_string())?;
     let (pixels, w, h) = decode(&png, fit)?;
     if picture::blank(&pixels) {
         return Err(DeskError::new(

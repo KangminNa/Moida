@@ -54,6 +54,8 @@ final class Own: NSObject, NSApplicationDelegate {
     let row = { (i: CGFloat) in NSRect(x: 0, y: h5 * (4 - i), width: r.width, height: h5) }
     area.frame = user ? NSRect(origin: .zero, size: r.size) : row(3)
     area.setAccessibilityLabel("TXT")
+    // 글이 없을 때 한 줄로 줄어들지 않게
+    area.isVerticallyResizable = user
     area.isAutomaticSpellingCorrectionEnabled = false
     area.isAutomaticTextCompletionEnabled = false
     area.changed = { [weak self] in self?.show() }

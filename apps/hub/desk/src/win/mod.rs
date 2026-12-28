@@ -108,7 +108,9 @@ impl Desk for WinDesk {
             }
             "keys" if quiet(args) => {
                 let hwnd = window(args)?;
-                self.uia()?.quiet_keys(hwnd, proto::text(args, "keys")?)
+                let dry = args.get("dry").and_then(Value::as_bool) == Some(true);
+                self.uia()?
+                    .quiet_keys(hwnd, proto::text(args, "keys")?, dry)
             }
             "keys" => input::keys(proto::text(args, "keys")?),
             "place" => seat::place(window(args)?, args),

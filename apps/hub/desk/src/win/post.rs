@@ -152,11 +152,16 @@ pub(super) unsafe fn focus(owner: HWND, edit: HWND, p: POINT) -> Result<(), Desk
     Ok(())
 }
 
+/** Win32 글 칸의 글을 모두 고른다 */
+pub(super) unsafe fn select_all(edit: HWND) -> Result<(), DeskError> {
+    ask(edit, EM_SETSEL, 0, -1)
+}
+
 /** Win32 글 칸의 내용을 바꿔 넣는다 */
 pub(super) unsafe fn replace(edit: HWND, value: &str) -> Result<(), DeskError> {
     let text = value.replace("\r\n", "\n").replace('\n', "\r\n");
     let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
-    ask(edit, EM_SETSEL, 0, -1)?;
+    select_all(edit)?;
     ask(edit, EM_REPLACESEL, 1, wide.as_ptr() as isize)
 }
 

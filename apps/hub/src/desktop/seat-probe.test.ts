@@ -179,15 +179,31 @@ test('probe', { timeout: 600_000 }, async () => {
     await step('scroll up in LOG', () =>
       desk.call('point', { ...q, ...row(4), do: 'scroll', dy: 400 }),
     );
+    await step('ASK first', async () => {
+      await click(row(2));
+      await nap(900);
+      const all = (await desk.call('windows', { app })) as { windows: unknown[] };
+      return all.windows;
+    });
+    await picture('ask1');
+    await step('press OK first', async () => {
+      const p = await scan(['YES', 'OK', '확인']);
+      await click(p);
+      return p;
+    });
     await step('open SEL', async () => {
-      await click(row(1));
+      const s = row(1);
+      await click(WIN && app === 'moidatarget' ? { x: s.x, y: s.y - 32 } : s);
       await nap(500);
       await picture('sel');
     });
     await step('pick two', async () => {
-      const p = await scan(['two']);
+      // 목록은 이름을 주지 않을 수 있다: 칸 아래 둘째 줄을 자리로 누른다
+      const s = row(1);
+      const p = app === 'moidatarget' ? { x: s.x, y: s.y + 45 } : { x: s.x, y: s.y + 70 };
+      const at = await desk.call('at', { ...q, ...p });
       await click(p);
-      return p;
+      return at;
     });
     await picture('picked');
     await step('open ASK', async () => {
