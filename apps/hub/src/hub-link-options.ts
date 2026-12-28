@@ -1,3 +1,4 @@
+import type { DirectReport } from './direct/direct-report';
 import type { Confirm, Hands } from './hands';
 import type { HubBooks } from './hub-books';
 import type { HubStatus } from './hub-status';
@@ -54,6 +55,8 @@ export interface HubLinkOptions {
   readonly preview?: PreviewMode;
   /** 웹의 세션 탭에서 누른 것 (L1: sessions.set · sessions.import) */
   readonly sessions?: SessionOrders;
+  /** 사람이 직접 연 세션 (5p-4) */
+  readonly direct?: Pick<DirectReport, 'joined' | 'refused'>;
   /** 저장소의 사본 (O2, docs/허브.md 5n) */
   readonly workspaces?: Pick<Workspaces, 'copies' | 'take'>;
   /** 답장을 기다리는 대화창 (V5b) */

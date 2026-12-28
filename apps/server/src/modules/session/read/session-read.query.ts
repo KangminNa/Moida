@@ -7,6 +7,7 @@ import {
   SessionFindInput,
   type SessionOutlineInput,
   type SessionReadInput,
+  type SessionSourceInput,
 } from './session-read.input';
 import {
   SessionFindView,
@@ -14,6 +15,7 @@ import {
   type SessionHitRow,
   SessionLinesView,
   SessionOutlineView,
+  SessionSourceView,
 } from './session-read.view';
 import { SessionTurnQuery } from './session-turn.query';
 
@@ -118,6 +120,18 @@ export class SessionReadQuery extends BaseQuery {
       })),
       next,
     );
+  }
+
+  /** 같은 번호가 여러 기기에서 왔으면 마지막으로 이어진 것 */
+  async source(actor: Actor, req: SessionSourceInput): Promise<SessionSourceView> {
+    const spaceId = SessionReadQuery.spaceOf(actor);
+    const hidden = await SessionShareQuery.hiddenFrom(this.sql, actor, spaceId);
+    const [row] = await this.sql<Pick<SessionRow, 'id'>[]>`
+      SELECT id FROM session.sessions
+       WHERE space_id = ${spaceId} AND tool = ${req.tool} AND source_id = ${req.sourceId}
+         AND id <> ALL(${hidden}::uuid[])
+       ORDER BY last_at DESC NULLS LAST, id DESC LIMIT 1`;
+    return new SessionSourceView(row?.id ?? null);
   }
 
   async outline(actor: Actor, req: SessionOutlineInput): Promise<SessionOutlineView> {

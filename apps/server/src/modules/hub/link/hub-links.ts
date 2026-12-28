@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BaseEntity, type SocketLink } from '../../platform';
+import type { DirectSession } from '../direct/hub-direct.view';
 import type { HubSessionsState } from '../sessions/hub-sessions.view';
 
 /** 기억해 둔 결과 하나 */
@@ -41,6 +42,8 @@ export class HubLinks {
   private readonly asked = new Map<string, (value: unknown) => void>();
   /** 허브마다 앱의 세션 탭 마지막 상태 (sessions.state, L1 5k). 앱이 원본이라 끊기면 버린다 */
   private readonly sessions = new Map<string, { state: HubSessionsState; at: Date }>();
+  /** 허브마다 사람이 직접 연 세션 (direct.state, 5p-4). 끊기면 버리고, 다시 붙은 앱이 지금 것을 보낸다 */
+  private readonly direct = new Map<string, readonly DirectSession[]>();
 
   /** 허브 연결을 놓는다. 같은 허브의 옛 연결은 닫는다 */
   /** 서버가 보내는 메시지 하나의 모양 {type, id, ts, data} (protocol.v1) */
@@ -52,6 +55,7 @@ export class HubLinks {
     const before = this.links.get(hubId);
     if (before && before !== link) before.close('다른 연결이 이어졌어요');
     this.links.set(hubId, link);
+    this.direct.delete(hubId);
   }
 
   /** 끊긴 연결을 뺀다 (그 사이 새 연결이 왔으면 그대로) */
@@ -67,6 +71,7 @@ export class HubLinks {
     this.followers.delete(hubId);
     this.carded.delete(hubId);
     this.sessions.delete(hubId);
+    this.direct.delete(hubId);
   }
 
   noteParts(hubId: string, able: boolean): void {
@@ -137,6 +142,20 @@ export class HubLinks {
   /** 마지막 세션 탭 상태. 연결이 없거나 아직 알리지 않았으면 null */
   sessionsOf(hubId: string): { state: HubSessionsState; at: Date } | null {
     return this.sessions.get(hubId) ?? null;
+  }
+
+  /** 그 사이 끊긴 연결의 것은 두지 않는다 */
+  noteDirect(hubId: string, items: readonly DirectSession[]): void {
+    if (items.length > 0 && this.links.has(hubId)) this.direct.set(hubId, items);
+    else this.direct.delete(hubId);
+  }
+
+  directHubs(): string[] {
+    return [...this.direct.keys()];
+  }
+
+  directOf(hubId: string): readonly DirectSession[] {
+    return this.direct.get(hubId) ?? [];
   }
 
   /** 허브가 알린 쉰 초. 허브는 쓰는 중 · 아님이 바뀔 때 다시 보낸다 */

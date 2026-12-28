@@ -286,6 +286,46 @@
         }
       }
     },
+    "direct.state": {
+      "$comment": "사람이 직접 연 Claude Code · Codex 세션의 지금 목록 전체 (docs/허브.md 5p-4). 폴더는 이름만: 전체 경로와 말 · 명령은 싣지 않는다",
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "required": ["tool", "session", "folder", "state", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": ["claude_code", "codex"]
+              },
+              "session": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "folder": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "state": {
+                "type": "string",
+                "enum": ["work", "wait", "done", "fail", "halt", "quiet"]
+              },
+              "at": {
+                "type": "string",
+                "maxLength": 40
+              }
+            }
+          }
+        }
+      }
+    },
     "sessions.state": {
       "type": "object",
       "required": ["tools", "recent", "busy", "last", "auto"],
@@ -2286,6 +2326,25 @@
     {
       "dir": "up",
       "message": {
+        "type": "direct.state",
+        "id": "0193e000-0000-7000-8000-000000000119",
+        "ts": "2026-12-28T09:00:00.000Z",
+        "data": {
+          "items": [
+            {
+              "tool": "claude_code",
+              "session": "5f0c2f0e-0000-4000-8000-000000000001",
+              "folder": "shop",
+              "state": "wait",
+              "at": "2026-12-28T08:59:58.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
         "type": "watch.state",
         "id": "0193e000-0000-7000-8000-0000000000f3",
         "ts": "2026-12-24T09:00:00.000Z",
@@ -3668,6 +3727,27 @@
     }
   ],
   "invalid": [
+    {
+      "dir": "up",
+      "why": "전체 경로는 싣지 않는다",
+      "message": {
+        "type": "direct.state",
+        "id": "0193e000-0000-7000-8000-000000000120",
+        "ts": "2026-12-28T09:00:00.000Z",
+        "data": {
+          "items": [
+            {
+              "tool": "claude_code",
+              "session": "5f0c2f0e-0000-4000-8000-000000000001",
+              "folder": "shop",
+              "cwd": "/home/kim/shop",
+              "state": "wait",
+              "at": "2026-12-28T08:59:58.000Z"
+            }
+          ]
+        }
+      }
+    },
     {
       "dir": "up",
       "why": "지켜보기에 읽은 말을 실음",

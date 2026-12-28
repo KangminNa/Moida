@@ -24,6 +24,7 @@ export class MemberRoutes {
     'PATCH /api/session-rules/:id',
     'GET /api/sessions/trail',
     'GET /api/sessions/uses',
+    'GET /api/sessions/source',
     'GET /api/sessions/:id',
     'GET /api/sessions/:id/lines',
     // 대화: 읽기는 팀 전체, 쓰기 · 휴지통은 자기 것
@@ -49,6 +50,8 @@ export class MemberRoutes {
     'GET /api/outputs/:id/file',
     // 컴퓨터: 보기는 자기 것과 허락받은 것(서버가 거른다), 바꾸기 · 코드는 자기 것
     'GET /api/hubs',
+    // 사람이 직접 연 세션: 도구 · 폴더 이름 · 상태만 (허브.md 5p-4)
+    'GET /api/direct-sessions',
     'GET /api/hubs/:id',
     'GET /api/hubs/:id/scripts',
     'GET /api/hub-scripts/:id',

@@ -49,6 +49,7 @@ export type UpType =
   | 'l2.ask'
   | 'script.local'
   | 'sessions.state'
+  | 'direct.state'
   | 'repo.state'
   | 'workspace.state'
   | 'code.state'

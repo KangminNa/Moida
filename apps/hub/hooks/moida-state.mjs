@@ -41,6 +41,8 @@ async function main() {
       event: input.hook_event_name,
       session: input.session_id,
       folder: (cwd.includes('\\') ? win32.basename(cwd) : basename(cwd)).slice(0, 80),
+      // 모으지 않을 폴더인지는 앱이 본다. 전체 경로는 이 컴퓨터의 앱까지만 간다
+      cwd: cwd.slice(0, 1000),
       agent: mark(secret, agent),
       act: mark(secret, agent, input.tool_name ?? ''),
     }),

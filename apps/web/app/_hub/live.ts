@@ -15,6 +15,7 @@ import type {
   CodeShip,
   CodeTree,
   CopyCheck,
+  DirectSessionList,
   HubCommandBook,
   HubCommandQueue,
   HubCommandRevisions,
@@ -39,6 +40,18 @@ const HUB_TOPICS = ['hub'];
 /** 허브 목록과 지금 하는 일 */
 export function useHubs() {
   return useLiveValue('hubs', () => api<HubList>('GET', '/api/hubs'), HUB_TOPICS);
+}
+
+/** 연결 · 끊김(hub)과 상태 바뀜(hub.direct) */
+const DIRECT_TOPICS = ['hub', 'hub.direct'];
+
+/** 사람이 직접 연 Claude Code · Codex 세션 (docs/허브.md 5p-4) */
+export function useDirectSessions() {
+  return useLiveValue(
+    'direct-sessions',
+    () => api<DirectSessionList>('GET', '/api/direct-sessions'),
+    DIRECT_TOPICS,
+  );
 }
 
 /** 이 대화에서 Moda가 알린 허락 요청 (O5b) */

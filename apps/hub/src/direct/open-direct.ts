@@ -1,9 +1,11 @@
 import { join } from 'node:path';
 import type { AppBridge } from '../app-bridge';
 import type { Buddy } from '../buddy/buddy';
+import type { SessionSkip } from '../sessions/session-skip';
 import { SetupCli } from '../setup/setup-cli';
 import { HookFiles } from '../share/hook-files';
 import { ToolHook } from '../share/tool-hook';
+import { DirectReport } from './direct-report';
 import { type DirectItem, DirectSessions } from './direct-sessions';
 import { DirectSwitch, type DirectSwitchView } from './direct-switch';
 import { DirectWindow } from './direct-window';
@@ -17,18 +19,26 @@ export interface OpenDirect {
   open(): void;
   halt(): void;
   set(on: boolean): void;
+  /** 서버에 알리는 것 (5p-4). HubLink가 붙을 때 부른다 */
+  readonly report: DirectReport;
 }
 
 const NAME = 'moida-state';
 
-/** 사람이 직접 연 세션 보기의 조립 (5p-3): 도구의 훅 → 창구 → 상태 → O.D와 앱 화면 */
+/** 사람이 직접 연 세션 보기의 조립 (5p-3): 도구의 훅 → 창구 → 상태 → O.D와 앱 화면, 그리고 서버(5p-4) */
 export function openDirect(
   hubHome: string,
   bridge: () => AppBridge,
   buddy: () => Buddy,
+  skip: Pick<SessionSkip, 'covers' | 'onChange'>,
 ): OpenDirect {
-  const show = () =>
+  const report = new DirectReport();
+  const tell = () => report.put(power.view().on ? sessions.shared((cwd) => skip.covers(cwd)) : []);
+  const show = () => {
     bridge().tell('direct', { ...power.view(), items: power.view().on ? sessions.items() : [] });
+    tell();
+  };
+  skip.onChange(tell);
   const sessions = new DirectSessions({
     changed: show,
     figure: (key, figure) => buddy().direct(key, figure),
@@ -53,6 +63,7 @@ export function openDirect(
     changed: show,
   });
   return {
+    report,
     open: () => void power.open(),
     halt: () => power.halt(),
     set: (on) => {

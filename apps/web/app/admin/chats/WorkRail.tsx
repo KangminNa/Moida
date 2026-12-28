@@ -2,8 +2,11 @@
 
 import { useState } from 'react';
 import { useTeam } from '../../_account/team';
+import { useDirectSessions } from '../../_hub/live';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
+import { DirectSessionItem } from './DirectSessionItem';
+import { directShown, withDirect } from './direct-rail';
 import { WorkRow } from './WorkRow';
 import {
   computerName,
@@ -16,6 +19,7 @@ import {
 
 // 작업 화면의 왼쪽 세션 목록 (C2 2026-12-18, O1 2026-12-22): 찾기 · 새 세션 아래에 컴퓨터 › 프로젝트 › 세션.
 // 상태로 묶을 수도 있다. 끝난 세션은 묶음마다 몇 개만 펴 두고 나머지는 "더 보기".
+// 컴퓨터로 묶으면 사람이 터미널에서 직접 연 세션(허브.md 5p-4)도 그 컴퓨터 아래에 둔다.
 // 그 컴퓨터가 확인을 기다리면 컴퓨터 줄에 적는다 (확인은 그 컴퓨터 앞의 사람만 푼다)
 export function WorkRail({
   chats,
@@ -46,7 +50,13 @@ export function WorkRail({
   /** 끝난 세션까지 편 묶음 */
   const [more, setMore] = useState<readonly string[]>([]);
   const team = useTeam();
-  const groups = railGroups(railFind(chats ?? [], find), by, hubs, projects, first, team.people);
+  const seen = directShown(useDirectSessions().data?.sessions ?? [], find);
+  const direct = by === 'pc' ? seen : [];
+  const groups = withDirect(
+    railGroups(railFind(chats ?? [], find), by, hubs, projects, first, team.people),
+    direct,
+    first,
+  );
   const hubOwner = (id: string) => {
     const hub = hubs.find((h) => h.id === id);
     return hub ? team.ownerOf(hub.ownerId) : null;
@@ -89,7 +99,7 @@ export function WorkRail({
         </button>
       </div>
       {chats === null && <p className="label-mono loading">불러오는 중…</p>}
-      {chats?.length === 0 && <p className="rows-empty">아직 세션 없음</p>}
+      {chats?.length === 0 && groups.length === 0 && <p className="rows-empty">아직 세션 없음</p>}
       {chats && chats.length > 0 && groups.length === 0 && (
         <p className="rows-empty">맞는 세션 없음</p>
       )}
@@ -104,6 +114,15 @@ export function WorkRail({
             {by === 'pc' && confirming(g.key) && <span className="work-chip wait">확인 필요</span>}
             <small>{g.count}</small>
           </h3>
+          {g.direct.length > 0 && (
+            <ul>
+              {g.direct.map((s) => (
+                <li key={`${s.tool}/${s.session}`}>
+                  <DirectSessionItem session={s} as="row" />
+                </li>
+              ))}
+            </ul>
+          )}
           {g.parts.map((p) => {
             const key = `${g.key}/${p.key}`;
             const rows = more.includes(key) ? p.rows : railShown(p.rows, at);

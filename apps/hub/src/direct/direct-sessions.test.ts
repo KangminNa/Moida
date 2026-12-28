@@ -18,6 +18,7 @@ function make() {
       event,
       session,
       folder: 'moida',
+      cwd: '/srv/moida',
       agent: 'main',
       act: 'bash',
       ...more,
@@ -98,10 +99,12 @@ test('창구는 모양이 틀린 것을 받지 않는다', () => {
     event: 'Stop',
     session: 's',
     folder: 'moida',
+    cwd: '/srv/moida',
     agent: 'a',
     act: 'b',
   };
   assert.deepEqual(DirectWindow.eventOf(JSON.stringify({ ...good, prompt: '비밀' })), good);
+  assert.equal(DirectWindow.eventOf(JSON.stringify({ ...good, cwd: undefined }))?.cwd, null);
   for (const bad of [{ tool: 'x' }, { session: '' }, { folder: 'x'.repeat(81) }, { act: 1 }])
     assert.equal(DirectWindow.eventOf(JSON.stringify({ ...good, ...bad })), null);
   assert.equal(DirectWindow.eventOf('{'), null);

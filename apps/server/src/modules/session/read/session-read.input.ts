@@ -162,6 +162,23 @@ export class SessionOutlineInput extends BaseRequest {
   }
 }
 
+/** GET api/sessions/source?tool=&session= (허브.md 5p-4) */
+export class SessionSourceInput extends BaseRequest {
+  private constructor(
+    readonly tool: string,
+    readonly sourceId: string,
+  ) {
+    super();
+  }
+
+  static fromQuery(query: unknown): SessionSourceInput {
+    return BaseRequest.read(
+      query,
+      (f) => new SessionSourceInput(f.text('tool', 40), f.text('session', 200)),
+    );
+  }
+}
+
 /** session_read { session_id, from_seq | from: "resume", to_seq?, roles? }, 주인은 GET api/sessions/:id/lines?from_seq=|from=resume (S1f) */
 export class SessionReadInput extends BaseRequest {
   /** 한 번에 읽는 줄 수 */

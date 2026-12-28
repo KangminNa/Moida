@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DirectReport } from './direct/direct-report';
 import { type HandDriver, Hands, NO_CONFIRM, type VerbContext } from './hands';
 import { HubLink } from './hub-link';
 import type { Socket } from './hub-link-options';
@@ -48,11 +49,17 @@ class FakeSocket implements Socket {
 const HUB = '0193e000-0000-7000-8000-0000000000cc';
 const SCRIPT = '0193e000-0000-7000-8000-0000000000aa';
 
-function setup(sessions?: SessionOrders, hands = new Hands(), asksGrants?: boolean) {
+function setup(
+  sessions?: SessionOrders,
+  hands = new Hands(),
+  asksGrants?: boolean,
+  direct?: DirectReport,
+) {
   const sockets: FakeSocket[] = [];
   const link = new HubLink({
     sessions,
     asksGrants,
+    direct,
     server: 'https://moida.example.com/',
     token: 'tok',
     identity: { name: '노트북', os: 'linux', arch: 'x64', appVersion: '0.1.0' },
@@ -284,6 +291,33 @@ test('세션 탭: 상태를 프로토콜 모양으로 보내고 다시 붙으면
   again.deliver('sessions.set', { on: true, from: 'now', tools: null });
   again.deliver('sessions.import', {});
   assert.deepEqual(orders, [['set', true, 'now', null], ['import']]);
+});
+
+test('직접 연 세션: welcome 뒤에만 보내고, 다시 붙으면 다시 보내고, 옛 서버면 멈춘다 (5p-4)', () => {
+  const report = new DirectReport();
+  const { link, socket, sockets } = setup(undefined, undefined, undefined, report);
+  const put = (session: string) =>
+    report.put([
+      { tool: 'codex', session, folder: 'shop', state: 'wait', at: '2026-12-28T09:00:00.000Z' },
+    ]);
+  const said = (s: FakeSocket) => s.sent.filter((m) => m.type === 'direct.state').length;
+  put('a');
+  assert.equal(said(socket), 0);
+  socket.deliver('welcome', { hubId: HUB });
+  assert.equal(said(socket), 1);
+  socket.deliver('error', { re: crypto.randomUUID(), code: 'invalid_request' });
+  put('b');
+  assert.equal(said(socket), 2, '다른 메시지의 거절로는 멈추지 않는다');
+  socket.close();
+  link.connect();
+  const again = sockets.at(-1) as FakeSocket;
+  again.open();
+  again.deliver('welcome', { hubId: HUB });
+  assert.equal(said(again), 1);
+  again.deliver('error', { re: null, code: 'invalid_request' });
+  put('c');
+  assert.equal(said(again), 1);
+  assert.equal(link.connected, true);
 });
 
 // 남이 허락받아 시킨 일 (O5b 2026-12-23): 앱이 권한 ∩ 허락을 스스로 보고, 허락이 끝나면 도는 것을 멈춘다
