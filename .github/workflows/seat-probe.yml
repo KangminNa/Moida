@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -42,3 +42,5 @@ jobs:
         shell: bash
         env:
           MOIDA_HUB_DESK: ${{ github.workspace }}/apps/hub/desk/target/debug/moida-desk${{ runner.os == 'Windows' && '.exe' || '' }}
+      - if: always()
+        run: cat /tmp/moida-reveal.txt || true

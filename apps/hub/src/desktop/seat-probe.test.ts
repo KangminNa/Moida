@@ -151,7 +151,7 @@ test('probe', { timeout: 600_000 }, async () => {
     const scan = async (names: string[]) => {
       const seen = new Set<string>();
       for (let y = r.y - 60; y < r.y + r.h + 60; y += 9)
-        for (const fx of [0.5, 0.3, 0.7, 0.9]) {
+        for (const fx of [0.5, 0.3, 0.7, 0.8, 0.9]) {
           const p = { x: Math.round(r.x + r.w * fx), y };
           const at = (await desk.call('at', { ...q, ...p }).catch(() => null)) as {
             name?: string;

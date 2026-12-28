@@ -15,7 +15,7 @@ use super::ffi::{self, AXError, CGRect, CGSize};
 use super::press::{choose, click, fill, in_web, open_or_close, scroll, show, tap};
 use super::tree::Walk;
 use super::Win;
-use super::{full, guard};
+use super::{full, guard, keep};
 use crate::proto::{self, DeskError, DeskResult};
 
 /** 깨운 뒤 다시 보기까지 기다리는 시간들 */
@@ -377,12 +377,14 @@ pub(super) fn invoke_quiet(el: &CFType) -> DeskResult {
             "고르는 목록 · 메뉴를 열면 사람의 키보드가 그리로 가요. 창을 앞으로 가져와야 해요 (배경 창 모드)",
         ));
     }
+    keep::watch(el);
     if act(el)? {
         return Ok(json!({}));
     }
     if in_web(el) && full::on(el) {
         for _ in 0..25 {
             std::thread::sleep(Duration::from_millis(200));
+            keep::watch(el);
             if act(el)? {
                 return Ok(json!({}));
             }

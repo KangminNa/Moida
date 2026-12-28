@@ -8,6 +8,7 @@ mod ffi;
 mod full;
 mod guard;
 mod input;
+mod keep;
 mod point;
 mod press;
 mod quiet;
@@ -241,6 +242,19 @@ impl MacDesk {
 
 impl Desk for MacDesk {
     fn handle(&mut self, op: &str, args: &Value) -> DeskResult {
+        let ours = [
+            "focus",
+            "launch",
+            "desktop_go",
+            "tab",
+            "act",
+            "keys",
+            "text",
+            "point",
+        ];
+        if ours.contains(&op) && !flag(args, "quiet") {
+            keep::stop();
+        }
         match op {
             "perm" => Ok(perm()),
             "perm_ask" => Ok(perm_ask()),
