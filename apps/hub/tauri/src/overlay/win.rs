@@ -2,7 +2,7 @@
 // 1초마다 창이 지금 데스크톱에 있는지 보고, 아니면 지금 데스크톱에 있는 다른 창의 데스크톱으로 옮긴다
 use std::sync::atomic::{AtomicIsize, Ordering};
 
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, WebviewWindow};
 use windows::core::{BOOL, GUID};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
@@ -15,10 +15,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TOOLWINDOW,
 };
 
+use crate::buddy::{HEIGHT, WIDTH};
+
 /** 대화창이 키보드를 받기 전에 사람이 쓰던 창 */
 static BEFORE: AtomicIsize = AtomicIsize::new(0);
 
 pub fn show(win: &WebviewWindow) {
+    // Windows는 화면보다 큰 창을 화면 높이로 줄인다. 그러면 O.D가 창 가운데에서 벗어난다: 가장 큰 크기를 정하면 줄이지 않는다
+    let size = LogicalSize::new(WIDTH, HEIGHT);
+    let _ = win.set_max_size(Some(size));
+    let _ = win.set_size(size);
     let _ = win.show();
     dress(win);
 }

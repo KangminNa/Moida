@@ -394,9 +394,10 @@ test('O.D: 사람이 치는 동안 일하는 창으로 가고 표시가 떠도 �
   core = await joined;
   const tell = (msg: object) => core?.write(`${JSON.stringify(msg)}\n`);
   /** O.D 얼굴의 자리 (680x980 창의 가운데, buddy.rs) */
+  let windows: number[][] = [];
   const od = async (): Promise<Spot | null> => {
-    const all = JSON.parse(await person.say(`windows ${shell.pid}`)) as number[][];
-    const w = all.find(([, , w, h]) => w === 680 && h === 980);
+    windows = JSON.parse(await person.say(`windows ${shell.pid}`)) as number[][];
+    const w = windows.find(([, , w, h]) => w === 680 && h === 980);
     return w ? [(w[0] ?? 0) + 340, (w[1] ?? 0) + 490] : null;
   };
   const settled = async (): Promise<Spot> => {
@@ -407,7 +408,7 @@ test('O.D: 사람이 치는 동안 일하는 창으로 가고 표시가 떠도 �
       if (now && was && Math.hypot(now[0] - was[0], now[1] - was[1]) < 1) return now;
       was = now;
     }
-    throw new Error(`O.D가 멈추지 않았어요: ${was}`);
+    throw new Error(`O.D가 멈추지 않았어요: ${was}, 창 ${JSON.stringify(windows)}`);
   };
   const unit = WIN ? 'px' : 'pt';
   const seat = { x: 420, y: 60, w: 480, h: 520, unit };
