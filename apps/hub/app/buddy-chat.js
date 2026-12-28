@@ -20,7 +20,7 @@ const STATE = {
 const ERROR = {
   no_login: '서버에 로그인하면 말할 수 있어요',
   offline: '서버에 닿지 않아요',
-  too_long: '1000자까지예요',
+  too_long: '8000자까지예요. 긴 글은 웹에서 파일로 붙여 주세요',
   refused: '서버가 받지 않았어요',
 };
 let talk = null;
@@ -32,6 +32,8 @@ let elsewhere = null;
 /** 막 보낸 글: 서버가 받지 못하면 입력 칸에 되돌린다 */
 let sent = '';
 let typedAt = 0;
+/** 붙이지 못한 까닭 (다시 쓰면 지운다) */
+let unpasted = '';
 
 const openChat = (open) => invoke('buddy_chat', { open, keys: open });
 const toWeb = (chatId) => send({ type: 'web', ...(chatId ? { chatId } : {}) });
@@ -104,7 +106,7 @@ function drawTalk() {
   }
   const error = talk?.error
     ? `${ERROR[talk.error] ?? '보내지 못했어요'}${talk.error === 'refused' && talk.message ? ` · ${talk.message}` : ''}`
-    : '';
+    : unpasted || (input.value.length > ASK_MAX ? ERROR.too_long : '');
   $('error').hidden = !error;
   $('error').textContent = error;
   drawActs();
@@ -118,7 +120,9 @@ function drawActs() {
   $('swap').hidden = !busy || !text;
   $('go').hidden = busy && !text;
   $('go').textContent = busy ? '덧붙이기' : '보내기';
-  $('go').disabled = !text || talk?.state === 'sending';
+  const over = input.value.length > ASK_MAX;
+  $('go').disabled = !text || over || talk?.state === 'sending';
+  $('swap').disabled = over;
   input.placeholder =
     talk?.state === 'question' ? '답하기' : talk?.chatId ? '이어서 말하기' : 'Moda에게 할 말';
   // 네 줄까지 늘어난다 (넘으면 칸 안에서 넘긴다)
@@ -128,7 +132,7 @@ function drawActs() {
 
 function ask(redirect) {
   const text = input.value.trim();
-  if (!text || talk?.state === 'sending') return;
+  if (!text || input.value.length > ASK_MAX || talk?.state === 'sending') return;
   send(redirect && working() ? { type: 'ask', text, redirect: true } : { type: 'ask', text });
   sent = text;
   input.value = '';
@@ -145,10 +149,15 @@ input.addEventListener('keydown', (e) => {
   ask(e.altKey);
 });
 input.addEventListener('input', () => {
-  drawActs();
+  unpasted = '';
+  drawTalk();
   if (Date.now() - typedAt < TYPING_MS) return;
   typedAt = Date.now();
   send({ type: 'typing' });
+});
+pasteOn(input, (why) => {
+  unpasted = why;
+  drawTalk();
 });
 // 돌려준 키보드를 다시 받는다 (패널은 스스로 키보드를 가져오지 않는다)
 input.addEventListener('pointerdown', () => invoke('buddy_chat', { open: true, keys: true }));

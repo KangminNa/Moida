@@ -687,6 +687,10 @@ button:focus-visible,
   padding: 7px 12px;
   border-radius: 14px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* 붙여 넣은 긴 글은 안에서 굴린다 */
+  max-height: 220px;
+  overflow-y: auto;
 }
 .a {
   white-space: pre-wrap;

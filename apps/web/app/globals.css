@@ -2075,6 +2075,14 @@ textarea.input {
   background: var(--raised);
 }
 
+/* 긴 말은 앞 12줄만 (MineBubble) */
+.bubble .text.folded {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 12;
+}
+
 .bubble.theirs {
   align-self: stretch;
   max-width: none;
@@ -2119,6 +2127,7 @@ textarea.input {
 
 /* 입력 상자: 둥근 상자 안에 글 칸과 도구 줄 */
 .chat-box {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2141,8 +2150,6 @@ textarea.input {
 }
 
 .chat-box-input {
-  min-height: 26px;
-  max-height: 240px;
   padding: 0 6px 0 0;
   border: 0;
   background: transparent;
@@ -2151,6 +2158,43 @@ textarea.input {
   line-height: 1.6;
   resize: none;
   outline: none;
+}
+
+/* 쓰는 만큼 늘어난다 (넘으면 칸 안에서 굴린다) */
+.chat-box-input {
+  field-sizing: content;
+  min-height: calc(var(--rows, 1) * 1.6em);
+  max-height: min(320px, 40vh);
+}
+
+.chat-box-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-box-count.over {
+  color: var(--danger);
+}
+
+.chat-box-tools .chat-box-count + .send {
+  margin-left: 0;
+}
+
+/* 끌어다 놓는 중의 안내: 글 위를 덮는다 */
+.chat-box-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border-radius: inherit;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.875rem;
+  pointer-events: none;
 }
 
 .chat-box-input::placeholder {

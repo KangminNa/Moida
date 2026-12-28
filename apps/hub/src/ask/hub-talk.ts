@@ -53,7 +53,8 @@ interface Board {
 }
 
 export class HubTalk {
-  static readonly TEXT_MAX = 1000;
+  /** 서버 Chat.MESSAGE_MAX와 같다 */
+  static readonly TEXT_MAX = 8000;
   static readonly LINES_MAX = 20;
   private static readonly WAIT_SECONDS = 25;
   private static readonly RETRY_MS = 5000;

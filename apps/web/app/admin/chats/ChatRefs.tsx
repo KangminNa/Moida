@@ -4,6 +4,7 @@ import { type ChangeEvent, useState } from 'react';
 import { useTeam } from '../../_account/team';
 import { REF_KINDS } from '../../_task/labels';
 import type { ChatRef } from '../../_task/types';
+import { isTextName } from './chat-paste';
 import { PhotoThumbs } from './PhotoThumbs';
 import { RefSearchPanel } from './RefSearchPanel';
 import { SessionRefPanel } from './SessionRefPanel';
@@ -18,10 +19,13 @@ export type RefChoice = Omit<ChatRef, 'private'>;
 export function RefChips({
   refs,
   waiting = 0,
+  reading = [],
   onRemove,
 }: {
   refs: readonly (RefChoice & { private?: boolean })[];
   waiting?: number;
+  /** 올리는 중인 글 파일의 이름 */
+  reading?: readonly string[];
   onRemove?: (index: number) => void;
 }) {
   const photos = refs.flatMap((r, at) =>
@@ -32,6 +36,11 @@ export function RefChips({
     <>
       <PhotoThumbs photos={photos} waiting={waiting} onRemove={onRemove} />
       {chips.length > 0 && <Chips chips={chips} onRemove={onRemove} />}
+      {reading.length > 0 && (
+        <p className="note" role="status">
+          {reading.join(' · ')} 올리는 중
+        </p>
+      )}
     </>
   );
 }
@@ -48,7 +57,9 @@ function Chips({
     <ul className="picked" aria-label="참조">
       {chips.map(({ r, at }) => (
         <li key={`${r.kind}:${r.id ?? r.url}`} className="pill chip">
-          <span>{REF_KINDS[r.kind] ?? r.kind}</span>
+          <span>
+            {r.kind === 'output' && isTextName(r.title) ? '글 파일' : (REF_KINDS[r.kind] ?? r.kind)}
+          </span>
           <span className="clamp-1">
             {r.title || r.url || '제목 없음'}
             {r.n ? ` · ${r.n}회차` : ''}

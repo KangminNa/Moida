@@ -19,6 +19,7 @@
         "src/**/*.test.ts",
         "app/app.js",
         "app/acting.js",
+        "app/paste.js",
         "app/talk.js",
         "app/commands.js",
         "app/share.js",

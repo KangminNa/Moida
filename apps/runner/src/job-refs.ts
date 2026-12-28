@@ -13,7 +13,14 @@ export class RefPhotos {
     private readonly workDir: string,
     /** 받은 사진: 결과물 id → 작업 폴더 안의 경로 (받은 순서 = 붙이는 순서) */
     private readonly files: ReadonlyMap<string, string>,
+    /** 글 파일마다의 지시문 자리 (JobTexts) */
+    private readonly texts: ReadonlyMap<string, PromptValues> = new Map(),
   ) {}
+
+  /** 지시문 틀 ref의 글 파일 자리 */
+  text(id: string): PromptValues {
+    return this.texts.get(id) ?? { textMissed: true };
+  }
 
   /** 지시문 틀 ref의 사진 자리 */
   fields(id: string): PromptValues {
@@ -31,6 +38,8 @@ export class RefPhotos {
 
 /** 참조 한 줄 (서버가 확인해 payload.refs에 적은 것) */
 class JobRef {
+  /** 글로 읽는 파일 (웹의 chat-paste.ts와 같다) */
+  private static readonly TEXT = /\.(md|markdown|txt|csv|tsv|json|ya?ml|log|html?|xml|srt)$/i;
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
   constructor(
@@ -82,6 +91,13 @@ class JobRef {
     return n !== null && Number.isInteger(n) && n > 0 ? n : null;
   }
 
+  /** 받아서 읽는 글 파일인가 */
+  get text(): boolean {
+    return (
+      this.kind === 'output' && this.id !== null && !this.image && JobRef.TEXT.test(this.title)
+    );
+  }
+
   /** session_plan의 pins 한 칸: "<id>" 또는 "<id>#<회차>" */
   get pin(): string | null {
     if (this.kind !== 'session' || this.id === null) return null;
@@ -94,13 +110,18 @@ class JobRef {
    */
   line(prompts: PromptPack, photos: RefPhotos | null): string {
     const kind = this.kind;
-    const photo = this.image && photos !== null ? photos.fields(this.id ?? '') : null;
+    const file =
+      photos === null || !(this.image || this.text)
+        ? null
+        : this.image
+          ? photos.fields(this.id ?? '')
+          : photos.text(this.id ?? '');
     return prompts.fill('ref', {
       title: this.title || (this.url ?? this.id ?? ''),
       private: this.hidden,
       id: this.id ?? '',
       url: this.url ?? '',
-      handoff: kind === 'output' && photo === null,
+      handoff: kind === 'output' && file === null,
       // 이 화면 (B3, 2026-12-05): 관리자가 보던 서버 브라우저의 탭. 브라우저 담당에게 넘기면 그 탭에서 이어 한다
       screen: kind === 'screen' && this.url !== null,
       area: this.area ?? '',
@@ -109,7 +130,7 @@ class JobRef {
       // 사람이 @로 넣은 세션 (C4a): 묶음 맨 위에 실리고, 더 보려면 session_read로
       session: kind === 'session' && this.id !== null,
       turn: this.n === null ? '' : String(this.n),
-      ...photo,
+      ...file,
     });
   }
 }
@@ -117,7 +138,7 @@ class JobRef {
 // 관리자가 대화에 넣은 참조 (2026-11-15 B, payload.refs): 결과물 · 스크랩 · 페이지 · 주소 · 화면.
 // 디자인 파일(Penpot) 참조는 2026-12-16에 작업장과 함께 지웠다.
 // 위키 참조는 vault와 함께 없앴다 (2026-12-09). 세션 참조는 C4a(2026-12-21)에 session 모듈의 세션으로 다시 생겼다. 주소는 AI가 read_url로 읽는다.
-// 결과물 파일은 이름만 보인다 (사진은 아래)
+// 글 파일은 받아서 읽게 하고 (JobTexts, 2026-12-28), 그 밖의 결과물 파일은 이름만 보인다 (사진은 아래)
 // (비공개 참조는 위임으로 셸 있는 담당에게 넘기지 못한다: 서버의 TaskRefs.handOn).
 // 사진(image)은 칸 밖의 일이 work/photos/에 받아 AI CLI가 직접 본다 (JobPhotos, 대화에 사진 넣기 ②-b).
 // 모양이 틀린 줄은 버린다 (서버의 값이지만 지시문에 그대로 싣기 전에 한 번 더 거른다)
@@ -160,7 +181,12 @@ export class JobRefs {
     return new Map(photos.slice(0, JobRefs.PHOTOS_MAX));
   }
 
-  /** 받은 사진을 실은 같은 참조 (JobPhotos) */
+  /** 글 파일인 결과물: id → 이름 */
+  get texts(): ReadonlyMap<string, string> {
+    return new Map(this.refs.flatMap((r) => (r.text && r.id ? [[r.id, r.title] as const] : [])));
+  }
+
+  /** 받은 사진 · 글 파일을 실은 같은 참조 (JobPhotos) */
   withPhotos(received: RefPhotos): JobRefs {
     return new JobRefs(this.refs, received);
   }

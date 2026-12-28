@@ -1,13 +1,12 @@
 // 대화 탭 (앱의 첫 화면, docs/허브.md 8d장). core의 talk{chatId, state, lines, error, message, live{doing, text}}를 그리고
 // 입력은 ask{text, redirect?} · 새 대화는 askNew · 멈춤은 workStop{chatId}로 보낸다. 승인과 긴 결과는 웹에서 본다.
 // 글은 h()의 글 자식(textContent)으로만 넣는다 (Moda · 서버에서 온 글이 섞인다). app.js보다 먼저 읽힌다
-const TALK_MAX = 1000;
 /** 이보다 긴 답은 앞부분만 보이고 나머지는 웹에서 */
 const ANSWER_MAX = 480;
 const TALK_ERROR = {
   no_login: '서버에 로그인하면 시킬 수 있어요',
   offline: '서버에 닿지 않아요. 잠시 뒤 다시 이어요',
-  too_long: '1000자까지 쓸 수 있어요. 긴 일은 웹에서 맡겨 주세요',
+  too_long: '8000자까지 쓸 수 있어요. 긴 글은 웹에서 파일로 붙여 주세요',
   refused: '서버가 받지 않았어요',
 };
 const EXAMPLES = [
@@ -17,13 +16,17 @@ const EXAMPLES = [
 ];
 // 입력 칸은 하나를 계속 쓴다: 소식이 올 때마다 화면을 다시 그려도 쓰던 글 · 커서가 남는다 (render가 포커스를 되돌린다)
 let talkInput = null;
+/** 붙이지 못한 까닭 (다시 쓰면 지운다) */
+let talkUnpasted = '';
+/** 지금 넘치는가 (바뀔 때만 다시 그린다) */
+let talkOver = false;
 
 const talkBusy = () => Boolean(state.talk?.chatId && state.talk.state === 'working');
 
 /** Alt+Enter(redirect)는 하던 일을 멈추고 이 말로 바꾼다 (H4h). 하는 중이 아니면 그냥 보내기 */
 function talkGo(redirect = false) {
   const text = talkInput.value.trim();
-  if (!text || state.talk?.state === 'sending') return;
+  if (!text || talkInput.value.length > ASK_MAX || state.talk?.state === 'sending') return;
   send(redirect && talkBusy() ? { type: 'ask', text, redirect: true } : { type: 'ask', text });
   talkInput.value = '';
   state.follow = true;
@@ -36,22 +39,32 @@ function talkGrow() {
 }
 
 function talkField() {
-  talkInput ??= h('textarea', {
-    class: 'box-in',
-    rows: 1,
-    maxlength: TALK_MAX,
-    'aria-label': 'Moda에게 할 말',
-    oninput: () => {
-      talkGrow();
-      document.querySelector('.box .acts')?.replaceWith(talkActs());
-    },
-    onkeydown: (e) => {
-      // 한글을 조합하는 중의 Enter는 글자를 끝내는 것이다 (WebKit은 229로만 알린다)
-      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
-      e.preventDefault();
-      talkGo(e.altKey);
-    },
-  });
+  if (!talkInput) {
+    talkInput = h('textarea', {
+      class: 'box-in',
+      rows: 1,
+      'aria-label': 'Moda에게 할 말',
+      oninput: () => {
+        talkGrow();
+        if (talkUnpasted || talkInput.value.length > ASK_MAX !== talkOver) {
+          talkOver = talkInput.value.length > ASK_MAX;
+          talkUnpasted = '';
+          render();
+        }
+        document.querySelector('.box .acts')?.replaceWith(talkActs());
+      },
+      onkeydown: (e) => {
+        // 한글을 조합하는 중의 Enter는 글자를 끝내는 것이다 (WebKit은 229로만 알린다)
+        if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        talkGo(e.altKey);
+      },
+    });
+    pasteOn(talkInput, (why) => {
+      talkUnpasted = why;
+      if (why) render();
+    });
+  }
   const t = state.talk;
   talkInput.placeholder = talkBusy()
     ? '덧붙이기'
@@ -82,7 +95,7 @@ function talkActs() {
       }),
     (!busy || text) &&
       button(busy ? '덧붙이기' : '보내기', 'accent', () => talkGo(), {
-        disabled: !text || state.talk?.state === 'sending',
+        disabled: !text || talkInput.value.length > ASK_MAX || state.talk?.state === 'sending',
       }),
   );
 }
@@ -181,7 +194,7 @@ function talkView() {
     .filter(Boolean);
   const error = t?.error
     ? `${TALK_ERROR[t.error] ?? '보내지 못했어요'}${t.error === 'refused' && t.message ? ` · ${t.message}` : ''}`
-    : null;
+    : talkUnpasted || (talkInput?.value.length > ASK_MAX ? TALK_ERROR.too_long : '');
   return [
     h(
       'div',
