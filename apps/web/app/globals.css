@@ -3163,6 +3163,69 @@ ul.picked > .chip {
   object-fit: cover;
 }
 
+/* 붙인 글의 카드 (2026-12-28): 첫 줄과 줄 수. 빼기 단추는 올리거나 고를 때만 */
+.text-cards {
+  margin: 0 0 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.text-cards > li {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.text-card {
+  display: grid;
+  gap: 2px;
+  width: 210px;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+button.text-card {
+  cursor: pointer;
+}
+
+button.text-card:hover {
+  background: var(--hover);
+}
+
+.text-card > b {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text-card > small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.text-cards .photo-remove {
+  top: -6px;
+  right: -6px;
+}
+
+@media (hover: hover) {
+  .text-cards > li:not(:hover, :focus-within) > .photo-remove {
+    opacity: 0;
+  }
+}
+
 .photo-remove {
   position: absolute;
   top: 4px;
@@ -4962,7 +5025,7 @@ button.moda-chip {
 }
 
 /* 보낸 메시지 아래의 참조 · 사진: 말풍선처럼 오른쪽 */
-.chat-turn > .photo-thumbs {
+.chat-turn > :is(.photo-thumbs, .text-cards) {
   align-self: flex-end;
   justify-content: flex-end;
 }

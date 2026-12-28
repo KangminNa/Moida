@@ -60,6 +60,31 @@ export function pasteName(text: string): string {
   return `${title || '붙여 넣은 글'}.md`;
 }
 
+/** 입력 칸 안에 카드로 보일 글. text는 다시 글로 풀 때 쓴다 (보낸 메시지에는 없다) */
+export interface TextCard {
+  readonly title: string;
+  readonly lines: number | null;
+  /** 붙여 넣은 글인가 (아니면 글 파일) */
+  readonly pasted: boolean;
+  readonly text: string | null;
+}
+
+/** 이만큼 길면 붙여 넣은 글을 칸에 풀지 않고 카드로 */
+const CARD_LINES = 15;
+const CARD_CHARS = 1500;
+
+export const isLong = (text: string): boolean =>
+  text.length >= CARD_CHARS || lineCount(text) >= CARD_LINES;
+
+/** 파일이면 이름, 붙여 넣은 글이면 첫 줄이 제목 */
+export function cardOf(text: string, file: string | null): TextCard {
+  const first = text.split('\n').find((l) => l.trim());
+  const title = file ?? first?.trim().slice(0, 80) ?? '';
+  return { title, lines: lineCount(text), pasted: file === null, text };
+}
+
+const lineCount = (text: string): number => text.trimEnd().split('\n').length;
+
 /** 고른 자리(from~to)에 글을 넣은 결과 */
 export function insertAt(message: string, from: number, to: number, text: string): string {
   return message.slice(0, from) + text + message.slice(to);
