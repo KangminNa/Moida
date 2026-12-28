@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>M c=0 t= k=0 w=0 s=a</title>
+<style>html,body{margin:0;height:100%;overflow:hidden}button,textarea,select{display:block;width:100%;height:40vh;font-size:30px;box-sizing:border-box}select{height:15vh}</style>
+<button aria-label="BTN">BTN</button><textarea aria-label="TXT"></textarea><select aria-label="CMB"><option>a</option><option>b</option></select>
+<script>
+let c=0,k=0,w=0;const t=document.querySelector('textarea'),m=document.querySelector('select');
+const s=()=>{document.title=`M c=${c} t=${t.value.replace(/\s/g,'')} k=${k} w=${w} s=${m.value}`};
+document.querySelector('button').onclick=()=>{c++;s()};
+t.oninput=s;m.onchange=s;t.onkeydown=e=>{if(e.key==='Enter'){k++;s()}};
+addEventListener('wheel',()=>{w++;s()});
+</script>

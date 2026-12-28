@@ -31,7 +31,9 @@ pub struct Uia {
     /** 마지막 나무의 ref → 요소 */
     refs: HashMap<String, IUIAutomationElement>,
     /** 마지막으로 나무를 읽은 창 (고르기가 그 앱의 떠 있는 목록을 찾을 때) */
-    window: Option<HWND>,
+    pub(super) window: Option<HWND>,
+    /** 배경 창 모드에서 마지막으로 누르거나 글을 넣은 창 안의 창 (이어서 보내는 키가 갈 곳) */
+    pub(super) typed: Option<HWND>,
 }
 
 impl Uia {
@@ -75,6 +77,7 @@ impl Uia {
                 cache,
                 refs: HashMap::new(),
                 window: None,
+                typed: None,
             })
         }
     }
@@ -172,6 +175,7 @@ impl Uia {
                 return Err(needs_front());
             }
             match what {
+                "invoke" | "tap" if quiet => self.quiet_press(&el),
                 "invoke" => invoke(&el, quiet),
                 "toggle" => pattern::<IUIAutomationTogglePattern>(&el, UIA_TogglePatternId)?
                     .Toggle()
@@ -208,7 +212,12 @@ impl Uia {
                     if p.CurrentIsReadOnly().map_err(fail)?.as_bool() {
                         return Err(DeskError::new("not_found", "읽기만 되는 칸이에요"));
                     }
-                    p.SetValue(&BSTR::from(value)).map_err(fail)?;
+                    if quiet {
+                        self.quiet_fill(&el, value)?;
+                        settle(&p, value);
+                    } else {
+                        p.SetValue(&BSTR::from(value)).map_err(fail)?;
+                    }
                     // 다시 읽어 돌려준다: 앱이 받지 않았거나 고쳐 썼으면 core가 알린다
                     let now = p.CurrentValue().map(|v| v.to_string()).ok();
                     Ok(match now {
@@ -219,9 +228,9 @@ impl Uia {
                 "choose" => self.choose(&el, proto::text(args, "value")?, quiet),
                 "click" => click(&el),
                 "show" => show(&el, proto::number(args, "ms", 450)),
-                "tap" if quiet => invoke(&el, true),
                 "tap" => tap(&el, proto::number(args, "ms", 450)),
-                "scroll" => scroll(&el, proto::number(args, "value", 600), quiet),
+                "scroll" if quiet => self.quiet_scroll(&el, proto::number(args, "value", 600)),
+                "scroll" => scroll(&el, proto::number(args, "value", 600)),
                 _ => Err(DeskError::new(
                     "error",
                     format!("모르는 동작이에요: {what}"),
@@ -297,6 +306,19 @@ impl Uia {
             }
         }
         Ok(false)
+    }
+}
+
+/** 보낸 글을 앱이 다 받을 때까지 잠깐 기다린다 (메시지는 차례로 처리된다) */
+unsafe fn settle(p: &IUIAutomationValuePattern, value: &str) {
+    let plain = |s: &str| s.replace("\r\n", "\n").replace('\r', "\n");
+    for _ in 0..25 {
+        if p.CurrentValue()
+            .is_ok_and(|v| plain(&v.to_string()) == plain(value))
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(40));
     }
 }
 

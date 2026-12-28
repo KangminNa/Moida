@@ -86,28 +86,10 @@ pub(super) unsafe fn tap(el: &IUIAutomationElement, ms: i64) -> DeskResult {
     Ok(out)
 }
 
-/** 굴리기: 스크롤 패턴이 있으면 그것으로, 없으면 그 요소 위에서 휠 (quiet면 휠 없이 needs_front) */
-pub(super) unsafe fn scroll(el: &IUIAutomationElement, dy: i64, quiet: bool) -> DeskResult {
-    let scrollable = pattern::<IUIAutomationScrollPattern>(el, UIA_ScrollPatternId)
-        .ok()
-        .filter(|p| {
-            p.CurrentVerticallyScrollable()
-                .map(|b| b.as_bool())
-                .unwrap_or(false)
-        });
-    if let Some(p) = scrollable {
-        let amount = if dy >= 0 {
-            ScrollAmount_LargeIncrement
-        } else {
-            ScrollAmount_LargeDecrement
-        };
-        return p
-            .Scroll(ScrollAmount_NoAmount, amount)
-            .map_err(fail)
-            .map(done);
-    }
-    if quiet {
-        return Err(needs_front());
+/** 굴리기: 스크롤 패턴이 있으면 그것으로, 없으면 그 요소 위에서 휠 */
+pub(super) unsafe fn scroll(el: &IUIAutomationElement, dy: i64) -> DeskResult {
+    if scrolled(el, dy)? {
+        return Ok(json!({}));
     }
     let p = center(el)?;
     uncovered(el, p)?;
@@ -118,7 +100,24 @@ pub(super) unsafe fn scroll(el: &IUIAutomationElement, dy: i64, quiet: bool) -> 
     Ok(json!({ "cursor": { "x": now.x, "y": now.y } }))
 }
 
-unsafe fn center(el: &IUIAutomationElement) -> Result<POINT, DeskError> {
+/** 스크롤 패턴으로 굴린다. 그 패턴이 없으면 false */
+pub(super) unsafe fn scrolled(el: &IUIAutomationElement, dy: i64) -> Result<bool, DeskError> {
+    let Ok(p) = pattern::<IUIAutomationScrollPattern>(el, UIA_ScrollPatternId) else {
+        return Ok(false);
+    };
+    if !p.CurrentVerticallyScrollable().is_ok_and(|b| b.as_bool()) {
+        return Ok(false);
+    }
+    let amount = if dy >= 0 {
+        ScrollAmount_LargeIncrement
+    } else {
+        ScrollAmount_LargeDecrement
+    };
+    p.Scroll(ScrollAmount_NoAmount, amount).map_err(fail)?;
+    Ok(true)
+}
+
+pub(super) unsafe fn center(el: &IUIAutomationElement) -> Result<POINT, DeskError> {
     let r = el.CurrentBoundingRectangle().map_err(fail)?;
     if r.right <= r.left || r.bottom <= r.top {
         return Err(DeskError::new("not_found", "화면에 보이지 않는 요소예요"));

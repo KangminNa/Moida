@@ -1,0 +1,85 @@
+// 배경 창 모드의 누르기 · 글 넣기 · 굴리기 · 키 (docs/허브.md 5i-2장). 보내는 길은 post.rs
+
+use serde_json::json;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::Accessibility::*;
+
+use super::press::{center, needs_front, scrolled};
+use super::uia::{fail, pattern, Uia};
+use super::{input, post};
+use crate::keys::Combo;
+use crate::proto::{DeskError, DeskResult};
+
+impl Uia {
+    fn owner(&self) -> Result<HWND, DeskError> {
+        self.window
+            .ok_or_else(|| DeskError::new("stale_target", "나무를 먼저 읽어 주세요"))
+    }
+
+    /** 요소 가운데를 그 창에만 누른다 */
+    pub(super) unsafe fn quiet_press(&mut self, el: &IUIAutomationElement) -> DeskResult {
+        self.typed = Some(post::click(self.owner()?, center(el)?)?);
+        Ok(json!({}))
+    }
+
+    /** 글 칸의 내용을 바꾼다: Win32 글 칸은 바로, 나머지는 칸을 누르고 모두 고른 뒤 친다 */
+    pub(super) unsafe fn quiet_fill(
+        &mut self,
+        el: &IUIAutomationElement,
+        value: &str,
+    ) -> Result<(), DeskError> {
+        let own = el.CurrentNativeWindowHandle().unwrap_or_default();
+        if post::replace(own, value)? {
+            self.typed = Some(own);
+            return Ok(());
+        }
+        let p = center(el)?;
+        // 그 자리를 비밀 칸이 덮고 있으면 치지 않는다 (원칙 8)
+        if self.at(p).is_some_and(|(_, secure)| secure) {
+            return Err(DeskError::new(
+                "secure",
+                "비밀 칸이에요. 그 컴퓨터에서 사람이 넣어야 해요",
+            ));
+        }
+        let to = post::click(self.owner()?, p)?;
+        self.typed = Some(to);
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        let before = pattern::<IUIAutomationValuePattern>(el, UIA_ValuePatternId)
+            .and_then(|p| p.CurrentValue().map_err(fail))
+            .map(|v| v.to_string())
+            .unwrap_or_default();
+        if !before.is_empty() {
+            let all = pattern::<IUIAutomationTextPattern>(el, UIA_TextPatternId)?;
+            all.DocumentRange()
+                .and_then(|r| r.Select())
+                .map_err(|_| needs_front())?;
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            if value.is_empty() {
+                return post::key(to, input::vk("backspace")?);
+            }
+        }
+        post::text(to, value)
+    }
+
+    pub(super) unsafe fn quiet_scroll(&mut self, el: &IUIAutomationElement, dy: i64) -> DeskResult {
+        if scrolled(el, dy)? {
+            return Ok(json!({}));
+        }
+        post::wheel(self.owner()?, center(el)?, dy)
+    }
+
+    /** 방금 누르거나 글을 넣은 칸에 키 하나. 조합 키는 그 창에만 보낼 수 없다 */
+    pub(super) fn quiet_keys(&mut self, hwnd: HWND, keys: &str) -> DeskResult {
+        let combo = Combo::parse(keys)
+            .ok_or_else(|| DeskError::new("not_found", format!("모르는 키예요: {keys}")))?;
+        let to = self
+            .typed
+            .filter(|_| self.window == Some(hwnd) && combo.modifiers.is_empty())
+            .ok_or_else(needs_front)?;
+        if !post::inside(hwnd, to) {
+            return Err(needs_front());
+        }
+        unsafe { post::key(to, input::vk(keys)?)? };
+        Ok(json!({}))
+    }
+}
