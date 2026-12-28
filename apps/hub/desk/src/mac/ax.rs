@@ -361,13 +361,13 @@ pub(super) fn invoke(el: &CFType) -> DeskResult {
     click(el)
 }
 
-/** 배경 창 모드의 누르기: AX 동작만. 웹의 단추가 받지 않으면 접근성을 전체로 켜고 3초까지 다시 본다. 마우스가 있어야 하면 needs_front */
+/** 배경 창 모드의 누르기: AX 동작만. 웹의 단추가 받지 않으면 접근성을 전체로 켜고 5초까지 다시 본다 (Chrome은 2초쯤 뒤에 받는다). 마우스가 있어야 하면 needs_front */
 pub(super) fn invoke_quiet(el: &CFType) -> DeskResult {
     if act(el)? {
         return Ok(json!({}));
     }
     if in_web(el) && full::on(el) {
-        for _ in 0..15 {
+        for _ in 0..25 {
             std::thread::sleep(Duration::from_millis(200));
             if act(el)? {
                 return Ok(json!({}));

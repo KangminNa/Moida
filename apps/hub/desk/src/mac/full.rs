@@ -21,8 +21,13 @@ pub(super) fn on(el: &CFType) -> bool {
         return false;
     };
     let app = app(pid);
-    let already = attr(&app, NAME).ok().flatten().and_then(|v| ffi::flag(&v));
-    if already == Some(true) || set(&app, NAME, yes()).is_err() {
+    let full = || attr(&app, NAME).ok().flatten().and_then(|v| ffi::flag(&v)) == Some(true);
+    if full() {
+        return false;
+    }
+    // Chrome은 켜면서도 못 한다고(-25208) 답한다: 답이 아니라 다시 읽은 값으로 안다 (2026-12-28에 잰 것)
+    let _ = set(&app, NAME, yes());
+    if !full() {
         return false;
     }
     let mut ours = OURS.lock().unwrap_or_else(PoisonError::into_inner);

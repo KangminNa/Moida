@@ -7,7 +7,7 @@ use core_foundation::string::CFString;
 use serde_json::json;
 
 use super::ax::{attr, done, fail, frame, invoke, invoke_quiet, needs_front, perform, set, yes};
-use super::{ffi, full, guard, input};
+use super::{ffi, guard, input};
 use crate::proto::{self, DeskError, DeskResult};
 
 /** 펼치기 · 접기: 펼침 칸(AXDisclosing · AXExpanded), 안 되면 메뉴 보이기 · 누르기 */
@@ -112,9 +112,6 @@ pub(super) fn fill(el: &CFType, value: &str, quiet: bool) -> DeskResult {
         }
         std::thread::sleep(std::time::Duration::from_millis(120));
     } else {
-        if web && full::on(el) {
-            std::thread::sleep(std::time::Duration::from_millis(600));
-        }
         let mut settable = 0u8;
         let key = CFString::new("AXValue");
         unsafe {
