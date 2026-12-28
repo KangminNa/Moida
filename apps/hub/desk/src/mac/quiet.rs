@@ -249,28 +249,10 @@ fn scroll(w: &Win, family: &[Win], p: CGPoint, dy: i64) -> DeskResult {
     Err(needs_front())
 }
 
-// TEMP 재 보는 동안만
-fn note(line: &str) {
-    use std::io::Write;
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open("/tmp/moida-reveal.txt")
-    {
-        let _ = writeln!(f, "{line}");
-    }
-}
-
 /** 웹: 가까운 조상부터 보며 dy만큼 떨어진 화면 밖의 요소를 찾아 보이게 한다 */
 fn reveal(from: &CFType, dy: i64) -> DeskResult {
     let mut at = from.clone();
-    for i in 0..WEB_PARENTS {
-        note(&format!(
-            "REVEAL {i} {:?} {:?} {}",
-            read(&at, "AXRole"),
-            frame(&at),
-            children(&at).len()
-        ));
+    for _ in 0..WEB_PARENTS {
         let up = above(&at).ok_or_else(needs_front)?;
         let edge = |f: &ffi::CGRect| match dy > 0 {
             true => f.origin.y + f.size.height,
@@ -291,14 +273,7 @@ fn reveal(from: &CFType, dy: i64) -> DeskResult {
             if (y - own).abs() >= dy.abs() as f64 / 2.0 {
                 return perform(&el, "AXScrollToVisible")
                     .map(|()| json!({}))
-                    .map_err(|e| {
-                        note(&format!(
-                            "REVEAL {e} {own} {y} {:?} {:?}",
-                            read(&el, "AXRole"),
-                            actions(&el)
-                        ));
-                        needs_front()
-                    });
+                    .map_err(|_| needs_front());
             }
         }
         at = up;
