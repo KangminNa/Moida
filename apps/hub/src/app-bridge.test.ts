@@ -56,6 +56,7 @@ function commands(log: string[]): AppCommands {
     direct: (on) => log.push(`direct:${on}`),
     page: (on) => log.push(`page:${on}`),
     seat: (side: string | null) => log.push(`seat ${side}`),
+    sheetOff: (id) => log.push(`sheetOff:${id}`),
     siteApiOff: (id) => log.push(`siteApiOff:${id}`),
     siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),
     shareMark: (at) => log.push(`shareMark:${Object.values(at).join(':')}`),
@@ -151,6 +152,8 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"mask"}', c);
   bridge.receive('{"type":"page","on":true}', c);
   bridge.receive('{"type":"page"}', c);
+  bridge.receive('{"type":"sheetOff","id":"r1"}', c);
+  bridge.receive('{"type":"sheetOff"}', c);
   bridge.receive('{"type":"siteApiOff","id":"s1"}', c);
   bridge.receive('{"type":"siteApiOff"}', c);
   bridge.receive('{"type":"siteFlow","id":"f1","on":false}', c);
@@ -198,6 +201,7 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'mask:true',
     'page:true',
     'page:null',
+    'sheetOff:r1',
     'siteApiOff:s1',
     'siteFlow:f1:false',
     'siteFlow:f1:null',

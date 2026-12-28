@@ -60,7 +60,7 @@ export class DeskFlight {
     this.notes = run.notes;
     this.reading = run.reading;
     this.task = run.task;
-    this.routine = p.notes.routine(run.task.feature);
+    this.routine = p.notes.routine(run.task.feature, run.task.goal);
     this.ctx = {
       ...ctx,
       ask: async (what) => {
@@ -137,6 +137,7 @@ export class DeskFlight {
           const did = plan ? await this.out.timed('act', () => this.perform(plan)) : UNREAD;
           const next = await this.look();
           const moved = DeskSight.cells(photo.gray, next.gray) > 0;
+          this.routine.turned(moved, did.failed);
           if (moved) this.acts.moved();
           else if (did.acts.some((a) => a.kind === 'send')) this.reading.still();
           close = await this.closer();
@@ -245,6 +246,7 @@ export class DeskFlight {
         if (code === 'secure' && act.kind === 'type') throw error;
         did.push(`${actLabel(act)} → 못 함: ${(error as Error).message}`);
         failed = code;
+        this.routine.missedAct(act, this.notes.here);
         break;
       }
     }
@@ -262,7 +264,7 @@ export class DeskFlight {
     // 모델이 답하지 못한 것은 사용법의 탓이 아니다
     if (stuck !== NO_ANSWER) {
       this.notes.end(done, this.run.turns, this.out.used());
-      this.routine.end(done);
+      this.routine.end(done, this.reading.delivered);
     }
     return this.out.view(photo, {
       app: this.acts.home?.app ?? null,

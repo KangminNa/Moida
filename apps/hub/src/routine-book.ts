@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { BookFile } from './book-file';
 import type { NotePlace } from './note-book';
 
@@ -7,7 +8,16 @@ export type RoutineStep =
   | { readonly press: string; readonly row?: true }
   /** 글 쓰기. 값은 앞에 누른 칸의 이름 (모르면 빈 글자) */
   | { readonly type: string }
-  | { readonly key: string; readonly why: string };
+  | { readonly key: string; readonly why: string }
+  /** 두 번 눌러 열기 · 보내기: 이름으로 이어 누르지 않고 보고 따라 할 글로만 쓴다 (정답지) */
+  | { readonly double: string }
+  | { readonly send: 'enter' | 'button' };
+
+/** 막힌 곳 하나. at은 사람 이름과 글이 없는 말, why는 run-did.ts의 Why */
+export interface Blocked {
+  readonly at: string;
+  readonly why: string;
+}
 
 /** 앱이나 사이트의 기능 하나를 해낸 순서 (D1c-2) */
 export interface Routine extends NotePlace {
@@ -16,15 +26,21 @@ export interface Routine extends NotePlace {
   /** 끝까지 눌러 해낸 수 · 잇달아 틀린 수 */
   readonly ok: number;
   readonly miss: number;
+  /** 최근에 막힌 곳. 해낸 적이 없으면 steps는 비어 있다 */
+  readonly stuck?: readonly Blocked[];
 }
 
 /** 이 컴퓨터에 두는 순서의 수. 넘으면 오래 쓰지 않은 것부터 버린다 */
 const ROUTINES_MAX = 200;
 /** 이만큼 잇달아 틀리면 버리고 다음에 해낸 것으로 다시 배운다 */
 const MISS_MAX = 2;
+const STUCK_MAX = 5;
 
 // 배운 순서 (D1c-2 2026-12-24, docs/허브.md 5m장). 단추의 이름에 사람 이름이 섞일 수 있어 서버로 보내지 않고 이 컴퓨터에만 둔다
 export class RoutineBook {
+  /** 바뀌면 앱 화면에 알린다 */
+  changed: () => void = () => {};
+
   constructor(private readonly file: BookFile<Routine>) {}
 
   find(place: NotePlace, feature: string): Routine | null {
@@ -40,18 +56,54 @@ export class RoutineBook {
   miss(r: Routine, again: readonly RoutineStep[] | null): void {
     const miss = r.miss + 1;
     if (miss < MISS_MAX) this.put(r, { ...r, miss });
-    else this.put(r, again && { ...r, steps: again, ok: 0, miss: 0 });
+    else if (again) this.put(r, { ...r, steps: again, ok: 0, miss: 0 });
+    else this.put(r, r.stuck?.length ? { ...r, steps: [], ok: 0, miss: 0 } : null);
   }
 
-  learn(place: NotePlace, feature: string, steps: readonly RoutineStep[]): void {
+  learn(place: NotePlace, feature: string, steps: readonly RoutineStep[], ok = 0): void {
     const { app, site } = place;
-    const fresh = { app, site, feature, steps, ok: 0, miss: 0 };
+    const was = this.find(place, feature);
+    const fresh = { ...was, app, site, feature, steps, ok, miss: 0 };
     this.put(fresh, fresh);
+  }
+
+  /** 막힌 곳을 더하고, 이번에 지나간 곳은 뺀다 */
+  stuck(
+    place: NotePlace,
+    feature: string,
+    more: readonly Blocked[],
+    passed: ReadonlySet<string>,
+  ): void {
+    const { app, site } = place;
+    const was = this.find(place, feature);
+    const old = (was?.stuck ?? []).filter(
+      (b) => !passed.has(b.at) && !more.some((m) => m.at === b.at),
+    );
+    const stuck = [...more, ...old].slice(0, STUCK_MAX);
+    if (stuck.length === 0 && !was?.stuck?.length) return;
+    const now = { steps: [], ok: 0, miss: 0, ...was, app, site, feature, stuck };
+    this.put(now, stuck.length > 0 || now.steps.length > 0 ? now : null);
+  }
+
+  /** 앱 화면에서 사람이 지운다 */
+  forget(id: string): void {
+    const r = this.file.list.find((one) => RoutineBook.id(one) === id);
+    if (r) this.put(r, null);
+  }
+
+  get list(): readonly Routine[] {
+    return this.file.list;
+  }
+
+  static id(r: Pick<Routine, 'app' | 'site' | 'feature'>): string {
+    const key = JSON.stringify([r.app, r.site, r.feature]);
+    return createHash('sha256').update(key).digest('hex').slice(0, 16);
   }
 
   private put(was: Pick<Routine, 'app' | 'site' | 'feature'>, now: Routine | null): void {
     const rest = this.file.list.filter((r) => !RoutineBook.same(r, was));
     this.file.put('local', [...(now ? [now] : []), ...rest].slice(0, ROUTINES_MAX));
+    this.changed();
   }
 
   private static same(
