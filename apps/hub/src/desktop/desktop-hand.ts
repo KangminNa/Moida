@@ -4,8 +4,9 @@ import { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import { DeskEffect } from './desk-effect';
 import type { Eyes } from './desk-eyes';
+import { DeskFront } from './desk-front';
 import { DeskOpen } from './desk-open';
-import { DeskOverview } from './desk-overview';
+import { DeskOverview, PHOTO_AREA } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
 import { DeskQuiet } from './desk-quiet';
 import { DeskSeat, type SeatSide } from './desk-seat';
@@ -27,14 +28,14 @@ import { DeskWhole } from './desk-whole';
 // 화면에서 읽은 글(tree · read)은 그 앱이 보여 준 자료다. 결과에 그렇다고 적어 보낸다 (H4c).
 // 쓰기의 결과에는 손댄 뒤 화면이 바뀌었는지(changed)를 싣는다. 대상 찾기는 desk-target.ts, 바뀌었는지는 desk-effect.ts (H4d)
 // 배경 창 모드 (5i, desk-quiet.ts): 사람이 쓰는 중이면 창을 앞으로 가져오지 않고 보이는 손 없이 접근성 동작으로만 한다.
-// 그때는 사람 손 감지(human_input)를 하지 않고, 대상 없는 글 · 조합 키 · 데스크톱 옮기기는 needs_front로 멈춘다.
+// 그때는 사람 손 감지(human_input)를 하지 않고, 대상 없는 글 · 조합 키 · 데스크톱 옮기기처럼 뒤에서 안 되는 것은 창을 앞으로 가져와 다시 한다 (desk-front.ts).
 // Moda 자리(5i-2, desk-seat.ts)를 켜 두면 그 창을 화면 한쪽으로 옮겨 놓고 일하고, 사람이 그 창을 만지면 멈춘다
 
 type Args = Readonly<Record<string, unknown>>;
 
 const TREE_MAX = 8000;
 const TEXT_MAX = 8000;
-const SHOT_MAX = 96_000;
+const SHOT_MAX = 120_000;
 const THUMB_MAX = 48_000;
 /** 썸네일 차이가 이보다 작으면 L2에게 "같은 화면" (Freefall) */
 const SAME_SCREEN = 1.5;
@@ -118,8 +119,18 @@ export class DesktopHand implements HandDriver {
         DeskTarget.has(where) &&
         this.aim.show(await this.target.pick(this.need(), where, ctx.signal), ctx),
     });
-    this.verbs = {
-      ...this.whole.verbs(here, () => this.need()),
+    const front = new DeskFront(
+      this.quiet,
+      ways,
+      () => this.current,
+      (w, c) => this.opener.use(w, c),
+      wait,
+    );
+    this.verbs = front.all({
+      ...this.whole.verbs(
+        () => this.current,
+        () => this.need(),
+      ),
       open: {
         mode: 'read',
         target: (args) => DeskPolicy.app(args.app),
@@ -165,12 +176,12 @@ export class DesktopHand implements HandDriver {
         };
       }),
       shot: read(async (w, _args, ctx) => {
-        const out = (await this.desk.call(
-          'shot',
-          { window: w.window, max: SHOT_MAX },
-          ctx.signal,
-        )) as Record<string, unknown>;
-        return { app: w.app, type: out.type, image: out.image };
+        // 창이 띄운 메뉴 · 묻는 창까지. 줄이지 않고 볼 크기라야 사진의 자리가 맞는다 (desktop.point)
+        const args = { window: w.window, family: true, max: SHOT_MAX, area: PHOTO_AREA };
+        const out = (await this.desk.call('shot', args, ctx.signal)) as Record<string, unknown>;
+        const { type, image, width, height } = out;
+        const kept = await this.whole.photos.keep(out, w, ctx);
+        return { app: w.app, type, image, width, height, ...kept };
       }),
       scroll: read(async (w, args, ctx) => {
         await this.target.read(w, ctx.signal);
@@ -224,7 +235,7 @@ export class DesktopHand implements HandDriver {
         return { app: w.app, ...(await this.effect.changed(w, ctx.signal)) };
       }),
       key: write((w, args, ctx, quiet) => typing.key(w, args, ctx, quiet)),
-    };
+    });
   }
 
   async matches(cond: Condition, signal: AbortSignal): Promise<boolean> {

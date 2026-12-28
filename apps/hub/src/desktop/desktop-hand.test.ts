@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HandError, type VerbContext } from '../hands';
 import type { DeskMark } from './desk-aim';
-import { type DeskClient, DeskProcess } from './desk-client';
+import { type DeskClient, DeskFail, DeskProcess } from './desk-client';
 import { DeskPolicy } from './desk-policy';
 import { DeskTree } from './desk-tree';
 import { DesktopHand } from './desktop-hand';
@@ -32,6 +32,8 @@ class FakeDesk implements DeskClient {
   url: string | null = 'https://login.ecount.com/ECERP';
   /** 새 탭처럼 사이트가 아닌 브라우저 자신의 화면 */
   inner = false;
+  /** 뒤에서 누르지 못한다: 그 요소만(one) · 앱 전체(app) */
+  deaf: 'one' | 'app' | null = null;
   /** 탭을 고르면 그 창이 앞으로 나온다 (V3a) */
   tabFronts = false;
   /** 브라우저 창의 탭 (V3a) */
@@ -167,6 +169,8 @@ class FakeDesk implements DeskClient {
         return {};
       case 'act':
         this.onAct?.();
+        if (args.quiet && this.deaf)
+          throw new DeskFail('needs_front', '뒤에서 못 해요', this.deaf === 'app');
         if (args.do === 'show' && this.box) return { cursor: this.cursor, box: this.box };
         return args.do === 'set' && this.setReads !== null ? { value: this.setReads } : {};
       case 'thumb':
@@ -840,7 +844,7 @@ test('배경 창 모드: 앞으로 가져오지 않고 보이는 손 없이 접�
   assert.equal(desk.did('focus').length, 0);
 });
 
-test('배경 창 모드: 대상 없는 글 · 조합 키 · 데스크톱 옮기기는 needs_front (5i)', async () => {
+test('배경 창 모드 on: 대상 없는 글 · 조합 키 · 데스크톱 옮기기는 needs_front (5i)', async () => {
   const { desk, run } = setup();
   const quiet = ctx(true, [], undefined, [], 'on');
   await run('open', { app: 'notepad' }, quiet);
@@ -971,4 +975,72 @@ test('같은 주소를 보고 있는 창이 있으면 새 탭을 열지 않는�
   assert.equal(desk.front, '33');
   await run('open', { app: 'chrome', url: 'https://login.ecount.com/other' }).catch(() => {});
   assert.equal(desk.did('launch').length, 1);
+});
+
+/** 사람이 다른 창(99)을 쓰는 중. scriptId마다 새 일이다 */
+const busyCtx = (scriptId: string, asked: string[] = [], background?: 'on'): VerbContext => ({
+  ...ctx(true, asked, undefined, [], background),
+  scriptId,
+});
+
+test('한 단계씩 할 때도 뒤에서 안 되면 스스로 창을 가져와 그 자리에서 다시 하고, 다른 창을 눌러도 이어 한다 (5i-4)', async () => {
+  const { desk, run } = setup();
+  Object.assign(desk, { idle: 3, front: '99', deaf: 'app' });
+  const asked: string[] = [];
+  const c = busyCtx('one', asked);
+  await run('open', { app: 'notepad' }, c);
+  assert.equal(desk.front, '99');
+  // 확인은 다시 할 때 또 묻지 않는다
+  const out = (await run('press', { text: '삭제' }, c)) as { pressed?: string };
+  assert.equal(out.pressed, '삭제');
+  assert.deepEqual(asked, ['"삭제" 누르기']);
+  assert.equal(desk.front, '11');
+  assert.equal(desk.did('act').at(-1)?.quiet, undefined);
+  // 사람이 마우스를 움직이고 다른 창을 눌러도 멈추지 않고 돌아간다
+  Object.assign(desk, { front: '99', cursor: { x: 900, y: 900 } });
+  await run('press', { text: '저장' }, c);
+  assert.equal(desk.front, '11');
+
+  // 다음 일은 처음부터 앞에서 한다
+  desk.front = '99';
+  const next = busyCtx('two');
+  await run('open', { app: 'notepad' }, next);
+  const tried = desk.did('act').filter((a) => a.quiet).length;
+  await run('press', { text: '저장' }, next);
+  assert.equal(desk.did('act').filter((a) => a.quiet).length, tried);
+});
+
+test('한 단계씩: 조합 키 · 대상 없는 글 · 데스크톱 옮기기도 스스로 가져와서 한다 (5i-4)', async () => {
+  for (const [verb, args, op] of [
+    ['key', { key: 'ctrl+s' }, 'keys'],
+    ['type', { text: '안녕' }, 'text'],
+    ['desktop', { n: 2 }, 'desktop_go'],
+  ] as const) {
+    const { desk, run } = setup();
+    Object.assign(desk, { idle: 3, front: '99' });
+    const c = busyCtx(verb);
+    await run('open', { app: 'notepad' }, c);
+    await run(verb, args, c);
+    assert.equal(desk.did(op).length, 1, verb);
+    assert.equal(desk.front, verb === 'desktop' ? '99' : '11', verb);
+  }
+});
+
+test('한 단계씩: 요소 하나가 안 된 것은 기억하지 않고, background=on이면 가져오지 않는다 (5i-4)', async () => {
+  const { desk, run } = setup();
+  Object.assign(desk, { idle: 3, front: '99', deaf: 'one' });
+  const c = busyCtx('one');
+  await run('open', { app: 'notepad' }, c);
+  await run('press', { text: '저장' }, c);
+  Object.assign(desk, { front: '99', deaf: null });
+  const next = busyCtx('two');
+  await run('open', { app: 'notepad' }, next);
+  await run('press', { text: '저장' }, next);
+  assert.equal(desk.did('act').at(-1)?.quiet, true);
+
+  desk.deaf = 'app';
+  const on = busyCtx('three', [], 'on');
+  await run('open', { app: 'notepad' }, on);
+  await assert.rejects(run('press', { text: '저장' }, on), (e) => code(e) === 'needs_front');
+  assert.equal(desk.front, '99');
 });

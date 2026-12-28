@@ -60,45 +60,15 @@ export class DeskPilot {
     private readonly now = () => Date.now(),
   ) {}
 
-  /** 데스크톱 손의 동작 둘: do(목표 하나를 끝까지) · point(마지막 screen 사진의 좌표로 한 번) */
-  verbs(
-    here: () => string | null,
-    need: () => DeskWindow,
-    after: (ctx: VerbContext) => Promise<void>,
-  ): Record<'do' | 'point', Verb> {
-    const ended = async <T>(run: Promise<T>, ctx: VerbContext): Promise<T> =>
-      run.finally(() => after(ctx));
-    const app = (args: Args) => (args.app === undefined ? null : DeskPolicy.app(args.app));
+  /** 데스크톱 손의 동작 do: 목표 하나를 끝까지 */
+  verb(after: (ctx: VerbContext) => Promise<void>): Verb {
     return {
-      do: {
-        mode: 'write',
-        once: true,
-        ownerOnly: true,
-        target: app,
-        confirm: () => false,
-        run: (args, ctx) => ended(this.run(DeskPilot.task(args), ctx), ctx),
-      },
-      point: {
-        mode: 'write',
-        target: here,
-        confirm: () => false,
-        run: async (args, ctx) => {
-          const kind = args.do === 'double' || args.do === 'scroll' ? args.do : 'click';
-          const spot = {
-            x: Number(args.x),
-            y: Number(args.y),
-            on: typeof args.on === 'string' ? args.on : '',
-            dy: typeof args.dy === 'number' ? args.dy : 600,
-          };
-          if (!Number.isFinite(spot.x + spot.y))
-            throw new HandError('not_found', 'x · y는 마지막 screen 사진의 픽셀이에요');
-          const { quiet, seat } = this.where;
-          const behind = (await quiet.on(ctx)) ? need() : null;
-          if (behind) await seat.check(behind, ctx);
-          const { app } = await ended(this.touch.at(spot, kind, ctx, false, behind), ctx);
-          return { app };
-        },
-      },
+      mode: 'write',
+      once: true,
+      ownerOnly: true,
+      target: (args) => (args.app === undefined ? null : DeskPolicy.app(args.app)),
+      confirm: () => false,
+      run: (args, ctx) => this.run(DeskPilot.task(args), ctx).finally(() => after(ctx)),
     };
   }
 
@@ -141,8 +111,7 @@ export class DeskPilot {
       // 부른 이름과 창의 앱 이름이 다를 수 있다 (탭 · 앱의 다른 이름)
       await run.out.timed('person', () => place.entering(first?.app ?? null));
       // 어느 앱의 일인지 모르면 사람의 화면 전체를 봐야 한다
-      if (!first && (await place.on()))
-        await run.out.timed('person', () => place.front('어느 창에서 할지 화면에서 찾아요'));
+      if (!first && (await place.on())) await run.out.timed('person', () => place.front());
       run.page = await this.paged(first, run, ctx);
       return await new DeskFlight(this.parts(), early ?? eyes, run, ctx).fly(first);
     } finally {

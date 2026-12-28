@@ -34,6 +34,8 @@ class FakeScreen implements DeskClient {
   rests = true;
   /** 창마다 지금 주소 (없으면 읽지 못한 것) */
   urls: Record<string, string> = {};
+  /** 창들의 자리 */
+  rect: { x: number; y: number; w: number; h: number } | undefined;
   windows = [
     { window: 'k1', app: 'kakaotalk', title: '채팅' },
     { window: 'n1', app: 'notepad', title: '메모' },
@@ -51,7 +53,11 @@ class FakeScreen implements DeskClient {
         return {
           windows: this.windows
             .filter((w) => !args.app || w.app === args.app)
-            .map((w) => ({ ...w, front: w.window === this.front })),
+            .map((w) => ({
+              ...w,
+              front: w.window === this.front,
+              ...(this.rect ? { rect: this.rect } : {}),
+            })),
         };
       case 'front':
         return this.windows.find((w) => w.window === this.front) ?? null;
@@ -391,20 +397,73 @@ test('do: 화면을 볼 모델이 없으면 하지 않는다', async () => {
   assert.equal(code(await none.verbs.do?.run({ goal: 'g' }, ctx).catch((e) => e)), 'not_found');
 });
 
-test('point: 마지막 screen 사진의 좌표로 누른다', async () => {
+const missed = (p: Promise<unknown>) => p.then(() => 'ok', code);
+
+test('point: 같은 스크립트가 찍은 사진의 좌표로 누른다', async () => {
   const s = setup([]);
-  assert.equal(code(await s.run('point', { x: 1, y: 1 }).catch((e) => e)), 'not_found');
+  assert.equal(await missed(s.run('point', { x: 1, y: 1, on: '검색' })), 'not_found');
   await s.run('screen', {});
-  await s.run('point', { x: 500, y: 250 });
+  const out = await s.run('point', { x: 500, y: 250, on: '검색' });
   assert.deepEqual([s.desk.did('point')[0]?.x, s.desk.did('point')[0]?.y], [1101, 501]);
-  assert.equal(code(await s.run('point', { x: 1000, y: 1 }).catch((e) => e)), 'not_found');
+  assert.equal(out.changed, true);
+  const { photo } = await s.run('screen', {});
+  assert.equal(await missed(s.run('point', { photo, x: 1000, y: 1, on: 'a' })), 'not_found');
+});
+
+test('point: 창 사진은 스크립트가 끝나도 번호로 누르고, 창이 옮겨졌으면 따라간다', async () => {
+  const s = setup([]);
+  await s.run('open', { app: 'kakaotalk' });
+  s.desk.rect = { x: 1000, y: 40, w: 500, h: 500 };
+  const { photo, width } = await s.run('shot', {});
+  assert.deepEqual([photo, width], ['p1', 500]);
+  s.hand.settle();
+  s.desk.rect = { x: 1200, y: 90, w: 500, h: 500 };
+  await s.run('point', { photo, x: 10, y: 20, on: '검색' });
+  assert.deepEqual([s.desk.did('point')[0]?.x, s.desk.did('point')[0]?.y], [1211, 111]);
+  assert.equal(s.desk.front, 'k1');
+});
+
+test('point: 창의 크기 · 그 자리의 모습이 달라졌거나 모르는 사진이면 누르지 않는다', async () => {
+  const s = setup([]);
+  await s.run('open', { app: 'kakaotalk' });
+  s.desk.rect = { x: 0, y: 0, w: 500, h: 500 };
+  const { photo } = await s.run('shot', {});
+  const point = (id: unknown) => missed(s.run('point', { photo: id, x: 10, y: 20, on: '검색' }));
+  assert.equal(await point('p99'), 'stale_target');
+  s.desk.rect = { x: 0, y: 0, w: 700, h: 500 };
+  assert.equal(await point(photo), 'stale_target');
+  s.desk.rect = { x: 0, y: 0, w: 500, h: 500 };
+  s.desk.level += 50;
+  assert.equal(await point(photo), 'stale_target');
+  assert.equal(s.desk.did('point').length, 0);
+});
+
+test('point: 다른 앱이 가렸거나 무엇인지 모르는 자리는 누르지 않고, 보내기는 묻는다', async () => {
+  const s = setup([], {}, false);
+  await s.run('open', { app: 'kakaotalk' });
+  const { photo } = await s.run('shot', {});
+  const at = { photo, x: 10, y: 20 };
+  s.desk.under = { window: 'k1', app: 'kakaotalk', name: '' };
+  assert.equal(await missed(s.run('point', at)), 'not_found');
+  assert.equal(await missed(s.run('point', { ...at, on: '보내기' })), 'declined');
+  s.desk.under = { window: 'n1', app: 'notepad', name: '파일' };
+  assert.equal(await missed(s.run('point', { ...at, on: '검색' })), 'stale_target');
+  assert.equal(s.desk.did('point').length, 0);
+});
+
+test('point: 바뀐 것이 보이지 않으면 changed를 적지 않는다', async () => {
+  const s = setup([]);
+  await s.run('screen', {});
+  s.desk.frozen = true;
+  const out = await s.run('point', { x: 500, y: 250, on: '체크' });
+  assert.equal('changed' in out, false);
 });
 
 test('point: 배경 창 모드면 지금 창에만 누른다', async () => {
   const s = setup([], { background: 'on' });
-  await s.run('screen', {});
   await s.run('open', { app: 'kakaotalk' });
-  await s.run('point', { x: 500, y: 250 });
+  const { photo } = await s.run('shot', {});
+  await s.run('point', { photo, x: 250, y: 250, on: '검색' });
   assert.deepEqual([s.desk.did('point')[0]?.window, s.desk.did('point')[0]?.quiet], ['k1', true]);
 });
 
@@ -676,20 +735,6 @@ test('do: 자리를 끈 채로 사람이 쓰는 창이면 앞으로 가져와 �
   assert.equal(desk.did('point')[0]?.quiet, undefined);
 });
 
-test('do: 매번 묻기를 고른 앱은 화면을 쓰지 말라고 하면 거기서 끝난다', async () => {
-  const ways = new DeskWays(null);
-  ways.deaf('kakaotalk', 'f1');
-  ways.choose('kakaotalk', 'each');
-  const s = setup([{ say: '', do: [{ click: [1, 1] }] }], BEHIND, false, ways);
-  s.desk.deaf.add('point');
-  s.desk.front = 'n1';
-  assert.equal(
-    code(await s.run('do', { goal: 'g', app: 'kakaotalk' }).catch((e) => e)),
-    'declined',
-  );
-  assert.equal(s.desk.front, 'n1');
-});
-
 test('do: 뒤에서 Enter를 받지 않으면 먼저 단추를 찾게 하고, 같은 글은 또 묻지 않는다', async () => {
   const send = (at: unknown) => ({ say: '', do: [{ send: at, to: '김민수', text: '안녕' }] });
   const { desk, run, asked, seen } = setup(
@@ -749,9 +794,7 @@ test('do: 뒤에서 안 되는 앱도 묻지 않고 끝까지 하고, 다음에�
   assert.equal(first.out.done, true);
   assert.deepEqual(first.asked, []);
   assert.deepEqual(first.tried, [true, undefined]);
-  assert.deepEqual(ways.view.items, [
-    { app: 'kakaotalk', front: true, keys: [], ask: 'never', old: false },
-  ]);
+  assert.equal(ways.broken('kakaotalk'), true);
 
   // 치는 중이면 잠깐 멈춘 틈에 가져온다
   const second = await go(false, 0);
@@ -763,14 +806,6 @@ test('do: 뒤에서 안 되는 앱도 묻지 않고 끝까지 하고, 다음에�
   const busy = await go(false, 0, false);
   assert.deepEqual(busy.asked, []);
   assert.equal(busy.out.done, true);
-
-  ways.choose('kakaotalk', 'each');
-  const third = await go(false);
-  assert.equal(code(third.out), 'declined');
-  assert.deepEqual(third.asked, [
-    '잠깐 화면을 써도 될까요? kakaotalk은 뒤에서 되지 않아 창을 앞으로 가져와야 해요',
-  ]);
-  assert.deepEqual(third.tried, []);
 });
 
 test('do: 누른 자리에 아무것도 없던 것은 앱 탓으로 적지 않고, 안 받는 키는 다음 일의 처음에 알린다', async () => {
@@ -779,7 +814,7 @@ test('do: 누른 자리에 아무것도 없던 것은 앱 탓으로 적지 않�
   miss.desk.front = 'n1';
   miss.desk.deaf.add('point');
   await miss.run('do', { goal: 'g', app: 'kakaotalk' });
-  assert.deepEqual(ways.view.items, []);
+  assert.deepEqual([ways.broken('kakaotalk'), ways.keys('kakaotalk')], [false, []]);
 
   // 글을 치던 칸이 없으면 키를 못 받는 것이 당연하다
   const enter = { say: '', do: [{ key: 'enter' }] };
@@ -787,7 +822,7 @@ test('do: 누른 자리에 아무것도 없던 것은 앱 탓으로 적지 않�
   bare.desk.front = 'n1';
   bare.desk.deaf.add('keys enter');
   await bare.run('do', { goal: 'g', app: 'kakaotalk' });
-  assert.deepEqual(ways.view.items, []);
+  assert.deepEqual([ways.broken('kakaotalk'), ways.keys('kakaotalk')], [false, []]);
 
   const typed = setup(
     [{ say: '', do: [{ click: [1, 1] }, { type: '안녕' }] }, enter, DONE],

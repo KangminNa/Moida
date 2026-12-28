@@ -41,6 +41,10 @@ interface How {
   /** 이름으로 찾은 요소면 그 앱과 이름 */
   readonly want?: Touched | null;
   readonly behind?: DeskWindow | null;
+  /** 사진에 찍힌 창 */
+  readonly window?: DeskWindow | null;
+  /** 이름을 알아야만 누른다 */
+  readonly sure?: boolean;
 }
 
 export class DeskTouch {
@@ -65,6 +69,21 @@ export class DeskTouch {
     behind: DeskWindow | null = null,
   ): Promise<Touched> {
     return this.touch(this.sight.place(spot.x, spot.y), spot, kind, ctx, { asked, behind });
+  }
+
+  /**
+   * 화면의 자리에 바로 손댄다 (한 단계씩 하는 desktop.point). 무엇을 누르는지 이름도 글도 모르면 누르지 않는다:
+   * 보내기 · 지우기인지 물을 길이 없다. window는 사진에 찍힌 창이고, 다른 앱이 가렸으면 누르지 않는다
+   */
+  on(
+    at: { readonly x: number; readonly y: number },
+    spot: { readonly on: string; readonly dy: number },
+    kind: TouchKind,
+    ctx: VerbContext,
+    window: DeskWindow | null,
+    behind: DeskWindow | null,
+  ): Promise<Touched> {
+    return this.touch(at, spot, kind, ctx, { behind, window, sure: true });
   }
 
   /** 이름으로 찾은 요소를 누른다 (배운 순서, D1c-2). 그 자리에 다른 것이 덮여 있으면 누르지 않는다 */
@@ -102,7 +121,7 @@ export class DeskTouch {
     spot: { readonly on?: string; readonly dy?: number },
     kind: TouchKind,
     ctx: VerbContext,
-    { asked = false, want = null, behind = null }: How,
+    { asked = false, want = null, behind = null, window = null, sure = false }: How,
   ): Promise<Touched> {
     const at = { x: p.x, y: p.y, ...FlightPlace.only(behind) };
     const hit = (await this.desk.call('at', at, ctx.signal)) as DeskWindow & { name?: string };
@@ -110,6 +129,10 @@ export class DeskTouch {
     if (want && !DeskTouch.meets(want, { app: hit.app, name: DeskNames.plain(name) }))
       throw new HandError('stale_target', `"${spot.on}" 자리를 다른 것이 가리고 있어요`);
     if (!hit.app) throw new HandError('not_found', '그 자리에 앱이 없어요');
+    if (window && hit.app.toLowerCase() !== window.app.toLowerCase())
+      throw new HandError('stale_target', `그 자리를 다른 창(${hit.app})이 가리고 있어요`);
+    if (sure && kind !== 'scroll' && !name && !spot.on)
+      throw new HandError('not_found', '무엇을 누르는지 on에 그 자리의 글이나 그림을 적으세요');
     if (DeskPolicy.blocked(hit.app, hit.bundle))
       throw new HandError('secure', `${hit.app}은 다루지 않아요`);
     if (!ctx.allows(hit.app, 'write'))

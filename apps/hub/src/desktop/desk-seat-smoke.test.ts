@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { type TestContext, test } from 'node:test';
 import { HandError, type VerbContext } from '../hands';
 import type { DeskMark } from './desk-aim';
-import { DeskProcess } from './desk-client';
+import { type DeskClient, DeskProcess } from './desk-client';
 import type { Eyes } from './desk-eyes';
 import type { DeskWindowFull } from './desk-overview';
 import { DeskWays } from './desk-ways';
@@ -353,6 +353,41 @@ test('뒤에서 안 되는 앱: 묻지 않고 끝까지 누르고, 다음에는 
   assert.equal(await once(1), true);
   assert.equal(ways.broken(app), true);
   assert.equal(await once(2), false, '뒤에서 또 해 봤어요');
+
+  // 한 단계씩 (5i-4): 사람이 쓰는 중(3초 전)이고 처음 보는 앱이어도, 누르기 하나가 스스로 창을 가져와 눌린다
+  const used: DeskClient = {
+    call: async (op, args, signal) => (op === 'idle' ? { idle_s: 3 } : desk.call(op, args, signal)),
+    close: () => {},
+  };
+  const fresh = new DeskWays(null);
+  const side = () => 'right' as const;
+  const hand = new DesktopHand(used, undefined, undefined, null, undefined, side, fresh);
+  const asked: string[] = [];
+  const ctx: VerbContext = {
+    signal: new AbortController().signal,
+    scriptId: 'blind-steps',
+    site: () => true,
+    allows: () => true,
+    ask: async (what) => {
+      asked.push(what);
+      return true;
+    },
+  };
+  // 앞에 뜨지 않은 새 창으로
+  child.kill('SIGKILL');
+  for (let i = 0; i < 40 && (await look()); i++) await nap(250);
+  const again = spawn(exe, [], { stdio: 'ignore' });
+  t.after(() => again.kill('SIGKILL'));
+  for (let i = 0; i < 80 && !(await look()); i++) await nap(250);
+  await nap(1000);
+  await hand.verbs.open?.run({ app }, ctx);
+  const out = await hand.verbs.press?.run({ role: 'button', name: 'BTN' }, ctx);
+  await nap(500);
+  await hand.seat.leaveAll();
+  console.log(app, JSON.stringify({ steps: out, asked }));
+  assert.deepEqual(asked, []);
+  assert.equal(fresh.broken(app), true);
+  assert.match((await look())?.title ?? '', /^M c=1/, '한 단계씩은 눌리지 않았어요');
 });
 
 test('O.D: 사람이 치는 동안 일하는 창으로 가고 표시가 떠도 글자 · 앞 창 · 마우스가 그대로', {
