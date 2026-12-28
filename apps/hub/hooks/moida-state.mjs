@@ -1,0 +1,54 @@
+// 사람이 직접 연 Claude Code · Codex의 상태가 바뀐 것을 앱에 알리는 훅 (docs/허브.md 5p-3). Moida 앱이 ~/.moida/bin에 넣는다.
+//
+//   node moida-state.mjs <claude_code|codex>
+//
+// 앱의 창구(direct-window.json)에 무슨 일인지(훅 이름) · 세션 번호 · 폴더 이름만 보낸다. 사람의 말 · AI의 답 · 명령 · 도구 이름은 보내지 않는다:
+// 허락을 기다리던 도구가 끝났는지 맞춰 보려고 도구 이름을 되돌릴 수 없는 짧은 표시로 바꿔 싣는다.
+// 아무것도 찍지 않으니 허락 물음에 답하지 않는다. 앱이 꺼져 있거나 늦으면 바로 끝난다. Node 내장 모듈만 쓴다.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { basename, dirname, join, win32 } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BUDGET_MS = 700;
+const mark = (secret, ...words) =>
+  createHash('sha256')
+    .update([secret, ...words].join('\0'))
+    .digest('hex')
+    .slice(0, 12);
+
+async function readInput() {
+  let raw = '';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin) raw += chunk;
+  return JSON.parse(raw);
+}
+
+async function main() {
+  // Moda가 띄운 도구와 스크립트로 부른 것(claude -p · SDK)은 사람이 연 세션이 아니다
+  if (process.env.MOIDA_BY_MODA || process.env.CLAUDE_CODE_ENTRYPOINT?.startsWith('sdk')) return;
+  const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'direct-window.json');
+  const { url, secret } = JSON.parse(readFileSync(file, 'utf8'));
+  if (!/^http:\/\/127\.0\.0\.1:\d{1,5}\/state$/.test(url)) return;
+  const input = await readInput();
+  const cwd = typeof input.cwd === 'string' ? input.cwd : '';
+  const agent = input.agent_id ?? '';
+  await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${secret}` },
+    body: JSON.stringify({
+      tool: process.argv[2],
+      event: input.hook_event_name,
+      session: input.session_id,
+      folder: (cwd.includes('\\') ? win32.basename(cwd) : basename(cwd)).slice(0, 80),
+      agent: mark(secret, agent),
+      act: mark(secret, agent, input.tool_name ?? ''),
+    }),
+    signal: AbortSignal.timeout(BUDGET_MS),
+  });
+}
+
+setTimeout(() => process.exit(0), BUDGET_MS + 300).unref();
+main()
+  .catch(() => {})
+  .then(() => process.exit(0));

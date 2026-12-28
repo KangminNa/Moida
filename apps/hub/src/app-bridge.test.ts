@@ -53,6 +53,7 @@ function commands(log: string[]): AppCommands {
     share: (tools) => log.push(`share:${tools.join('+')}`),
     handoff: (tools) => log.push(`handoff:${tools.join('+')}`),
     mask: (on) => log.push(`mask:${on}`),
+    direct: (on) => log.push(`direct:${on}`),
     page: (on) => log.push(`page:${on}`),
     siteApiOff: (id) => log.push(`siteApiOff:${id}`),
     siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),

@@ -1,5 +1,7 @@
 import type { AppCommands } from '../app-commands';
 import type { AppModa } from '../app-moda';
+import type { Buddy } from '../buddy/buddy';
+import { openDirect } from '../direct/open-direct';
 import { type HandoffNeeds, openHandoff } from '../handoff/open-handoff';
 import { MaskSwitch } from './mask-switch';
 import { openShare } from './open-share';
@@ -7,15 +9,16 @@ import { ToolMcp } from './tool-mcp';
 
 export interface ToolsNeeds extends HandoffNeeds {
   readonly push: () => Promise<void>;
+  readonly buddy: () => Buddy;
 }
 
-/** 사람이 쓰던 Claude Code · Codex에 넣는 것 한 벌: 지난 세션 붙이기(F1~F3) · Moda에게 맡기기(A2) · 비밀값 가리기. 스위치는 따로다 */
+/** 사람이 쓰던 Claude Code · Codex에 넣는 것 한 벌: 지난 세션 붙이기(F1~F3) · Moda에게 맡기기(A2) · 비밀값 가리기 · 직접 연 세션 보기(5p-3). 스위치는 따로다 */
 export interface OpenTools {
   attach(site: string, device: string): void;
   halt(): void;
   forget(): void;
-  readonly commands: Pick<AppCommands, 'share' | 'shareMark' | 'handoff' | 'mask'>;
-  /** 화면이 준비된 뒤: 로그인과 상관없는 비밀값 가리기의 지금 모습을 보낸다 */
+  readonly commands: Pick<AppCommands, 'share' | 'shareMark' | 'handoff' | 'mask' | 'direct'>;
+  /** 화면이 준비된 뒤: 로그인과 상관없는 비밀값 가리기 · 직접 연 세션 보기를 켜고 지금 모습을 보낸다 */
   open(): void;
 }
 
@@ -39,8 +42,12 @@ export function openTools(
     : null;
   const handoff = moda.files ? openHandoff(hubHome, needs, run) : null;
   const mask = new MaskSwitch(hubHome, (view) => needs.bridge().tell('mask', view));
+  const direct = openDirect(hubHome, needs.bridge, needs.buddy);
   return {
-    open: () => mask.open(),
+    open: () => {
+      mask.open();
+      direct.open();
+    },
     attach: (site, device) => {
       share?.attach(site, device);
       handoff?.attach(site, device);
@@ -48,6 +55,7 @@ export function openTools(
     halt: () => {
       share?.halt();
       handoff?.halt();
+      direct.halt();
     },
     forget: () => {
       share?.forget();
@@ -58,6 +66,7 @@ export function openTools(
       shareMark: (at) => void share?.mark(at),
       handoff: (tools) => void handoff?.set(tools),
       mask: (on) => mask.set(on),
+      direct: (on) => direct.set(on),
     },
   };
 }

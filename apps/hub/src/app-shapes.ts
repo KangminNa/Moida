@@ -1,5 +1,6 @@
 import type { TodosView } from './ask/hub-todos';
 import type { WorksView } from './ask/hub-works';
+import type { DirectView } from './direct/open-direct';
 import type { HandoffView } from './handoff/handoff';
 import type { PageScreen } from './page/open-page';
 import type { MaskView } from './share/mask-switch';
@@ -28,5 +29,6 @@ export interface Told {
   todos: TodosView;
   handoff: HandoffView;
   mask: MaskView;
+  direct: DirectView;
   page: PageScreen;
 }

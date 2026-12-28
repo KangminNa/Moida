@@ -145,6 +145,7 @@ function worksView() {
         !state.run &&
         h('div', { class: 'empty' }, w?.loaded || w?.error ? quiet : '불러오는 중…'),
       w?.error && h('div', { class: 'note bad', role: 'alert' }, w.error),
+      directRows(),
       procRows(),
       waiting.length > 0 && [h('div', { class: 'lab' }, '기다리는 것'), waiting.map(workWaiting)],
       ended.length > 0 && [h('div', { class: 'lab' }, '오늘 끝난 것'), ended.map(workEnded)],

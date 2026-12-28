@@ -55,6 +55,8 @@ const state = {
   handoffAsk: null,
   /** Claude Code 비밀값 가리기 {on, error} */
   mask: null,
+  /** 직접 연 세션 (5p-3): {on, busy, tools, error, items[{key, tool, folder, state, at}]} */
+  direct: null,
   page: null,
   /** 최근에 붙인 것에서 펼친 질문 · 빼기를 누른 회차 (F3) */
   shareOpen: null,
@@ -171,6 +173,7 @@ function take(line) {
   if (msg.type === 'share') state.share = msg;
   if (msg.type === 'handoff') state.handoff = msg;
   if (msg.type === 'mask') state.mask = msg;
+  if (msg.type === 'direct') state.direct = msg;
   if (msg.type === 'page') state.page = msg;
   if (msg.type === 'watches') {
     state.watches = Array.isArray(msg.items) ? msg.items : [];
@@ -281,7 +284,7 @@ const image = (src, alt) =>
 /** 지금 하는 일의 수 (이 컴퓨터의 Moda) */
 function working() {
   const b = state.buddy;
-  const seen = b?.mood === 'work' || b?.mood === 'hand' ? 1 + (Number(b.more) || 0) : 0;
+  const seen = b?.mood === 'work' || b?.mood === 'hand' ? Number(b.moda) || 0 : 0;
   return Math.max(seen, state.run || talkBusy() ? 1 : 0);
 }
 
