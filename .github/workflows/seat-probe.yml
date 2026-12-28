@@ -1,0 +1,48 @@
+name: 마우스 없이 누르기 재 보기
+
+# 앱에 넣기 전에 Windows · macOS에서 한 번 잰다. 다 재면 이 파일과 .github/seat를 지운다
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/seat/**', '.github/workflows/seat-probe.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seat-probe
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: .github/seat
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm init -y && npm install --no-audit --no-fund --save-exact electron@39.2.4 && node node_modules/electron/install.js
+        shell: bash
+      - name: Windows에서 재기
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $net = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
+          & "$net\csc.exe" /nologo /codepage:65001 /platform:x64 /out:seat.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Xaml.dll "/r:$net\WPF\UIAutomationClient.dll" "/r:$net\WPF\UIAutomationTypes.dll" "/r:$net\WPF\PresentationFramework.dll" "/r:$net\WPF\PresentationCore.dll" "/r:$net\WPF\WindowsBase.dll" seat.cs
+          if ($LASTEXITCODE) { exit 1 }
+          .\seat.exe probe "$PWD"
+      - name: macOS에서 재기
+        if: runner.os == 'macOS'
+        run: swiftc -swift-version 5 -O seat.swift -o seat && ./seat probe "$PWD"
