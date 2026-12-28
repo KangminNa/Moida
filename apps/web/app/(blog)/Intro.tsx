@@ -58,7 +58,7 @@ const RULES = [
   },
 ];
 
-/** 점이 말하는 네 상태 (콘솔의 Moda 얼굴과 같다) */
+/** 얼굴이 말하는 네 상태 (콘솔의 Moda 얼굴과 같다) */
 const MOODS: { mood: ModaMood; title: string; body: string }[] = [
   {
     mood: 'idle',
@@ -68,14 +68,14 @@ const MOODS: { mood: ModaMood; title: string; body: string }[] = [
   {
     mood: 'work',
     title: '일하는 중',
-    body: '점이 뛰어요. 계획을 세우고 일을 나눠 하는 중',
+    body: '입이 움직여요. 계획을 세우고 일을 나눠 하는 중',
   },
   {
     mood: 'wait',
     title: '승인 기다림',
-    body: '점이 비어요. 바깥을 바꾸는 일이라 사람의 승인이 필요해요',
+    body: '물음표가 떠요. 바깥을 바꾸는 일이라 사람의 승인이 필요해요',
   },
-  { mood: 'fail', title: '막힘', body: '점이 빨개요. 무엇에 막혔는지 대화로 말해 줘요' },
+  { mood: 'fail', title: '막힘', body: '빨간 느낌표가 떠요. 무엇에 막혔는지 대화로 말해 줘요' },
 ];
 
 // 소개 화면 (2026-12-08, 디자인 시안 C안 "O.D 캐릭터". 2026-12-27 글을 "여러 AI와 세션을 한곳에서"로): 공통 도메인(MOIDA_APPS_URL, apps.moida.ai.kr)의 첫 화면.
@@ -84,24 +84,7 @@ export function Intro() {
   return (
     <main className="intro">
       <section id="top" className="intro-hero">
-        <svg className="intro-mark" viewBox="0 0 640 220" role="img" aria-label="O.D, Moda의 얼굴">
-          <circle
-            cx="150"
-            cy="110"
-            r="78"
-            fill="none"
-            stroke="var(--accent-ink)"
-            strokeWidth="30"
-          />
-          <path
-            d="M400 32h56a78 78 0 0 1 0 156h-56z"
-            fill="none"
-            stroke="var(--accent-ink)"
-            strokeWidth="30"
-            strokeLinejoin="round"
-          />
-          <circle className="intro-dot" cx="300" cy="170" r="24" fill="var(--accent)" />
-        </svg>
+        <ModaFace size={240} feet />
         <p className="intro-name">나만의 모이다</p>
         <h1>
           여러 AI와 세션을
@@ -149,12 +132,12 @@ export function Intro() {
             <div className="intro-map-line" aria-hidden="true" />
             <div className="intro-map-pcs">
               <div className="intro-map-pc">
-                <ModaFace size={44} mood="work" />
+                <ModaFace size={40} mood="work" />
                 <b>회사 노트북</b>
                 <span>화면 확인 중</span>
               </div>
               <div className="intro-map-pc">
-                <ModaFace size={44} />
+                <ModaFace size={40} />
                 <b>집 컴퓨터</b>
                 <span>말을 기다려요</span>
               </div>
@@ -216,11 +199,11 @@ export function Intro() {
       </section>
 
       <section className="intro-band intro-last">
-        <h2>점을 보면 지금이 보여요</h2>
+        <h2>얼굴을 보면 지금이 보여요</h2>
         <div className="intro-cards">
           {MOODS.map((m) => (
             <div key={m.mood} className="intro-card">
-              <ModaFace size={72} mood={m.mood} />
+              <ModaFace size={80} mood={m.mood} />
               <b>{m.title}</b>
               <span>{m.body}</span>
             </div>
@@ -242,7 +225,7 @@ docker compose up -d --build`}</pre>
         </a>
         <nav aria-label="바로 가기" className="intro-dock">
           <a href="#top" aria-label="맨 위로" className="intro-dock-face">
-            <ModaFace size={36} />
+            <ModaFace size={40} />
           </a>
           <a href="#top">소개</a>
           <a href="#start">설치</a>

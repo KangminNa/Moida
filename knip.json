@@ -35,6 +35,7 @@
         "app/buddy-chat.js",
         "app/buddy.js",
         "app/od.js",
+        "app/od-pixel.js",
         "app/people.js",
         "app/waits.js"
       ],

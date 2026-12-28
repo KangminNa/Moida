@@ -1,12 +1,8 @@
-/* 따라다니는 O.D (V2). 얼굴 색은 웹의 Moda 얼굴(--moda)과 같은 남색이고 상태는 점에만 */
+/* 따라다니는 O.D (V2). 그림과 그 색은 od-pixel.js, 여기는 크기 · 움직임 · 말풍선 */
 :root {
   color-scheme: light dark;
   --moda: #4f5bd5;
   --eye: #3a45b8;
-  --face: #f3f4ff;
-  --under: #cdd2fa;
-  --ask: #c2410c;
-  --ok: #16803c;
   --danger: #e5484d;
   --ink: #17182a;
   --soft: #5b607a;
@@ -66,68 +62,63 @@ body {
   outline-offset: 4px;
   border-radius: 22px;
 }
+/* 그림 32칸 × 3px = 96px. 몸(20칸)이 단추 한가운데에 오고 팔 · 표시는 밖으로 나간다 */
 #od svg {
-  display: block;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 96px;
+  height: 96px;
   overflow: visible;
+  pointer-events: none;
 }
 #shade {
   fill: #0b0e3a;
   opacity: 0.28;
 }
-.under {
-  fill: var(--under);
-}
-.face {
-  fill: var(--face);
-}
-.edge {
-  fill: none;
-  stroke: var(--moda);
-  stroke-width: 2;
-}
+/* 움직임은 한 칸씩 끊어서 */
 .eyes {
-  fill: none;
-  stroke: var(--eye);
-  stroke-width: 4.5;
-  stroke-linejoin: round;
-  transform-origin: 32px 32px;
-  animation: blink 4.4s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.4s steps(1) infinite;
 }
 @keyframes blink {
-  0%,
-  94%,
-  100% {
-    transform: scaleY(1);
+  95% {
+    transform: scaleY(0.2);
   }
-  97% {
-    transform: scaleY(0.12);
+  98% {
+    transform: none;
   }
-}
-.dot {
-  fill: var(--moda);
 }
 .work .dot,
-.hand .dot {
-  animation: hop 0.9s ease-in-out infinite;
+.tap,
+.sign {
+  animation: nudge 1s steps(1) infinite;
 }
-@keyframes hop {
+.tap {
+  animation-duration: 0.5s;
+}
+.late {
+  animation-delay: -0.25s;
+}
+@keyframes nudge {
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-1px);
   }
 }
-.wait .dot {
-  fill: none;
-  stroke: var(--ask);
-  stroke-width: 2.2;
-  r: 4.2px;
+.jump {
+  animation: jump 0.9s steps(1) infinite;
 }
-.done .dot {
-  fill: var(--ok);
-}
-.fail .dot {
-  fill: var(--danger);
+@keyframes jump {
+  25% {
+    transform: translateY(-1px);
+  }
+  45% {
+    transform: translateY(-2px);
+  }
+  70% {
+    transform: translateY(-1px);
+  }
 }
 #more {
   position: absolute;
@@ -170,7 +161,7 @@ body {
 }
 .up #say {
   top: auto;
-  bottom: calc(50% + 46px);
+  bottom: calc(50% + 50px);
 }
 .fold #say {
   opacity: 0;
@@ -234,15 +225,13 @@ body {
 #od svg {
   transition: transform 0.18s;
 }
+/* 한 칸이 2px가 되는 배율 */
 .idle #od svg {
-  transform: scale(0.72);
+  transform: scale(0.6667);
 }
 .idle.hover #od svg,
 .idle.chat #od svg {
   transform: none;
-}
-.idle .eyes {
-  animation: none;
 }
 .idle:not(.hover) #say,
 .chat #say {
@@ -442,7 +431,9 @@ body {
   }
   .eyes,
   .work .dot,
-  .hand .dot {
+  .tap,
+  .sign,
+  .jump {
     animation: none;
   }
   #buddy,

@@ -2,7 +2,6 @@
 // 통로: Tauri가 있으면 이벤트 'hub'와 명령 'hub_send'(H1b), 없으면 개발용 preview 서버(SSE + POST).
 // 글은 모두 textContent로 넣는다 (페이지 · 스크립트에서 온 글이 섞인다)
 
-const OD = 'M38 23h4a9 9 0 0 1 0 18h-4z';
 const ICONS = {
   browser:
     '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"/>',
@@ -122,19 +121,6 @@ function icon(name, size = 18, width = 1.7) {
   }))
     svg.setAttribute(k, String(v));
   svg.innerHTML = ICONS[name] ?? '';
-  return svg;
-}
-
-function od(size, dot) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const [k, v] of Object.entries({
-    width: size,
-    height: size,
-    viewBox: '0 0 64 64',
-    'aria-hidden': 'true',
-  }))
-    svg.setAttribute(k, String(v));
-  svg.innerHTML = `<circle cx="18" cy="32" r="9" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="29" cy="32" r="3" fill="${dot}"/><path d="${OD}" fill="none" stroke="currentColor" stroke-width="3.5"/>`;
   return svg;
 }
 
@@ -316,11 +302,7 @@ function header(confirm) {
   return h(
     'header',
     { class: 'hd' },
-    h(
-      'div',
-      { class: busy ? 'face on' : 'face' },
-      od(22, busy ? 'rgba(255,255,255,.7)' : 'currentColor'),
-    ),
+    h('div', { class: busy ? 'face on' : 'face' }, OdPixel.face(1)),
     h(
       'div',
       { class: 'who' },

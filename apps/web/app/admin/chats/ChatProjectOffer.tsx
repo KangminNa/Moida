@@ -35,7 +35,7 @@ export function ChatProjectOffer({
   return (
     <section className="offer-card" aria-label="프로젝트로 열기">
       <header className="offer-head">
-        <ModaFace size={28} />
+        <ModaFace size={20} />
         <b>프로젝트로 열까요?</b>
       </header>
       <p>{offer.summary}</p>

@@ -174,7 +174,7 @@ export function ChatNewPanel({
 
   return (
     <section className="chat-home" aria-labelledby="chat-home-title">
-      <ModaFace size={96} />
+      <ModaFace size={100} />
       <h1 id="chat-home-title">{name ? `${name}, 무엇을 만들까요?` : '무엇을 만들까요?'}</h1>
       {projectId && (
         <p className="note">

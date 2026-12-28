@@ -87,17 +87,24 @@ button:focus-visible,
 .face {
   width: 34px;
   height: 34px;
-  border-radius: 12px;
-  background: var(--ink);
-  color: var(--panel);
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
-.face.on {
-  background: var(--accent);
-  color: #fff;
+/* 일하는 중에는 점(입)이 한 칸씩 움직인다 */
+.face.on .dot {
+  animation: od-mouth 1s steps(1) infinite;
+}
+@keyframes od-mouth {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face.on .dot {
+    animation: none;
+  }
 }
 .who {
   flex: 1;
@@ -743,11 +750,9 @@ button:focus-visible,
   gap: 14px;
 }
 .hello .big {
-  width: 72px;
-  height: 72px;
-  border-radius: 22px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  width: auto;
+  height: 60px;
+  background: none;
 }
 .h1 {
   font-size: 18px;

@@ -27,7 +27,7 @@ export function ModaHead({
 }) {
   return (
     <span className="bubble-meta moda">
-      <ModaFace size={24} mood={mood ?? (turn ? moodOf(turn) : 'idle')} />
+      <ModaFace size={20} mood={mood ?? (turn ? moodOf(turn) : 'idle')} />
       {name ?? '에이전트'}
       {tail}
     </span>

@@ -49,7 +49,7 @@ export function BrowserAgentLine({
       : stepLabel(job, now);
   return (
     <div className="browser-agent-line" role="status" data-held={held ? 'on' : 'off'}>
-      <ModaFace size={18} />
+      <ModaFace size={20} />
       <b>{AGENT_LABEL}</b>
       <span className="clamp-1">{state}</span>
       {job.canHold &&

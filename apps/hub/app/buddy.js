@@ -50,9 +50,20 @@ function draw() {
   $('stop').textContent = more > 0 ? '모두 멈춤' : '멈춤';
   $('stop').hidden = ['idle', 'done', 'fail', 'halt'].includes(now.mood);
   od.setAttribute('aria-expanded', pose.chat ? 'true' : 'false');
-  $('body').setAttribute('transform', `rotate(${Number(pose.lean) || 0} 32 32)`);
+  pixel(now.mood);
+  $('body').setAttribute('transform', `rotate(${Number(pose.lean) || 0} 16 16)`);
   place();
   wake();
+}
+
+/** 모습이 바뀔 때만 다시 그린다 (자세는 자주 와서, 그때마다 그리면 움직임이 처음으로 돌아간다) */
+let figure = '';
+function pixel(mood) {
+  // 누를 곳은 말풍선의 반대쪽에 있다
+  const key = mood === 'hand' ? `hand ${pose.left}` : mood;
+  if (key === figure) return;
+  figure = key;
+  $('body').innerHTML = OdPixel.stand(mood, pose.left);
 }
 
 /** 말풍선 · 대화창이 마우스를 받을 자리를 껍데기에 알린다. O.D와의 틈까지 넣어 지나가는 사이 닫히지 않게 */
@@ -94,7 +105,10 @@ function float(now) {
   const x = floating ? Math.sin(now / 1100) * 3 : 0;
   od.style.transform = `translate(${x}px, ${y}px)`;
   say.style.transform = `translate(${x}px, ${y * 0.6}px)`;
-  $('shade').setAttribute('rx', String(19 - y * 0.5));
+  // 높이 뜨면 그림자가 한 칸씩 넓어진다
+  const out = Math.round(y / -6);
+  $('shade').setAttribute('x', String(9 - out));
+  $('shade').setAttribute('width', String(14 + out * 2));
   if (floating) requestAnimationFrame(float);
 }
 function wake() {
