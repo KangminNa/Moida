@@ -8,6 +8,8 @@ const DIRECT_STATE = {
   halt: '멈췄어요',
   quiet: '확인 안 됨',
 };
+const DIRECT_SEEN =
+  '도구 · 폴더 이름 · 상태만 봐요. 팀의 콘솔에도 보이고, 모으지 않을 폴더의 것은 보내지 않아요';
 
 // biome-ignore lint/correctness/noUnusedVariables: works.js가 부른다
 function directRows() {
@@ -32,10 +34,10 @@ function directCard() {
   const d = state.direct;
   if (!d) return null;
   const note = !d.on
-    ? 'Claude Code · Codex가 답을 기다리거나 끝나면 O.D가 알려요'
+    ? 'Claude Code · Codex가 답을 기다리거나 끝나면 O.D가 알려요. 팀의 콘솔에도 도구 · 폴더 이름 · 상태가 보여요'
     : d.tools.includes('codex')
-      ? '도구 이름 · 폴더 · 상태만 봐요. Codex는 훅을 믿을지 한 번 물어요'
-      : '도구 이름 · 폴더 · 상태만 봐요';
+      ? `${DIRECT_SEEN}. Codex는 훅을 믿을지 한 번 물어요`
+      : DIRECT_SEEN;
   return h(
     'div',
     { class: 'card grants' },

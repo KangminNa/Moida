@@ -4,6 +4,7 @@ import {
   SessionFindInput,
   SessionOutlineInput,
   SessionReadInput,
+  SessionSourceInput,
   SessionTrailInput,
 } from './session-read.input';
 import { SessionReadQuery } from './session-read.query';
@@ -12,6 +13,7 @@ import type {
   SessionFoldersView,
   SessionLinesView,
   SessionOutlineView,
+  SessionSourceView,
   SessionTrailView,
 } from './session-read.view';
 import { SessionTurnQuery } from './session-turn.query';
@@ -40,6 +42,12 @@ export class SessionReadController {
   @Get('folders')
   folders(@CurrentActor() actor: Actor): Promise<SessionFoldersView> {
     return this.query.folders(actor);
+  }
+
+  /** 도구가 붙인 세션 번호로 모인 세션 찾기 (직접 연 세션, 허브.md 5p-4): ?tool=&session= → { id } (아직 없으면 null) */
+  @Get('source')
+  source(@CurrentActor() actor: Actor, @Query() query: unknown): Promise<SessionSourceView> {
+    return this.query.source(actor, SessionSourceInput.fromQuery(query));
   }
 
   @Get(':id')

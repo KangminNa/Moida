@@ -104,7 +104,7 @@ function run(preview: boolean): void {
   // 쓰던 도구에서 Moda에게 맡기기 (A2)도 앱 안의 Moda가 일하므로 같다
   const tools = openTools(hubHome, moda, {
     push: () => auto.flush(),
-    skips: (cwd) => tab.skip.covers(cwd),
+    skip: tab.skip,
     bridge: () => bridge,
     mcp,
     site: () => server,
@@ -230,6 +230,7 @@ function run(preview: boolean): void {
       workspaces,
       watches: watch.watches,
       preview: previewMode,
+      direct: tools.direct,
       sessions: {
         set: (on, from, tools) => auto.set(on, from, tools),
         importNow: tab.commands.sessionsImport,

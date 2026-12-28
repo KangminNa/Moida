@@ -29,6 +29,9 @@ import { Hub } from './computer/hub';
 import { HubController } from './computer/hub.api';
 import { HubQuery } from './computer/hub.query';
 import { HubService } from './computer/hub.service';
+import { HubDirectController } from './direct/hub-direct.api';
+import { HubDirectQuery } from './direct/hub-direct.query';
+import { HubDirectService } from './direct/hub-direct.service';
 import { FlowSwitchedHandler } from './flow/flow-switched.handler';
 import { SiteFlowController } from './flow/site-flow.api';
 import { SiteFlowQuery } from './flow/site-flow.query';
@@ -92,6 +95,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     HubTransferController,
     CommandController,
     HubSessionsController,
+    HubDirectController,
     WorkspaceController,
     CodeController,
     CheckController,
@@ -108,6 +112,8 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     HubL2Service,
     HubSessionsService,
     HubSessionsQuery,
+    HubDirectService,
+    HubDirectQuery,
     HubNotices,
     HubQuery,
     HubService,
@@ -177,6 +183,7 @@ export class HubModule implements OnModuleInit {
     private readonly scriptTask: ScriptTaskHandler,
     private readonly commands: CommandQuery,
     private readonly sessions: HubSessionsService,
+    private readonly direct: HubDirectService,
     private readonly workspaces: WorkspaceService,
     private readonly copies: WorkspaceQuery,
     private readonly copyAsked: WorkspaceHandler,
@@ -249,6 +256,7 @@ export class HubModule implements OnModuleInit {
       l2: this.l2,
       commands: this.commands,
       sessions: this.sessions,
+      direct: this.direct,
       workspaces: this.workspaces,
       notes: this.notes,
       noteQuery: this.noteQuery,

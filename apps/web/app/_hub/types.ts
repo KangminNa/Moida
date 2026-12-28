@@ -13,6 +13,7 @@ import type {
   CommandRevisionsView,
 } from '../../../server/src/modules/hub/command/command.view';
 import type { HubListView, HubView } from '../../../server/src/modules/hub/computer/hub.view';
+import type { HubDirectView } from '../../../server/src/modules/hub/direct/hub-direct.view';
 import type { SiteFlowListView } from '../../../server/src/modules/hub/flow/site-flow.view';
 import type {
   AppFeatureListView,
@@ -67,6 +68,8 @@ export type AppNoteList = ReturnType<AppNoteListView['toJSON']>;
 export type AppNote = AppNoteList['notes'][number];
 export type AppNoteRevisions = ReturnType<AppNoteRevisionsView['toJSON']>;
 export type HubSessions = ReturnType<HubSessionsView['toJSON']>;
+export type DirectSessionList = ReturnType<HubDirectView['toJSON']>;
+export type DirectSession = DirectSessionList['sessions'][number];
 export type HubFolderList = ReturnType<ChatFolderListView['toJSON']>;
 export type ChatFolder = HubFolderList['folders'][number];
 export type HubRepo = ReturnType<RepoView['toJSON']>;

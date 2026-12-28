@@ -63,6 +63,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/auth/sessions': 403,
   'GET /api/basket/items': 403,
   'GET /api/devices': 403,
+  'GET /api/direct-sessions': 403,
   'GET /api/events/failed': 403,
   'GET /api/external-tools': 403,
   // API 커넥터 (2026-11-24): 관리자만
@@ -146,6 +147,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/sessions/:id/lines': 400,
   'GET /api/sessions/plan-stats': 403,
   // 대상 이력 (C1): target 없이는 모양 오류가 먼저
+  'GET /api/sessions/source': 400,
   'GET /api/sessions/trail': 400,
   'GET /api/sessions/uses': 400,
   'GET /api/sessions/withheld': 403,

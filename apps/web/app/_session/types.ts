@@ -7,6 +7,7 @@ import type {
   SessionFoldersView,
   SessionLinesView,
   SessionOutlineView,
+  SessionSourceView,
   SessionTrailView,
 } from '../../../server/src/modules/session/read/session-read.view';
 import type { SessionRuleListView } from '../../../server/src/modules/session/rule/session-rule.view';
@@ -30,3 +31,5 @@ export type SessionWithheld = ReturnType<SessionWithheldView['toJSON']>;
 // 되풀이된 지적의 규칙 (docs/세션.md 12장)
 export type SessionRules = ReturnType<SessionRuleListView['toJSON']>;
 export type SessionRule = SessionRules['rules'][number];
+/** 도구의 세션 번호로 찾은 세션 (허브.md 5p-4) */
+export type SessionSource = ReturnType<SessionSourceView['toJSON']>;

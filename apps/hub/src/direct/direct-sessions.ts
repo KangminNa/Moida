@@ -1,7 +1,8 @@
 import type { Tool } from '@moida/transcript';
 import { TOOL_NAMES } from './tool-names';
 
-// 사람이 직접 연 Claude Code · Codex 세션의 지금 상태 (docs/허브.md 5p-3). 이 앱의 메모리에만 있다: 서버로 보내지 않고 파일에도 남기지 않는다.
+// 사람이 직접 연 Claude Code · Codex 세션의 지금 상태 (docs/허브.md 5p-3). 이 앱의 메모리에만 있고 파일에 남기지 않는다.
+// 서버에는 shared()의 칸만 간다 (5p-4): 전체 경로는 모으지 않을 폴더인지 보는 데만 쓰고 이 컴퓨터를 벗어나지 않는다.
 // 도구의 훅이 알리는 때만 안다. 허락을 누른 순간은 알리지 않아서, 그 도구가 끝났다는 소식이 와야 일하는 중으로 돌아간다
 
 export type DirectState = 'work' | 'wait' | 'done' | 'fail' | 'halt' | 'quiet';
@@ -13,6 +14,8 @@ export interface DirectEvent {
   readonly session: string;
   /** 폴더의 이름만 */
   readonly folder: string;
+  /** 전체 경로. 모르면 null */
+  readonly cwd: string | null;
   /** 하위 에이전트와 도구를 맞춰 보는 표시 (이름이 아니다) */
   readonly agent: string;
   readonly act: string;
@@ -28,6 +31,15 @@ export interface DirectItem {
   readonly at: string;
 }
 
+/** 서버에 알리는 한 줄 (direct.state) */
+export interface DirectShared {
+  readonly tool: Tool;
+  readonly session: string;
+  readonly folder: string;
+  readonly state: DirectState;
+  readonly at: string;
+}
+
 /** O.D에 보일 것 (Buddy.direct). null이면 치운다 */
 export interface DirectFigure {
   readonly title: string;
@@ -37,7 +49,11 @@ export interface DirectFigure {
 
 interface Entry {
   readonly tool: Tool;
+  readonly session: string;
   folder: string;
+  /** 처음 본 폴더와 지금 폴더 */
+  readonly from: string | null;
+  cwd: string | null;
   state: DirectState;
   /** 이 상태가 된 때 */
   since: number;
@@ -85,7 +101,10 @@ export class DirectSessions {
     if (next === null) return;
     const entry: Entry = old ?? {
       tool: e.tool,
+      session: e.session,
       folder: e.folder,
+      from: e.cwd,
+      cwd: e.cwd,
       state: 'quiet',
       since: now,
       heard: now,
@@ -93,6 +112,7 @@ export class DirectSessions {
     };
     entry.heard = now;
     entry.folder = e.folder || entry.folder;
+    entry.cwd = e.cwd ?? entry.cwd;
     entry.wait = next === 'wait' ? (entry.wait ?? { agent: e.agent, act: e.act }) : null;
     this.entries.set(key, entry);
     const same = entry.state === next;
@@ -106,16 +126,33 @@ export class DirectSessions {
   }
 
   items(): DirectItem[] {
-    const order: readonly DirectState[] = ['wait', 'fail', 'work', 'done', 'halt', 'quiet'];
-    return [...this.entries]
-      .sort(([, a], [, b]) => order.indexOf(a.state) - order.indexOf(b.state) || b.since - a.since)
-      .map(([key, e]) => ({
-        key,
+    return this.sorted().map(([key, e]) => ({
+      key,
+      tool: e.tool,
+      folder: e.folder,
+      state: e.state,
+      at: new Date(e.since).toISOString(),
+    }));
+  }
+
+  /** 서버에 알릴 것. 모으지 않을 폴더에서 열었거나 거기로 옮긴 세션은 뺀다 */
+  shared(skips: (cwd: string | null) => boolean): DirectShared[] {
+    return this.sorted()
+      .filter(([, e]) => !skips(e.from) && !skips(e.cwd))
+      .map(([, e]) => ({
         tool: e.tool,
-        folder: e.folder,
+        session: e.session,
+        folder: e.folder.split(/[\\/]/).pop() ?? '',
         state: e.state,
         at: new Date(e.since).toISOString(),
       }));
+  }
+
+  private sorted(): [string, Entry][] {
+    const order: readonly DirectState[] = ['wait', 'fail', 'work', 'done', 'halt', 'quiet'];
+    return [...this.entries].sort(
+      ([, a], [, b]) => order.indexOf(a.state) - order.indexOf(b.state) || b.since - a.since,
+    );
   }
 
   clear(): void {

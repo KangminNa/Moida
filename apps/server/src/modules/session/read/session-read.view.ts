@@ -168,6 +168,15 @@ export class SessionOutlineView {
   }
 }
 
+/** 도구의 세션 번호로 찾은 세션 (허브.md 5p-4) */
+export class SessionSourceView {
+  constructor(private readonly id: string | null) {}
+
+  toJSON() {
+    return { id: this.id };
+  }
+}
+
 /** 대상 하나의 이력 (C1, session_trail) */
 export class SessionTrailView {
   constructor(

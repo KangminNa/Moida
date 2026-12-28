@@ -2,9 +2,12 @@
 
 import { useState } from 'react';
 import { useTeam } from '../../_account/team';
+import { useDirectSessions } from '../../_hub/live';
 import { ago } from '../../_lib/time-ago';
 import { useTodoCards } from '../../_task/live';
 import type { ChatSummary, ProjectList } from '../../_task/types';
+import { DirectSessionItem } from './DirectSessionItem';
+import { directShown, directState } from './direct-rail';
 import { WorkDot, WorkKids } from './WorkRow';
 import {
   computerName,
@@ -19,6 +22,7 @@ import {
 const ENDED = 12;
 
 // 진행판 (O1 2026-12-22): 모든 세션을 답을 기다림 · 일하는 중 · 검토할 것 · 끝남 네 칸으로. 누르면 그 세션이 열린다.
+// 사람이 터미널에서 직접 연 세션(허브.md 5p-4)도 같은 칸에 둔다.
 // 칸은 상태에서 나오므로 끌어서 옮기지 않는다
 export function WorkBoard({
   chats,
@@ -35,6 +39,7 @@ export function WorkBoard({
   const [all, setAll] = useState(false);
   // 시작 전의 할 일 카드 (허브.md 8q장). 시작한 것은 그 세션이 아래 칸에 있다
   const todos = (useTodoCards().data?.cards ?? []).filter((c) => c.stage === 'ready');
+  const direct = directShown(useDirectSessions().data?.sessions ?? []);
   if (!chats) return <p className="label-mono loading">불러오는 중…</p>;
   return (
     <div className="work-board" data-todo={todos.length > 0 || undefined}>
@@ -60,13 +65,19 @@ export function WorkBoard({
       )}
       {WORK_COLUMNS.map((col) => {
         const rows = chats.filter((c) => col.states.includes(workState(c)));
+        const own = direct.filter((s) =>
+          col.states.some((state) => state === directState(s.state)),
+        );
         const shown = all ? rows : railShown(rows, null, ENDED);
         return (
           <section key={col.key} aria-label={col.name}>
             <h2>
-              {col.name} <small>{rows.length}</small>
+              {col.name} <small>{rows.length + own.length}</small>
             </h2>
-            {rows.length === 0 && <p className="note">없음</p>}
+            {rows.length + own.length === 0 && <p className="note">없음</p>}
+            {own.map((s) => (
+              <DirectSessionItem key={`${s.hubId}/${s.tool}/${s.session}`} session={s} as="card" />
+            ))}
             {shown.map((c) => {
               const state = workState(c);
               const project = projectOf(c, projects).name;

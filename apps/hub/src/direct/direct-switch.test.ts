@@ -124,8 +124,10 @@ test('훅은 말 · 답 · 명령 없이 상태만 보내고 아무것도 찍지
   assert.equal(await run({}), '0');
   assert.equal(await run({ hook_event_name: 'PostToolUse' }), '0');
   assert.equal(heard.length, 2);
+  assert.ok(heard[0]?.cwd?.endsWith('/moida'), '모으지 않을 폴더인지 보게 전체 경로를 앱에');
   assert.deepEqual([heard[0]?.folder, heard[0]?.act], ['moida', heard[1]?.act]);
-  assert.doesNotMatch(JSON.stringify(heard), /비밀|secret|Bash|kim/);
+  const rest = heard.map((e) => ({ ...e, cwd: null }));
+  assert.doesNotMatch(JSON.stringify(rest), /비밀|secret|Bash|kim/, '경로는 cwd 칸에만');
   await run({}, { MOIDA_BY_MODA: '1' });
   await run({}, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' });
   assert.equal(heard.length, 2, 'Moda와 스크립트가 띄운 것은 세지 않는다');

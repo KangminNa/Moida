@@ -1,13 +1,17 @@
 import type { AppCommands } from '../app-commands';
 import type { AppModa } from '../app-moda';
 import type { Buddy } from '../buddy/buddy';
+import type { DirectReport } from '../direct/direct-report';
 import { openDirect } from '../direct/open-direct';
 import { type HandoffNeeds, openHandoff } from '../handoff/open-handoff';
+import type { SessionSkip } from '../sessions/session-skip';
 import { MaskSwitch } from './mask-switch';
 import { openShare } from './open-share';
 import { ToolMcp } from './tool-mcp';
 
-export interface ToolsNeeds extends HandoffNeeds {
+export interface ToolsNeeds extends Omit<HandoffNeeds, 'skips'> {
+  /** 모으지 않을 폴더 */
+  readonly skip: SessionSkip;
   readonly push: () => Promise<void>;
   readonly buddy: () => Buddy;
 }
@@ -20,6 +24,8 @@ export interface OpenTools {
   readonly commands: Pick<AppCommands, 'share' | 'shareMark' | 'handoff' | 'mask' | 'direct'>;
   /** 화면이 준비된 뒤: 로그인과 상관없는 비밀값 가리기 · 직접 연 세션 보기를 켜고 지금 모습을 보낸다 */
   open(): void;
+  /** 직접 연 세션을 서버에 알리는 것 (5p-4) */
+  readonly direct: DirectReport;
 }
 
 /** 앞의 둘은 앱 안의 러너가 일하므로 러너가 없는 빌드에서는 아무것도 하지 않는다 (화면에도 없다) */
@@ -29,21 +35,23 @@ export function openTools(
   needs: ToolsNeeds,
 ): OpenTools {
   // 두 스위치가 도구의 설정 파일을 함께 고치지 않게 명령을 차례로 돌린다
+  const skips = (cwd: string | null) => needs.skip.covers(cwd);
   const run = ToolMcp.inTurn(ToolMcp.cli());
   const share = moda.files
     ? openShare(
         hubHome,
         needs.push,
-        needs.skips,
+        skips,
         (ask) => moda.context(ask),
         (view) => needs.bridge().share(view),
         run,
       )
     : null;
-  const handoff = moda.files ? openHandoff(hubHome, needs, run) : null;
+  const handoff = moda.files ? openHandoff(hubHome, { ...needs, skips }, run) : null;
   const mask = new MaskSwitch(hubHome, (view) => needs.bridge().tell('mask', view));
-  const direct = openDirect(hubHome, needs.bridge, needs.buddy);
+  const direct = openDirect(hubHome, needs.bridge, needs.buddy, needs.skip);
   return {
+    direct: direct.report,
     open: () => {
       mask.open();
       direct.open();

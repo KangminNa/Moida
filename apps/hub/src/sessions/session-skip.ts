@@ -37,6 +37,7 @@ export class SessionSkip {
   private static readonly ZST_MAX = 64 * 1024 * 1024;
   private folders: readonly string[];
   private seen: readonly SeenFolder[] | null = null;
+  private changed: () => void = () => {};
   /** 파일마다 한 번만 읽는다 (시작한 폴더는 바뀌지 않는다) */
   private readonly known = new Map<string, string>();
 
@@ -55,6 +56,11 @@ export class SessionSkip {
     return this.folders.some((f) => SessionSkip.within(at, SessionSkip.key(f)));
   }
 
+  /** 목록이 바뀌면 부른다 (직접 연 세션 보기, 5p-4) */
+  onChange(fn: () => void): void {
+    this.changed = fn;
+  }
+
   skips(file: SessionFile): boolean {
     return this.folders.length > 0 && this.covers(this.cwdOf(file));
   }
@@ -66,6 +72,7 @@ export class SessionSkip {
     const rest = this.folders.filter((f) => SessionSkip.key(f) !== SessionSkip.key(path));
     if (on && rest.length >= SessionSkip.MAX) return;
     this.write(on ? [...rest, path].sort() : rest);
+    this.changed();
   }
 
   /** 고를 폴더 모으기: 세션이 많은 것부터. 둘 이상을 담은 위 폴더도 (홈 · 뿌리는 빼고) */

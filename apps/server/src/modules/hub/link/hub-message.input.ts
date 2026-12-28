@@ -18,6 +18,7 @@ export class HubMessageInput extends BaseRequest {
     'l2.ask',
     'script.local',
     'sessions.state',
+    'direct.state',
     'repo.state',
     'workspace.state',
     'code.state',

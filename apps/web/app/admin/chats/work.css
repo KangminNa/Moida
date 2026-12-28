@@ -690,6 +690,25 @@ button.work-part-title:hover {
   font-size: 0.75rem;
 }
 
+/* 사람이 직접 연 세션 (허브.md 5p-4) */
+.work-direct {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+.work-direct-note {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: normal;
+}
+
+.work-row .work-direct-note {
+  padding-left: 18px;
+}
+
 /* 아래 상태 줄 */
 .work-status {
   grid-column: 1 / -1;

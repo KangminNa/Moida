@@ -32,7 +32,7 @@ export class DirectWindow extends LocalWindow {
       const [folder, agent, act] = [str('folder', 80), str('agent', 12), str('act', 12)];
       if ((tool !== 'claude_code' && tool !== 'codex') || !event || !session) return null;
       if (folder === null || agent === null || act === null) return null;
-      return { tool, event, session, folder, agent, act };
+      return { tool, event, session, folder, cwd: str('cwd', 1000) || null, agent, act };
     } catch {
       return null;
     }
