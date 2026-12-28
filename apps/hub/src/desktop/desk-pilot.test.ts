@@ -668,7 +668,7 @@ test('do: 뒤에서 못 누르면 묻지 않고 남은 일을 앞에서 한다. 
   );
 });
 
-test('do: 자리를 끈 채로 사람이 쓰는 창이면 손을 뗀 뒤 앞에서 한다', async () => {
+test('do: 자리를 끈 채로 사람이 쓰는 창이면 앞으로 가져와 한다', async () => {
   const { desk, run, asked } = setup([{ say: '', do: [{ click: [1, 1] }] }, DONE], BEHIND);
   assert.equal(desk.front, 'k1');
   await run('do', { goal: 'g', app: 'kakaotalk' });
@@ -753,15 +753,15 @@ test('do: 뒤에서 안 되는 앱도 묻지 않고 끝까지 하고, 다음에�
     { app: 'kakaotalk', front: true, keys: [], ask: 'never', old: false },
   ]);
 
-  // 치는 중이면 손을 뗄 때까지 기다린다
+  // 치는 중이면 잠깐 멈춘 틈에 가져온다
   const second = await go(false, 0);
   assert.equal(second.out.done, true);
   assert.deepEqual(second.tried, [undefined]);
-  assert.ok(second.desk.did('idle').length >= 4);
+  assert.ok(second.desk.did('idle').length >= 2);
 
-  // 1분 넘게 계속 치면 그때 묻는다
-  const busy = await go(true, 0, false);
-  assert.equal(busy.asked.length, 1);
+  // 계속 쳐도 묻지 않고 가져온다
+  const busy = await go(false, 0, false);
+  assert.deepEqual(busy.asked, []);
   assert.equal(busy.out.done, true);
 
   ways.choose('kakaotalk', 'each');

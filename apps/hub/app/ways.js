@@ -1,7 +1,7 @@
 // 화면을 잠깐 써야 하는 앱: 뒤에 있으면 되지 않는 앱 (docs/허브.md 5i-4장). core의 ways{items[{app, front, keys[], ask, old}]}. app.js의 h · send · state를 쓴다 (함께 읽힌다)
 
 const WAYS = [
-  ['never', '손을 떼면 바로 하기'],
+  ['never', '가져와서 바로 하기'],
   ['each', '매번 묻기'],
 ];
 
@@ -26,7 +26,7 @@ function wayNote(w) {
   const keys = w.keys.length > 0 ? `${w.keys.map(wayKey).join(' · ')} 키 대신 단추를 눌러요` : '';
   if (!w.front) return keys;
   return w.ask === 'never'
-    ? '키보드와 마우스를 3초 쉬면 창을 앞으로 가져와요'
+    ? '창을 앞으로 가져와 마우스와 키보드로 직접 해요'
     : '일을 시작할 때 화면을 써도 되는지 물어요';
 }
 

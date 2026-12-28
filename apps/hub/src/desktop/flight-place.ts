@@ -6,10 +6,10 @@ import type { DeskWindow } from './desk-watch';
 import type { FlightParts } from './flight-acts';
 
 // desktop.do가 일하는 자리 (docs/허브.md 5i-3장). 사람이 컴퓨터를 쓰는 중이면 Moda 자리에서 그 창만 보고 그 창에만 누른다.
-// 그 앱이 뒤에서 받지 않으면 화면을 써도 되는지 한 번 묻고, 좋다고 하면 그 일이 끝날 때까지 앞에서 한다.
+// 그 앱이 뒤에서 받지 않으면 창을 앞으로 가져와 그 일이 끝날 때까지 마우스 · 키보드로 직접 한다.
 // 사람이 그 창을 쓰기 시작하면 멈춘다 (desk-seat.ts).
 // 앱 전체가 뒤에서 되지 않으면 기억해 두고(desk-ways.ts) 다음 일은 처음부터 앞에서 한다.
-// 화면을 써야 하면 사람이 손을 뗀 틈에 가져온다. 사람이 매번 묻기를 고른 앱이거나 손을 떼지 않을 때만 묻는다
+// 묻지 않고 가져온다 (사용자, 2026-12-28). 치던 낱말이 그 창에 섞이지 않게 잠깐 멈춘 틈만 보고, 매번 묻기를 고른 앱만 묻는다
 
 /** 창을 보지 못한 까닭 가운데 앞으로 가져오면 될 것 (뒤에서 검게만 찍히는 창이 있다) */
 const UNSEEN = ['needs_front', 'secure'];
@@ -23,9 +23,9 @@ export const BEHIND_LINE =
 
 type Parts = Pick<FlightParts, 'quiet' | 'seat' | 'opener' | 'overview' | 'desk' | 'ways' | 'wait'>;
 
-/** 사람이 이만큼 손을 떼면 창을 가져온다 (초). 1초마다 보고, 1분이 지나면 묻는다 */
-const REST_S = 3;
-const REST_TRIES = 60;
+/** 사람이 치기를 이만큼 멈춘 틈에 가져온다 (초). 틈이 없어도 5초(0.5초씩 열 번)면 가져온다 */
+const REST_S = 1;
+const REST_TRIES = 10;
 
 export class FlightPlace {
   /** 이미 본 창. 일하는 사이 새로 뜬 창(대화창)으로는 따라간다 */
@@ -118,7 +118,7 @@ export class FlightPlace {
     }
   }
 
-  /** 뒤에서 누르지 못했다: 화면을 써도 되는지 묻는다. 물을 일이 아니면 그대로 실패 */
+  /** 뒤에서 누르지 못했다: 앞으로 가져온다. 앞에서도 안 될 일이면 그대로 실패 */
   async acted(error: unknown, home: DeskWindow | null): Promise<void> {
     await this.fall(error, ['needs_front'], home);
   }
@@ -134,23 +134,22 @@ export class FlightPlace {
     await this.front(`${home?.app ?? '이'} 창을 앞으로 가져와 이어서 해요`, home?.app);
   }
 
-  /** 사람이 손을 떼면 이 일이 끝날 때까지 앞에서 한다. 매번 묻기를 고른 앱이거나 손을 떼지 않으면 써도 되는지 묻는다 */
+  /** 이 일이 끝날 때까지 앞에서 한다. 매번 묻기를 고른 앱이면 써도 되는지 묻는다 */
   async front(why: string, app: string | null = null): Promise<void> {
-    const free = !(app && this.p.ways.asks(app)) && (await this.resting());
-    if (!free && !(await this.ctx.ask(`잠깐 화면을 써도 될까요? ${why}`)))
+    if (!app || !this.p.ways.asks(app)) await this.resting();
+    else if (!(await this.ctx.ask(`잠깐 화면을 써도 될까요? ${why}`)))
       throw new HandError('declined', '화면을 쓰지 않기로 해서 멈췄어요');
     this.p.quiet.allow(this.ctx);
   }
 
-  /** 사람이 손을 뗄 때까지 기다린다. 계속 쓰고 있으면 false */
-  private async resting(): Promise<boolean> {
+  /** 치기를 멈춘 틈을 잠깐 기다린다 */
+  private async resting(): Promise<void> {
     for (let i = 0; i < REST_TRIES; i++) {
       const idle = await this.p.quiet.humanIdle(this.ctx.signal);
-      if (idle === null || idle >= REST_S) return true;
-      await this.p.wait(1000);
+      if (idle === null || idle >= REST_S) return;
+      await this.p.wait(500);
       this.ctx.signal.throwIfAborted();
     }
-    return false;
   }
 
   private static code(error: unknown): string {

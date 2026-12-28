@@ -2,7 +2,7 @@ import { HandError, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
 
 // 배경 창 모드 (2026-12-20, docs/허브.md 5i). 사람이 그 컴퓨터를 쓰는 중이면 창을 앞으로 가져오지 않고
-// 보이는 커서 없이 그 창에만 한다. 마우스 · 키보드로만 되는 동작은 needs_front로 멈추고 Moda가 사람에게 묻는다.
+// 보이는 커서 없이 그 창에만 한다. 마우스 · 키보드로만 되는 동작은 needs_front로 멈추고 Moda가 앞에서 다시 한다 (desktop.do는 스스로 앞으로 가져온다).
 // 스크립트마다 처음 한 번 정한다 (도중에 바뀌면 같은 일이 반은 앞에서 반은 뒤에서 돈다).
 // OS의 마지막 입력 시각에는 허브가 낸 입력도 들어 있어서, 허브가 마지막으로 손댄 때와 겹치면 사람이 아니라고 본다
 
@@ -38,7 +38,7 @@ export class DeskQuiet {
   static front(what: string): HandError {
     return new HandError(
       'needs_front',
-      `${what}는 창이 앞에 있어야 해요 (배경 창 모드). 사람에게 창을 앞으로 가져와도 되는지 물어요`,
+      `${what}는 창이 앞에 있어야 해요 (배경 창 모드). background=off로 다시 해요`,
     );
   }
 
