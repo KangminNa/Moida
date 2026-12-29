@@ -449,12 +449,30 @@ test('O.D: 사람이 치는 동안 일하는 창으로 가고 표시가 떠도 �
   const seat = { x: 420, y: 60, w: 480, h: 520, unit };
   tell({ type: 'buddy', mood: 'idle' });
   const rest = await settled();
+  /** 일하는 창을 다 덮는 창의 수 (O.D 창 빼고). 테두리가 뜨면 하나 는다 */
+  const covers = async (): Promise<number> => {
+    await od();
+    return windows.filter(
+      ([x = 0, y = 0, w = 0, h = 0]) =>
+        w !== 680 &&
+        x <= seat.x &&
+        y <= seat.y &&
+        x + w >= seat.x + seat.w &&
+        y + h >= seat.y + seat.h,
+    ).length;
+  };
+  const covered = await covers();
 
   assert.equal(await person.say('start'), 'on');
   tell({ type: 'buddy', mood: 'work' });
   tell({ type: 'run', run: { label: 'BTN 누르기' } });
+  // 화면을 쓰지 않는 일에는 테두리가 없다
+  await nap(500);
+  assert.equal(await covers(), covered, '다루는 창이 없는데 테두리가 떴어요');
+  tell({ type: 'workAt', box: seat, behind: true });
   tell({ type: 'seatAt', box: seat });
   const there = await settled();
+  const bordered = await covers();
   const beside: Spot[] = [];
   for (const y of [120, 260, 400]) {
     tell({ type: 'mark', box: { x: 480, y, w: 120, h: 40, unit }, label: 'BTN 누르기' });
@@ -462,13 +480,20 @@ test('O.D: 사람이 치는 동안 일하는 창으로 가고 표시가 떠도 �
     tell({ type: 'markOff' });
   }
   tell({ type: 'run', run: null });
+  tell({ type: 'workAt', box: null, behind: false });
   tell({ type: 'seatAt', box: null });
   tell({ type: 'buddy', mood: 'idle' });
   await nap(3000);
   const back = await settled();
+  const cleared = await covers();
   const seen = JSON.parse(await person.say('stop')) as Seen;
-  console.log('O.D', JSON.stringify({ rest, there, beside, back, seen }));
+  console.log(
+    'O.D',
+    JSON.stringify({ rest, there, beside, back, seen, covered, bordered, cleared }),
+  );
 
+  assert.equal(bordered, covered + 1, '다루는 창의 모니터에 테두리가 없어요');
+  assert.equal(cleared, covered, '끝났는데 테두리가 남았어요');
   const inside = ([x, y]: Spot) =>
     x > seat.x && x < seat.x + seat.w && y > seat.y && y < seat.y + seat.h;
   assert.ok(inside(there) && there[0] > 780 && there[1] > 460, '창의 오른쪽 아래로 가지 않았어요');

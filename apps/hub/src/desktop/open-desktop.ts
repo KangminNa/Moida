@@ -51,7 +51,10 @@ export function openDesktop(
   const hand = desk
     ? new DesktopHand(desk, undefined, mark, eyes, server, () => seat.side, ways)
     : null;
-  if (hand) hand.seat.moved = (box) => bridge().tell('seatAt', { box });
+  if (hand) {
+    hand.seat.moved = (box) => bridge().tell('seatAt', { box });
+    hand.stage.told = (at) => bridge().tell('workAt', at ?? { box: null, behind: false });
+  }
   const page = openPage(hubHome, claude.model, desk, hand, claude.env, (view) =>
     bridge().tell('page', view),
   );

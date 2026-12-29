@@ -62,6 +62,8 @@ export interface Told {
   seat: SeatView;
   /** 지금 일하는 창의 자리 (손가락의 단위). O.D가 그리로 간다. 일이 끝나면 null */
   seatAt: { readonly box: Rect | null };
+  /** 지금 다루는 창의 자리. 껍데기가 그 모니터에 테두리를 두른다. 끝나면 null */
+  workAt: { readonly box: Rect | null; readonly behind: boolean };
   sheets: SheetsView;
   asks: RecentView;
 }
