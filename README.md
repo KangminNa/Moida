@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/moida.svg" width="88" alt="Moida">
+<img src="docs/od/hero.svg" width="860" alt="Claude Code, Codex, Moda의 세션이 O.D에게 모이고 Windows, macOS, Linux 컴퓨터로 이어지는 그림">
 
 # Moida
 
@@ -9,53 +9,89 @@
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-pre--release-orange)
 
-[무엇인가](#무엇인가) · [시작하기](#시작하기) · [앱 설치](#앱-설치) · [서버 설치](#서버-설치) · [지금 상태](#지금-상태) · [개발자용](#개발자용)
+**한국어** · [English](#english)
+
+[이렇게 씁니다](#이렇게-씁니다) · [시스템 설계](#세션을-중심으로-한-시스템-설계) · [시작하기](#시작하기) · [지금 상태](#지금-상태) · [개발자용](#개발자용)
 
 </div>
 
 ---
 
-## 무엇인가
+AI 도구는 계속 늘어나고, 세션은 도구마다 · 컴퓨터마다 · 사람마다 따로 쌓입니다.
+Moida는 나와 팀의 세션을 내 서버 한곳에 모읍니다. 에이전트 **Moda**가 거기서 필요한 것을 찾아 이어서 일합니다. 위 그림의 캐릭터가 Moda의 얼굴 **O.D**입니다.
 
-AI 도구와 기능은 계속 늘어나고, 세션은 도구마다 · 컴퓨터마다 · 사람마다 따로 쌓입니다.
-Moida는 나와 팀의 세션, 여러 AI 도구를 내 서버 한곳에서 관리합니다. 에이전트 **Moda**가 거기서 필요한 것을 찾아 이어서 일합니다.
+## 이렇게 씁니다
 
-### 할 수 있는 일
+민지는 개발자입니다. 회사에서는 Codex와 Claude Code를 함께 쓰고, 집에도 컴퓨터가 있습니다. 팀원 지은과 같은 저장소에서 일합니다.
 
-| | |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 민지의 하루 |
+|:---:|---|
+| <img src="docs/od/work.svg" width="96" alt="키보드를 치는 O.D"> | **회사에서 Codex로 쿠폰 버그를 고칩니다.**<br>Moida 앱이 그 세션을 내 서버에 모읍니다. |
+| <img src="docs/od/hand.svg" width="96" alt="손을 뻗는 O.D"> | **Claude Code를 열고 "쿠폰 버그 마저 고치자"라고 씁니다.**<br>Codex에서 한 일을 찾아 첫 질문에 붙여 줍니다. 처음부터 다시 설명하지 않습니다. "화면 확인은 Moda에게 맡겨"라고 하면 Moda가 회사 노트북의 브라우저를 열어 확인합니다. |
+| <img src="docs/od/wait.svg" width="96" alt="손을 들고 묻는 O.D"> | **지은도 같은 파일을 고치고 있습니다.**<br>합치기 전에 두 사람의 화면에 알려 줍니다. "지은의 Codex도 charge.ts 파일을 고치고 있어요" |
+| <img src="docs/od/done.svg" width="96" alt="웃는 O.D"> | **집에서 앱을 열고 "쿠폰 작업 어디까지 했지?"라고 묻습니다.**<br>Moda가 회사에서 한 일을 찾아 답하고 이어서 합니다. 머지는 사람이 정합니다. |
+
+다른 사람은 이렇게 씁니다.
+
+| 누구 | 쓰는 방법 |
 |---|---|
-| **세션 모으기** | Claude Code와 Codex에서 한 작업을 원본 그대로 한곳에 모읍니다 |
-| **지난 작업 이어 가기** | 새 대화를 시작하면 관련된 세션을 찾아 붙여 줍니다 |
-| **팀과 함께 쓰기** | 팀원의 세션도 함께 찾고, 허락받은 컴퓨터에 일을 맡깁니다 |
-| **도구 연결하기** | MCP와 API를 붙여 두면 Moda가 필요할 때 골라 씁니다 |
-| **내 컴퓨터에서 일하기** | 파일 · 명령 · 브라우저 · 데스크톱 앱을 다룹니다 |
-| **일 맡기기** | 코드를 고쳐 GitHub PR을 올리고, 큰 일은 나눠서 나란히 하고, 정한 시간마다 되풀이합니다 |
+| **사무직 서연** | 사내 쪽지가 오면 Moda가 링크된 글까지 읽고 할 일 카드로 정리합니다. 시작은 서연이 누릅니다 |
+| **팀을 맡은 현우** | 웹의 진행판에서 팀의 세션을 한눈에 보고, 기다리는 물음에 답하고, 머지를 승인합니다 |
+| **혼자 만드는 도윤** | 같은 일을 Claude와 Codex에 함께 맡기고, 바뀐 코드와 테스트 결과를 비교해 하나를 고릅니다 |
 
-### 이렇게 만들었습니다
+세션 모으기, 지난 세션 붙이기, 도구에서 맡기기, 직접 연 세션 보기는 처음에 꺼져 있습니다. 앱의 **연결** 탭에서 하나씩 켭니다.
 
-- **RAG 없이.** 세션을 조각내 벡터로 바꾸지 않습니다. 원본을 그대로 두고, 최근 세션과 낱말이 겹치는 세션의 목록에서 AI가 관련된 것을 골라 필요한 대목을 직접 읽습니다. 자세한 설계는 [시스템 설계와 오픈소스](docs/오픈소스.md)에 있습니다.
-- **하네스를 새로 만들지 않고.** Claude Code와 Codex를 그대로 실행합니다. 그 도구가 좋아지면 Moda도 함께 좋아집니다.
-- **오픈소스로.** 코드를 모두 공개합니다(AGPL-3.0). 내 서버에 직접 설치하고 세션 원본도 그 서버에 보관합니다.
+## 세션을 중심으로 한 시스템 설계
 
-### 기억은 내 서버에, 일은 내 컴퓨터에서
+**기억은 서버에 모으고, 생각과 실행은 각 컴퓨터에서 합니다.** 서버 본체에는 AI가 없습니다.
 
+```mermaid
+flowchart TB
+  subgraph pc ["① 모으기: 각 컴퓨터의 Moida 앱"]
+    direction LR
+    TOOL["Claude Code · Codex · Moda의 세션"] --> APP["새로 늘어난 만큼만 보냄"]
+  end
+  subgraph server ["② 정리하기: 내 서버 (AI 없음)"]
+    direction LR
+    RAW["원본<br/>그대로 보관"] --> TURN["회차<br/>질문 · 결론 · 만진 파일"]
+  end
+  subgraph pick ["③ 고르기: 빠른 모델"]
+    direction LR
+    A["세션 목록 150개까지"] --> B["세션 5개까지"] --> C["회차 10개까지"]
+  end
+  subgraph work ["④ 건네기 · ⑤ 이어서 일하기"]
+    direction LR
+    PLAN["정한 글자 수로 묶음"] --> GO["Claude Code · Codex · Moda"]
+  end
+  pc --> server --> pick --> work
 ```
-               내 Moida 서버
-        지난 세션 · 할 일 · 진행 상황
-           ↑↓               ↑↓
-    회사 노트북의 앱     집 컴퓨터의 앱
-      Moda가 일함         Moda가 일함
-           ↑
-  Claude Code · Codex에서 부르기
-```
 
-예를 들면 이렇게 이어집니다.
+### 단계마다의 설계와 오픈소스
 
-1. 회사에서 Codex로 쿠폰 버그를 고칩니다. 그 세션이 내 서버에 모입니다.
-2. Claude Code에서 "이 화면 확인은 Moda에게 맡겨"라고 합니다. Moda가 회사 노트북의 브라우저를 열어 확인합니다.
-3. 집에서 앱을 열고 "쿠폰 작업 어디까지 했지?"라고 묻습니다. Moda가 회사에서 한 일을 찾아 답합니다.
+**쓰는 것**은 가져다 쓰는 오픈소스이고, **참고한 것**은 방식만 보고 직접 만든 것입니다.
 
-### 연결한 만큼 함께 일합니다
+| 단계 | 어떻게 설계했나 | 쓰는 것 | 참고한 것 |
+|---|---|---|---|
+| **①&nbsp;모으기** | 앱이 세션 파일에서 새로 늘어난 바이트만 보냅니다. 끊기면 서버가 받은 자리부터 다시 보냅니다. AI가 읽는 글에서는 비밀번호와 토큰을 가립니다 | [Tauri](https://tauri.app) · [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) · [gitleaks](https://github.com/gitleaks/gitleaks)의 규칙 | [claude-mem](https://github.com/thedotmack/claude-mem) · [codeg](https://github.com/spacering-net/codeg) · [ccusage](https://github.com/ccusage/ccusage) (세션 파일을 읽는 방법) |
+| **②&nbsp;정리하기** | 사람의 말 하나부터 다음 말 앞까지를 **회차**로 묶고 질문 · 결론 · 만진 파일 · 실패를 남깁니다. AI 없이 규칙으로 하고, 규칙이 바뀌면 원본에서 다시 만듭니다 | [PostgreSQL](https://www.postgresql.org) · [pg_bigm](https://github.com/pgbigm/pg_bigm)(한국어 찾기) · [postgres.js](https://github.com/porsager/postgres) | |
+| **③&nbsp;고르기** | 빠른 모델이 세션 목록에서 5개, 그 안에서 회차 10개까지 고릅니다. 개수 · 시간 · 순서는 코드가 정합니다. Moda의 대화에서는 모델이 늦거나 실패하면 점수로 고릅니다 | 직접 만들었습니다 | |
+| **④&nbsp;건네기** | 고른 회차를 정한 글자 수 안에 담아 첫 질문에 붙입니다. 일하는 중에는 AI가 스스로 더 찾아 읽습니다 | [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) · Claude Code와 Codex의 훅 | |
+| **⑤ 이어서 일하기**<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 공식 CLI를 고치지 않고 그대로 실행합니다. Moda의 코드 작업은 세션마다 git 사본에서 돌고, 같은 파일을 고치면 서로 알려 줍니다 | [git](https://git-scm.com) · [Codex CLI](https://github.com/openai/codex) · [Playwright](https://playwright.dev) · [sandbox-runtime](https://github.com/anthropics/sandbox-runtime) | [Orca](https://github.com/stablyai/orca)(작업마다 사본) · [OpenDive](https://github.com/elreco/opendive)(Chrome 직접 연결) |
+
+### 왜 벡터를 쓰지 않나
+
+필요한 것은 비슷한 글이 아니라 "그때 무엇을 정했고 어디를 고쳤나"입니다. 그래서 세션을 조각내 벡터로 바꾸는 대신, 모델이 목록을 읽고 고른 대목의 원문을 봅니다.
+
+| 질문 22개로 잰 값 | 찾아야 할 세션을 찾음 | 고른 세션이 맞음 |
+|---|---|---|
+| 낱말과 파일의 점수로 고르기 | 43% | 10% |
+| 빠른 모델이 고르기 | 84 ~ 86% | 84 ~ 88% |
+
+한 사람의 세션으로 잰 값이라 다른 곳에서는 다를 수 있습니다. 관련 세션을 찾아 붙이므로 넓게 보면 이것도 RAG입니다. AI 모델을 학습시키지는 않습니다.
+
+권한, 화면 조작, 서버 구조까지의 설계와 오픈소스 전체 목록은 [시스템 설계와 오픈소스](docs/오픈소스.md)에, 세션 설계의 자세한 기록은 [세션](docs/세션.md)에 있습니다.
+
+## 연결한 만큼 함께 일합니다
 
 | 연결한 것 | Moda가 하는 일 |
 |---|---|
@@ -63,9 +99,7 @@ Moida는 나와 팀의 세션, 여러 AI 도구를 내 서버 한곳에서 관�
 | **앱 + Claude Code · Codex** | 위에 더해 쓰던 도구의 첫 질문에 지난 세션을 붙여 주고, 그 도구에서 맡긴 일도 받습니다 |
 | **앱 없이 MCP만** | 서버의 Moda에게 일을 맡기고, 권한을 주면 지난 세션도 읽습니다. 그 컴퓨터를 직접 다루지는 못합니다 |
 
-세션 모으기, 지난 세션 붙이기, 도구에서 맡기기는 처음에 꺼져 있습니다. 앱의 **연결** 탭에서 하나씩 켭니다.
-
-### 내 컴퓨터는 내가 정합니다
+## 내 컴퓨터는 내가 정합니다
 
 - **허락한 만큼만.** 폴더 · 앱 · 명령 권한을 컴퓨터마다 따로 줍니다. 앱에서 언제든 끄고 멈춥니다.
 - **쓰던 AI 그대로.** 그 컴퓨터에 로그인한 Claude나 Codex로 일합니다. 앱이 꺼져 있으면 일은 기다립니다.
@@ -165,7 +199,8 @@ moida.example.com {
 | 앱: 그 컴퓨터에서 Moda 실행 · 파일 · 명령 · 브라우저 | 됨 |
 | 앱: 데스크톱 앱 조작 (Windows · Mac) | 됨 |
 | 앱: Claude Code · Codex에서 Moda에게 맡기기 | 됨 |
-| 지난 세션에서 되풀이된 규칙을 뽑아 정리하기 | 없음 |
+| 앱: 같은 일을 Claude와 Codex에 맡겨 비교하기 · 같은 파일 알려 주기 | 만듦. 설치한 앱에서 확인 전 |
+| 되풀이된 지적을 규칙으로 | 만듦. 실제 세션으로 확인 전 |
 | 앱 코드 서명 (Windows · Mac) | 남음 |
 | 실제 운영 서버에서의 확인 | 남음 |
 
@@ -229,7 +264,7 @@ apps/runner/     러너 (Moda를 돌리는 프로세스)
 apps/egress/     코드 샌드박스의 나가는 프록시
 apps/hub/        Moida 앱: src/ core(TypeScript) · app/ 화면 · tauri/ 앱(Rust) · desk/ 데스크톱 조작(Rust)
 apps/extension/  브라우저 확장
-packages/        cli(moida connect · session push) · transcript(세션 파서)
+packages/        cli(moida connect · session push) · transcript(세션 파서) · secrets(비밀값 가리기)
 db/              Postgres 이미지와 SQL 마이그레이션
 skills/          Moda의 스킬과 지시문 틀
 docs/            설계 문서
@@ -261,3 +296,156 @@ pnpm --filter @moida/hub build:app
 ## 라이선스
 
 [AGPL-3.0](LICENSE). Moida를 고쳐서 서비스로 운영하면 고친 코드를 공개해야 합니다.
+
+---
+
+<a id="english"></a>
+
+<div align="center">
+
+<img src="docs/od/work.svg" width="128" alt="O.D typing on a keyboard">
+
+# Moida in English
+
+**An open-source agent that keeps your AI tools and sessions in one place**
+
+[한국어](#moida) · **English**
+
+[How people use it](#how-people-use-it) · [System design](#system-design-built-around-sessions) · [Getting started](#getting-started) · [Status](#status)
+
+</div>
+
+AI tools keep multiplying, and sessions pile up separately for every tool, computer and person.
+Moida collects your sessions and your team's on your own server. Its agent, **Moda**, finds what matters there and carries the work on. The character above is **O.D**, Moda's face.
+
+The app and the web console are in Korean for now.
+
+## How people use it
+
+Minji is a developer who uses both Codex and Claude Code at work, has another computer at home, and shares a repository with a teammate, Jieun.
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Minji's day |
+|:---:|---|
+| <img src="docs/od/work.svg" width="96" alt="O.D typing"> | **At work, Minji fixes a coupon bug with Codex.**<br>The Moida app saves that session to the server. |
+| <img src="docs/od/hand.svg" width="96" alt="O.D reaching out"> | **Then Minji opens Claude Code and types "let's finish the coupon bug".**<br>Moida finds the Codex session and attaches the relevant parts to that first question, so nothing has to be explained again. Told to "let Moda check the screen", Claude Code hands it over, and Moda checks it in the browser on the work laptop. |
+| <img src="docs/od/wait.svg" width="96" alt="O.D raising a hand"> | **Jieun is editing the same file.**<br>Both of them are told before they merge: "Jieun's Codex is editing charge.ts too." |
+| <img src="docs/od/done.svg" width="96" alt="O.D smiling"> | **At home, Minji opens the app and asks "how far did I get with the coupon work?"**<br>Moda finds the work done at the office, answers, and continues. Merging stays with a person. |
+
+Other people use it like this.
+
+| Who | How |
+|---|---|
+| **Seoyeon, office worker** | When an internal message arrives, Moda reads it and the posts it links to, then writes to-do cards. Seoyeon decides which ones to start |
+| **Hyunwoo, team lead** | Sees the team's sessions on one web board, answers waiting questions and approves merges |
+| **Doyun, solo builder** | Gives the same task to Claude and Codex, compares the changes and test results, and keeps one |
+
+Collecting sessions, attaching past sessions, handing work over from other tools and showing sessions you opened yourself are all off at first. You turn them on one by one in the app's **연결** (Connections) tab.
+
+## System design built around sessions
+
+**Memory lives on the server. Thinking and doing happen on each computer.** The server itself runs no AI.
+
+```mermaid
+flowchart TB
+  subgraph pc ["1 Collect: the Moida app on each computer"]
+    direction LR
+    TOOL["Claude Code, Codex, Moda sessions"] --> APP["Send only what is new"]
+  end
+  subgraph server ["2 Organize: your server (no AI)"]
+    direction LR
+    RAW["Original<br/>kept as is"] --> TURN["Turns<br/>question, outcome, files"]
+  end
+  subgraph pick ["3 Choose: a fast model"]
+    direction LR
+    A["Up to 150 listed"] --> B["Up to 5 sessions"] --> C["Up to 10 turns"]
+  end
+  subgraph work ["4 Hand over, 5 Carry on"]
+    direction LR
+    PLAN["Pack to a character budget"] --> GO["Claude Code, Codex, Moda"]
+  end
+  pc --> server --> pick --> work
+```
+
+### Design and open source at each step
+
+**Uses** lists open source we depend on. **Learned from** lists projects whose approach we studied before writing our own code.
+
+| Step | Design | Uses | Learned from |
+|---|---|---|---|
+| **1&nbsp;Collect** | The app sends only the bytes added to a session file. After a break it resumes from where the server left off. Passwords and tokens are masked in the text the AI reads | [Tauri](https://tauri.app) · [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) · rules from [gitleaks](https://github.com/gitleaks/gitleaks) | [claude-mem](https://github.com/thedotmack/claude-mem) · [codeg](https://github.com/spacering-net/codeg) · [ccusage](https://github.com/ccusage/ccusage) (reading session files) |
+| **2&nbsp;Organize** | Everything from one human message to the next is a **turn**, stored with its question, outcome, files touched and failures. This uses rules, not AI, and is rebuilt from the original when the rules change | [PostgreSQL](https://www.postgresql.org) · [pg_bigm](https://github.com/pgbigm/pg_bigm) (Korean text search) · [postgres.js](https://github.com/porsager/postgres) | |
+| **3&nbsp;Choose** | A fast model picks up to 5 sessions from a list, then up to 10 turns inside them. Code sets the counts, time limits and order. In Moda's own chats, a scoring formula takes over if the model is late or fails | Our own code | |
+| **4&nbsp;Hand&nbsp;over** | The chosen turns are packed into a character budget and attached to the first question. While working, the AI can look up more by itself | [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) · Claude Code and Codex hooks | |
+| **5&nbsp;Carry&nbsp;on** | The official CLIs run unmodified. Each of Moda's coding sessions works in its own git worktree, and people are told when they edit the same file | [git](https://git-scm.com) · [Codex CLI](https://github.com/openai/codex) · [Playwright](https://playwright.dev) · [sandbox-runtime](https://github.com/anthropics/sandbox-runtime) | [Orca](https://github.com/stablyai/orca) (a worktree per task) · [OpenDive](https://github.com/elreco/opendive) (direct Chrome connection) |
+
+### Why there are no vectors
+
+What you need is not similar text but "what did we decide, and what did we change?" So instead of cutting sessions into chunks and embedding them, a model reads a list and then the original text of the parts it picked.
+
+| Measured on 22 questions | Sessions it should find, found | Picked sessions that were right |
+|---|---|---|
+| Scoring by words and files | 43% | 10% |
+| A fast model choosing | 84 – 86% | 84 – 88% |
+
+This was measured on one person's sessions, so your results may differ. Since it finds related sessions and attaches them, it is RAG in the broad sense. It does not train any AI model.
+
+The full design and the complete list of open source are in [docs/오픈소스.md](docs/오픈소스.md) (Korean).
+
+## Getting started
+
+Moida is self-hosted: one server, plus the app on each computer.
+
+**1. Server.** You need a Linux server with Docker Compose (2 GB of memory or more) and a domain.
+
+```bash
+git clone https://github.com/KangminNa/Moida.git && cd Moida
+cp .env.example .env
+```
+
+Fill in four lines of `.env`.
+
+```ini
+COMPOSE_FILE=docker-compose.prod.yml
+DB_PASSWORD=<a long random value>
+MOIDA_SECRET_KEY=<output of: openssl rand -base64 32>
+MOIDA_WEB_URL=https://moida.example.com
+```
+
+```bash
+docker compose up -d --build
+```
+
+```bash
+docker compose logs server | grep 설치
+```
+
+The last command prints the install code. Put HTTPS in front with the [Caddy example above](#서버-설치), open `https://moida.example.com/install`, and enter the code to create the admin account. Then sign in to Claude or ChatGPT under 설정 › AI (Settings › AI).
+
+**2. App.** Install it from [Releases](https://github.com/KangminNa/Moida/releases) on Windows, macOS or Linux. Before the first public release that page may be empty; in that case, build it yourself with `pnpm --filter @moida/hub build:app`. The app then walks you through three steps: connect to your server, sign in to your own Claude or Codex, and choose the apps and folders Moda may use.
+
+The app is not code-signed yet, so Windows and macOS will warn you when you first open it.
+
+### You stay in control
+
+- **Only what you allow.** Folders, apps and commands are permitted separately on each computer, and you can turn them off at any time.
+- **People decide the risky things.** Merging and publishing need a person's approval, and AI cannot make payments. Deleting or sending something on a computer opens a confirmation on that screen.
+- **Passwords never go through the AI.** People type passwords, payment details and verification codes themselves.
+- **Teams share sessions.** Everyone on the same server can see all of its sessions. Each person chooses folders to leave out, and other people's computers can be used only as far as their owners allow.
+
+## Status
+
+Pre-release. We are not accepting code contributions yet.
+
+| Feature | Status |
+|---|---|
+| Server: chat, approvals, files, server browser, GitHub code tasks | Working |
+| Sessions: collecting from Claude Code and Codex, attaching to new chats | Working |
+| App: running Moda, files, commands, browser, desktop apps (Windows, macOS) | Working |
+| App: comparing Claude and Codex on one task, same-file notices | Built, not yet checked in an installed app |
+| Turning repeated feedback into rules | Built, not yet checked with real sessions |
+| Code signing (Windows, macOS) | To do |
+| Checking on a real production server | To do |
+
+## License
+
+[AGPL-3.0](LICENSE). If you modify Moida and run it as a service, you must publish your modified code.
