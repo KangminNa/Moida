@@ -12,6 +12,10 @@ export interface LiveLine {
   /** ready면 준비가 끝나 걸린 시간만 온 줄이다 */
   readonly state: string;
   readonly spent: Spent | null;
+  /** 일하는 폴더 (없는 일이면 null) */
+  readonly dir: string | null;
+  /** 앞 줄 뒤로 AI의 편집 도구가 고친 파일 (전체 경로) */
+  readonly files: readonly string[];
 }
 
 /** 모양이 틀리면 null */
@@ -34,5 +38,7 @@ export function readLive(body: string): LiveLine | null {
     text: text('text'),
     state: text('state'),
     spent: readSpent(got?.spent),
+    dir: text('dir') || null,
+    files: Array.isArray(got?.files) ? got.files.filter((f) => typeof f === 'string') : [],
   };
 }

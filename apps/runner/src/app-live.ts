@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type { Job } from './job';
 import type { LiveSnapshot } from './live-draft';
 import type { Redactor } from './redactor';
@@ -11,12 +12,14 @@ export type AppLiveState = 'ready' | 'work' | 'waiting' | 'done' | 'failed' | 'g
 
 // 앱의 따라다니는 O.D(V2, docs/허브.md 5p장)에 지금 하는 일과 생각 한 줄을 알린다. Moida 앱 안의 러너만 쓴다.
 //   live {"taskId","chatId","title","doing","thought","text","state"}. text는 쓰는 중인 답의 끝 1500자 (대화의 회차만)
+// 일하는 폴더가 있는 일이면 dir(그 폴더)과 files(그 사이 AI의 편집 도구가 고친 파일)도 싣는다 (5p-6). 이 컴퓨터의 앱까지만 간다
 // 서버에 보내는 실시간 보기(run_live)와 같은 글에서 뽑고, 일마다 1초에 한 줄을 넘지 않는다. AI를 더 부르지 않는다.
 // 생각은 마지막 문장만 80자까지. 토큰은 이미 지운 글을 받는다 (LiveDraft.snapshot)
 export class AppLive {
   static readonly EVERY_MS = 300;
   static readonly THOUGHT_MAX = 80;
   static readonly TEXT_MAX = 1_500;
+  static readonly FILES_MAX = 20;
   private static readonly DOING_MAX = 80;
   private static readonly TITLE_MAX = 60;
 
@@ -24,10 +27,12 @@ export class AppLive {
   private timer: NodeJS.Timeout | null = null;
   private last = '';
   private ended = false;
+  /** 아직 알리지 않은 고친 파일 */
+  private readonly files = new Set<string>();
   private readonly began = Date.now();
 
   constructor(
-    private readonly job: Pick<Job, 'taskId' | 'title' | 'chat'>,
+    private readonly job: Pick<Job, 'taskId' | 'title' | 'chat' | 'workDir'>,
     private readonly redactor: Redactor,
     private readonly write: AppLiveWrite,
   ) {}
@@ -38,6 +43,14 @@ export class AppLive {
     write(
       `live ${JSON.stringify({ taskId, chatId: chat?.chatId ?? null, state: 'ready', spent })}\n`,
     );
+  }
+
+  /** AI의 편집 도구가 파일을 고쳤다. 알릴 것이 생겼으면 true */
+  edited(paths: readonly string[]): boolean {
+    const dir = this.job.workDir;
+    if (!dir) return false;
+    for (const path of paths) this.files.add(resolve(dir, path));
+    return paths.length > 0;
   }
 
   /** 바뀌었다. 모습은 보낼 때 한 번만 만든다 */
@@ -73,10 +86,19 @@ export class AppLive {
       text,
       state,
       spent,
+      ...this.takeFiles(),
     })}\n`;
     if (line === this.last) return;
     this.last = line;
     this.write(line);
+  }
+
+  private takeFiles(): { dir: string; files?: string[] } | null {
+    const dir = this.job.workDir;
+    if (!dir) return null;
+    const files = [...this.files].slice(-AppLive.FILES_MAX);
+    this.files.clear();
+    return files.length > 0 ? { dir, files } : { dir };
   }
 
   /** 생각의 마지막으로 끝난 문장. 아직 한 문장도 끝나지 않았으면 쓰는 중인 글 */

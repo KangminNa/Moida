@@ -8,7 +8,7 @@ import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import { useAction } from '../../_lib/use-action';
 import type { SessionSource } from '../../_session/types';
-import { DIRECT_TEXT, directState, directTitle } from './direct-rail';
+import { DIRECT_TEXT, directState, directTitle, overlapText } from './direct-rail';
 import { WorkDot } from './WorkRow';
 
 // 사람이 터미널에서 직접 연 Claude Code · Codex 세션 하나 (docs/허브.md 5p-4). 진행판의 카드(card)와 세션 목록의 줄(row).
@@ -25,6 +25,7 @@ export function DirectSessionItem({
   const opening = useAction();
   const [missing, setMissing] = useState(false);
   const owner = ownerOf(s.ownerId);
+  const same = as === 'card' ? overlapText(s.overlaps, ownerOf) : null;
 
   async function open() {
     const query = new URLSearchParams({ tool: s.tool, session: s.session });
@@ -66,6 +67,7 @@ export function DirectSessionItem({
         {chip}
         {text}
       </span>
+      {same && <small className="work-ask">{same}</small>}
       {note}
       {as === 'card' && (
         <span className="work-card-foot">

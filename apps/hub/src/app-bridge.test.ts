@@ -54,6 +54,7 @@ function commands(log: string[]): AppCommands {
     handoff: (tools) => log.push(`handoff:${tools.join('+')}`),
     mask: (on) => log.push(`mask:${on}`),
     direct: (on) => log.push(`direct:${on}`),
+    overlapOk: (id) => log.push(`overlapOk:${id}`),
     page: (on) => log.push(`page:${on}`),
     seat: (side: string | null) => log.push(`seat ${side}`),
     sheetOff: (id) => log.push(`sheetOff:${id}`),

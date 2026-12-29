@@ -1,10 +1,14 @@
-import type { DirectSession } from '../../_hub/types';
+import type { DirectOverlap, DirectSession } from '../../_hub/types';
 import type { RailGroup, WorkState } from './work-rail';
 
 // 사람이 직접 연 세션을 목록과 진행판에 섞는 셈 (docs/허브.md 5p-4)
 
 /** 도구의 이름 */
-const TOOL: Readonly<Record<string, string>> = { claude_code: 'Claude Code', codex: 'Codex' };
+const TOOL: Readonly<Record<string, string>> = {
+  claude_code: 'Claude Code',
+  codex: 'Codex',
+  moda: 'Moda 작업',
+};
 
 /** 상태의 문구 (앱의 작업 목록과 같은 말) */
 export const DIRECT_TEXT: Readonly<Record<DirectSession['state'], string>> = {
@@ -20,6 +24,24 @@ export function directTitle(s: Pick<DirectSession, 'tool' | 'folder'>): string {
   const tool = TOOL[s.tool] ?? s.tool;
   return s.folder ? `${tool} · ${s.folder}` : tool;
 }
+
+/** 같은 파일을 고치는 다른 세션 한 줄 (허브.md 5p-6). ownerOf는 내 것이면 null */
+export function overlapText(
+  overlaps: readonly DirectOverlap[],
+  ownerOf: (ownerId: string | null) => string | null,
+): string | null {
+  const [first] = overlaps;
+  if (!first) return null;
+  const files = [...new Set(overlaps.flatMap((o) => o.files))];
+  const owner = ownerOf(first.ownerId);
+  const who = `${owner ? `${owner}의` : '내'} ${TOOL[first.tool] ?? first.tool}`;
+  const others = overlaps.length > 1 ? `${who} 외 ${overlaps.length - 1}개 세션과` : withAnd(who);
+  const names = files.slice(0, 2).map((f) => f.split('/').at(-1));
+  return `${others} 같은 파일 ${files.length}개 · ${names.join(', ')}`;
+}
+
+/** "Codex와" · "Moda 작업과" */
+const withAnd = (who: string) => `${who}${who.endsWith('작업') ? '과' : '와'}`;
 
 /** 진행판의 칸과 점. 오래 소식이 없는 것(quiet)은 도는지 알 수 없어 null */
 export function directState(state: DirectSession['state']): WorkState | null {

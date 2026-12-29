@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BaseEntity, type SocketLink } from '../../platform';
-import type { DirectSession } from '../direct/hub-direct.view';
+import type { DirectNote } from '../direct/hub-direct.view';
 import type { HubSessionsState } from '../sessions/hub-sessions.view';
 
 /** 기억해 둔 결과 하나 */
@@ -42,8 +42,10 @@ export class HubLinks {
   private readonly asked = new Map<string, (value: unknown) => void>();
   /** 허브마다 앱의 세션 탭 마지막 상태 (sessions.state, L1 5k). 앱이 원본이라 끊기면 버린다 */
   private readonly sessions = new Map<string, { state: HubSessionsState; at: Date }>();
-  /** 허브마다 사람이 직접 연 세션 (direct.state, 5p-4). 끊기면 버리고, 다시 붙은 앱이 지금 것을 보낸다 */
-  private readonly direct = new Map<string, readonly DirectSession[]>();
+  /** 허브마다 사람이 직접 연 세션과 고친 파일 (direct.state, 5p-4 · 5p-6). 끊기면 버리고, 다시 붙은 앱이 지금 것을 보낸다 */
+  private readonly direct = new Map<string, DirectNote>();
+  /** 허브마다 마지막에 알린 겹친 세션 (direct.overlap) */
+  private readonly overlaps = new Map<string, string>();
 
   /** 허브 연결을 놓는다. 같은 허브의 옛 연결은 닫는다 */
   /** 서버가 보내는 메시지 하나의 모양 {type, id, ts, data} (protocol.v1) */
@@ -56,6 +58,7 @@ export class HubLinks {
     if (before && before !== link) before.close('다른 연결이 이어졌어요');
     this.links.set(hubId, link);
     this.direct.delete(hubId);
+    this.overlaps.delete(hubId);
   }
 
   /** 끊긴 연결을 뺀다 (그 사이 새 연결이 왔으면 그대로) */
@@ -72,6 +75,7 @@ export class HubLinks {
     this.carded.delete(hubId);
     this.sessions.delete(hubId);
     this.direct.delete(hubId);
+    this.overlaps.delete(hubId);
   }
 
   noteParts(hubId: string, able: boolean): void {
@@ -145,17 +149,24 @@ export class HubLinks {
   }
 
   /** 그 사이 끊긴 연결의 것은 두지 않는다 */
-  noteDirect(hubId: string, items: readonly DirectSession[]): void {
-    if (items.length > 0 && this.links.has(hubId)) this.direct.set(hubId, items);
-    else this.direct.delete(hubId);
+  noteDirect(hubId: string, note: DirectNote): void {
+    if (this.links.has(hubId)) this.direct.set(hubId, note);
   }
 
   directHubs(): string[] {
     return [...this.direct.keys()];
   }
 
-  directOf(hubId: string): readonly DirectSession[] {
-    return this.direct.get(hubId) ?? [];
+  directOf(hubId: string): DirectNote | null {
+    return this.direct.get(hubId) ?? null;
+  }
+
+  /** 같은 파일을 고치는 다른 세션의 목록 전체 (5p-6). 바뀌었을 때만, 받을 줄 아는 앱에만 (works를 보낸 앱) */
+  sendOverlaps(hubId: string, items: readonly object[]): void {
+    if (!this.direct.get(hubId)?.works) return;
+    const text = JSON.stringify(items);
+    if (text === (this.overlaps.get(hubId) ?? '[]')) return;
+    if (this.send(hubId, 'direct.overlap', { items })) this.overlaps.set(hubId, text);
   }
 
   /** 허브가 알린 쉰 초. 허브는 쓰는 중 · 아님이 바뀔 때 다시 보낸다 */

@@ -55,6 +55,37 @@ describe('앱에 알리는 지금 하는 일', () => {
     }
   });
 
+  test('일하는 폴더가 있으면 폴더와 그 사이 고친 파일을 싣는다 (5p-6)', () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+    try {
+      const lines: string[] = [];
+      const job = { ...JOB, workDir: '/w/shop' } as Job;
+      const app = new AppLive(job, new Redactor([]), (l) => lines.push(l));
+      const draft = new LiveDraft(async () => false, new Redactor([]), app);
+      const said = () => lines.map((l) => JSON.parse(l.slice('live '.length)));
+      const wrote = (...files: string[]) =>
+        draft.read(null, [new RunEvent(RunEvent.WRITE, 'Edit a', 0, files)]);
+      wrote('/w/shop/a.ts');
+      wrote('b.ts', 'b.ts');
+      mock.timers.tick(AppLive.EVERY_MS);
+      assert.deepEqual(
+        [said()[0].dir, said()[0].files],
+        ['/w/shop', ['/w/shop/a.ts', '/w/shop/b.ts']],
+      );
+      wrote('b.ts');
+      mock.timers.tick(AppLive.EVERY_MS);
+      assert.deepEqual(
+        said()[1].files,
+        ['/w/shop/b.ts'],
+        '하는 일이 그대로여도 또 고친 것을 알린다',
+      );
+      app.end('done', '끝');
+      assert.deepEqual([said()[2].dir, said()[2].files], ['/w/shop', undefined]);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
   test('쓰는 중인 답은 끝 1500자만, 나눈 일의 글은 싣지 않는다', () => {
     mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
     try {

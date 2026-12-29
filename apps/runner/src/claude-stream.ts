@@ -36,6 +36,7 @@ export class ClaudeStream implements AiStream {
   /** tool_use 입력에서 대상으로 보여 줄 칸. 내용은 남기지 않는다 */
   private static readonly TARGETS = ['file_path', 'path', 'pattern', 'query', 'url', 'command'];
   private static readonly SHELL = 'Bash';
+  private static readonly EDITS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
 
   private readonly countedByMessage = new Map<string, number>();
   /** 커넥터(x-<이름>)를 부른 수 · 실패 */
@@ -165,7 +166,12 @@ export class ClaudeStream implements AiStream {
           this.shellUsed ??= block.child('input').text('command') || '(명령)';
         const kind = ClaudeStream.kindOf(name);
         events.push(
-          new RunEvent(kind, ClaudeStream.describe(name, block.child('input')), this.takeOwed()),
+          new RunEvent(
+            kind,
+            ClaudeStream.describe(name, block.child('input')),
+            this.takeOwed(),
+            ClaudeStream.edited(name, block.child('input')),
+          ),
         );
       }
     }
@@ -312,6 +318,12 @@ export class ClaudeStream implements AiStream {
     return ClaudeStream.READ_TOOLS.has(ClaudeStream.shortName(name))
       ? RunEvent.READ
       : RunEvent.WRITE;
+  }
+
+  /** 편집 도구면 고치는 파일 */
+  private static edited(name: string, input: Json): readonly string[] {
+    const file = input.text('file_path') || input.text('notebook_path');
+    return file && ClaudeStream.EDITS.includes(name) ? [file] : [];
   }
 
   private static describe(name: string, input: Json): string {

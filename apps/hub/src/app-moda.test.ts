@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { AppModa } from './app-moda';
-import { readLive } from './ask/live-line';
+import type { LiveLine } from './ask/live-line';
 import type { LocalScripts } from './local/local-scripts';
 import type { RunnerSpawn } from './moda-runner';
 import { OwnClaude } from './own-claude';
@@ -36,8 +36,8 @@ function setup() {
   const claude = new OwnClaude(join(dir, 'claude.json'));
   const codex = new OwnCodex(join(dir, 'codex.json'));
   const files = { main: '/app/runner/main.js', skills: '/app/skills' };
-  const told: (string | null)[] = [];
-  const moda = new AppModa((body) => told.push(body), claude, codex, files, launch);
+  const told: (LiveLine | null)[] = [];
+  const moda = new AppModa((line) => told.push(line), claude, codex, files, launch);
   const left: (string | null)[] = [];
   const scripts = {
     left: (id: string | null) => left.push(id),
@@ -74,7 +74,7 @@ test('Moda가 일한 시간에서 이 컴퓨터가 쓴 시간을 뗀다', async 
     const line = { taskId: 't', state: 'done', spent: { moda: 9000 } };
     children[0]?.stdout.write(`live ${JSON.stringify(line)}\n`);
     for (let i = 0; i < 100 && told.length < 1; i++) await new Promise((r) => setTimeout(r, 5));
-    assert.deepEqual(readLive(told[0] ?? '')?.spent, {
+    assert.deepEqual(told[0]?.spent, {
       ready: 0,
       moda: 5000,
       screen: 3000,

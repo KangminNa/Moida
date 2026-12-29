@@ -57,7 +57,8 @@ export class LiveDraft {
     const before = this.key();
     if (line !== null) this.partial(line);
     for (const event of events) this.note(event);
-    if (this.key() === before) return;
+    const edited = this.app?.edited(events.flatMap((e) => e.files)) ?? false;
+    if (this.key() === before && !edited) return;
     this.app?.changed(() => this.snapshot());
     this.schedule();
   }

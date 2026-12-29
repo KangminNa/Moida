@@ -1,4 +1,5 @@
 import type { Tool } from '@moida/transcript';
+import type { Edit } from '../overlap/edit-book';
 import { TOOL_NAMES } from './tool-names';
 
 // 사람이 직접 연 Claude Code · Codex 세션의 지금 상태 (docs/허브.md 5p-3). 이 앱의 메모리에만 있고 파일에 남기지 않는다.
@@ -19,6 +20,8 @@ export interface DirectEvent {
   /** 하위 에이전트와 도구를 맞춰 보는 표시 (이름이 아니다) */
   readonly agent: string;
   readonly act: string;
+  /** 방금 고친 파일의 전체 경로 (5p-6). 여기서는 쓰지 않고 EditBook이 저장소 안의 경로로 바꾼다 */
+  readonly files?: readonly string[];
 }
 
 /** 앱 화면의 한 줄 */
@@ -38,6 +41,8 @@ export interface DirectShared {
   readonly folder: string;
   readonly state: DirectState;
   readonly at: string;
+  /** 최근 30분에 고친 파일 (5p-6). 없으면 싣지 않는다 */
+  readonly edits?: readonly Edit[];
 }
 
 /** O.D에 보일 것 (Buddy.direct). null이면 치운다 */
@@ -89,7 +94,7 @@ export class DirectSessions {
   constructor(private readonly options: DirectOptions) {}
 
   heard(e: DirectEvent): void {
-    const key = `direct:${e.tool}:${e.session}`;
+    const key = DirectSessions.key(e);
     if (e.event === 'SessionEnd') {
       if (this.entries.delete(key)) this.options.figure(key, null);
       this.show();
@@ -136,16 +141,27 @@ export class DirectSessions {
   }
 
   /** 서버에 알릴 것. 모으지 않을 폴더에서 열었거나 거기로 옮긴 세션은 뺀다 */
-  shared(skips: (cwd: string | null) => boolean): DirectShared[] {
+  shared(
+    skips: (cwd: string | null) => boolean,
+    editsOf: (key: string) => readonly Edit[] = () => [],
+  ): DirectShared[] {
     return this.sorted()
       .filter(([, e]) => !skips(e.from) && !skips(e.cwd))
-      .map(([, e]) => ({
-        tool: e.tool,
-        session: e.session,
-        folder: e.folder.split(/[\\/]/).pop() ?? '',
-        state: e.state,
-        at: new Date(e.since).toISOString(),
-      }));
+      .map(([key, e]) => {
+        const edits = editsOf(key);
+        return {
+          tool: e.tool,
+          session: e.session,
+          folder: e.folder.split(/[\\/]/).pop() ?? '',
+          state: e.state,
+          at: new Date(e.since).toISOString(),
+          ...(edits.length > 0 ? { edits } : {}),
+        };
+      });
+  }
+
+  static key({ tool, session }: Pick<DirectEvent, 'tool' | 'session'>): string {
+    return `direct:${tool}:${session}`;
   }
 
   private sorted(): [string, Entry][] {

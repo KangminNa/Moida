@@ -302,7 +302,7 @@ test('직접 연 세션: welcome 뒤에만 보내고, 다시 붙으면 다시 �
     ]);
   const said = (s: FakeSocket) => s.sent.filter((m) => m.type === 'direct.state').length;
   put('a');
-  assert.equal(said(socket), 0);
+  assert.equal(said(socket), 0, 'welcome 전');
   socket.deliver('welcome', { hubId: HUB });
   assert.equal(said(socket), 1);
   socket.deliver('error', { re: crypto.randomUUID(), code: 'invalid_request' });

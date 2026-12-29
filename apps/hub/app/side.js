@@ -123,12 +123,15 @@ const SIDE_KIND = { added: ['A', '새 파일'], modified: ['M', '고침'], delet
 function sideChange(f) {
   const [letter, what] = SIDE_KIND[f.kind];
   const name = folderName(f.path);
+  const who = overlapWho(f.path);
   return h(
     'button',
     { class: 'tree', type: 'button', title: f.path, onclick: () => paneDiff(f.path) },
     icon('doc', 14),
     h('span', null, name),
-    h('small', null, f.path === name ? '' : f.path.slice(0, -name.length - 1)),
+    who
+      ? h('small', { class: 'overlap-n' }, who)
+      : h('small', null, f.path === name ? '' : f.path.slice(0, -name.length - 1)),
     codeCount(f),
     h('b', { class: `k ${f.kind}`, title: what }, letter),
   );

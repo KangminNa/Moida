@@ -9,7 +9,7 @@ const DIRECT_STATE = {
   quiet: '확인 안 됨',
 };
 const DIRECT_SEEN =
-  '도구 · 폴더 이름 · 상태만 봐요. 팀의 콘솔에도 보이고, 모으지 않을 폴더의 것은 보내지 않아요';
+  '도구 · 폴더 이름 · 상태 · 고친 파일의 이름만 봐요. 팀의 콘솔에도 보이고, 모으지 않을 폴더의 것은 보내지 않아요';
 
 const directItems = () =>
   state.direct?.on
@@ -35,6 +35,7 @@ const directRow = (i) =>
       'span',
       { class: 'job-n' },
       h('em', null, DIRECT_STATE[i.state]),
+      overlapCount((o) => i.key === `direct:${i.tool}:${o.session}`),
       h('time', null, jobAgo(i.at)),
     ),
   );
@@ -44,7 +45,7 @@ function directCard() {
   const d = state.direct;
   if (!d) return null;
   const note = !d.on
-    ? 'Claude Code · Codex가 답을 기다리거나 끝나면 O.D가 알려요. 팀의 콘솔에도 도구 · 폴더 이름 · 상태가 보여요'
+    ? 'Claude Code · Codex가 답을 기다리거나 끝나면, 팀원과 같은 파일을 고치면 O.D가 알려요. 팀의 콘솔에도 도구 · 폴더 이름 · 상태 · 겹친 파일의 이름이 보여요'
     : d.tools.includes('codex')
       ? `${DIRECT_SEEN}. Codex는 훅을 믿을지 한 번 물어요`
       : DIRECT_SEEN;

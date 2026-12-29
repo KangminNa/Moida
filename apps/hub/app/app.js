@@ -76,6 +76,8 @@ const state = {
   mask: null,
   /** 직접 연 세션 (5p-3): {on, busy, tools, error, items[{key, tool, folder, state, at}]} */
   direct: null,
+  /** 같은 파일을 고치는 다른 세션 (5p-6) */
+  overlaps: null,
   page: null,
   /** 최근에 붙인 것에서 펼친 질문 · 빼기를 누른 회차 (F3) */
   shareOpen: null,
@@ -221,6 +223,7 @@ function take(line) {
   if (msg.type === 'handoff') state.handoff = msg;
   if (msg.type === 'mask') state.mask = msg;
   if (msg.type === 'direct') state.direct = msg;
+  if (msg.type === 'overlaps') state.overlaps = msg;
   if (msg.type === 'page') state.page = msg;
   if (msg.type === 'seat') state.seat = msg;
   if (msg.type === 'sheets') state.sheets = msg;

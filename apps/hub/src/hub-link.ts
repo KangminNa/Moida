@@ -240,7 +240,7 @@ export class HubLink {
 
   private handle(msg: Envelope): void {
     const d = msg.data as Record<string, unknown>;
-    if (this.options.books?.take(msg)) return;
+    if (this.options.books?.take(msg) || this.options.overlaps?.take(msg)) return;
     if (this.options.watches?.take(msg, (type, data) => this.send(type, data))) return;
     if (this.options.workspaces?.take(msg, (type, data) => this.send(type, data))) return;
     switch (msg.type) {
@@ -305,9 +305,11 @@ export class HubLink {
         return;
       case 'error':
         console.warn(`허브: 서버가 메시지를 받지 않았어요 (${d.code as string})`);
-        if (typeof d.re === 'string')
+        if (
+          !this.options.direct?.refused((d.re ?? null) as string | null) &&
+          typeof d.re === 'string'
+        )
           this.local.refused(d.re, d.code as string, (d.message as string) ?? '');
-        else this.options.direct?.refused();
         break;
     }
     this.notify();
@@ -336,6 +338,7 @@ export class HubLink {
     this.hubId = null;
     this.permits = Permits.none();
     this.runs.recheckGuests();
+    this.options.overlaps?.clear();
     this.notify();
     this.retry();
   }

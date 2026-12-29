@@ -17,6 +17,8 @@ export class RunEvent {
     readonly kind: string,
     readonly body: string,
     readonly tokens: number,
+    /** AI의 편집 도구가 고친 파일. 서버로는 가지 않고 Moida 앱에만 알린다 (AppLive) */
+    readonly files: readonly string[] = [],
   ) {}
 
   /** 서버로 보낼 모양. 토큰을 먼저 지우고 자른다: 자른 뒤에는 토큰 일부가 남을 수 있다 */

@@ -71,6 +71,8 @@ export type AppNoteRevisions = ReturnType<AppNoteRevisionsView['toJSON']>;
 export type HubSessions = ReturnType<HubSessionsView['toJSON']>;
 export type DirectSessionList = ReturnType<HubDirectView['toJSON']>;
 export type DirectSession = DirectSessionList['sessions'][number];
+/** 같은 파일을 고치는 다른 세션 (허브.md 5p-6) */
+export type DirectOverlap = DirectSession['overlaps'][number];
 export type HubFolderList = ReturnType<ChatFolderListView['toJSON']>;
 export type ChatFolder = HubFolderList['folders'][number];
 export type HubRepo = ReturnType<RepoView['toJSON']>;

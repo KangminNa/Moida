@@ -32,6 +32,11 @@ const item = (session: string, more: Json = {}): Json => ({
   ...more,
 });
 
+const edit = (path: string, more: Json = {}): Json => ({
+  ...{ repo: 'github.com/acme/shop', tree: '0a1b2c3d4e5f', path, at: AT },
+  ...more,
+});
+
 /** 두 컴퓨터의 직접 연 세션이 조건에 맞을 때까지 */
 async function until(who: TestUser, fits: (rows: Json[]) => boolean): Promise<Json[]> {
   let rows: Json[] = [];
@@ -76,6 +81,7 @@ describe('직접 연 세션 (api/direct-sessions)', () => {
       folder: '정산',
       state: 'wait',
       at: AT,
+      overlaps: [],
     });
     assert.match(String(other?.hub), /^민지 PC/);
     assert.deepEqual(await until(member, (r) => r.length === 3), rows);
@@ -89,9 +95,17 @@ describe('직접 연 세션 (api/direct-sessions)', () => {
       [item('x', { state: 'thinking' })],
       [item('x', { at: '어제' })],
       Array.from({ length: 31 }, (_, n) => item(`x${n}`)),
+      [item('x', { edits: [edit('/home/kim/shop/a.ts')] })],
+      [item('x', { edits: [edit('C:/work/a.ts')] })],
+      [item('x', { edits: [edit('../secret/a.ts')] })],
+      [item('x', { edits: [edit('src\\a.ts')] })],
+      [item('x', { edits: [edit('a.ts', { text: 'const a' })] })],
+      [item('x', { edits: [edit('a.ts', { repo: 'https://kim:pw@github.com/a/b' })] })],
+      [item('x', { edits: [edit('a.ts', { tree: '/home/kim' })] })],
     ];
-    for (const items of bad) {
-      mine.link.send('direct.state', { items });
+    const works = [{ id: 'x', state: 'work', edits: [] }];
+    for (const data of [...bad.map((items) => ({ items })), { items: [], works }]) {
+      mine.link.send('direct.state', data);
       assert.equal((await mine.link.next('error')).data.code, 'invalid_request');
     }
     const rows = await until(owner, (r) => r.length === 3);
@@ -119,6 +133,104 @@ describe('직접 연 세션 (api/direct-sessions)', () => {
       again.close();
       await again.closed();
     }
+  });
+});
+
+describe('같은 파일을 고치는 세션 (docs/허브.md 5p-6)', () => {
+  let friend: TestHub;
+  before(async () => {
+    friend = await TestHub.ready(api, theirs.token, { shares: true });
+  });
+  after(async () => {
+    friend.close();
+    await friend.closed();
+  });
+  const told = async (link: TestHub) => (await link.next('direct.overlap')).data.items as Json[];
+  const chatsOf = async (who: TestUser): Promise<Json[]> =>
+    ok(await api.get('/api/direct-sessions', who)).chats;
+
+  test('다른 컴퓨터의 두 사람에게 저마다 상대를 알리고, 바뀐 때만 다시 알린다', async () => {
+    const own = [item('m1', { edits: [edit('src/pay/charge.ts'), edit('src/a.ts')] })];
+    mine.link.send('direct.state', { items: own, works: [] });
+    const [charge, readme] = [edit('src/pay/charge.ts'), edit('README.md')];
+    const theirsAt = (state: string, ...edits: Json[]) =>
+      friend.send('direct.state', {
+        items: [item('t1', { tool: 'codex', state, edits })],
+        works: [],
+      });
+    theirsAt('work', charge, readme);
+    const [seen] = await told(mine.link);
+    assert.deepEqual(seen, {
+      id: seen?.id,
+      kind: 'copy',
+      files: ['src/pay/charge.ts'],
+      at: AT,
+      mine: { session: 'm1', chatId: null },
+      other: {
+        name: seen?.other.name,
+        tool: 'codex',
+        computer: seen?.other.computer,
+        working: true,
+      },
+    });
+    assert.match(String(seen?.other.name), /^민지/);
+    assert.match(String(seen?.other.computer), /^민지 PC/);
+    const [back] = await told(friend);
+    assert.deepEqual(
+      [back?.id, back?.mine.session, back?.other.tool, back?.files],
+      [seen?.id, 't1', 'claude_code', ['src/pay/charge.ts']],
+    );
+    assert.ok(back?.other.name && !back.other.name.includes('(나)'), String(back?.other.name));
+
+    // 웹: 겹친 파일과 상대만. 저장소의 이름 · 겹치지 않은 파일은 보이지 않는다
+    const rows = await until(member, (r) => r.length === 2);
+    const row = rows.find((r) => r.session === 'm1');
+    assert.deepEqual(row?.overlaps, [
+      {
+        hub: seen?.other.computer,
+        ownerId: pair.memberId,
+        tool: 'codex',
+        kind: 'copy',
+        files: ['src/pay/charge.ts'],
+        working: true,
+        at: AT,
+      },
+    ]);
+    assert.doesNotMatch(JSON.stringify(rows), /acme|README|0a1b2c3d4e5f|src\/a\.ts/);
+
+    // 답을 마쳤어도 합칠 때 충돌할 수 있다. 상대의 모습만 바뀐다
+    theirsAt('done', charge, readme);
+    assert.equal((await told(mine.link))[0]?.other.working, false);
+    // 겹치지 않은 파일만 바뀌면 다시 알리지 않는다: 다음에 오는 것은 때가 지나 비운 목록이다
+    theirsAt('done', charge, edit('LICENSE'));
+    theirsAt('done', readme);
+    assert.deepEqual(await told(mine.link), []);
+    assert.deepEqual(await told(friend), []);
+  });
+
+  test('Moda의 작업은 일 번호로 대화를 찾는다. 남의 컴퓨터에서 도는 일은 받지 않는다', async () => {
+    const work = (id: string) => [{ id, state: 'work', edits: [edit('b.ts')] }];
+    const items = [item('t1', { edits: [edit('b.ts')] })];
+    friend.send('direct.state', { items, works: work(pair.taskId) });
+    mine.link.send('direct.state', { items: [], works: work(pair.taskId) });
+    const [seen] = await told(mine.link);
+    assert.deepEqual(seen?.mine, { session: null, chatId: pair.chatId });
+    assert.equal(seen?.other.tool, 'claude_code');
+    const [back] = await told(friend);
+    assert.deepEqual([back?.other.tool, back?.mine.session], ['moda', 't1']);
+    const chat = (await chatsOf(member)).find((c) => c.chatId === pair.chatId);
+    assert.deepEqual(chat?.overlaps[0]?.files, ['b.ts']);
+  });
+
+  test('한쪽 앱이 끊기면 다른 쪽에서 사라지고, 받을 줄 모르는 옛 앱에는 보내지 않는다', async () => {
+    friend.close();
+    await friend.closed();
+    assert.deepEqual(await told(mine.link), []);
+    assert.deepEqual(await chatsOf(owner), []);
+    friend = await TestHub.ready(api, theirs.token, { shares: true });
+    friend.send('direct.state', { items: [item('t1', { edits: [edit('b.ts')] })] });
+    assert.equal((await told(mine.link))[0]?.other.tool, 'claude_code');
+    await assert.rejects(friend.next('direct.overlap', 300), /받지 못했다/);
   });
 });
 

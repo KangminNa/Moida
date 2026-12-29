@@ -33,7 +33,8 @@ describe('직접 연 세션을 서버에 알리기', () => {
   test('자주 바뀌면 모아서 마지막 것만, 답을 기다림과 다 치운 것은 바로', () => {
     const { report, sent, join } = make();
     join();
-    assert.deepEqual(sent, [], '알릴 것이 없으면 보내지 않는다');
+    assert.deepEqual(sent, [[]], '비어 있어도 한 번: 겹친 세션을 받을 줄 안다고 알린다');
+    sent.length = 0;
     report.put([item('a', 'work')]);
     report.put([item('a', 'done')]);
     report.put([item('a', 'work', 2)]);
@@ -67,18 +68,40 @@ describe('직접 연 세션을 서버에 알리기', () => {
     assert.deepEqual(sent.at(-1), ['a done']);
   });
 
-  test('옛 서버가 모른다고 하면 다시 붙을 때까지 보내지 않는다', () => {
+  test('종류를 모르는 옛 서버면 다시 붙을 때까지 보내지 않는다', () => {
     const { report, sent, join } = make();
     join();
-    report.refused();
-    report.put([item('a', 'wait')]);
-    assert.equal(sent.length, 1, '보낸 적이 없으면 다른 메시지의 거절이다');
-    report.refused();
+    report.refused(null);
     report.put([item('b', 'wait', 2)]);
     mock.timers.tick(DirectReport.GAP_MS);
     assert.equal(sent.length, 1);
     join();
     assert.deepEqual(sent.at(-1), ['b wait']);
+  });
+
+  test('고친 파일을 모르는 옛 서버면 그 칸만 빼고 다시 보낸다', () => {
+    const report = new DirectReport();
+    const sent: { id: string; data: Readonly<Record<string, unknown>> }[] = [];
+    const join = () =>
+      report.joined((_, data) => {
+        const id = `m${sent.length}`;
+        sent.push({ id, data });
+        return id;
+      });
+    const edits = [{ repo: 'h/r', tree: '0a1b2c3d4e5f', path: 'a.ts', at: '' }];
+    join();
+    report.put([{ ...item('a', 'wait'), edits }], [{ id: 't', state: 'work', edits }]);
+    assert.equal(sent.length, 2);
+    assert.equal(report.refused('other'), false, '남의 메시지');
+    assert.equal(report.refused('m0'), true);
+    assert.deepEqual(sent.at(-1)?.data, { items: [item('a', 'wait')] });
+    assert.equal(report.refused('m1'), true, '늦게 온 거절');
+    assert.equal(sent.length, 3);
+    report.put([{ ...item('a', 'wait'), edits: [...edits, ...edits] }]);
+    mock.timers.tick(DirectReport.GAP_MS);
+    assert.equal(sent.length, 3, '상태가 그대로면 보내지 않는다');
+    join();
+    assert.ok(sent.at(-1)?.data.works, '다시 붙으면 새 서버일 수 있다');
   });
 });
 

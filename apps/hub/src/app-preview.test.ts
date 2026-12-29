@@ -39,6 +39,7 @@ const commands: AppCommands = {
   handoff: (tools) => log.push(`handoff:${tools.join('+')}`),
   mask: (on) => log.push(`mask:${on}`),
   direct: (on) => log.push(`direct:${on}`),
+  overlapOk: (id) => log.push(`overlapOk:${id}`),
   page: (on) => log.push(`page:${on}`),
   seat: (side: string | null) => log.push(`seat ${side}`),
   sheetOff: (id) => log.push(`sheetOff:${id}`),
@@ -439,6 +440,33 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
       !log.some((l) => l.includes('"what":"lines","path":".env"')),
       '비밀 파일은 묻지 않는다',
     );
+    // 같은 파일을 고치는 다른 세션 (5p-6장): 카드 · 목록의 수 · 바뀐 파일 줄. 알겠어요는 카드만 치운다
+    const twin = {
+      ...{
+        id: 'pair-1',
+        session: null,
+        chatId: id(4),
+        who: '지은도 고치는 중',
+        computer: '지은 맥북',
+      },
+      title: '지은의 Codex도 a.ts 파일을 고치고 있어요',
+      risk: '합칠 때 충돌할 수 있어요',
+      files: ['src/a.ts'],
+      at: new Date(Date.now() - 180_000).toISOString(),
+    };
+    bridge.tell('overlaps', { items: [{ ...twin, seen: false }] });
+    await page.getByText('지은 맥북 · 3분 전 · 합칠 때 충돌할 수 있어요').waitFor();
+    await page.getByRole('button', { name: /^작업 4.*같은 파일 1개/ }).waitFor();
+    await page.getByRole('button', { name: /지은도 고치는 중/ }).waitFor();
+    await page.getByRole('button', { name: '바뀐 줄 보기' }).click();
+    assert.ok(await diff.isVisible());
+    await page.getByRole('button', { name: '알겠어요' }).click();
+    for (let i = 0; i < 40 && !log.includes('overlapOk:pair-1'); i++) await page.waitForTimeout(50);
+    assert.ok(log.includes('overlapOk:pair-1'), log.slice(-5).join(' '));
+    bridge.tell('overlaps', { items: [{ ...twin, seen: true }] });
+    await page.getByText('지은 맥북', { exact: false }).waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: /^작업 4.*같은 파일 1개/ }).waitFor();
+    bridge.tell('overlaps', { items: [] });
     // 화면 탭: 전후 사진과 문제, 다시 찍기 (5d-3장)
     const pane = page.getByRole('navigation', { name: '옆 칸' });
     await pane.getByRole('button', { name: '화면', exact: true }).click();
