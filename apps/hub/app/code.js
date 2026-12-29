@@ -1,4 +1,4 @@
-// 연 작업의 폴더에서 바뀐 줄 · 파일 (docs/허브.md 5d-2장). 읽기만 한다. app.js보다 먼저 읽힌다.
+// 연 작업의 폴더에서 바뀐 줄 · 파일 (docs/허브.md 5d-2장). 읽기만 한다. 줄에 다는 메모는 note-view.js. app.js보다 먼저 읽힌다.
 // 앱 → core job{do: 'code', chatId, copy?(후보의 사본), what: changes · lines · tree · find · read, path}, core → 앱 jobCode{chatId, what, path, refused, message, value}.
 // 받은 것은 작업마다 책(book)에 두고, 새로 물어도 답이 올 때까지 앞의 것을 보인다. 큰 파일을 화면을 그릴 때마다 만들지 않게 만든 요소도 함께 둔다
 const CODE_WHY = {
@@ -124,7 +124,10 @@ function codeDiffBody(path, one) {
   const marks = codeMarks(path);
   one.el ??= h(
     'div',
-    { class: 'code', tabindex: '0', role: 'region', 'aria-label': `${path}의 바뀐 줄` },
+    {
+      ...{ class: 'code', tabindex: '0', role: 'region', 'aria-label': `${path}의 바뀐 줄` },
+      ...noteHands(path),
+    },
     h(
       'div',
       { class: 'code-in' },
@@ -136,7 +139,7 @@ function codeDiffBody(path, one) {
       value.more && h('div', { class: 'ln gap' }, '길어서 앞부분만 보여요'),
     ),
   );
-  return one.el;
+  return notePaint(one.el, path);
 }
 
 const codeCount = (f) => [
@@ -146,7 +149,7 @@ const codeCount = (f) => [
 
 function codeFile(f, at, book) {
   const long = (f.plus ?? 0) + (f.minus ?? 0) > CODE_LONG;
-  const open = book.open.get(f.path) ?? (at < CODE_OPEN && !long && !f.secret);
+  const open = book.open.get(f.path) ?? ((at < CODE_OPEN && !long && !f.secret) || noteHas(f.path));
   return h(
     'section',
     { class: 'df', 'data-path': f.path },
@@ -190,6 +193,7 @@ function codeDiffs() {
       { class: 'pane-h' },
       rivalSelect(),
       h('span', null, why || !value ? '바뀐 줄' : `바뀐 파일 ${files.length}개 · ${against}`),
+      files.length > 0 && noteCan() && h('span', { class: 'nt-tip' }, '줄 번호를 누르면 메모'),
       iconButton('sync', '새로 고침', () => codeAgain(true)),
     ),
     h(
@@ -203,6 +207,7 @@ function codeDiffs() {
             ? h('div', { class: 'empty pad' }, '아직 바뀐 파일이 없어요')
             : files.map((f, i) => codeFile(f, i, codeBook())),
       value?.more && h('div', { class: 'empty pad' }, '바뀐 파일이 많아 500개까지만 보여요'),
+      value && noteRest(files),
     ),
   ];
 }
@@ -216,14 +221,14 @@ function codeRead(path) {
   if (one.value?.text != null)
     one.el ??= h(
       'div',
-      { class: 'code', tabindex: '0', role: 'region', 'aria-label': path },
+      { class: 'code', tabindex: '0', role: 'region', 'aria-label': path, ...noteHands(path) },
       h(
         'div',
         { class: 'code-in' },
         one.value.text
           .replace(/\n$/, '')
           .split('\n')
-          .map((t, i) => codeRow('same', i + 1, codeLine(t.slice(0, 500), marks))),
+          .map((t, i) => codeRow('same', i + 1, codeLine(noteCut(t), marks))),
       ),
     );
   return [
@@ -233,7 +238,9 @@ function codeRead(path) {
       { class: 'pane-b', 'data-keep': `file-${state.on.chatId}-${path}` },
       said
         ? h('div', { class: 'empty pad' }, said)
-        : (one.el ?? h('div', { class: 'empty pad' }, '불러오는 중…')),
+        : one.el
+          ? notePaint(one.el, path)
+          : h('div', { class: 'empty pad' }, '불러오는 중…'),
     ),
   ];
 }

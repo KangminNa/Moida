@@ -383,6 +383,7 @@ test('작업 화면에서 누른 것(5d-2)도 고른 모양만 받는다', () =>
       {
         do: 'send',
         text: '고쳐줘',
+        said: null,
         redirect: false,
         place: { kind: 'code', folder: '/src/app', copy: true, rivals: [] },
       },

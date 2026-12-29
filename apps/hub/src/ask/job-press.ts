@@ -31,6 +31,8 @@ export type JobPress =
   | {
       readonly do: 'send';
       readonly text: string;
+      /** 메모(5d-5장)를 붙인 말이면 그 가운데 사람이 쓴 글만. 붙인 것이 없으면 null */
+      readonly said: string | null;
       readonly redirect: boolean;
       readonly place: JobPlace;
     }
@@ -136,7 +138,8 @@ function readJob(got: AppMessage): JobPress | null {
       const rivals = readRivals(got.msg.rivals);
       if (rivals === null) return null;
       const place = { kind, folder, copy: got.bool('copy') === true, rivals } as const;
-      return { do: 'send', text, redirect: got.bool('redirect') === true, place };
+      const said = got.str('said');
+      return { do: 'send', text, said, redirect: got.bool('redirect') === true, place };
     }
     default:
       return null;
