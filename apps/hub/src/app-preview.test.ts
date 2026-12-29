@@ -454,7 +454,8 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
       files: ['src/a.ts'],
       at: new Date(Date.now() - 180_000).toISOString(),
     };
-    bridge.tell('overlaps', { items: [{ ...twin, seen: false }] });
+    bridge.tell('overlaps', { items: [{ ...twin, seen: false, told: true }] });
+    await page.getByText('Moda에게도 알렸어요').waitFor();
     await page.getByText('지은 맥북 · 3분 전 · 합칠 때 충돌할 수 있어요').waitFor();
     await page.getByRole('button', { name: /^작업 4.*같은 파일 1개/ }).waitFor();
     await page.getByRole('button', { name: /지은도 고치는 중/ }).waitFor();
@@ -463,7 +464,7 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
     await page.getByRole('button', { name: '알겠어요' }).click();
     for (let i = 0; i < 40 && !log.includes('overlapOk:pair-1'); i++) await page.waitForTimeout(50);
     assert.ok(log.includes('overlapOk:pair-1'), log.slice(-5).join(' '));
-    bridge.tell('overlaps', { items: [{ ...twin, seen: true }] });
+    bridge.tell('overlaps', { items: [{ ...twin, seen: true, told: true }] });
     await page.getByText('지은 맥북', { exact: false }).waitFor({ state: 'detached' });
     await page.getByRole('button', { name: /^작업 4.*같은 파일 1개/ }).waitFor();
     bridge.tell('overlaps', { items: [] });

@@ -8,7 +8,7 @@ import { HookFiles } from '../share/hook-files';
 import { ToolHook } from '../share/tool-hook';
 import { DirectReport } from './direct-report';
 import { type DirectItem, DirectSessions } from './direct-sessions';
-import { DirectSwitch, type DirectSwitchView } from './direct-switch';
+import { DirectSwitch, type DirectSwitchView, OVERLAP, STATE } from './direct-switch';
 import { DirectWindow } from './direct-window';
 
 /** 앱 화면의 "직접 연 세션" (core → 앱 direct) */
@@ -25,8 +25,6 @@ export interface OpenDirect {
   /** 같은 파일을 고치는 세션 알려 주기 (5p-6) */
   readonly overlap: OpenOverlap;
 }
-
-const NAME = 'moida-state';
 
 /** 사람이 직접 연 세션 보기의 조립 (5p-3): 도구의 훅 → 창구 → 상태 → O.D와 앱 화면, 그리고 서버(5p-4) */
 export function openDirect(
@@ -51,23 +49,32 @@ export function openDirect(
     changed: show,
     figure: (key, figure) => buddy().direct(key, figure),
   });
-  const files = new HookFiles(
-    hubHome,
-    join(__dirname, '../../hooks', `${NAME}.mjs`),
-    undefined,
-    undefined,
-    undefined,
-    NAME,
-  );
+  const filesOf = (name: string) => {
+    const script = join(__dirname, '../../hooks', `${name}.mjs`);
+    return new HookFiles(hubHome, script, undefined, undefined, undefined, name);
+  };
+  const all = new Map([STATE, OVERLAP].map((name) => [name, filesOf(name)]));
   const cli = new SetupCli('claude', () => {});
   const power: DirectSwitch = new DirectSwitch({
-    hook: (tool, kind) => new ToolHook(tool, files.bin, undefined, undefined, undefined, kind),
-    files,
-    window: new DirectWindow(join(hubHome, 'direct-window.json'), (e) => {
-      sessions.heard(e);
-      if (e.event === 'SessionEnd') overlap.book.drop(DirectSessions.key(e));
-      else if (e.files?.length) void overlap.book.add(DirectSessions.key(e), e.files);
-    }),
+    hook: (tool, kind) =>
+      new ToolHook(tool, all.get(kind.name)?.bin ?? '', undefined, undefined, undefined, kind),
+    files: {
+      write: () => {
+        for (const f of all.values()) f.write();
+      },
+      remove: () => {
+        for (const f of all.values()) f.remove();
+      },
+    },
+    window: new DirectWindow(
+      join(hubHome, 'direct-window.json'),
+      (e) => {
+        sessions.heard(e);
+        if (e.event === 'SessionEnd') overlap.book.drop(DirectSessions.key(e));
+        else if (e.files?.length) void overlap.book.add(DirectSessions.key(e), e.files);
+      },
+      (session, agent) => overlap.desk.note(session, agent),
+    ),
     claudeVersion: async () => {
       await cli.look();
       return cli.view().version;

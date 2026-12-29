@@ -38,7 +38,7 @@ export interface OpenTools {
 /** 앞의 둘은 앱 안의 러너가 일하므로 러너가 없는 빌드에서는 아무것도 하지 않는다 (화면에도 없다) */
 export function openTools(
   hubHome: string,
-  moda: Pick<AppModa, 'files' | 'context'>,
+  moda: Pick<AppModa, 'files' | 'context' | 'useNotes'>,
   needs: ToolsNeeds,
 ): OpenTools {
   // 두 스위치가 도구의 설정 파일을 함께 고치지 않게 명령을 차례로 돌린다
@@ -57,7 +57,7 @@ export function openTools(
   const handoff = moda.files ? openHandoff(hubHome, { ...needs, skips }, run) : null;
   const mask = new MaskSwitch(hubHome, (view) => needs.bridge().tell('mask', view));
   const direct = openDirect(hubHome, needs.bridge, needs.buddy, needs.skip, (changed) =>
-    openOverlap(hubHome, needs, changed),
+    openOverlap(hubHome, needs, changed, (dir) => moda.useNotes(dir)),
   );
   return {
     direct: direct.report,

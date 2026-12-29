@@ -5,6 +5,8 @@ import { AgentUser } from './agent-user';
 import type { AppLiveWrite } from './app-live';
 import { DownloadPlace } from './cdp-downloads';
 import { type EngineAdapter, EngineAdapters } from './engine-adapter';
+import type { Job } from './job';
+import { OverlapNote } from './overlap-note';
 import { OwnLoginFile } from './own-login-file';
 
 /** 설정이 빠졌거나 틀림. 시작하지 않고 이 문구만 보여 준다 */
@@ -85,12 +87,19 @@ export class RunnerConfig {
     readonly tellApp: AppLiveWrite | null = null,
     /** 이 컴퓨터의 로그인 파일 (엔진 이름 → 파일, EngineAdapter.ownFile의 환경 변수) */
     readonly ownFiles: Readonly<Record<string, OwnLoginFile>> = {},
+    /** 앱이 대화마다 AI에게 알릴 글을 두는 폴더 (MOIDA_RUNNER_NOTES_DIR, Moida 앱 안의 러너만. OverlapNote) */
+    readonly notesDir: string | null = null,
   ) {}
 
   /** 앱 안의 러너: 작업 폴더 권한을 묻는 곳과 앱에 알리는 길을 붙인다 */
   inApp(folderOk: (path: string) => boolean, tellApp: AppLiveWrite): RunnerConfig {
     const own = { folderOk, tellApp };
     return Object.assign(Object.create(RunnerConfig.prototype) as RunnerConfig, this, own);
+  }
+
+  /** 앱이 이 대화의 AI에게 둔 글이 있으면 붙인 같은 일 (OverlapNote) */
+  noted(job: Job): Job {
+    return OverlapNote.onto(job, this.notesDir);
   }
 
   /** uid: 이 프로세스의 사용자 (시험이 바꿔 끼운다) */
@@ -126,6 +135,7 @@ export class RunnerConfig {
       null,
       null,
       RunnerConfig.ownFilesOf(env),
+      env.MOIDA_RUNNER_NOTES_DIR?.trim() || null,
     );
   }
 
@@ -149,6 +159,7 @@ export class RunnerConfig {
       this.folderOk,
       this.tellApp,
       this.ownFiles,
+      this.notesDir,
     );
   }
 

@@ -4,7 +4,7 @@
 //
 // 앱의 창구(direct-window.json)에 무슨 일인지(훅 이름) · 세션 번호 · 폴더 이름 · 방금 고친 파일의 경로(5p-6)만 보낸다. 사람의 말 · AI의 답 · 명령 · 고친 내용 · 도구 이름은 보내지 않는다:
 // 허락을 기다리던 도구가 끝났는지 맞춰 보려고 도구 이름을 되돌릴 수 없는 짧은 표시로 바꿔 싣는다.
-// 아무것도 찍지 않으니 허락 물음에 답하지 않는다. 앱이 꺼져 있거나 늦으면 바로 끝난다. Node 내장 모듈만 쓴다.
+// 허락 물음에는 답하지 않는다. Codex에서만, 다른 세션과 같은 파일을 고치고 있으면 앱이 준 글을 AI에게 붙인다(5p-6. Claude Code에서는 moida-overlap.mjs가 한다). 앱이 꺼져 있거나 늦으면 바로 끝난다. Node 내장 모듈만 쓴다.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join, posix, win32 } from 'node:path';
@@ -56,7 +56,7 @@ async function main() {
   const input = await readInput();
   const cwd = typeof input.cwd === 'string' ? input.cwd : '';
   const agent = input.agent_id ?? '';
-  await fetch(url, {
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${secret}` },
     body: JSON.stringify({
@@ -72,6 +72,12 @@ async function main() {
     }),
     signal: AbortSignal.timeout(BUDGET_MS),
   });
+  const { text } = process.argv[2] === 'codex' && res.ok ? await res.json() : {};
+  if (typeof text !== 'string' || !text) return;
+  const said = { hookEventName: input.hook_event_name, additionalContext: text };
+  await new Promise((done) =>
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: said }), done),
+  );
 }
 
 setTimeout(() => process.exit(0), BUDGET_MS + 300).unref();
