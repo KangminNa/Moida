@@ -302,6 +302,7 @@ export interface PageShotRow {
   created_at: Date;
   expires_at: Date;
   version: number;
+  rival_id: string | null;
 }
 export type PageShotNew = Partial<PageShotRow> & Pick<PageShotRow, 'id' | 'space_id' | 'hub_id' | 'script_id' | 'chat_id' | 'side' | 'path' | 'width' | 'height' | 'wide' | 'errors' | 'blocked' | 'more' | 'mime' | 'blob_hash' | 'expires_at'>;
 

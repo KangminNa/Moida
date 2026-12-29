@@ -46,13 +46,32 @@
       "work_dir": "새 대화가 일할 폴더의 절대 경로. Moida 앱의 기기만 쓴다. 그 컴퓨터에서 파일 쓰기를 허락한 폴더여야 한다",
       "copy": "true면 그 폴더의 저장소 사본과 새 브랜치에서 일한다 (work_dir과 함께)",
       "from": "맡긴 사람의 도구 (claude_code · codex). Moida 앱이 적는다. 비우고 앱에서 바로 맡기면 서버가 app으로 남긴다",
-      "kind": "새 대화의 종류: code(폴더나 사본에서 하는 일) · desktop(화면에서 하는 일). Moida 앱이 적는다"
+      "kind": "새 대화의 종류: code(폴더나 사본에서 하는 일) · desktop(화면에서 하는 일). Moida 앱이 적는다",
+      "rivals": "새 대화의 첫 일을 똑같이 맡길 후보 2~3개 ({ engine, model? }). 후보마다 자기 사본에서 따로 하고 사람이 하나를 고른다. copy와 함께, Moida 앱의 화면에서 사람이 고른 것만",
+      "rivals[].engine": "후보의 엔진 이름 (chat_rivals의 engines에 있는 것)",
+      "rivals[].model": "그 엔진의 모델. 비우면 에이전트 설정대로"
     }
   },
   "stop_agent": {
     "description": "맡긴 대화 하나의 도는 일을 멈춘다. 이 기기가 연 대화만, Moida 앱이면 그 컴퓨터를 향한 대화도. 기다리던 승인도 함께 거둔다. 대화는 남아 ask_agent로 이어서 말할 수 있다. 사용자가 멈추라고 할 때만 부른다.",
     "input": {
       "chat_id": "멈출 대화의 id"
+    }
+  },
+  "chat_rivals": {
+    "description": "Moida 앱의 화면이 쓴다: chat_id를 주면 그 대화의 마지막 회차를 맡은 후보들과 결과, 주지 않으면 이 컴퓨터에서 맡길 수 있는 엔진과 남은 구독.",
+    "input": {
+      "chat_id": "비교할 대화의 id"
+    }
+  },
+  "pick_rival": {
+    "description": "Moida 앱의 화면이 쓴다: 사람이 비교 탭에서 후보 하나를 고르거나 모두 쓰지 않기를 눌렀을 때. 고른 것만 세션의 사본에 합치고 나머지는 브랜치로 남긴다.",
+    "input": {
+      "chat_id": "대화 id",
+      "turn": "보고 누른 회차",
+      "version": "보고 누른 회차의 version",
+      "task_id": "고른 후보의 일 id",
+      "none": "true면 모두 쓰지 않는다 (task_id 대신)"
     }
   },
   "begin_download": {

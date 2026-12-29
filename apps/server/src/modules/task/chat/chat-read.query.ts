@@ -126,6 +126,20 @@ export class ChatReadQuery extends BaseQuery {
     return rows.map((row) => row.dir);
   }
 
+  /** 그 일이거나 그 위의 일인 후보 (O4b, platform ChatTargets.rivalOf). 후보의 일이 아니면 null */
+  async rivalOf(spaceId: string, taskId: string): Promise<string | null> {
+    const [row] = await this.sql<{ id: string }[]>`
+      WITH RECURSIVE up AS (
+        SELECT id, parent_id, payload ? 'rival' AS rival, 0 AS step FROM task.tasks
+        WHERE space_id = ${spaceId} AND id = ${taskId}
+        UNION ALL
+        SELECT t.id, t.parent_id, t.payload ? 'rival', up.step + 1 FROM task.tasks t
+        JOIN up ON t.id = up.parent_id WHERE up.step < 10
+      )
+      SELECT id FROM up WHERE rival LIMIT 1`;
+    return row?.id ?? null;
+  }
+
   /** 일의 맨 위 작업이 가리키는 대화 (대화의 일이 아니면 null) */
   private async chatOfTask(spaceId: string, taskId: string): Promise<string | null> {
     const [row] = await this.sql<{ chat_id: string | null }[]>`

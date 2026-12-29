@@ -236,6 +236,8 @@ export class ChatUpdateQuery extends BaseQuery {
         CASE WHEN ${choosing} THEN ${ChatUpdateQuery.CHOOSE} WHEN last.status = ${Task.DONE} THEN left(coalesce(last.payload->'chat'->'brief'->>'summary',
           last.payload->'chat'->'drafts'->>'summary',
           CASE WHEN c.project_id IS NULL THEN last.payload->'chat'->'projectOffer'->>'summary' END), 200) END AS ask,
+        -- 마지막 회차를 후보 여럿에게 맡겼는가 (O4b)
+        coalesce(last.payload ? 'rivals', false) AS rivals,
         -- 마지막 회차가 나눈 일 (O1): 바로 아래 작업을 만든 차례로 6개까지
         (SELECT json_agg(json_build_object('id', k.id, 'title', k.title, 'status', k.status,
            -- 자기 사본에서 하는 일이면 그 사본 · 브랜치 · 합치기의 자리 (O4a)

@@ -61,6 +61,12 @@ export class PageShotService extends EntityService<PageShot> {
       throw new Conflict('이 컴퓨터가 대화에서 돌린 스크립트만 사진을 남길 수 있어요').because(
         'no_chat',
       );
-    return { space_id: spaceId, hub_id: script.hub_id, script_id: scriptId, chat_id: host.chatId };
+    return {
+      space_id: spaceId,
+      hub_id: script.hub_id,
+      script_id: scriptId,
+      chat_id: host.chatId,
+      rival_id: await this.chats.rivalOf(spaceId, script.task_id),
+    };
   }
 }

@@ -1,3 +1,4 @@
+import type { EnginesView, RivalsView } from './ask/hub-rivals';
 import type { TalkView } from './ask/hub-talk';
 import type { TodosView } from './ask/hub-todos';
 import type { WorksView } from './ask/hub-works';
@@ -37,7 +38,13 @@ export interface Told {
   /** 물은 폴더의 사본에서 할 수 있나 */
   jobPlace: { readonly folder: string; readonly copy: boolean | null };
   /** 연 작업의 폴더에서 본 것. 볼 수 없으면 refused가 까닭 */
-  jobCode: CodeLook & { readonly chatId: string } & Readonly<Record<string, unknown>>;
+  jobCode: CodeLook & { readonly chatId: string; readonly copy: string | null } & Readonly<
+      Record<string, unknown>
+    >;
+  /** 새 작업에 고를 수 있는 후보 (5t) */
+  engines: EnginesView;
+  /** 보고 있는 작업의 후보들 (5t) */
+  rivals: RivalsView;
   /** 보고 있는 작업의 전후 사진 (5d-3) */
   jobShots: ShotsView;
   works: WorksView;

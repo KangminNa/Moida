@@ -7,6 +7,7 @@ const at = (min: number) => `2026-12-29T10:${String(min).padStart(2, '0')}:00.00
 const shot = (min: number, side: PageShot['side'], more: Partial<PageShot> = {}): PageShot => ({
   id: `${min}-${side}`,
   chatId: 'c',
+  rivalId: null,
   side,
   path: '/login',
   width: 390,

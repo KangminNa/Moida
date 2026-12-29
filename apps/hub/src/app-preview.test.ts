@@ -363,6 +363,7 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
     kind: 'code' as const,
     place: null,
     queued: false,
+    rivals: false,
     at: new Date().toISOString(),
     ...more,
   });
@@ -399,7 +400,7 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
     await input.fill('로그인 고쳐줘');
     await page.getByRole('button', { name: '보내기' }).click();
     const sent = { do: 'send', text: '로그인 고쳐줘', redirect: false };
-    await pressed({ ...sent, place: { kind: 'code', folder: '/src/app', copy: true } });
+    await pressed({ ...sent, place: { kind: 'code', folder: '/src/app', copy: true, rivals: [] } });
 
     // 셸을 주지 않은 폴더는 시작하기 전에 알린다
     await page.getByLabel('작업할 폴더').selectOption('/doc');
@@ -415,9 +416,9 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
 
     // 바뀐 줄과 파일: 묻고, 받은 것을 옆 칸에 보인다. 글은 글로만 그린다
     const see = async (what: string, path: string, value: object | null, refused?: string) => {
-      await pressed({ do: 'code', chatId: id(4), look: { what, path } });
+      await pressed({ do: 'code', chatId: id(4), copy: null, look: { what, path } });
       const said = { refused: refused ?? null, message: null, value: value as never };
-      bridge.tell('jobCode', { chatId: id(4), what: what as never, path, ...said });
+      bridge.tell('jobCode', { chatId: id(4), copy: null, what: what as never, path, ...said });
     };
     const file = { path: 'src/a.ts', kind: 'modified', plus: 1, minus: 1, secret: false };
     const files = [file, { ...file, path: '.env', secret: true, plus: null, minus: null }];

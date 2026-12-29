@@ -9,6 +9,8 @@ export class PageShotView {
     return {
       id: r.id,
       chatId: r.chat_id,
+      /** 후보가 찍었으면 그 후보의 일 (O4b). 아니면 null */
+      rivalId: r.rival_id,
       side: r.side,
       path: r.path,
       width: r.width,

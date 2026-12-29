@@ -8,6 +8,19 @@ export interface HubFolder {
   mode: 'read' | 'write';
 }
 
+/** 사본 하나에서 앱이 마지막으로 돌린 테스트 (O4c). 상태의 값은 hub.checks의 것 */
+export interface HubCheck {
+  readonly state: string;
+  readonly ms: number | null;
+  readonly error: string | null;
+  /** 후보가 고친 테스트 파일 수 */
+  readonly testFiles: number | null;
+  /** 시작한 상태에서 돌린 것의 상태. 돌리지 않았으면 null */
+  readonly baseline: string | null;
+  /** 돌린 뒤 코드가 바뀌었는가. 컴퓨터가 꺼져 있어 모르면 null */
+  readonly stale: boolean | null;
+}
+
 /** 허브를 가진 모듈(hub)이 주는 창구 */
 export interface HubFolderDesk {
   /** 그 허브의 살아 있는 파일 권한 (거두거나 그 컴퓨터에서 끈 것 빼고). 없는 허브면 NotFound */
@@ -28,6 +41,8 @@ export interface HubFolderDesk {
   assertChecks(actor: Actor, parentId: string): Promise<void>;
   /** 준비된 사본의 경로 (O2). 만드는 중 · 실패 · 지움이면 null */
   copyPath(spaceId: string, workspaceId: string): Promise<string | null>;
+  /** 사본의 마지막 테스트 (O4c). 한 번도 돌리지 않았으면 null */
+  checkOf(spaceId: string, workspaceId: string): Promise<HubCheck | null>;
 }
 
 // 작업 폴더 (L1 2026-12-20, docs/허브.md 5k장): 대화가 고른 컴퓨터의 폴더 하나에서 앱 안의 Moda가 일한다.
@@ -66,6 +81,10 @@ export class HubFolders {
 
   copyPath(spaceId: string, workspaceId: string): Promise<string | null> {
     return this.open().copyPath(spaceId, workspaceId);
+  }
+
+  checkOf(spaceId: string, workspaceId: string): Promise<HubCheck | null> {
+    return this.open().checkOf(spaceId, workspaceId);
   }
 
   private open(): HubFolderDesk {

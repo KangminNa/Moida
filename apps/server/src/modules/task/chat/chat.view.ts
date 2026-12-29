@@ -56,7 +56,7 @@ export type ReviewTrail = TrailEnd & { rounds: ReviewStage[][] };
 export type ChatApprovalRow = Pick<ApprovalRow, 'id' | 'action'> & { root: string; held: boolean };
 /** 소식 한 줄과 남긴 에이전트의 이름 */
 export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
-type BoardState = ChatRow & { state: string; active: number; last_at: Date };
+type BoardState = ChatRow & { state: string; active: number; last_at: Date; rivals: boolean };
 type KidCopy = Record<'copy' | 'branch' | 'merge', string | null>;
 /**
  * 상태판의 대화 한 줄: 상대 이름(맡기 전이면 null), 상태(SQL이 정한다: 맡기 전 routing · asking, 맡은 뒤 마지막 회차로

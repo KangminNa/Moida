@@ -197,8 +197,9 @@ export class HubTalk {
 
   private static placed(place: JobPlace | undefined): Record<string, unknown> {
     if (!place) return {};
-    const { kind, folder, copy } = place;
-    return { kind, ...(folder ? { work_dir: folder, copy } : {}) };
+    const { kind, folder, copy, rivals = [] } = place;
+    if (!folder) return { kind };
+    return { kind, work_dir: folder, copy, ...(rivals.length > 0 ? { rivals } : {}) };
   }
 
   /** 지난 대화의 줄들: 회차마다 한 말(said) · 덧붙인 말 · 소식을 때의 차례로 */

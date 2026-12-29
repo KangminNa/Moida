@@ -1,5 +1,5 @@
 // 연 작업의 폴더에서 바뀐 줄 · 파일 (docs/허브.md 5d-2장). 읽기만 한다. app.js보다 먼저 읽힌다.
-// 앱 → core job{do: 'code', chatId, what: changes · lines · tree · find · read, path}, core → 앱 jobCode{chatId, what, path, refused, message, value}.
+// 앱 → core job{do: 'code', chatId, copy?(후보의 사본), what: changes · lines · tree · find · read, path}, core → 앱 jobCode{chatId, what, path, refused, message, value}.
 // 받은 것은 작업마다 책(book)에 두고, 새로 물어도 답이 올 때까지 앞의 것을 보인다. 큰 파일을 화면을 그릴 때마다 만들지 않게 만든 요소도 함께 둔다
 const CODE_WHY = {
   not_granted: '파일 쓰기를 허용한 폴더가 아니에요',
@@ -21,17 +21,23 @@ const CODE_LONG = 400;
 const CODE_EVERY = 3_000;
 let codeTimer = null;
 
-function codeBook(chatId) {
-  if (!CODE_BOOKS.has(chatId))
-    CODE_BOOKS.set(chatId, { round: 0, got: new Map(), open: new Map(), dirs: new Set() });
-  return CODE_BOOKS.get(chatId);
+const codeKey = (chatId, copy) => (copy ? `${chatId}/${copy}` : chatId);
+/** 지금 보는 작업의 책. 후보를 고르기 전이면 후보마다 따로 */
+function codeBook() {
+  const key = codeKey(state.on.chatId, rivalCopy());
+  if (!CODE_BOOKS.has(key))
+    CODE_BOOKS.set(key, { round: 0, got: new Map(), open: new Map(), dirs: new Set() });
+  return CODE_BOOKS.get(key);
 }
-const codeForget = (chatId) => CODE_BOOKS.delete(chatId);
+function codeForget(chatId) {
+  for (const key of [...CODE_BOOKS.keys()]) if (key.startsWith(chatId)) CODE_BOOKS.delete(key);
+}
 
 /** 본 것 하나. 없거나 낡았으면 묻는다: {value, why, busy} */
 function codeSee(what, path = '') {
   const { chatId } = state.on;
-  const book = codeBook(chatId);
+  const copy = rivalCopy();
+  const book = codeBook();
   const key = `${what}:${path}`;
   const one = book.got.get(key) ?? { value: null, why: null, round: -1, busy: false, el: null };
   book.got.set(key, one);
@@ -39,14 +45,14 @@ function codeSee(what, path = '') {
   if (one.round !== book.round && !one.busy && jobItem()?.place) {
     one.round = book.round;
     one.busy = true;
-    send({ type: 'job', do: 'code', chatId, what, path });
+    send({ type: 'job', do: 'code', chatId, ...(copy ? { copy } : {}), what, path });
   }
   return one;
 }
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js의 take가 부른다
 function codeTake(msg) {
-  const one = CODE_BOOKS.get(msg.chatId)?.got.get(`${msg.what}:${msg.path}`);
+  const one = CODE_BOOKS.get(codeKey(msg.chatId, msg.copy))?.got.get(`${msg.what}:${msg.path}`);
   if (!one) return;
   one.busy = false;
   const text = JSON.stringify(msg.value);
@@ -60,7 +66,7 @@ function codeAgain(afresh = false) {
   clearTimeout(codeTimer);
   codeTimer = null;
   if (state.on.chatId) {
-    const book = codeBook(state.on.chatId);
+    const book = codeBook();
     book.round += 1;
     // 답이 오지 않은 물음도 다시 (core가 다시 시작했을 수 있다)
     if (afresh) for (const one of book.got.values()) one.busy = false;
@@ -182,6 +188,7 @@ function codeDiffs() {
     h(
       'div',
       { class: 'pane-h' },
+      rivalSelect(),
       h('span', null, why || !value ? '바뀐 줄' : `바뀐 파일 ${files.length}개 · ${against}`),
       iconButton('sync', '새로 고침', () => codeAgain(true)),
     ),
@@ -194,7 +201,7 @@ function codeDiffs() {
           ? h('div', { class: 'empty pad' }, '불러오는 중…')
           : files.length === 0
             ? h('div', { class: 'empty pad' }, '아직 바뀐 파일이 없어요')
-            : files.map((f, i) => codeFile(f, i, codeBook(state.on.chatId))),
+            : files.map((f, i) => codeFile(f, i, codeBook())),
       value?.more && h('div', { class: 'empty pad' }, '바뀐 파일이 많아 500개까지만 보여요'),
     ),
   ];

@@ -7,8 +7,11 @@ export type PageShotFacts = Pick<
   'side' | 'path' | 'width' | 'height' | 'wide' | 'status' | 'errors' | 'blocked' | 'more' | 'note'
 >;
 
-/** 어디의 사진인가: 찍은 컴퓨터 · 스크립트 · 대화 */
-export type PageShotPlace = Pick<PageShotRow, 'space_id' | 'hub_id' | 'script_id' | 'chat_id'>;
+/** 어디의 사진인가: 찍은 컴퓨터 · 스크립트 · 대화 · 후보 */
+export type PageShotPlace = Pick<
+  PageShotRow,
+  'space_id' | 'hub_id' | 'script_id' | 'chat_id' | 'rival_id'
+>;
 
 // 코드 작업이 찍은 화면 사진 한 장 (hub.page_shots, 2026-12-29, docs/허브.md 5d-3장). 고치지 않고, 7일이 지나면 보이지 않는다
 export class PageShot extends TableEntity<PageShotRow, PageShotNew> {

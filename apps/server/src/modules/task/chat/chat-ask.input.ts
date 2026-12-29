@@ -1,6 +1,7 @@
 import { BaseRequest, type RequestFields } from '../../platform';
 import { CHAT_KIND, type ChatKind } from '../task.tables';
 import { Chat } from './chat';
+import { type RivalWish, rivalsOf } from './chat-rival.input';
 
 /**
  * MCP ask_agent { request_id, message, chat_id?, goal?, project?, deliver?, redirect? }: 기기가 서버 팀(대표)에 메시지를 보낸다.
@@ -26,6 +27,8 @@ export class AskAgentInput extends BaseRequest {
     readonly from: AskedFrom | null,
     /** 코드 작업인가 데스크톱 작업인가 (허브.md 5d-2). Moida 앱이 적는다 */
     readonly kind: ChatKind | null,
+    /** 첫 회차를 후보 여럿에게 (O4b). Moida 앱에서 사람이 고른 것만 */
+    readonly rivals: readonly RivalWish[],
   ) {
     super();
   }
@@ -56,8 +59,8 @@ export class AskAgentInput extends BaseRequest {
   private static placeOf(
     f: RequestFields,
     body: Record<string, unknown>,
-  ): [string | null, boolean, AskedFrom | null, ChatKind | null] {
-    for (const name of ['work_dir', 'copy', 'from', 'kind'])
+  ): [string | null, boolean, AskedFrom | null, ChatKind | null, readonly RivalWish[]] {
+    for (const name of ['work_dir', 'copy', 'from', 'kind', 'rivals'])
       if (body.chat_id && body[name]) f.reject(name, '새 대화를 열 때만 정해요');
     const from = f.optionalText('from', 20);
     const known = AskAgentInput.FROM.find((tool) => tool === from) ?? null;
@@ -65,7 +68,8 @@ export class AskAgentInput extends BaseRequest {
     const wish = f.optionalText('kind', 20);
     const kind = CHAT_KIND.find((k) => k === wish) ?? null;
     if (wish !== null && kind === null) f.reject('kind', 'code · desktop 중 하나예요');
-    return [f.optionalText('work_dir', 600), f.optionalBoolean('copy'), known, kind];
+    const dir = f.optionalText('work_dir', 600);
+    return [dir, f.optionalBoolean('copy'), known, kind, rivalsOf(f)];
   }
 }
 type AskedFrom = (typeof AskAgentInput.FROM)[number];

@@ -4,6 +4,7 @@ import {
   BaseService,
   Conflict,
   Database,
+  HubDevices,
   HubFolders,
   NotFound,
   RuleViolation,
@@ -18,11 +19,11 @@ import type { PickRivalInput, RivalTurnInput } from './chat-rival.input';
 import { ChatRival, type RivalRow } from './chat-rival.policy';
 import { ChatRivalQuery } from './chat-rival.query';
 import { ChatRivalRepository } from './chat-rival.repository';
-import type { ChatRivalsView } from './chat-rival.view';
+import type { AppRivalsView, ChatRivalsView } from './chat-rival.view';
 import { ChatUpdates } from './chat-update.policy';
 import { RivalChecks } from './rival-checks.policy';
 
-// 후보 고르기 (O4b 2026-12-23, docs/허브.md 5t). 고르는 것은 관리자뿐이다 (MCP 도구 없음).
+// 후보 고르기 (O4b 2026-12-23, docs/허브.md 5t). 고르는 것은 관리자뿐이다: 웹과 Moida 앱의 화면에서 누른 것만 받고 Moda에게는 길이 없다.
 // 고른 것만 세션의 사본에 합치고, 나머지는 멈추고 브랜치만 남긴 채 폴더를 치운다. 잠그는 순서는 대화 → 회차 → 후보
 @Injectable()
 export class ChatRivalService extends BaseService {
@@ -33,6 +34,7 @@ export class ChatRivalService extends BaseService {
     db: Database,
     private readonly folders: HubFolders,
     private readonly query: ChatRivalQuery,
+    private readonly hubDevices: HubDevices,
   ) {
     super(db);
   }
@@ -40,12 +42,27 @@ export class ChatRivalService extends BaseService {
   /** 하나를 고르거나(taskId) 모두 쓰지 않는다(null). 같은 것을 다시 고르면 그대로 */
   async pick(actor: Actor, req: PickRivalInput): Promise<Chat> {
     actor.assertOwner();
-    const spaceId = actor.requireSpace();
+    return this.choose(actor.requireSpace(), req, (chat) => chat.assertSender(null));
+  }
+
+  /** 앱의 비교 탭에서 (MCP pick_rival): 그 앱이 열었거나 그 컴퓨터를 향한 대화만 */
+  async pickInApp(actor: Actor, req: PickRivalInput): Promise<AppRivalsView> {
+    ChatRival.assertApp(actor);
+    const hubId = await this.hubDevices.hubOf(actor);
+    await this.choose(actor.requireSpace(), req, (chat) => chat.assertSender(actor.id, hubId));
+    return this.query.ofApp(actor, req.id);
+  }
+
+  private choose(
+    spaceId: string,
+    req: PickRivalInput,
+    assertMine: (chat: Chat) => void,
+  ): Promise<Chat> {
     const now = new Date();
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
       const chat = await chats.lock(spaceId, req.id);
-      chat.assertSender(null);
+      assertMine(chat);
       const store = new ChatRivalRepository(tx);
       const found = await store.rivalTurn(spaceId, req.id, req.turn);
       const turn = found && (await store.lockById(found.id));

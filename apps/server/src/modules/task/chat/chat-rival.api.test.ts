@@ -370,3 +370,133 @@ describe('후보 여럿에게 맡기기 (rivals)', () => {
     assert.equal((await post(path, { version: 1 })).status, 400);
   });
 });
+
+/** 도구의 답이나 거절을 그대로 */
+async function ask(name: string, args: Json, token = runner): Promise<Json> {
+  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const { result } = res.json() as Json;
+  return result.isError ? JSON.parse(result.content[0]?.text ?? '{}') : result.structuredContent;
+}
+
+const compare = async (chatId: string): Promise<Json> =>
+  (await ask('chat_rivals', { chat_id: chatId })).rivals;
+
+describe('Moida 앱에서 맡기고 고르기 (ask_agent · chat_rivals · pick_rival)', () => {
+  const place = { work_dir: SOURCE, copy: true, kind: 'code' };
+  const opened = (message: string, more: Json = {}, token = runner) =>
+    ask('ask_agent', { request_id: randomUUID(), message, ...place, rivals: TWO, ...more }, token);
+
+  test('맡기기부터 고르기까지. 사진은 찍은 후보에 남고, 하나가 실패하면 나머지에서 고른다', async () => {
+    const { engines, rivals: none } = await ask('chat_rivals', {});
+    assert.equal(none, null);
+    assert.deepEqual(
+      engines.map((e: Json) => [e.engine, e.label]),
+      [['claude', 'Claude Code']],
+    );
+    assert.ok(engines[0].models.some((m: Json) => m.value === 'opus'));
+
+    const chatId = String((await opened('앱에서')).id);
+    const into = '/Users/me/Moida/rivals/앱에서';
+    await make(into);
+    await make(`${into}-1`);
+    await make(`${into}-2`);
+    const jobs = await leased('후보 빌리기', 2);
+    const { board } = await ask('agent_updates', { chat_id: chatId, wait_seconds: 0 });
+    assert.equal(board[0].rivals, true);
+    const first = await compare(chatId);
+    assert.deepEqual([first.turn, first.open, first.decided], [1, true, false]);
+    const [a, b] = first.items;
+    assert.deepEqual([a.status, a.check, Boolean(a.copy)], ['running', null, true]);
+    const ofJob = (id: string) => jobs.find((j) => j.task.id === id) as Json;
+
+    // 후보가 찍은 화면: 어느 후보의 것인지 서버가 정한다
+    const scriptId = randomUUID();
+    hub.send('script.local', {
+      id: scriptId,
+      taskId: b.task_id,
+      script: {
+        goal: '화면 확인 /',
+        scope: { hands: ['shell'], sites: [], apps: [], folders: [SOURCE] },
+        steps: [{ kind: 'exact', hand: 'shell', verb: 'shot', args: { proc_id: 'p1a2b' } }],
+        limits: { seconds: 110, retries: 0, l2_turns: 0 },
+      },
+    });
+    await until(
+      async () => (await api.get(`/api/hub-scripts/${scriptId}`, owner)).status === 200,
+      '스크립트',
+    );
+    const about = { side: 'after', path: '/', width: 390, height: 844, wide: 0, status: 200 };
+    const query = new URLSearchParams({
+      script: scriptId,
+      about: JSON.stringify({ ...about, errors: 0, blocked: 0, more: false, note: null }),
+    });
+    const shot = await fetch(`${api.baseUrl}/api/hub/page-shots?${query}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${runner}` },
+      body: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1]),
+    });
+    const { chatId: at, rivalId } = (await shot.json()) as Json;
+    assert.deepEqual([at, rivalId], [chatId, b.task_id]);
+
+    // 후보의 일을 하는 Moda에게는 고르는 도구가 없다
+    const moda = String(ofJob(a.task_id).run_token);
+    const names = ((await api.mcp(moda, 'tools/list')).json() as Json).result.tools.map(
+      (t: Json) => t.name,
+    );
+    assert.ok(names.length > 0 && !names.includes('pick_rival') && !names.includes('chat_rivals'));
+    const mine = { chat_id: chatId, turn: 1, version: first.version, task_id: a.task_id };
+    assert.equal((await ask('pick_rival', mine, moda)).scope, 'hub', 'Moda는 고르지 못한다');
+
+    await submit(a.task_id, 'failed');
+    const early = await ask('pick_rival', { ...mine, task_id: b.task_id });
+    assert.equal(early.reason, 'rival_not_done');
+    await submit(b.task_id);
+    await until(async () => (await boardState(chatId)) === 'asking', '답을 기다림');
+    const seen = await compare(chatId);
+    assert.deepEqual(
+      seen.items.map((r: Json) => r.status),
+      ['failed', 'done'],
+    );
+    const at1 = { chat_id: chatId, turn: 1, version: seen.version };
+    assert.equal(
+      (await ask('pick_rival', { ...at1, task_id: a.task_id })).reason,
+      'rival_not_done',
+    );
+    assert.ok((await ask('pick_rival', at1)).fields, '고른 것도 모두 버리기도 아니면 받지 않는다');
+    assert.ok((await ask('pick_rival', { ...at1, task_id: b.task_id, none: true })).fields);
+
+    // 동시에 두 번: 하나만 된다
+    const both = await Promise.all([
+      ask('pick_rival', { ...at1, task_id: b.task_id }),
+      ask('pick_rival', { ...at1, none: true }),
+    ]);
+    assert.equal(both.filter((r) => r.rivals).length, 1, JSON.stringify(both));
+    assert.equal(both.filter((r) => r.reason === 'already_picked').length, 1);
+    const { decided, picked } = await compare(chatId);
+    assert.equal(decided, true);
+    for (let i = picked === null ? 2 : 1; i > 0; i -= 1)
+      answer((await hub.next('workspace.close')).data, 'passed');
+    if (picked !== null) answer((await hub.next('workspace.gather')).data, 'merged');
+    await until(async () => (await lastTurn(chatId)).status === 'done', '회차 끝');
+  });
+
+  test('사본 없이 · 이어 말할 때 · 앱이 아닌 기기 · 팀원의 앱은 맡기지 못한다', async () => {
+    assert.equal((await opened('원본', { copy: false })).reason, 'rivals_need_copy');
+    const more = { chat_id: randomUUID(), work_dir: undefined, copy: undefined, kind: undefined };
+    assert.ok((await opened('이어서', more)).fields);
+
+    const tool = await api.connectDevice(owner, '후보 확장');
+    const { devices } = ok(await api.get('/api/devices', owner));
+    const d = (devices as Json[]).find((x) => x.name === '후보 확장') as Json;
+    const wider = { scopes: [...d.scopes, 'delegate'], version: d.version };
+    ok(await api.request('PATCH', `/api/devices/${d.id}`, owner, wider));
+    const bare = { work_dir: undefined, copy: undefined, kind: undefined };
+    assert.equal((await opened('확장', bare, tool)).code, 'forbidden');
+    assert.equal((await ask('chat_rivals', {}, tool)).scope, 'hub');
+
+    const { user: member } = await api.joinMember(owner, '후보 팀원');
+    const theirs = await TestHub.device(api, member, '팀원 후보 노트북');
+    assert.equal((await ask('chat_rivals', {}, theirs)).code, 'forbidden');
+    assert.equal((await opened('팀원', bare, theirs)).code, 'forbidden');
+  });
+});

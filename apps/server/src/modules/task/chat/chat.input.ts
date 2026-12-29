@@ -4,7 +4,7 @@ import { CHAT_STOP_MODE, type ChatStopMode } from '../task.tables';
 import { Chat } from './chat';
 import { ChatNotes, type CodeNote } from './chat-notes.policy';
 import type { CopyWish } from './chat-place.policy';
-import { ChatRival } from './chat-rival.policy';
+import { type RivalWish, rivalsOf } from './chat-rival.input';
 import { type Takeover, TakeoverInput } from './chat-takeover.input';
 
 // 대화 입력의 모양. 뜻(상대가 대표인지, 덧붙인 말의 한도)은 Chat이 검사한다.
@@ -94,18 +94,6 @@ function copyOf(f: RequestFields, body: Record<string, unknown>): CopyWish | nul
   if (fetch && from === null) copy.reject('from', '받아 올 브랜치를 적어요');
   return { from, branch: text('branch'), fetch, repo: fetch ? text('repo', 500) : null };
 }
-
-/** 같은 일을 맡길 후보 (O4b): [{ engine, model? }] 둘이나 셋. 이름과 겹침은 ChatRival이 본다 */
-function rivalsOf(f: RequestFields): readonly RivalWish[] {
-  const rivals = f.optionalNestedList('rivals', ChatRival.MAX);
-  if (rivals.length > 0 && rivals.length < ChatRival.MIN)
-    f.reject('rivals', `후보는 ${ChatRival.MIN}~${ChatRival.MAX}개예요`);
-  return rivals.map((r) => ({
-    engine: r.text('engine', 40),
-    model: r.optionalText('model', 80) ?? '',
-  }));
-}
-export type RivalWish = { readonly engine: string; readonly model: string };
 
 /** 줄 메모 (O3): [{ path, line, to?, quote?, body }] */
 function notesOf(f: RequestFields): readonly CodeNote[] {

@@ -122,7 +122,7 @@ export {
 } from './directory/chat-targets';
 export { Credentials } from './directory/credentials';
 export { HubDevices } from './directory/hub-devices';
-export { type HubFolder, HubFolders } from './directory/hub-folders';
+export { type HubCheck, type HubFolder, HubFolders } from './directory/hub-folders';
 export { HubRepos, type RepoShip } from './directory/hub-repos';
 export { type PastSession, PastSessions, type PastTurn } from './directory/past-sessions';
 export {

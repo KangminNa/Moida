@@ -235,6 +235,7 @@ export class HubModule implements OnModuleInit {
       canSplit: (hubId) => this.query.canSplit(hubId),
       assertChecks: (actor, parentId) => this.checkQuery.assertReady(actor, parentId),
       copyPath: (spaceId, id) => this.copies.pathOf(spaceId, id),
+      checkOf: (spaceId, id) => this.checkQuery.lastOf(spaceId, id),
     });
     // 세션 이어받기 (O5c): 남의 폴더는 원격에 올라간 만큼의 수만
     // CI 실패를 고친 커밋 올리기 (O6a)

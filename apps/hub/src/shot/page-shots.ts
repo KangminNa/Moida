@@ -22,6 +22,13 @@ export interface ShotsView {
   readonly shots: readonly KeptShot[];
 }
 
+/** 후보를 견줄 때 보이는 고친 뒤의 화면: 가장 좁은 폭의 사진과 폭마다 본 문제 */
+export interface AfterScreen {
+  readonly path: string;
+  readonly image: string;
+  readonly sizes: readonly Pick<KeptShot, 'width' | 'wide' | 'status' | 'errors'>[];
+}
+
 interface Target {
   readonly procId: string;
   readonly origin: string;
@@ -91,6 +98,16 @@ export class PageShots {
     const photos = this.held.get(scriptId) ?? [];
     this.held.delete(scriptId);
     return photos;
+  }
+
+  /** 그 작업 · 후보가 마지막으로 찍은 페이지의 고친 뒤 */
+  after(id: string): AfterScreen | null {
+    const shots = this.book.read(id)?.shots.filter((s) => s.side === 'after') ?? [];
+    const path = shots.at(-1)?.path;
+    const page = shots.filter((s) => s.path === path).sort((a, b) => a.width - b.width);
+    if (!page[0]) return null;
+    const sizes = page.map(({ width, wide, status, errors }) => ({ width, wide, status, errors }));
+    return { path: page[0].path, image: page[0].image, sizes };
   }
 
   /** 앱 화면이 이 작업의 사진을 본다 */
@@ -164,7 +181,9 @@ export class PageShots {
         });
       }),
     );
-    const chatId = sent.find((s) => s)?.chatId ?? chat;
+    // 같은 대화를 여럿이 하면 후보마다 따로 둔다
+    const known = sent.find((s) => s);
+    const chatId = known?.rivalId ?? known?.chatId ?? chat;
     if (note) this.book.note(chatId, path, note);
     const kept = photos.map(({ jpeg, ...p }) => ({
       ...this.clean(p),

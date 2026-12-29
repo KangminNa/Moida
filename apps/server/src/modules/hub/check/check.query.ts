@@ -4,6 +4,7 @@ import {
   BaseQuery,
   Conflict,
   Database,
+  type HubCheck,
   HubFolders,
   NotFound,
   RuleViolation,
@@ -37,6 +38,18 @@ export class CheckQuery extends BaseQuery {
       SELECT hub_id FROM hub.workspaces WHERE space_id = ${spaceId} AND id = ${workspaceId}`;
     if (!copy) throw new NotFound('사본을 찾을 수 없어요');
     await this.hubs.gateOf(actor, copy.hub_id);
+    return this.view(spaceId, workspaceId);
+  }
+
+  /** 앱의 비교 탭에 싣는 것 (platform HubFolders.checkOf). 볼 수 있는 대화인지는 부르는 쪽이 본다 */
+  async lastOf(spaceId: string, workspaceId: string): Promise<HubCheck | null> {
+    const { last, baseline, stale } = (await this.view(spaceId, workspaceId)).toJSON();
+    if (last === null) return null;
+    const { state, ms, error, testFiles } = last;
+    return { state, ms, error, testFiles, baseline: baseline?.state ?? null, stale };
+  }
+
+  private async view(spaceId: string, workspaceId: string): Promise<CheckView> {
     const [last] = await this.sql<CheckRow[]>`
       SELECT * FROM hub.checks WHERE space_id = ${spaceId} AND workspace_id = ${workspaceId}
       ORDER BY id DESC LIMIT 1`;

@@ -28,6 +28,7 @@
         "app/todos.js",
         "app/works.js",
         "app/jobs.js",
+        "app/rivals.js",
         "app/tabs.js",
         "app/code.js",
         "app/shots.js",

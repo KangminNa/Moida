@@ -48,7 +48,11 @@ export class HubJobs {
         return talk.refuse(
           '볼 수 없는 폴더예요. 멈춤을 풀었는지, 파일 쓰기 권한이 있는지 봐 주세요',
         );
-      await talk.send(text, false, { ...wish, copy: copy && wish.copy });
+      // 후보는 각자의 사본에서만 한다 (서버도 거절한다). 하나에게 맡기는 것으로 바꿔 보내지 않는다
+      if (wish.rivals?.length && !copy)
+        return talk.refuse('저장소인 폴더에서만 후보를 여럿 둘 수 있어요');
+      const inCopy = copy && (wish.copy || Boolean(wish.rivals?.length));
+      await talk.send(text, false, { ...wish, copy: inCopy });
     }
     return talk.view().error === null;
   }

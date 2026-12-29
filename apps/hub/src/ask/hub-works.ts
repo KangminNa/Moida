@@ -21,6 +21,8 @@ export interface WorkItem {
   readonly kind: JobKind;
   /** 일하는 원본 폴더 · 사본 · 브랜치. 폴더 없이 하는 일이면 null */
   readonly place: WorkPlace | null;
+  /** 마지막 말을 후보 여럿에게 맡겼다 (비교 탭) */
+  readonly rivals: boolean;
   /** 앞의 일이 화면을 쓰는 동안 기다린다 */
   readonly queued: boolean;
   readonly at: string;
@@ -48,6 +50,7 @@ interface BoardRow {
   progress?: { done?: unknown; total?: unknown } | null;
   updated_at?: unknown;
   kind?: unknown;
+  rivals?: unknown;
   place?: { dir?: unknown; copy?: unknown; branch?: unknown } | null;
 }
 
@@ -199,6 +202,7 @@ export class HubWorks {
       queued: false,
       kind: HubWorks.kind(row),
       place: HubWorks.place(row),
+      rivals: row.rivals === true,
       at: String(row.updated_at ?? ''),
     };
   }

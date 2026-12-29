@@ -7,6 +7,8 @@ const tabNew = (kind, chatId = null) => ({
   files: [],
   show: null,
   pane: true,
+  /** 바뀐 줄 · 화면 탭에서 보는 후보의 일 */
+  rival: null,
   /** 오른쪽 칸에서 고른 것. null이면 종류의 처음 것 */
   side: null,
 });
@@ -74,6 +76,7 @@ function tabTake({ chatId }) {
   const known = tabClosed.has(chatId) || tabs.some((t) => t.chatId === chatId);
   if (on.chatId === null && chatId && !known) {
     on.chatId = chatId;
+    rivalReset();
     tabSync();
   }
   return on.chatId === (chatId ?? null);

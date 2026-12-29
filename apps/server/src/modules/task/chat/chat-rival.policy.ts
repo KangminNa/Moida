@@ -1,4 +1,4 @@
-import { RuleViolation } from '../../platform';
+import { type Actor, Forbidden, HubDevices, RuleViolation } from '../../platform';
 import { AgentRuntime } from '../agent/agent-runtime.policy';
 import { Engines } from '../ai/engines';
 import { PartCopy } from '../task/part-copy.policy';
@@ -31,6 +31,12 @@ export class ChatRival {
   private static readonly OPEN = ['queued', 'running', 'waiting'];
   /** 후보가 답의 마지막 줄에 적는 테스트 결과 (틀 rival) */
   private static readonly TESTS = /^[\s>*_-]*테스트\s*:\s*(.+?)[\s*_]*$/;
+
+  /** 관리자의 Moida 앱인가: 화면에서 사람이 누른 것만 이 길로 온다. AI의 일 · 연결한 도구 · 팀원의 앱은 아니다 */
+  static assertApp(actor: Actor): void {
+    if (!HubDevices.isApp(actor) || actor.ownerId !== null)
+      throw new Forbidden('owner', '관리자의 Moida 앱에서만 할 수 있어요');
+  }
 
   /** 엔진 · 모델 이름을 보고, 같은 짝이 둘이면 422 rivals_same */
   static options(raw: readonly { engine: string; model: string }[]): RivalOption[] {

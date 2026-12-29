@@ -119,7 +119,7 @@ describe('화면 사진 (api/hub/page-shots · api/page-shots)', () => {
     assert.equal(res.status, 201, await res.clone().text());
     const { id, createdAt, ...seen } = (await res.json()) as Json;
     assert.ok(createdAt);
-    assert.deepEqual(seen, { ...ABOUT, chatId });
+    assert.deepEqual(seen, { ...ABOUT, chatId, rivalId: null });
     assert.ok((await list()).some((s) => s.id === id));
     assert.deepEqual(await list(randomUUID()), []);
 
