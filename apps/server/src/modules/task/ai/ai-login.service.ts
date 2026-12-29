@@ -181,7 +181,7 @@ export class AiLoginService extends BaseService {
       const task = await tasks.lock(spaceId, req.taskId);
       const tool = task.signinTool;
       if (tool === null) throw new RuleViolation('웹 로그인 작업이 아니에요');
-      if (task.cancelled) return { task, code: null };
+      if (task.status === Task.CANCELLED) return { task, code: null };
       // 자격을 넘긴 응답을 잃고 다시 보냈다: 이미 저장했으니 같은 답을 준다
       if (task.signinDoneBy(runnerId)) return { task, code: null };
       // 임대를 쥔 러너만, 그리고 점유 시간을 늘린다: 로그인하는 동안 러너는 report_progress를 부르지 않고

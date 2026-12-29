@@ -159,7 +159,7 @@ export class SigninRun {
         if (saved instanceof SigninEnding) return saved;
         // 서버에 닿지 못했으면 다음 차례에 다시 보낸다 (화면의 토큰과 auth.json은 그대로 있다)
         if (saved !== null)
-          return SigninEnding.quiet(saved.cancelled ? '주인이 취소했어요' : '로그인했어요');
+          return SigninEnding.quiet(saved.cancelled ? '관리자가 취소했어요' : '로그인했어요');
         if (Date.now() > deadline)
           return SigninEnding.failed('서버에 닿지 못해 받은 로그인을 저장하지 못했어요');
         continue;
@@ -176,7 +176,7 @@ export class SigninRun {
         shown = true;
         this.log.info(`${this.job.taskId}: 로그인 주소를 알렸어요`);
       }
-      if (reply.cancelled) return SigninEnding.quiet('주인이 취소했어요');
+      if (reply.cancelled) return SigninEnding.quiet('관리자가 취소했어요');
       if (reply.code !== null && !typed) {
         terminal.write(reply.code);
         await pause(SigninRun.ENTER_DELAY_MS);

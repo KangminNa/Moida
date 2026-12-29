@@ -65,9 +65,13 @@ describe('세션 키의 자리 (LineageStore)', () => {
     assert.equal(await place.resumable(null), null);
     assert.equal(await place.resumable('../x'), null, '파일 이름이 될 수 없는 모양');
     const later = new Date(Date.now() + LineageStore.KEEP_MS + 1);
-    assert.equal(await place.resumable('sess-1', later), null, '24시간이 지났다');
+    assert.equal(await place.resumable('sess-1', false, later), null, '24시간이 지났다');
     await place.remember('sess-1', false);
     assert.equal(await place.resumable('sess-1'), null, '앞 실행이 잘 끝나지 않았다');
+    assert.equal(await place.resumable('sess-1', true), null, '멈춘 것이 아니라 죽었다');
+    await place.remember('sess-1', false, true);
+    assert.equal(await place.resumable('sess-1'), null, '멈춘 세션은 바꾼 회차만 잇는다');
+    assert.equal(await place.resumable('sess-1', true), 'sess-1');
   });
 
   test('재개: 다른 도구 이름공간(옛 cairn)에서 남긴 세션은 새로 시작한다', async () => {

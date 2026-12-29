@@ -248,6 +248,31 @@ test('앱이 첫 질문에 붙인 지난 세션(훅의 additionalContext, F1)은
   );
 });
 
+test('일하는 중에 보낸 말(queued_command)도 사람 말로 읽는다. 알림은 아니다', () => {
+  const queued = (uuid: string, more: Record<string, unknown>) => ({
+    ...base,
+    type: 'attachment',
+    uuid,
+    attachment: { type: 'queued_command', commandMode: 'prompt', ...more },
+  });
+  const { lines } = read([
+    user('1', [{ type: 'text', text: '환불을 고쳐줘' }]),
+    queued('2', { prompt: '기록에 이유도 남겨줘' }),
+    queued('3', { prompt: [{ type: 'text', text: '테스트도' }] }),
+    queued('4', { prompt: '명령이 끝났어요', commandMode: 'task-notification' }),
+    assistant('5', [{ type: 'text', text: '고쳤어요' }]),
+  ]);
+  assert.deepEqual(
+    lines.map((l) => [l.role, l.text]),
+    [
+      ['user', '환불을 고쳐줘'],
+      ['user', '기록에 이유도 남겨줘'],
+      ['user', '테스트도'],
+      ['assistant', '고쳤어요'],
+    ],
+  );
+});
+
 test('지난 세션 찾기 도구(F2)가 돌려준 옛 글은 다시 모으지 않는다', () => {
   const { lines } = read([
     user('1', [{ type: 'text', text: '지난번 소식지 어떻게 했지' }]),

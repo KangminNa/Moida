@@ -37,7 +37,7 @@ const TURN_OPEN = ['queued', 'running', 'waiting'];
 // 대화 하나 (2차 1-5, ChatGPT · Claude 같은 모양): 가운데 주고받음, 아래 입력 칸 하나.
 // 에이전트가 일하는 동안에는 오른쪽에 "에이전트가 동시에 일하는 중" 칸이 붙는다 (ChatTeamPanel, 좁은 화면에서는 숨긴다).
 // 상대는 늘 Moda 에이전트 (O-2): 에이전트에게 나눠 맡기고, 승인은 결과 카드 하나로 정한다 (2차 2단계).
-// 일하는 중에도 보낸다: 덧붙인 말이 되고 Moda가 짧게 답한다 (2차 1-1). 신호가 오면 다시 읽는다.
+// 일하는 중에도 보낸다: 도는 Moda가 읽고 하던 일에 반영한다 (이어서 말하기, docs/허브.md 5g-2장). 신호가 오면 다시 읽는다.
 // 콘솔 U4a부터 Moda 화면(ModaThread)이 감싸고, 입력 위에 이어 말할 프로젝트 칩(chips)을 둔다
 export function ChatThreadPanel({
   id,
@@ -135,10 +135,7 @@ export function ChatThreadPanel({
     : d.turns.at(-1)?.waitReason === 'pick'
       ? '후보를 고르면 이어서 보낼 수 있어요'
       : null;
-  const hint =
-    d.state === 'working'
-      ? '일하는 중. Enter는 덧붙이기(회차마다 5개), ⌥Enter는 하던 일을 멈추고 이 말로 바꾸기'
-      : null;
+  const hint = d.state === 'working' ? 'Enter 이어서 말하기 · ⌥Enter 멈추고 바꾸기' : null;
 
   // 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 받지 않는다 (서버 ChatHistory.waiting과 같은 규칙)
   const refsEnabled = !!partner && !TURN_OPEN.includes(d.turns.at(-1)?.status ?? '');

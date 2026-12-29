@@ -68,6 +68,7 @@ function run(more: Partial<TaskRunRow> = {}): TaskRunRow {
     resumed: false,
     work_from: null,
     work_to: null,
+    hears: false,
     ...more,
   };
 }

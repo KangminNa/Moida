@@ -13,18 +13,21 @@ export class JobLineage {
     readonly candidate: string | null,
     /** 러너가 재개하기로 한 CLI 세션. 새로 시작하면 null */
     readonly resumeFrom: string | null = null,
+    /** 도는 도중에 온 말을 듣는 실행인가 (서버가 되돌려 알린다. 옛 서버면 없다) */
+    readonly hears = false,
   ) {}
 
   /** next_jobs의 run. 없거나 세션 키가 비면 null */
   static from(run: Json): JobLineage | null {
     const key = run.text('lineage');
     if (!key) return null;
-    return new JobLineage(key, run.flag('keep'), run.child('resume').optionalText('cli_session'));
+    const candidate = run.child('resume').optionalText('cli_session');
+    return new JobLineage(key, run.flag('keep'), candidate, null, run.flag('hears'));
   }
 
   /** 러너가 정한 이번 실행 */
   started(resumeFrom: string | null): JobLineage {
-    return new JobLineage(this.key, this.keep, this.candidate, resumeFrom);
+    return new JobLineage(this.key, this.keep, this.candidate, resumeFrom, this.hears);
   }
 
   get resumed(): boolean {

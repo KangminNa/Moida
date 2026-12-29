@@ -1,4 +1,5 @@
 import type { AiStream } from './ai-tool';
+import { pause } from './backoff';
 import type { Job } from './job';
 import type { JobLineage } from './job-lineage';
 import type { LineagePlace, LineageStore } from './lineage-store';
@@ -12,6 +13,9 @@ import { SessionUpload } from './session-upload';
 //   놓기(close)   고정 자리를 놓기 전에 이번 세션 파일을 서버에 넣는다 (S1c, SessionUpload). 고정 자리가 있는 일만
 // 세션 키가 없는 일(next_jobs에 run이 없는 일, 작업 토큰이 없는 일)은 아무것도 하지 않는다.
 export class RunRecorder {
+  /** 앞 실행은 취소를 다음 보고(3초)에서 알고, 끄는 데 3초까지 걸린다 */
+  private static readonly HANDOVER_MS = 8_000;
+  private static readonly HANDOVER_STEP_MS = 250;
   private place: LineagePlace | null = null;
   private lineage: JobLineage | null = null;
   /** remember가 받은 이번 CLI 세션 */
@@ -33,13 +37,24 @@ export class RunRecorder {
     if (lineage === null || job.runToken === null) return job;
     this.taskId = job.taskId;
     if (lineage.keep && this.resumes)
-      this.place = await this.store.claim(lineage.key).catch((error: Error) => {
+      this.place = await this.claim(lineage.key, job.chat?.redirected ?? false).catch((error) => {
         this.log.info(`${job.taskId}: 세션 키의 자리를 잡지 못해 새로 시작해요: ${error.message}`);
         return null;
       });
-    const resumeFrom = (await this.place?.resumable(lineage.candidate)) ?? null;
+    const cutOk = job.chat?.redirected ?? false;
+    const resumeFrom = (await this.place?.resumable(lineage.candidate, cutOk)) ?? null;
     this.lineage = lineage.started(resumeFrom);
     return job.withLineage(this.lineage);
+  }
+
+  /** 멈추고 바꾼 회차면 앞 실행이 꺼지며 자리를 놓을 때까지 잠깐 기다린다 */
+  private async claim(key: string, redirected: boolean): Promise<LineagePlace | null> {
+    const until = Date.now() + (redirected ? RunRecorder.HANDOVER_MS : 0);
+    for (;;) {
+      const place = await this.store.claim(key);
+      if (place !== null || Date.now() >= until) return place;
+      await pause(RunRecorder.HANDOVER_STEP_MS);
+    }
   }
 
   /** begin이 정한 이번 실행을 다시 실은 일 (단계가 지시문을 새로 만들 때) */
@@ -54,12 +69,12 @@ export class RunRecorder {
 
   /**
    * 끝: 고정 자리에 이번 CLI 세션을 남긴다. endedOk: CLI가 잘 끝났거나 승인 · 위임으로 기다리게 되어 끈 것
-   * (다음 실행이 재개해도 되는 세션)
+   * (다음 실행이 재개해도 되는 세션). cut: 관리자가 멈춰서 하던 중에 끊긴 것 (멈추고 바꾼 회차만 재개한다)
    */
-  async remember(stream: AiStream, endedOk: boolean): Promise<void> {
+  async remember(stream: AiStream, endedOk: boolean, cut = false): Promise<void> {
     if (this.lineage === null) return;
     this.cliSession = stream.sessionId;
-    await this.place?.remember(stream.sessionId, endedOk).catch(() => {});
+    await this.place?.remember(stream.sessionId, endedOk, cut).catch(() => {});
   }
 
   /** 고정 자리를 놓는다 (일이 어떻게 끝나든). 그 전에 남은 이번 CLI 세션 파일을 서버에 넣는다 (넣지 못해도 일과 상관없다) */

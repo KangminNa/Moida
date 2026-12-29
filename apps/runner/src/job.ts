@@ -334,7 +334,7 @@ export class Job {
       prompts.fill('task', { title: this.title, instruction: this.instruction }),
       this.deliver ? prompts.fill('deliver', { deliver: this.deliver }) : '',
     ].filter(Boolean);
-    if (this.chat) parts.push(this.chat.part(prompts, !this.lineage?.resumed));
+    if (this.chat) parts.push(this.chat.part(prompts, this.lineage?.resumed, this.lineage?.hears));
     if (this.target) {
       const { kind, id, version } = this.target;
       parts.push(

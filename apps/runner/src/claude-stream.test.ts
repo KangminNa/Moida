@@ -195,6 +195,28 @@ describe('Claude 출력 읽기', () => {
     assert.equal(stream.finalText, '끝');
   });
 
+  test('답이 둘이면(도중에 온 말): modelUsage와 비용은 지금까지의 합, usage는 그 답의 몫', () => {
+    const answers = (withModels: boolean) => {
+      const stream = new ClaudeStream();
+      const tokens = [1, 2].map((nth) => {
+        const [event] = stream.read(
+          line({
+            type: 'result',
+            subtype: 'success',
+            result: `답 ${nth}`,
+            usage: { input_tokens: 10 },
+            total_cost_usd: nth,
+            ...(withModels ? { modelUsage: { a: { inputTokens: 10 * nth } } } : {}),
+          }),
+        );
+        return event?.tokens;
+      });
+      return [tokens, stream.usage.input, stream.usage.costUsd, stream.finalText];
+    };
+    assert.deepEqual(answers(true), [[10, 10], 20, 2, '답 1\n\n답 2']);
+    assert.deepEqual(answers(false), [[10, 10], 20, 2, '답 1\n\n답 2']);
+  });
+
   test('result의 modelUsage가 더 크면 모자란 만큼 더한다', () => {
     const stream = new ClaudeStream();
     stream.read(assistant('m', { input_tokens: 10 }, { type: 'text', text: '답' }));

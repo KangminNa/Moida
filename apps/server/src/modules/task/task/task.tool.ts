@@ -63,6 +63,11 @@ export class NextJobsTool extends BaseTool {
       local_mcp: {
         type: 'boolean',
       },
+      hears: {
+        type: 'array',
+        items: { type: 'string' },
+        maxItems: NextJobsInput.TOOLS_MAX,
+      },
     },
   };
 
@@ -114,6 +119,15 @@ export class ReportProgressTool extends BaseTool {
       resumed: { type: 'boolean' },
       work_from: { type: 'string', maxLength: 64 },
       work_to: { type: 'string', maxLength: 64 },
+      heard: {
+        type: 'array',
+        maxItems: ReportProgressInput.EVENTS_MAX,
+        items: {
+          type: 'object',
+          properties: { n: { type: 'integer', minimum: 1 } },
+          required: ['n'],
+        },
+      },
       plan_usage: {
         type: 'array',
         maxItems: ReportProgressInput.PLAN_USAGE_MAX,

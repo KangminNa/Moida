@@ -613,7 +613,7 @@ describe('러너가 일을 처리한다', () => {
     await cancelTask(created);
 
     await gone(seen.pid);
-    await runner.logged(`${created.id}: 주인이 취소했어요`);
+    await runner.logged(`${created.id}: 관리자가 취소했어요`);
     const task = await getTask(created.id);
     assert.equal(task.status, 'cancelled');
     assert.equal(task.result, null);
@@ -633,7 +633,7 @@ describe('러너가 일을 처리한다', () => {
     );
     await cancelTask(created);
     await gone(seen.pid);
-    await runner.logged(`${created.id}: 주인이 취소했어요`);
+    await runner.logged(`${created.id}: 관리자가 취소했어요`);
   });
 
   test('결재를 올리면 AI CLI를 끄고 waiting으로 남긴다', async () => {
@@ -769,6 +769,48 @@ describe('러너가 일을 처리한다', () => {
       const room = ok(await api.get(`/api/chats/${chat.id}`, owner)) as { turns: Json[] };
       return room.turns[0]?.status === 'done' ? room : null;
     });
+  });
+
+  test('일하는 중에 보낸 말은 도는 AI가 읽고 답 하나에 담는다 (이어서 말하기)', async () => {
+    const spy = new Spy();
+    const chat = ok(
+      await api.request('POST', '/api/chats', owner, {
+        requestId: randomUUID(),
+        message: `환불을 고쳐줘\n${spy.mark} [fake:listen]`,
+      }),
+      201,
+    );
+    await spy.seen();
+    const room = async () =>
+      ok(await api.get(`/api/chats/${chat.id}`, owner)) as {
+        chat: Json;
+        turns: Json[];
+        news: Json[];
+      };
+    ok(
+      await api.request('POST', `/api/chats/${chat.id}/messages`, owner, {
+        requestId: randomUUID(),
+        version: (await room()).chat.version,
+        message: '기록에 이유도 남겨줘',
+      }),
+      201,
+    );
+    const done = await until('회차가 끝남', async () => {
+      const now = await room();
+      return now.turns[0]?.status === 'done' ? now : null;
+    });
+    assert.match(
+      String(done.turns[0]?.reply),
+      /들은 말: 관리자가 이어서 한 말:\n기록에 이유도 남겨줘/,
+    );
+    const said = done.news.find((n) => n.kind === 'appended');
+    assert.deepEqual((said?.data as Json)?.hear, 'now');
+    const heard = done.news.filter((n) => n.kind === 'heard');
+    assert.deepEqual(
+      heard.map((n) => n.data),
+      [{ hear: 'read', says: [said?.n] }],
+    );
+    assert.equal(done.news.filter((n) => n.kind === 'reply').length, 0, '따로 답하지 않는다');
   });
 
   test('대화에 넣은 사진은 작업 폴더의 photos/에 받아 두고, 지시문에 그 경로를 적는다 (대화에 사진 넣기)', async () => {
@@ -1287,7 +1329,7 @@ describe('코드 작업 (작업 공간)', () => {
     await cancelTask(created);
 
     await gone(second);
-    await slot.logged(`${created.id}: 주인이 취소했어요`);
+    await slot.logged(`${created.id}: 관리자가 취소했어요`);
     const task = await getTask(created.id);
     assert.equal(task.status, 'cancelled');
     assert.equal(task.result, null);
@@ -1685,12 +1727,12 @@ describe('웹 AI 로그인', () => {
     const taskId = await begin('claude');
     await step('claude', 'waiting_code');
     await cancelTask({ id: taskId });
-    await runner.logged(`${taskId}: 주인이 취소했어요`);
+    await runner.logged(`${taskId}: 관리자가 취소했어요`);
     const next = await begin('claude');
     assert.notEqual(next, taskId);
     await step('claude', 'waiting_code');
     await cancelTask({ id: next });
-    await runner.logged(`${next}: 주인이 취소했어요`);
+    await runner.logged(`${next}: 관리자가 취소했어요`);
   });
 
   test('Codex: 주소와 코드를 보이고, 로그인이 끝나면 auth.json을 만료 없이 저장한다', async () => {

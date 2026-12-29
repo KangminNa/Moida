@@ -52,3 +52,23 @@ test('지시를 바꾼 회차에는 바뀐 지시 단락', () => {
     /지시를 바꿨어요/,
   );
 });
+
+// 이어서 말하기 (2026-12-29)
+test('듣는 실행에만 도중에 올 말을 어떻게 다룰지 적고, 늦은 말은 앞 회차에 이어서 답한다', () => {
+  const turn = (chat: object) =>
+    ChatTurn.from(Json.of({ chat: { chatId: 'c1', turn: 1, ...chat } }));
+  assert.match(turn({})?.part(pack, false, true) ?? '', /관리자가 이어서 한 말/);
+  assert.doesNotMatch(turn({})?.part(pack) ?? '', /이어서 한 말/);
+  const late = turn({ reply: true, late: true })?.part(pack) ?? '';
+  assert.match(late, /읽기 전에 그 일이 끝났습니다/);
+  assert.doesNotMatch(late, /최종 답은 그 회차가 따로/);
+  assert.match(turn({ reply: true })?.part(pack) ?? '', /최종 답은 그 회차가 따로/);
+});
+
+test('멈추고 바꾼 회차는 세션을 이어도 앞 대화를 싣는다 (멈추기 전에 읽지 못한 말)', () => {
+  const history = [{ from: 'owner', text: '읽지 못한 말' }];
+  const text = (chat: object) =>
+    ChatTurn.from(Json.of({ chat: { chatId: 'c1', turn: 2, history, ...chat } }))?.part(pack, true);
+  assert.doesNotMatch(text({}) ?? '', /읽지 못한 말/);
+  assert.match(text({ redirect: { turn: 1, before: '앞' } }) ?? '', /읽지 못한 말/);
+});

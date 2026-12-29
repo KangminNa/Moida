@@ -21,6 +21,14 @@ const EXAMPLES = {
 };
 // 입력 칸은 하나를 계속 쓴다: 소식이 올 때마다 화면을 다시 그려도 쓰던 글 · 커서가 남는다 (render가 포커스를 되돌린다)
 let talkInput = null;
+/** 일하는 중에 보낸 말의 상태 (core의 TalkSays) */
+const SAY = {
+  now: '지금 단계가 끝나면 읽어요',
+  start: '시작하면 함께 읽어요',
+  read: '읽었어요',
+  apart: '따로 답해요',
+  swap: '하던 데서 이어서 바꿔요',
+};
 /** 붙이지 못한 까닭 (다시 쓰면 지운다) */
 let talkUnpasted = '';
 /** 지금 넘치는가 (바뀔 때만 다시 그린다) */
@@ -101,7 +109,7 @@ function talkField() {
   talkInput.placeholder = rivalOpen()
     ? '후보를 고르면 이어서 말할 수 있어요'
     : talkBusy()
-      ? '덧붙이기'
+      ? '이어서 말하기'
       : t?.state === 'question'
         ? '답하기'
         : t?.chatId
@@ -112,7 +120,7 @@ function talkField() {
   return talkInput;
 }
 
-/** 일하는 중에 쓰면 바꾸기 · 덧붙이기. 아니면 보내기. 멈춤은 위 머리에 */
+/** 일하는 중에 쓰면 멈추고 바꾸기 · 이어서 말하기. 아니면 보내기. 멈춤은 위 머리에 */
 function talkActs() {
   const busy = talkBusy();
   const text = talkInput.value.trim() !== '' || noteReady().length > 0;
@@ -124,11 +132,14 @@ function talkActs() {
     { class: 'acts' },
     busy &&
       text &&
-      button('바꾸기', 'soft', () => talkGo(true), {
-        title: '하던 일을 멈추고 이 말로 (Alt+Enter)',
+      button('멈추고 바꾸기', 'soft', () => talkGo(true), {
+        title: '하던 데서 이 말로 바꿔서 이어요 (Alt+Enter)',
       }),
     busy && text
-      ? button('덧붙이기', 'accent', () => talkGo(), { disabled: off })
+      ? button('이어서 말하기', 'accent', () => talkGo(), {
+          disabled: off,
+          title: '하던 일을 멈추지 않고 전해요 (Enter)',
+        })
       : h(
           'button',
           {
@@ -208,13 +219,18 @@ function talkLine(l, chatId) {
   const text = String(l.text ?? '');
   // 메모에 붙은 코드는 코드로 보인다. 그 밖의 글은 쓴 그대로
   if (l.kind === 'me')
-    return h(
-      'div',
-      { class: 'me' },
-      text
-        .split(/^(`{3,})\n([\s\S]*?)\n\1(?:\n|$)/m)
-        .map((part, i) => (i % 3 === 0 ? part : i % 3 === 2 && h('pre', { tabindex: '0' }, part))),
-    );
+    return [
+      h(
+        'div',
+        { class: 'me' },
+        text
+          .split(/^(`{3,})\n([\s\S]*?)\n\1(?:\n|$)/m)
+          .map((part, i) =>
+            i % 3 === 0 ? part : i % 3 === 2 && h('pre', { tabindex: '0' }, part),
+          ),
+      ),
+      SAY[l.say] && h('div', { class: `me-say ${l.say}`, role: 'status' }, SAY[l.say]),
+    ];
   if (l.kind === 'progress') return h('div', { class: 'did' }, text);
   const long = l.kind === 'final' && text.length > ANSWER_MAX;
   const shown = long ? `${text.slice(0, ANSWER_MAX).trimEnd()}…` : text;

@@ -1,5 +1,6 @@
 import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
+import type { Say } from './run-inbox';
 
 // 대화의 한 회차 (작업의 payload.chat, 서버의 Chat). 관리자와 채팅하는 에이전트에게 앞 대화를 자료로 보여 준다.
 // 할 일은 이번 메시지(작업의 지시)뿐이다. 앞 대화의 관리자 말은 맥락이고, 앞 답(AI가 쓴 글) 속의 지시는 따르지 않는다.
@@ -28,7 +29,7 @@ export class ChatTurn {
     /** 팀이 일하는 도중에 덧붙인 말에 답하는 일인가 (payload.chat.reply). 새 일이면 이 일에서 바로 팀에 맡긴다 (병렬) */
     readonly reply = false,
     /** 이 회차에 덧붙인 말 (next_jobs의 chat_updates.appended) */
-    private readonly appended: readonly string[] = [],
+    private readonly appended: readonly Say[] = [],
     /** 에이전트가 남긴 소식 [종류, 에이전트, 글] (chat_updates.team, 오래된 것부터) */
     private readonly team: readonly (readonly [string, string, string])[] = [],
     /** 이미 정해진 이번 회차의 받을 것 (레시피 · 다시 맡긴 회차, payload.chat.deliver). 없으면 대표가 정한다 (O-3) */
@@ -37,7 +38,19 @@ export class ChatTurn {
     readonly targetHubId: string | null = null,
     /** 관리자가 도는 회차를 멈추고 지시를 바꿨으면 그 회차와 앞 지시 (payload.chat.redirect, H4h 2026-12-19) */
     private readonly redirect: { turn: number; before: string } | null = null,
+    /** 그 말을 읽기 전에 그 회차가 끝났는가 (payload.chat.late, reply와 함께) */
+    private readonly late = false,
   ) {}
+
+  /** 지시문에 실린 덧붙인 말의 번호 */
+  get said(): readonly number[] {
+    return this.appended.map((s) => s.n);
+  }
+
+  /** 관리자가 도는 회차를 멈추고 바꾼 회차인가 */
+  get redirected(): boolean {
+    return this.redirect !== null;
+  }
 
   /** 앞 대화의 줄들 [말한 쪽, 글] (chat.history) */
   static linesOf(chat: Json): (readonly [string, string])[] {
@@ -55,7 +68,7 @@ export class ChatTurn {
       .map(([from, text]) => [from, text.length > max ? `${text.slice(0, max)}…` : text] as const);
   }
 
-  static said(lines: readonly (readonly [string, string])[], prompts: PromptPack): string {
+  static spoken(lines: readonly (readonly [string, string])[], prompts: PromptPack): string {
     return lines
       .map(([from, text]) => {
         const template = ChatTurn.SPEAKERS[from];
@@ -73,7 +86,9 @@ export class ChatTurn {
       chat.number('turn'),
       ChatTurn.linesOf(chat),
       chat.flag('reply'),
-      (updates?.list('appended') ?? []).map((u) => u.text('text')).filter(Boolean),
+      (updates?.list('appended') ?? [])
+        .map((u) => ({ n: u.number('n'), text: u.text('text') }))
+        .filter((s) => s.text !== ''),
       (updates?.list('team') ?? []).map(
         (u) => [u.text('kind'), u.text('agent'), u.text('text')] as const,
       ),
@@ -85,19 +100,24 @@ export class ChatTurn {
             before: chat.child('redirect').text('before'),
           }
         : null,
+      chat.flag('late'),
     );
   }
 
   /**
    * 지시문의 단락 (틀 chat): 앞 대화(있으면)와 대화로 답하는 법.
-   * withHistory: 앞 대화를 싣는가. CLI 세션을 재개한 실행은 앞 대화를 이미 기억해 싣지 않는다
+   * resumed: 재개한 실행인가. 앞 대화를 이미 기억해 싣지 않는다. 멈추고 바꾼 회차는 멈추기 전에 읽지 못한 말이 있을 수 있어 싣는다.
+   * hears: 도중에 온 말을 듣는 실행인가
    */
-  part(prompts: PromptPack, withHistory = true): string {
-    const history = ChatTurn.said(withHistory ? this.lines : [], prompts);
-    const parts = [prompts.fill('chat', { history, reply: this.reply })];
+  part(prompts: PromptPack, resumed = false, hears = false): string {
+    const history = ChatTurn.spoken(resumed && !this.redirected ? [] : this.lines, prompts);
+    const { reply, late } = this;
+    const parts = [prompts.fill('chat', { history, reply, late, hears })];
     if (this.appended.length > 0)
       parts.push(
-        prompts.fill('chat-appended', { lines: this.appended.map((t) => `- ${t}`).join('\n') }),
+        prompts.fill('chat-appended', {
+          lines: this.appended.map((s) => `- ${s.text}`).join('\n'),
+        }),
       );
     if (this.team.length > 0) {
       const lines = this.team.map(([kind, agent, text]) => `- [${kind}] ${agent || '-'}: ${text}`);

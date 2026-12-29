@@ -10,6 +10,7 @@ import { ChatRepository } from './chat.repository';
 import { ChatHistory } from './chat-history.policy';
 import { ChatRival } from './chat-rival.policy';
 import type { ChatRivals } from './chat-rivals';
+import { ChatSays } from './chat-says';
 import { ChatUpdates } from './chat-update.policy';
 import { ChatWithdraw } from './chat-withdraw';
 
@@ -26,7 +27,7 @@ type Said = {
 /**
  * 대화에 말하기 한 번을 부르는 쪽의 트랜잭션에서 (AgentEdit과 같은 방식).
  * 관리자의 콘솔(ChatService.send), 기기의 ask_agent, 결과 카드의 수정 요청, 기능 패키지의 대화 입구(텔레그램, 2026-11-23)가
- * 같은 줄을 지난다: 새 대화면 대표가 맡아 첫 회차를 열고, 맡은 대화면 다음 회차나 끝나지 않은 회차에 덧붙인 말.
+ * 같은 줄을 지난다: 새 대화면 대표가 맡아 첫 회차를 열고, 맡은 대화면 다음 회차나 끝나지 않은 회차에 이어서 한 말.
  */
 export class ChatTalk {
   private static readonly APPEND = 'chat_append';
@@ -68,7 +69,7 @@ export class ChatTalk {
   }
 
   /**
-   * 맡은 대화에 말한다: 앞 회차가 끝났으면 다음 회차, 아니면 그 회차에 덧붙인 말 (소식 + 상대가 짧게 답하는 작업).
+   * 맡은 대화에 말한다: 앞 회차가 끝났으면 다음 회차, 아니면 그 회차에 이어서 한 말 (도는 AI가 바로 듣는다, ChatSays).
    * 같은 requestId는 한 번만 (회차는 회차의 requestId로, 덧붙인 말은 Idempotency로, 열쇠는 by).
    * version은 관리자가 본 대화의 판. 덧붙인 말이었으면 appended
    */
@@ -82,6 +83,7 @@ export class ChatTalk {
     version?: number,
   ): Promise<{ chat: Chat; appended: boolean }> {
     const chats = new ChatRepository(this.tx);
+    await chats.holdTurn(chat);
     const previous = await chats.previousTurns(chat, chat.spaceId);
     if (ChatHistory.sentAs(previous.at(-1), requestId)) return { chat, appended: false };
     const once = new Idempotency(this.tx, by, requestId, ChatTalk.APPEND);
@@ -100,18 +102,14 @@ export class ChatTalk {
       if (rivals) throw new RuleViolation(ChatTalk.RIVALS_WAIT);
       if (!refs.empty) throw new RuleViolation(ChatTalk.REFS_WAIT);
       const appended = await chats.countUpdates(current.id, [ChatUpdates.APPENDED]);
-      const reply = chat.appendTo(
-        current,
-        agent,
-        requestId,
-        message,
-        previous,
-        appended,
-        now,
-        deviceId,
-      );
+      const text = message.trim();
+      const hear = await new ChatSays(this.tx).hearing(current);
+      const data = hear && ({ hear, device: deviceId } as const);
+      chat.append(agent, current.id, text, appended, data, now);
       await chats.save(chat);
-      if (reply) await tasks.insertOnce(reply);
+      // 도는 AI가 듣지 못하면 (하위 작업 · 승인을 기다림, 옛 러너, Codex) 따로 답한다
+      const said = { turn: chat.turns, nth: appended + 1, text, requestId, deviceId, late: false };
+      if (!hear) await tasks.insertOnce(chat.reply(agent.id, said, previous, now));
       await once.remember({ chatId: chat.id });
       return { chat, appended: true };
     }

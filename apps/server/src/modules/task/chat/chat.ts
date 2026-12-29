@@ -15,15 +15,15 @@ import type { ChatNew, ChatRow, ChatUpdateKind, ChatUpdateNew, TaskNew } from '.
 import { ChatView } from './chat.view';
 import { ChatHistory, type ChatTurnExtra, type ChatTurnRow } from './chat-history.policy';
 import { type ChatCopy, type ChatOpening, ChatPlace } from './chat-place.policy';
-import { ChatRequest } from './chat-request.policy';
-import { type ChatSaid, ChatUpdates, type SettledLine } from './chat-update.policy';
+import { ChatRequest, type ReplySaid } from './chat-request.policy';
+import { type ChatSaid, ChatUpdates, type SayData, type SettledLine } from './chat-update.policy';
 import { TurnDeliver } from './turn-deliver.policy';
 
 // 대화 하나 (task.chats, 기획서 결정 2026-11-14). 관리자와 바로 아래 에이전트 하나가 채팅처럼 주고받는다.
 // 서버 본체에는 AI가 없어서 메시지 하나 = 상대에게 맡기는 작업 하나다 (회차, request_id chat:<대화>:<회차>).
 // 이 줄은 머리(상대 · 제목 · 회차 수)만 든다: 메시지는 작업의 지시, 답은 작업의 결과라 두 벌로 두지 않는다.
 // 앞 대화는 회차 작업의 payload.chat.history에 자료로 싣는다. read_url의 기준(주인의 글)은 그대로 이번 메시지뿐이다.
-// 2차 1-1: 회차가 끝나지 않았을 때 보낸 말은 덧붙인 말이 된다 (appendTo): 소식 한 줄 + 상대가 짧게 답하는 작업 하나.
+// 2차 1-1: 회차가 끝나지 않았을 때 보낸 말은 소식 한 줄이 되고 (append), 도는 AI가 듣는다 (ChatSays). 듣지 못하면 상대가 따로 답하는 작업 하나 (reply).
 // O-2 (2026-11-18): 상대는 늘 공간의 대표(Agent.lead). 열고(첫 메시지는 pending) 바로 대표가 맡는다 (assign).
 // O-2 전에 배정을 기다리던 대화(pending)는 다음 말에서 대표가 맡는다 (ChatService).
 // 대화의 소식(task.chat_updates, 추가만)은 이 엔티티를 거쳐 쌓인다 (ChatRepository.saveParts)
@@ -303,32 +303,26 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
   }
 
   /**
-   * 끝나지 않은 회차(current)에 덧붙인다: 소식 한 줄, 그리고 회차가 이미 돌고 있으면 대표가 답하는 작업 하나를 돌려준다
-   * (대기열의 회차는 빌릴 때 덧붙인 말을 함께 받으니 따로 답하지 않는다). 회차는 그대로 두어 팀은 하던 일을 계속한다.
-   * 덧붙인 말이 새 일이면 대표는 그 답 작업에서 바로 팀에 맡긴다 (병렬, 2026-11-20): 그래서 대화의 앱도 싣는다
-   * appended: 이 회차에 이미 덧붙인 수 (회차마다 APPEND_MAX개)
+   * 끝나지 않은 회차의 작업(taskId)에 말을 더한다: 소식 한 줄. 누가 듣는지는 data에 (ChatSays).
+   * appended: 이 회차에 이미 더한 수 (회차마다 APPEND_MAX개)
    */
-  appendTo(
-    current: ChatTurnRow,
-    agent: Agent,
-    requestId: string,
-    message: string,
-    previous: readonly ChatTurnRow[],
-    appended: number,
-    now: Date,
-    deviceId: string | null = null,
-  ): Task | null {
+  append(agent: Agent, taskId: string, text: string, appended: number, data: SayData, now: Date) {
     this.assertPartner(agent);
-    const text = message.trim();
     ChatUpdates.assertAppend(appended, text);
-    this.note(ChatUpdates.APPENDED, text, current.id, null, now);
+    this.note(ChatUpdates.APPENDED, text, taskId, null, now, data);
     this.touch(now);
-    if (current.status === Task.QUEUED) return null;
-    const turn = this.row.turns;
-    const chat = ChatRequest.reply(this.id, turn, requestId, ChatHistory.of(previous), deviceId);
+  }
+
+  /**
+   * 도는 AI가 듣지 못하는 말에 대표가 따로 답하는 작업 (…:reply:<n>). 회차는 그대로 두어 팀은 하던 일을 계속한다.
+   * 그 말이 새 일이면 대표는 이 작업에서 바로 팀에 맡긴다 (병렬, 2026-11-20)
+   */
+  reply(agentId: string | null, said: ReplySaid, previous: readonly ChatTurnRow[], now: Date) {
+    const { turn, nth, text } = said;
+    const chat = ChatRequest.reply(this.id, said, ChatHistory.of(previous));
     const title = `대화 · ${ChatHistory.firstLine(text, Chat.TASK_TITLE)}`;
-    const fields = { agent_id: agent.id, title, instruction: text, payload: { chat } };
-    return this.task(`${ChatRequest.turn(this.id, turn)}:reply:${appended + 1}`, fields, now);
+    const fields = { agent_id: agentId, title, instruction: text, payload: { chat } };
+    return this.task(`${ChatRequest.turn(this.id, turn)}:reply:${nth}`, fields, now);
   }
 
   /**
@@ -384,8 +378,9 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     taskId: string | null,
     agentId: string | null,
     now: Date,
+    data: Record<string, unknown> | null = null,
   ): void {
-    this.added.push(ChatUpdates.line(this, kind, text, taskId, agentId, now));
+    this.added.push(ChatUpdates.line(this, kind, text, taskId, agentId, now, data));
   }
 
   /** 에이전트가 일하는 도중에 남기는 소식 (MCP post_update). posted: 그 작업이 이미 남긴 수 */

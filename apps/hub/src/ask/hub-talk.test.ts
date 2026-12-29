@@ -11,7 +11,7 @@ type Args = Record<string, unknown>;
 /** 부른 도구를 적고, 차례로 준비한 답을 준다 */
 class FakeServer implements PushCaller {
   readonly calls: { tool: string; args: Args }[] = [];
-  readonly updates: (PushReply | Error)[] = [];
+  readonly updates: (PushReply | Promise<PushReply> | Error)[] = [];
   ask: PushReply | Error = { value: { id: 'chat-1' } };
 
   async call(tool: string, args: Args): Promise<PushReply> {
@@ -28,6 +28,14 @@ const news = (n: number, kind: string, text: string) => ({
   kind,
   text,
   created_at: '2026-12-18T10:00:00.000Z',
+});
+const said = (n: number, text: string, hear: 'now' | 'start' | null) => ({
+  ...news(n, 'appended', text),
+  say: hear && { hear, says: [] },
+});
+const heard = (n: number, hear: 'read' | 'left', says: number[]) => ({
+  ...news(n, 'heard', '읽었어요'),
+  say: { hear, says },
 });
 const updates = (state: string, items: object[], cursor = items.length) => ({
   value: { news: items, cursor, board: [{ chat_id: 'chat-1', state }] },
@@ -53,7 +61,7 @@ async function settle(): Promise<void> {
 test('보내면 새 대화를 열고, 소식을 커서로 이어 받아 끝에서 멈춘다', async () => {
   const server = new FakeServer();
   server.updates.push(
-    updates('working', [news(1, 'progress', '폴더를 읽는 중'), news(2, 'appended', '덧')]),
+    updates('working', [news(1, 'progress', '폴더를 읽는 중'), news(2, 'routed', '맡음')]),
     updates('done', [news(3, 'final', 'PDF 12개를 날짜별로 옮겼어요')], 3),
   );
   const { talk, last } = talkWith(server);
@@ -80,7 +88,7 @@ test('보내면 새 대화를 열고, 소식을 커서로 이어 받아 끝에�
       ['progress', '폴더를 읽는 중'],
       ['final', 'PDF 12개를 날짜별로 옮겼어요'],
     ],
-    '덧붙인 말(appended)은 싣지 않는다',
+    '화면에 쓰지 않는 종류(routed)는 싣지 않는다',
   );
 });
 
@@ -254,4 +262,102 @@ test('지난 대화를 열면 한 말과 소식을 때의 차례로 보이고, �
   );
   assert.equal(server.calls[0]?.args.after, undefined);
   assert.equal(server.calls[1]?.args.after, 3);
+});
+
+const says = (view: TalkView) =>
+  view.lines.filter((l) => l.kind === 'me').map((l) => [l.text, l.say]);
+
+/** 소식 하나를 붙들어 둔다: 말을 보낸 뒤에 놓는다 */
+function held() {
+  let release: (reply: PushReply) => void = () => {};
+  const reply = new Promise<PushReply>((done) => {
+    release = done;
+  });
+  return { reply, release };
+}
+
+test('이어서 말하기: 보낸 말에 상태가 붙고, 읽으면 바뀐다. 웹에서 보낸 말도 보인다', async () => {
+  const server = new FakeServer();
+  const { talk, last, seen } = talkWith(server);
+  const opened = held();
+  server.updates.push(opened.reply);
+  server.updates.push(updates('working', [heard(3, 'read', [1])], 3));
+  server.updates.push(updates('done', [news(4, 'final', '했어요')], 4));
+  await talk.send('고쳐줘');
+  await talk.send(' 이유도 남겨줘 ');
+  opened.release(updates('working', [said(1, '이유도 남겨줘', 'now'), said(2, '웹에서', 'start')]));
+  await settle();
+  const first = seen.find((v) => v.lines.some((l) => l.say === 'now'));
+  assert.deepEqual(first && says(first), [
+    ['고쳐줘', undefined],
+    ['이유도 남겨줘', 'now'],
+    ['웹에서', 'start'],
+  ]);
+  assert.ok(seen.some((v) => says(v).some(([, s]) => s === 'read') && v.state === 'working'));
+  assert.deepEqual(says(last()), [
+    ['고쳐줘', undefined],
+    ['이유도 남겨줘', 'read'],
+    ['웹에서', 'read'],
+  ]);
+  assert.equal(last().state, 'done');
+});
+
+test('읽기 전에 끝난 말: 회차가 끝나도 그 답이 올 때까지 이어 받는다', async () => {
+  const server = new FakeServer();
+  const { talk, last, seen } = talkWith(server);
+  const first = held();
+  server.updates.push(first.reply);
+  server.updates.push(updates('done', [heard(2, 'left', [1]), news(3, 'final', '했어요')], 3));
+  server.updates.push(updates('done', [news(4, 'reply', '더한 것도 했어요')], 4));
+  await talk.send('고쳐줘');
+  await talk.send('하나 더');
+  first.release(updates('working', [said(1, '하나 더', 'now')]));
+  await settle();
+  assert.ok(seen.some((v) => v.state === 'working' && v.lines.at(-1)?.text === '했어요'));
+  assert.deepEqual(says(last())[1], ['하나 더', 'apart']);
+  assert.equal(last().lines.at(-1)?.text, '더한 것도 했어요');
+  assert.equal(last().state, 'done');
+});
+
+test('따로 하는 답이 끝내 오지 않으면 그만 기다린다. 옛 서버의 소식에는 상태를 붙이지 않는다', async () => {
+  const server = new FakeServer();
+  const { talk, last } = talkWith(server);
+  server.updates.push(updates('done', [said(1, '하나 더', 'now'), heard(2, 'left', [1])], 2));
+  await talk.send('하나 더');
+  for (let i = 0; i < 5; i++) await settle();
+  assert.equal(last().state, 'done');
+
+  const old = new FakeServer();
+  const again = talkWith(old);
+  old.updates.push(updates('done', [news(1, 'appended', '덧'), news(2, 'final', '끝')]));
+  await again.talk.send('덧');
+  await settle();
+  assert.deepEqual(says(again.last()), [['덧', undefined]]);
+});
+
+test('멈추고 바꾸기: 바꾼 말에 상태가 붙고 기다리던 말은 새 회차로 넘어간다. 지난 대화도 같은 상태로', async () => {
+  const server = new FakeServer();
+  const { talk, seen, last } = talkWith(server);
+  server.updates.push(new Error('끊김'));
+  server.updates.push(updates('working', [said(1, '하나 더', 'now')]));
+  await talk.send('고쳐줘');
+  await talk.send('하나 더');
+  await talk.send('100원으로', true);
+  assert.ok(seen.some((v) => says(v).some(([text, s]) => text === '100원으로' && s === 'swap')));
+  await settle();
+
+  const past = [said(1, '하나 더', 'now'), heard(2, 'read', [1]), said(3, '또', 'now')];
+  const reply = updates('working', past, 3);
+  server.updates.push({
+    value: { ...reply.value, said: [{ text: '고쳐줘', at: '2026-12-18T09:00:00.000Z' }] },
+  });
+  await talk.load('chat-1');
+  const loaded = seen.find((v) => v.lines.some((l) => l.text === '또'));
+  assert.deepEqual(loaded && says(loaded), [
+    ['고쳐줘', undefined],
+    ['하나 더', 'read'],
+    ['또', 'now'],
+  ]);
+  talk.close();
+  assert.ok(last());
 });

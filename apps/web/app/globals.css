@@ -2093,6 +2093,27 @@ textarea.input {
   color: var(--faint);
 }
 
+/* 일하는 중에 보낸 말을 AI가 읽었나 (MineBubble) */
+.bubble-say {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--faint);
+}
+
+.bubble-say::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--run);
+}
+
+.bubble-say.done::before {
+  background: var(--ok);
+}
+
 .bubble.theirs .bubble-meta {
   font-weight: 600;
   color: var(--fg);

@@ -36,6 +36,18 @@ export class RunUsage {
     );
   }
 
+  /** 토큰은 더하고 비용은 뒤의 값으로 (비용만 지금까지의 합으로 오는 CLI) */
+  plusTokens(other: RunUsage): RunUsage {
+    return new RunUsage(
+      this.input + other.input,
+      this.output + other.output,
+      this.cacheRead + other.cacheRead,
+      this.cacheWrite + other.cacheWrite,
+      other.costUsd,
+      other.model ?? this.model,
+    );
+  }
+
   same(other: RunUsage): boolean {
     return JSON.stringify(this.toJSON('x')) === JSON.stringify(other.toJSON('x'));
   }

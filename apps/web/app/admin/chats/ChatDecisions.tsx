@@ -54,7 +54,7 @@ export function ChatDecisions({
   const [open, setOpen] = useState<number | null>(null);
   const [text, setText] = useState('');
   const shown = items.flatMap((n) => {
-    const d = decisionOf(n.decision);
+    const d = decisionOf(n.data);
     return d ? [{ n, d }] : [];
   });
   if (shown.length === 0) return null;

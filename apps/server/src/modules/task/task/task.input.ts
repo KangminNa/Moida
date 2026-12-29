@@ -142,8 +142,16 @@ export class NextJobsInput extends BaseRequest {
     readonly connectorCheck: boolean,
     /** 로컬(npm) 커넥터를 띄울 수 있는가 (내 컴퓨터 러너만 알린다, 검색 S8 (a)). 아니면 그 커넥터의 확인을 빌리지 않는다 */
     readonly localMcp: boolean,
+    /** 도는 도중에 온 말을 AI에게 줄 수 있는 엔진 (2026-12-29). 알리지 않으면 없음: 그 말은 따로 답한다 */
+    readonly hears: readonly string[],
   ) {
     super();
+  }
+
+  /** 그 엔진으로 도는 실행의 기록에 남길 것 (RunRecord) */
+  runBy(engine: string) {
+    const cli = this.cliVersions.get(engine) ?? null;
+    return { build: this.runnerBuild, cli, hears: this.hears.includes(engine) };
   }
 
   /** 빌릴 일을 거르는 러너의 능력 (TaskRepository.lockNext) */
@@ -173,6 +181,7 @@ export class NextJobsInput extends BaseRequest {
           f.textMap('cli_versions', NextJobsInput.BUILD_MAX),
           told('connector_check') ? f.boolean('connector_check') : false,
           told('local_mcp') ? f.boolean('local_mcp') : false,
+          f.optionalTextList('hears', NextJobsInput.TOOLS_MAX, 40) ?? [],
         ),
     );
   }
@@ -247,6 +256,8 @@ export class ReportProgressInput extends BaseRequest {
     readonly workFrom: string | null,
     /** AI가 끝났을 때의 커밋. 제출하지 않고 끝난 실행이 마지막 보고에 싣는다 */
     readonly workTo: string | null,
+    /** AI가 읽은 말의 번호 (답의 say에서 받은 n) */
+    readonly heard: readonly number[],
   ) {
     super();
   }
@@ -271,6 +282,7 @@ export class ReportProgressInput extends BaseRequest {
           f.optionalUuid('run_id'),
           f.optionalCommit('work_from'),
           f.optionalCommit('work_to'),
+          f.optionalNestedList('heard', ReportProgressInput.EVENTS_MAX).map((h) => h.version('n')),
         ),
     );
   }

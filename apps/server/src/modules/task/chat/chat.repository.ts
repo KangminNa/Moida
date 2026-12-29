@@ -7,6 +7,7 @@ import { ChatHistory, type ChatTurnRow } from './chat-history.policy';
 import type { PlanChildRow } from './chat-plan.policy';
 import { ChatRequest } from './chat-request.policy';
 import type { ChatTurnStateRow } from './chat-result.policy';
+import type { SayRow } from './chat-says';
 import { type ChatPlaceRow, ChatUpdates } from './chat-update.policy';
 
 // task.chats ↔ Chat. 불러오기 · 잠그기 · 저장은 기반이 한다. 소식(task.chat_updates)은 saveParts로 함께 넣는다 (추가만).
@@ -24,14 +25,62 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
     return this.findOne({ space_id: spaceId, request_id: requestId });
   }
 
+  /** 대화 하나. 지웠으면 null (끝나는 일이 지운 대화 때문에 막히지 않게) */
+  findById(spaceId: string, id: string): Promise<Chat | null> {
+    return this.findOne({ space_id: spaceId, id });
+  }
+
   /** 이전 대화를 만들 앞 회차들 (최근 ChatHistory.TURNS개, 오래된 것부터) */
   previousTurns(chat: Chat, spaceId: string): Promise<ChatTurnRow[]> {
     const ids = ChatRequest.turns(chat.id, chat.turns - ChatHistory.TURNS + 1, chat.turns);
     if (ids.length === 0) return Promise.resolve([]);
     return this.sql<ChatTurnRow[]>`
-      SELECT id, instruction, result, status, wait_reason, payload FROM task.tasks
-      WHERE space_id = ${spaceId} AND request_id = ANY(${ids}::text[])
-      ORDER BY created_at, id`;
+      SELECT t.id, t.instruction, t.result, t.status, t.wait_reason, t.payload,
+        -- 그 회차가 도는 동안 한 말과, 따로 답했으면 그 답
+        (SELECT json_agg(json_build_object('text', s.text, 'answer', r.result->>'text') ORDER BY s.n)
+         FROM (SELECT u.n, u.text, row_number() OVER (ORDER BY u.n) AS nth FROM task.chat_updates u
+           WHERE u.task_id = t.id AND u.kind = ${ChatUpdates.APPENDED}) s
+         LEFT JOIN task.tasks r
+           ON r.space_id = t.space_id AND r.request_id = t.request_id || ':reply:' || s.nth) AS said
+      FROM task.tasks t
+      WHERE t.space_id = ${spaceId} AND t.request_id = ANY(${ids}::text[])
+      ORDER BY t.created_at, t.id`;
+  }
+
+  /** 지금 회차의 작업을 잠근다: 말을 보내는 사이 그 일이 끝나 아무도 듣지 않는 말이 생기지 않게. 잠그는 순서는 대화 → 작업 */
+  async holdTurn(chat: Chat): Promise<void> {
+    await this.sql`
+      SELECT id FROM task.tasks
+      WHERE space_id = ${chat.spaceId} AND request_id = ${ChatRequest.turn(chat.id, chat.turns)}
+      FOR UPDATE`;
+  }
+
+  /** 회차 작업의 대화를 쥔다 (소식을 더할 수 있게). 다른 보고와는 겹쳐도 되고, 말하기 · 멈춤과는 차례를 지킨다 */
+  async holdFor(taskId: string): Promise<void> {
+    await this.sql`
+      SELECT c.id FROM task.tasks t JOIN task.chats c ON c.id = (t.payload->'chat'->>'chatId')::uuid
+      WHERE t.id = ${taskId} AND t.request_id LIKE ${`${ChatRequest.TURN_PREFIX}%`}
+      FOR KEY SHARE OF c`;
+  }
+
+  /** 그 작업의 지금 실행이 도중에 온 말을 들을 수 있는가 (next_jobs의 hears) */
+  async runHears(taskId: string): Promise<boolean> {
+    const [run] = await this.sql<{ hears: boolean }[]>`
+      SELECT hears FROM task.task_runs WHERE task_id = ${taskId} ORDER BY seq DESC LIMIT 1`;
+    return run?.hears ?? false;
+  }
+
+  /** 그 작업에 보냈지만 도는 AI가 아직 읽지도, 따로 답하지도 않은 말 (오래된 것부터) */
+  async unheard(taskId: string): Promise<SayRow[]> {
+    if (!(await this.runHears(taskId))) return [];
+    return this.sql<SayRow[]>`
+      SELECT s.id, s.n::int AS n, s.nth::int AS nth, s.text, s.data->>'device' AS device
+      FROM (SELECT u.id, u.n, u.text, u.data, row_number() OVER (ORDER BY u.n) AS nth
+        FROM task.chat_updates u
+        WHERE u.task_id = ${taskId} AND u.kind = ${ChatUpdates.APPENDED}) s
+      WHERE s.data ? 'hear' AND NOT EXISTS (SELECT 1 FROM task.chat_updates h
+        WHERE h.task_id = ${taskId} AND h.kind = ${ChatUpdates.HEARD} AND h.data->'says' @> to_jsonb(s.n))
+      ORDER BY s.n`;
   }
 
   /** 이 회차 작업에 쌓인 그 종류의 소식 수 (덧붙인 말 · post_update의 한도) */

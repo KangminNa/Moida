@@ -12,6 +12,7 @@ import {
 } from './progress';
 import type { Redactor } from './redactor';
 import type { RunEnding } from './run-ending';
+import { RunInbox } from './run-inbox';
 import type { RunRef } from './run-ref';
 import { RunUsage } from './run-usage';
 
@@ -41,6 +42,8 @@ export class ProgressReporter {
   private usageSent = RunUsage.NONE;
   /** 이 일의 로그인 방식 (run_usage의 method): subscription · api_key */
   method = 'subscription';
+  /** 일하는 중에 온 말 (이어서 말하기, 2026-12-29). 서버의 답에서 받고, 읽은 것을 다음 보고에 싣는다 */
+  readonly inbox: RunInbox;
   /** 쓰는 중인 답 · 생각 · 하는 일 (run_live, 2026-12-10). 기록과 따로 간다 */
   private readonly live: LiveDraft;
 
@@ -50,7 +53,10 @@ export class ProgressReporter {
     private readonly redactor: Redactor,
     leaseUntil: Date | null,
     private readonly app: AppLive | null = null,
+    /** 지시문에 이미 실린 말 (ChatTurn.said) */
+    said: readonly number[] = [],
   ) {
+    this.inbox = new RunInbox(said);
     this.lease = leaseUntil;
     this.live = new LiveDraft((snapshot) => server.live(run.taskId, snapshot), redactor, app);
   }
@@ -63,7 +69,8 @@ export class ProgressReporter {
     tellApp: AppLiveWrite | null,
   ): ProgressReporter {
     const app = tellApp && new AppLive(job, redactor, tellApp);
-    return new ProgressReporter(server, job, redactor, job.leaseUntil, app);
+    const said = job.lineage?.hears ? job.chat?.said : [];
+    return new ProgressReporter(server, job, redactor, job.leaseUntil, app, said);
   }
 
   /** 끝을 서버에 알린 뒤: 앱의 O.D에도 */
@@ -81,11 +88,13 @@ export class ProgressReporter {
     this.noteModel(stream.model);
     this.noteSession(stream.sessionId, resumed);
     this.usageNow = stream.usage;
+    this.inbox.follow(stream);
   }
 
   /** AI가 끝났다: 남은 기록을 싣고 이 띄우기의 사용량을 실행의 합에 더한다 (한 실행에서 다시 띄울 수 있다) */
   finishStream(stream: AiStream): void {
     void this.live.stop();
+    this.inbox.detach();
     this.add(stream.finish());
     this.usageDone = this.usageDone.plus(stream.usage);
     this.usageNow = RunUsage.NONE;
@@ -118,12 +127,16 @@ export class ProgressReporter {
     this.commit = sha;
   }
 
-  /** 보낼 것이 남지 않았는가 (보내지 않은 사용량 합도) */
+  /** 보낼 것이 남지 않았는가 (보내지 않은 사용량 합 · 읽은 말도) */
   get idle(): boolean {
     const usage = this.usageDone.plus(this.usageNow);
     const unsentUsage = !usage.empty && !usage.same(this.usageSent);
     return (
-      this.queue.length === 0 && this.plan.length === 0 && this.unsent === null && !unsentUsage
+      this.queue.length === 0 &&
+      this.plan.length === 0 &&
+      this.unsent === null &&
+      !unsentUsage &&
+      this.inbox.idle
     );
   }
 
@@ -139,6 +152,7 @@ export class ProgressReporter {
     const state = await this.server.report(this.run, batch);
     this.unsent = null;
     this.lease = state.leaseUntil ?? this.lease;
+    this.inbox.receive(state.say);
     return state;
   }
 
@@ -170,6 +184,7 @@ export class ProgressReporter {
     if (changed) this.usageSent = usage;
     const runUsage = changed ? usage.toJSON(this.method) : null;
     const events = this.queue.splice(0, count);
-    return ProgressBatch.of(events, plan, model, session, runUsage, commit);
+    const heard = this.inbox.takeRead();
+    return ProgressBatch.of(events, plan, model, session, runUsage, commit, heard);
   }
 }

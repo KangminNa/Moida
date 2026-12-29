@@ -3,6 +3,7 @@ import type { AiStream } from './ai-tool';
 import type { ConnectorCall } from './connector-calls';
 import type { Json } from './json';
 import type { Redactor } from './redactor';
+import type { Say } from './run-inbox';
 
 /** 실행 기록 한 줄 (task.task_events). 종류는 read · write · result · error */
 export class RunEvent {
@@ -129,6 +130,8 @@ export class ProgressBatch {
     readonly commit: string | null = null,
     /** AI가 끝났을 때 작업 폴더의 커밋 (work_to). 제출하지 않고 끝난 실행만 여기에 싣는다 */
     readonly left: string | null = null,
+    /** AI가 읽은, 일하는 중에 온 말의 번호 (RunInbox) */
+    readonly heard: readonly number[] = [],
   ) {}
 
   /** 제출하지 않고 끝난 실행이 남긴 커밋만 */
@@ -143,9 +146,20 @@ export class ProgressBatch {
     session: RunSession | null = null,
     runUsage: object | null = null,
     commit: string | null = null,
+    heard: readonly number[] = [],
   ): ProgressBatch {
     const requestId = events.length === 0 ? null : randomUUID();
-    return new ProgressBatch(requestId, events, planUsage, model, session, runUsage, commit);
+    return new ProgressBatch(
+      requestId,
+      events,
+      planUsage,
+      model,
+      session,
+      runUsage,
+      commit,
+      null,
+      heard,
+    );
   }
 }
 
@@ -169,6 +183,8 @@ export class ProgressState {
     readonly leaseUntil: Date | null,
     /** 이 실행의 몫이 끝났는가 (다른 실행이 맡는다). 옛 서버는 알리지 않는다 */
     readonly over = false,
+    /** 일하는 중에 온, 아직 읽었다고 알리지 않은 말 (RunInbox). 옛 서버는 보내지 않는다 */
+    readonly say: readonly Say[] = [],
   ) {}
 
   static from(raw: Json): ProgressState {
@@ -179,6 +195,7 @@ export class ProgressState {
       raw.flag('paused'),
       lease === null ? null : new Date(lease),
       raw.flag('over'),
+      raw.list('say').map((s) => ({ n: s.number('n'), text: s.text('text') })),
     );
   }
 

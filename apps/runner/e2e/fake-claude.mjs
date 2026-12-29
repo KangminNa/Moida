@@ -4,6 +4,7 @@
 //   [fake:spy=<파일>]   받은 인자·환경·폴더를 파일에 적는다 (작업 폴더의 photos/에 받은 사진의 이름 · sha256도)
 //   [fake:hang]         끝나지 않는다
 //   [fake:stubborn]     끝나지 않고 SIGTERM도 듣지 않는다
+//   [fake:listen]      도중에 온 말 하나를 읽을 때까지 일하다가 그 말을 넣어 답한다 (이어서 말하기)
 //   [fake:fail]         오류를 내고 코드 3으로 끝난다
 //   [fake:error-result] 코드 0으로 끝나지만 결과가 실패다
 //   [fake:approval]     작업 토큰으로 결재를 올린다 (MCP 설정 파일을 읽어서)
@@ -38,6 +39,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
 
 // 러너가 시작할 때 버전을 묻는다 (실행 기록의 cli_version)
 if (process.argv[2] === '--version') {
@@ -99,14 +101,34 @@ async function setupToken() {
   process.exit(0);
 }
 
-const prompt = await new Promise((resolve) => {
-  let text = '';
-  process.stdin.setEncoding('utf8');
-  process.stdin.on('data', (chunk) => {
-    text += chunk;
+// 열린 입력(--input-format stream-json): 지시도 도중에 온 말도 한 줄씩 오고, 읽을 때 되돌려 알린다 (--replay-user-messages)
+const listening = process.argv.includes('--input-format');
+const inbox = [];
+let arrived = () => {};
+if (listening)
+  createInterface({ input: process.stdin }).on('line', (line) => {
+    inbox.push(JSON.parse(line));
+    arrived();
   });
-  process.stdin.on('end', () => resolve(text));
-});
+const nextSaid = async () => {
+  while (inbox.length === 0)
+    await new Promise((resolve) => {
+      arrived = resolve;
+    });
+  const said = inbox.shift();
+  process.stdout.write(`${JSON.stringify({ ...said, isReplay: true })}\n`);
+  return said.message.content;
+};
+const readAll = () =>
+  new Promise((resolve) => {
+    let text = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      text += chunk;
+    });
+    process.stdin.on('end', () => resolve(text));
+  });
+const prompt = listening ? await nextSaid() : await readAll();
 
 const has = (name) => prompt.includes(`[fake:${name}]`);
 const resumeAt = process.argv.indexOf('--resume');
@@ -569,7 +591,7 @@ if (has('html-out')) {
   writeFileSync(join(dir, '시안.html'), '<!doctype html><html><body><h1>시안</h1></body></html>');
 }
 
-const text = '초안을 저장했어요';
+const text = has('listen') ? `들은 말: ${await nextSaid()}` : '초안을 저장했어요';
 assistant('msg_3', { input_tokens: 50, output_tokens: 10 }, { type: 'text', text });
 say({
   type: 'result',

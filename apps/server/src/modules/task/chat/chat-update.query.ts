@@ -190,6 +190,8 @@ export class ChatUpdateQuery extends BaseQuery {
         ${this.opened(device)}
         ${chatId === null ? sql`` : sql`AND c.id = ${chatId}`}
         ${project === null ? sql`` : sql`AND c.project = ${project}`}
+        -- 읽었다는 소식은 그 대화를 보는 화면에만
+        ${chatId === null ? sql`AND u.kind <> ${ChatUpdates.HEARD}` : sql``}
         AND u.tx < pg_snapshot_xmin(pg_current_snapshot())
         ${after === null ? sql`` : sql`AND u.n > ${after}`}
       ORDER BY u.n ${after === null ? sql`DESC` : sql`ASC`}
