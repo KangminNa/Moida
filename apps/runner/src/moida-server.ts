@@ -148,6 +148,7 @@ export class MoidaServer {
       ...(batch.runUsage === null ? {} : { run_usage: batch.runUsage }),
       ...(batch.commit === null ? {} : { work_from: batch.commit }),
       ...(batch.left === null ? {} : { work_to: batch.left }),
+      ...(batch.heard.length === 0 ? {} : { heard: batch.heard.map((n) => ({ n })) }),
     });
     return ProgressState.from(body);
   }

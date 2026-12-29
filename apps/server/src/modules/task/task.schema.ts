@@ -620,6 +620,7 @@ export const taskRuns = taskSchema.table('task_runs', {
   resumed: boolean('resumed'),
   work_from: text('work_from'),
   work_to: text('work_to'),
+  hears: boolean('hears').notNull(),
 });
 
 /** task.tasks */

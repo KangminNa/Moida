@@ -300,7 +300,14 @@ describe('가짜 러너', () => {
     });
     assert.deepEqual(
       { ...progress.body, lease_until: undefined },
-      { status: 'running', cancelled: false, paused: false, over: false, lease_until: undefined },
+      {
+        status: 'running',
+        cancelled: false,
+        paused: false,
+        over: false,
+        say: [],
+        lease_until: undefined,
+      },
     );
 
     const asked = await askApproval(job.run_token, {
@@ -788,6 +795,7 @@ describe('취소와 임대', () => {
       cancelled: false,
       paused: false,
       over: true,
+      say: [],
       lease_until: null,
     });
     assert.equal((await getTask(task.id)).leaseUntil, soon);

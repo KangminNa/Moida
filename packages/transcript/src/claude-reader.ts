@@ -86,6 +86,7 @@ export class ClaudeReader extends Reader {
       this.title(o, type);
       return;
     }
+    if (type === 'attachment' && this.midSay(o, ref)) return;
     if (IGNORED.has(type)) this.counts.skipped++;
     else this.unknown(type);
   }
@@ -147,6 +148,15 @@ export class ClaudeReader extends Reader {
     });
     if (o.interruptedByCancel === true && !interrupted)
       this.signal('interrupted', '사람이 멈춤', at, `${ref}:stop`);
+  }
+
+  /** 일하는 중에 보낸 사람 말은 첨부 기록(queued_command)으로 남는다. 백그라운드 알림 같은 다른 것이면 false */
+  private midSay(o: Rec, ref: string): boolean {
+    const a = rec(o.attachment);
+    if (a?.type !== 'queued_command' || (a.commandMode ?? 'prompt') !== 'prompt') return false;
+    if (a.isMeta === true || o.isMeta === true) return false;
+    this.say('user', TextShape.textOf(a.prompt), str(o.timestamp), ref);
+    return true;
   }
 
   /** 사람 말 한 칸. 멈춤 표시면 신호로 바꾸고 true */

@@ -224,7 +224,7 @@ export interface ChatPauseRow {
 export type ChatPauseNew = Partial<ChatPauseRow> & Pick<ChatPauseRow, 'id' | 'space_id' | 'chat_id'>;
 
 /** task.chat_updates.kind (값 목록 CHECK) */
-export const CHAT_UPDATE_KIND = ['member_done', 'member_failed', 'progress', 'decision', 'assumption', 'appended', 'reply', 'final', 'failed', 'review', 'question', 'routed'] as const;
+export const CHAT_UPDATE_KIND = ['member_done', 'member_failed', 'progress', 'decision', 'assumption', 'appended', 'reply', 'final', 'failed', 'review', 'question', 'routed', 'heard'] as const;
 export type ChatUpdateKind = (typeof CHAT_UPDATE_KIND)[number];
 /** task.chat_updates */
 export interface ChatUpdateRow {
@@ -807,6 +807,7 @@ export interface TaskRunRow {
   resumed: boolean | null;
   work_from: string | null;
   work_to: string | null;
+  hears: boolean;
 }
 export type TaskRunNew = Partial<TaskRunRow> & Pick<TaskRunRow, 'id' | 'space_id' | 'task_id' | 'seq' | 'runner_id'>;
 

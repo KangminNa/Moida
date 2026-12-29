@@ -15,6 +15,12 @@ export interface ChatSaid {
   data: Record<string, unknown> | null;
 }
 
+/**
+ * 일하는 중에 보낸 말의 data: hear는 누가 듣는가 (now 도는 AI · start 시작할 때), device는 기기가 보냈으면 그 기기.
+ * null이면 따로 답하는 작업이 맡는다
+ */
+export type SayData = { hear: 'now' | 'start'; device: string | null } | null;
+
 /** 끝난 작업이 남기는 소식 (Chat.settled). said: 관리자에게 돌아가는 말이면 task.chat.said에 실을 글 (2026-11-23) */
 export interface SettledLine {
   kind: ChatUpdateKind;
@@ -26,7 +32,7 @@ export interface SettledLine {
 //   에이전트(하위 작업)이 끝남 · 실패 → member_done · member_failed, 회차가 끝남 · 실패 → final · failed,
 //   덧붙인 말에 상대가 답함 → reply, 검토자 짝이 결과를 검토함 → review (2차 2단계),
 //   대표의 목표 확인 질문(ask_brief) → question (O-2 전의 배정 질문 · routed는 옛 기록으로만 남는다),
-//   에이전트가 post_update로 남김 → progress · decision · assumption, 덧붙인 말 → appended.
+//   에이전트가 post_update로 남김 → progress · decision · assumption, 일하는 중에 보낸 말 → appended, 그 말을 읽음 → heard.
 // 글은 AI가 쓴 결과 · 관리자의 말을 자르기만 한다 (설명 문장을 코드에서 덧붙이지 않는다). 취소는 소식이 아니다
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. Chat · ChatRepository · Query가 함께 쓴다
 export class ChatUpdates {
@@ -34,6 +40,8 @@ export class ChatUpdates {
   static readonly TOPIC = 'task.chat.updated';
   static readonly TEXT_MAX = 2000;
   static readonly APPENDED = 'appended';
+  /** 일하는 중에 보낸 말을 AI가 읽었거나 따로 답하게 됐다 (ChatSays, 2026-12-29) */
+  static readonly HEARD = 'heard';
   static readonly REPLY = 'reply';
   static readonly REVIEW = 'review';
   /** 회차의 최종 답 (알림이 된다) */
@@ -46,7 +54,7 @@ export class ChatUpdates {
   static readonly POSTED: readonly ChatUpdateKind[] = ['progress', 'decision', 'assumption'];
   static readonly POST_MAX = 20;
   /** 덧붙인 말은 회차마다 이만큼 */
-  static readonly APPEND_MAX = 5;
+  static readonly APPEND_MAX = 10;
 
   /** 소식 한 줄 (Chat.note가 쌓고 ChatRepository.saveParts가 넣는다) */
   static line(
@@ -79,12 +87,14 @@ export class ChatUpdates {
       throw new RuleViolation(`소식은 작업마다 ${ChatUpdates.POST_MAX}개까지예요`);
   }
 
-  /** 덧붙인 말 하나를 더해도 되는가 (Chat.appendTo): 회차마다 APPEND_MAX개, TEXT_MAX자까지 */
+  /** 덧붙인 말 하나를 더해도 되는가 (Chat.append): 회차마다 APPEND_MAX개, TEXT_MAX자까지 */
   static assertAppend(appended: number, text: string): void {
     if (appended >= ChatUpdates.APPEND_MAX)
-      throw new RuleViolation(`덧붙인 말은 회차마다 ${ChatUpdates.APPEND_MAX}개까지예요`);
+      throw new RuleViolation(
+        `일하는 중에는 ${ChatUpdates.APPEND_MAX}번까지 이어서 말할 수 있어요`,
+      );
     if (text.length > ChatUpdates.TEXT_MAX)
-      throw new RuleViolation(`덧붙인 말은 ${ChatUpdates.TEXT_MAX}자까지예요`);
+      throw new RuleViolation(`일하는 중에는 한 번에 ${ChatUpdates.TEXT_MAX}자까지예요`);
   }
 
   /** 소식의 글: 앞뒤 공백을 떼고 TEXT_MAX자로 자른다. 비었으면 RuleViolation */

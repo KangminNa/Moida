@@ -411,8 +411,11 @@ export class ChatDetailView {
         agent: r.agent,
         taskId: r.task_id,
         createdAt: r.created_at.toISOString(),
-        /** 판단의 모양 (L1, kind decision만): { chosen, alternatives, why, weight, step }. 없으면 null */
-        decision: r.data,
+        /**
+         * 종류마다의 모양: 판단(decision, L1) { chosen, alternatives, why, weight, step },
+         * 일하는 중에 보낸 말(appended) · 읽음(heard) { hear, says } (chat-update.view.ts의 say). 없으면 null
+         */
+        data: r.data,
       })),
       /** 이 대화에 회차를 쌓는 자동화 (O-3): 매일 시각(atTime "HH:MM") · 요일(월 1 ~ 일 7) 또는 N시간 · N분마다 */
       automations: this.automations.map((a) => ({

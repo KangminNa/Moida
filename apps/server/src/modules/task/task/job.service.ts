@@ -16,6 +16,7 @@ import { Engines } from '../ai/engines';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { ChatPauseRepository } from '../chat/chat-pause.repository';
+import { ChatSays } from '../chat/chat-says';
 import { RunnerRepository } from '../runner/runner.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
@@ -111,6 +112,7 @@ export class JobService extends BaseService {
           ? null
           : new Idempotency(tx, runnerId, req.requestId, JobService.REPORT);
       const repeated = (await once?.previous()) ?? null;
+      const says = await ChatSays.hold(tx, req.taskId);
       const task = await tasks.lock(spaceId, req.taskId);
       const runs = new TaskRunRepository(tx);
       // 다시 보낸 보고도 이 러너가 맡았던 일이어야 한다: 남겨 둔 결과에는 작업 id가 없어서,
@@ -131,7 +133,8 @@ export class JobService extends BaseService {
       }
       // 일하는 동안에는 next_jobs를 부르지 않으므로 진행 보고로 닿은 때를 남긴다 (잠그는 순서의 맨 뒤)
       await new RunnerRepository(tx).seen(spaceId, runnerId, now, actor.inSandbox());
-      return task.progressView(await this.agentPaused(tx, task), over);
+      const say = over ? [] : await says.reported(task, req.heard, now);
+      return task.progressView(await this.agentPaused(tx, task), over, say);
     });
   }
 
@@ -253,8 +256,8 @@ export class JobService extends BaseService {
         task.lease(runnerId, agent?.id ?? null, now);
         const skill = task.skill === null ? null : await packageOf(task.skill, task.id);
         const prompt = agent ? prompts : null;
-        const cli = req.cliVersions.get(engine ?? task.toolFor(null) ?? '') ?? null;
-        const record = new RunRecord(agent ?? null, skill, prompt, req.runnerBuild, cli);
+        const by = req.runBy(engine ?? task.toolFor(null) ?? '');
+        const record = new RunRecord(agent ?? null, skill, prompt, by);
         task.recordRun(runnerId, record, now);
         await tasks.save(task);
         const tooling = { extra: null, localMcp: req.localMcp, relay: hubId !== null };

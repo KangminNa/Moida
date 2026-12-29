@@ -3,6 +3,7 @@ import type { PushCaller } from '@moida/transcript';
 import type { JobPlace } from './job-press';
 import type { LiveLine } from './live-line';
 import { addSpent, type Spent, spentLine } from './spent';
+import { type SayState, type TalkNews, TalkSays } from './talk-says';
 
 // 허브 앱에서 바로 시키기 (T7 2026-12-18, docs/허브.md 8d장).
 // 앱 입력창의 말을 서버의 Moda에게 맡기고(MCP ask_agent), 그 대화의 소식을 긴 기다림으로 이어 받는다(agent_updates).
@@ -23,6 +24,9 @@ export interface TalkLine {
   readonly kind: 'me' | 'progress' | 'question' | 'final' | 'failed';
   readonly text: string;
   readonly at: string;
+  /** 일하는 중에 보낸 말의 번호와 상태 (TalkSays) */
+  readonly n?: number;
+  readonly say?: SayState;
 }
 
 export interface TalkView {
@@ -43,14 +47,6 @@ export interface TalkLive {
   readonly text: string;
 }
 
-interface News {
-  n: number;
-  chat_id: string;
-  kind: string;
-  text: string;
-  created_at: string;
-}
-
 interface Board {
   chat_id: string;
   state: string;
@@ -62,7 +58,7 @@ export class HubTalk {
   static readonly LINES_MAX = 60;
   private static readonly WAIT_SECONDS = 25;
   private static readonly RETRY_MS = 5000;
-  /** 소식의 종류 → 화면의 줄. 없는 종류(덧붙인 말 · 맡김 · 검토 · 하위 끝남)는 싣지 않는다 */
+  /** 소식의 종류 → 화면의 줄. 없는 종류(맡김 · 검토 · 하위 끝남)는 싣지 않는다. 일하는 중에 보낸 말과 읽음은 TalkSays가 */
   private static readonly SHOWN: Readonly<Record<string, TalkLine['kind']>> = {
     progress: 'progress',
     decision: 'progress',
@@ -83,7 +79,8 @@ export class HubTalk {
 
   private chatId: string | null = null;
   private state: TalkState = 'idle';
-  private lines: TalkLine[] = [];
+  private lines: readonly TalkLine[] = [];
+  private says = new TalkSays();
   private error: TalkError | null = null;
   private message: string | null = null;
   private live: TalkLive | null = null;
@@ -117,7 +114,7 @@ export class HubTalk {
   }
 
   /**
-   * 입력창의 말: 대화가 있으면 이어서(질문의 답 · 덧붙인 말), 없으면 새 대화.
+   * 입력창의 말: 대화가 있으면 이어서(질문의 답 · 일하는 중에 보낸 말), 없으면 새 대화.
    * redirect(H4h)면 하던 차례를 멈추고 이 말로 새 차례를 연다 (대화가 있을 때만). place는 새 대화가 일할 자리 (5d-2)
    */
   async send(raw: string, redirect = false, place?: JobPlace): Promise<void> {
@@ -130,7 +127,14 @@ export class HubTalk {
     this.state = 'sending';
     this.error = null;
     this.message = null;
-    this.push({ kind: 'me', text, at: new Date().toISOString() });
+    const swap = redirect && this.chatId !== null && before === 'working';
+    if (swap) this.lines = TalkSays.over(this.lines);
+    this.push({
+      kind: 'me',
+      text,
+      at: new Date().toISOString(),
+      ...(swap ? { say: 'swap' as const } : {}),
+    });
     this.emit();
     let reply: Awaited<ReturnType<PushCaller['call']>>;
     try {
@@ -173,7 +177,8 @@ export class HubTalk {
         this.refuse(reply.refused.message);
         return;
       }
-      this.lines = HubTalk.past(chatId, reply.value);
+      this.says = new TalkSays();
+      this.lines = this.past(chatId, reply.value);
       this.cursor = null;
       if (this.take(chatId, { ...reply.value, news: [] })) return;
     } catch {
@@ -203,16 +208,21 @@ export class HubTalk {
     return { kind, work_dir: folder, copy, ...(rivals.length > 0 ? { rivals } : {}) };
   }
 
-  /** 지난 대화의 줄들: 회차마다 한 말(said) · 덧붙인 말 · 소식을 때의 차례로 */
-  private static past(chatId: string, value: Record<string, unknown>): TalkLine[] {
+  /** 지난 대화의 줄들: 회차마다 한 말(said) · 일하는 중에 보낸 말 · 소식을 때의 차례로 */
+  private past(chatId: string, value: Record<string, unknown>): TalkLine[] {
     const said = (Array.isArray(value.said) ? value.said : []) as { text: string; at: string }[];
-    const news = (Array.isArray(value.news) ? value.news : []) as News[];
-    const lines: TalkLine[] = said.map((s) => ({ kind: 'me', text: s.text, at: s.at }));
+    const news = (Array.isArray(value.news) ? value.news : []) as TalkNews[];
+    let lines: readonly TalkLine[] = [];
     for (const n of news) {
-      const kind = n.kind === 'appended' ? 'me' : HubTalk.SHOWN[n.kind];
-      if (kind && n.chat_id === chatId) lines.push({ kind, text: n.text, at: n.created_at });
+      if (n.chat_id !== chatId) continue;
+      lines = this.says.read(lines, n);
+      const kind = HubTalk.SHOWN[n.kind];
+      if (kind) lines = [...lines, { kind, text: n.text, at: n.created_at }];
+      // 앞 회차에서 기다리던 말은 그 회차와 함께 끝났다
+      if (n.kind === 'final' || n.kind === 'failed') lines = TalkSays.over(lines);
     }
-    return lines.sort((a, b) => a.at.localeCompare(b.at)).slice(-HubTalk.LINES_MAX);
+    const first = said.map((s): TalkLine => ({ kind: 'me', text: s.text, at: s.at }));
+    return [...first, ...lines].sort((a, b) => a.at.localeCompare(b.at)).slice(-HubTalk.LINES_MAX);
   }
 
   /** 러너의 live 줄 (AppLive). 이 대화의 것만 */
@@ -239,6 +249,7 @@ export class HubTalk {
     this.message = null;
     this.live = null;
     this.spent = null;
+    this.says = new TalkSays();
     this.emit();
   }
 
@@ -281,9 +292,11 @@ export class HubTalk {
 
   /** 받은 소식 · 상태판을 싣는다. 끝났으면 true */
   private take(chatId: string, value: Record<string, unknown>): boolean {
-    const news = (Array.isArray(value.news) ? value.news : []) as News[];
+    const news = (Array.isArray(value.news) ? value.news : []) as TalkNews[];
+    this.says.waited(news.length);
     for (const n of news) {
       if (n.chat_id !== chatId) continue;
+      this.lines = this.says.read(this.lines, n).slice(-HubTalk.LINES_MAX);
       const kind = HubTalk.SHOWN[n.kind];
       if (kind) this.push({ kind, text: n.text, at: n.created_at });
       if (kind === 'final' || kind === 'failed') this.live = null;
@@ -295,6 +308,11 @@ export class HubTalk {
     const last = this.lines.at(-1);
     const state = board ? (HubTalk.STATES[board.state] ?? 'working') : this.state;
     this.state = state === 'working' && last?.kind === 'question' ? 'question' : state;
+    if (this.state === 'done' || this.state === 'failed') {
+      this.lines = TalkSays.over(this.lines);
+      // 회차는 끝났지만 따로 답할 말이 남았다
+      if (this.says.owed) this.state = 'working';
+    }
     if (this.state !== 'working') this.live = null;
     this.error = null;
     this.emit();

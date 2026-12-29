@@ -17,6 +17,7 @@ import { ProgressLedger } from '../task/progress-ledger.policy';
 import { TaskRepository } from '../task/task.repository';
 import { ChatRepository } from './chat.repository';
 import { ChatPlan } from './chat-plan.policy';
+import { ChatSays } from './chat-says';
 import type {
   AskBriefInput,
   NoteProgressInput,
@@ -40,13 +41,14 @@ import { TurnDeliver } from './turn-deliver.policy';
 // 대화 줄은 잠그지 않는다: 소식은 추가만이고, 한도는 작업마다 센다 (동시에 남기면 하나 더 들어갈 수 있다).
 @Injectable()
 export class ChatUpdateService extends BaseService {
-  /** 끝난 작업의 소식. 대화의 일이 아니거나, 소식이 아니거나(취소), 이미 남겼으면 그대로. 두 번 불려도 같다 */
+  /** 끝난 작업의 소식. 도는 동안 온 말 가운데 AI가 읽지 못한 것은 따로 답하게 한다 (ChatSays). 대화의 일이 아니거나, 소식이 아니거나(취소), 이미 남겼으면 그대로. 두 번 불려도 같다 */
   async noteSettled(actor: Actor, taskId: string): Promise<void> {
     SystemActor.require(actor);
     const now = new Date();
     await this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
       const place = await chats.placeOf(taskId);
+      if (place) await new ChatSays(tx).ended(place.space_id, taskId, now);
       const said = place ? ChatUpdates.settled(place) : null;
       if (!place || !said || (await chats.hasUpdate(taskId, said.kind))) return;
       const chat = await chats.load(place.space_id, place.chat_id);

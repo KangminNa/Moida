@@ -24,6 +24,14 @@ const ERROR = {
   too_long: '8000자까지예요. 긴 글은 웹에서 파일로 붙여 주세요',
   refused: '서버가 받지 않았어요',
 };
+/** 일하는 중에 보낸 말의 상태 (core의 TalkSays) */
+const SAY = {
+  now: '곧 읽어요',
+  start: '시작하면 함께 읽어요',
+  read: '읽었어요',
+  apart: '따로 답해요',
+  swap: '하던 데서 이어서 바꿔요',
+};
 let talk = null;
 /** 지금 O.D가 보이는 일 (buddy.js가 준다) */
 let shown = null;
@@ -102,11 +110,15 @@ function drawTalk() {
     const end =
       lines.at(-1)?.kind === 'me' || list.scrollHeight - list.scrollTop - list.clientHeight < 60;
     list.replaceChildren(
-      ...[...lines, ...live].map((l) => {
+      ...[...lines, ...live].flatMap((l) => {
         const li = document.createElement('li');
         li.className = String(l.kind);
         li.textContent = String(l.text ?? '');
-        return li;
+        if (!SAY[l.say]) return li;
+        const say = document.createElement('li');
+        say.className = `me-say ${l.say}`;
+        say.textContent = SAY[l.say];
+        return [li, say];
       }),
     );
     if (end) toEnd();
@@ -119,14 +131,14 @@ function drawTalk() {
   drawActs();
 }
 
-/** 일하는 중에 빈 칸이면 멈춤, 쓰면 바꾸기 · 덧붙이기. 아니면 보내기 */
+/** 일하는 중에 빈 칸이면 멈춤, 쓰면 바꾸기 · 이어서. 아니면 보내기 */
 function drawActs() {
   const busy = working();
   const text = input.value.trim() !== '';
   $('halt').hidden = !busy || text;
   $('swap').hidden = !busy || !text;
   $('go').hidden = busy && !text;
-  $('go').textContent = busy ? '덧붙이기' : '보내기';
+  $('go').textContent = busy ? '이어서' : '보내기';
   const over = input.value.length > ASK_MAX;
   $('go').disabled = !text || over || talk?.state === 'sending';
   $('swap').disabled = over;

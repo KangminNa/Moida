@@ -1631,6 +1631,27 @@ button.code-job:hover {
   padding: 9px 15px;
   border: 1px solid var(--line);
 }
+/* 일하는 중에 보낸 말을 AI가 읽었나 */
+.me-say {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -9px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.me-say::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--run);
+}
+.me-say.read::before,
+.me-say.swap::before {
+  background: var(--ok);
+}
 .a {
   display: grid;
   gap: 10px;

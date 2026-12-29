@@ -152,13 +152,13 @@ describe('나누기 (2026-12-14 Moda 하나)', () => {
 
     await drain();
     const room = ok(await api.get(`/api/chats/${chat.id}`, owner));
-    const plans = room.news.filter((n: Json) => n.kind === 'decision' && n.decision?.planned);
+    const plans = room.news.filter((n: Json) => n.kind === 'decision' && n.data?.planned);
     assert.equal(plans.length, 1, JSON.stringify(room.news));
     const [plan] = plans;
     assert.equal(plan.text, '일 3개를 나눠 맡김');
     assert.deepEqual(
       // 같은 때 만든 하위 작업끼리의 순서는 정해져 있지 않다
-      plan.decision.plan.map((p: Json) => [p.title, p.after]).sort(),
+      plan.data.plan.map((p: Json) => [p.title, p.after]).sort(),
       [
         ['교통', false],
         ['숙소', false],
@@ -171,7 +171,7 @@ describe('나누기 (2026-12-14 Moda 하나)', () => {
     await drain();
     const again = ok(await api.get(`/api/chats/${chat.id}`, owner));
     assert.equal(
-      again.news.filter((n: Json) => n.kind === 'decision' && n.decision?.planned).length,
+      again.news.filter((n: Json) => n.kind === 'decision' && n.data?.planned).length,
       1,
     );
   });

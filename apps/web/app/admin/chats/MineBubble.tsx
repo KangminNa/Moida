@@ -2,13 +2,25 @@
 
 import { useState } from 'react';
 import { when } from '../../_task/labels';
+import type { SayState } from './say-state';
 
 /** 이보다 길면 접는다 */
 const LINES = 12;
 const LENGTH = 900;
 
 // 사람의 말풍선. 긴 글(붙여 넣은 문서)은 앞부분만 보이고 누르면 펼친다 (2026-12-28에 ChatTurns에서 나눴다)
-export function MineBubble({ who, at, text }: { who: string; at?: string; text: string }) {
+// say: 일하는 중에 보낸 말을 AI가 읽었나
+export function MineBubble({
+  who,
+  at,
+  text,
+  say = null,
+}: {
+  who: string;
+  at?: string;
+  text: string;
+  say?: SayState | null;
+}) {
   const [open, setOpen] = useState(false);
   const long = text.length > LENGTH || text.split('\n').length > LINES;
   return (
@@ -27,6 +39,11 @@ export function MineBubble({ who, at, text }: { who: string; at?: string; text: 
         >
           {open ? '접기' : `전체 보기 · ${text.length.toLocaleString('ko-KR')}자`}
         </button>
+      )}
+      {say && (
+        <span className={say.done ? 'bubble-say done' : 'bubble-say'} role="status">
+          {say.label}
+        </span>
       )}
     </div>
   );

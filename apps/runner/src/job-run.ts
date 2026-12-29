@@ -177,7 +177,7 @@ export class JobRun {
       run = await this.runAi(fix, place, tool, prompts);
     }
     const ending = run.ending.succeeded ? await this.afterExit(run, place) : run.ending;
-    await this.recorder.remember(run.stream, run.ok);
+    await this.recorder.remember(run.stream, run.ok, run.ending.cancelled);
     await this.conclude(ending);
   }
 
@@ -198,6 +198,7 @@ export class JobRun {
       this.reporter.noteStream(stream, job.lineage?.resumed ?? false);
       if (stream.breach !== null || stream.stuck !== null) wake.abort();
     });
+    this.reporter.inbox.attach(child, (text) => prompts.fill('chat-say', { text }));
     void child.exited.then(() => wake.abort());
     const decided = await this.watch(stream, wake.signal);
     if (decided) await child.kill();
@@ -244,9 +245,8 @@ export class JobRun {
     const { stage, checks, note, redactor } = this;
     let finished = run.ending;
     if (stage !== null) {
-      const { finalText } = run.stream;
       finished = await this.during((signal) =>
-        stage.finish(finalText, checks, signal, note, redactor, workspace.workDir),
+        stage.finish(run.stream.finalText, checks, signal, note, redactor, workspace.workDir),
       );
       // 단계 뒤에 남은 기록(올림)을 보내고, 그사이 취소됐는지 한 번 더 본다
       const after = await this.flushForSubmit();

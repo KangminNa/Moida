@@ -57,6 +57,11 @@ export class ClaudeStream implements AiStream {
   private session: string | null = null;
   /** 쪼갠 사용량 · CLI가 알린 비용 (2026-12-01, 비용 보기) */
   private readonly meter = new UsageMeter();
+  /** 표준 입력으로 준 말 가운데 AI가 읽어 CLI가 되돌려 알린 것 (--replay-user-messages) */
+  private replayed: string[] = [];
+  private answered = false;
+  /** 앞의 답까지 CLI가 알린 합계 */
+  private settled = RunUsage.NONE;
 
   constructor(
     /** 이 실행에서 허락한 MCP 서버. 그 밖의 서버가 보이면 격리가 깨진 것 */
@@ -65,9 +70,19 @@ export class ClaudeStream implements AiStream {
     private readonly shellAllowed = false,
   ) {}
 
-  /** 마지막 답 */
+  /** 마지막 답. 답이 나오는 사이 말이 더 와서 답이 여럿이면 이어 붙인다 */
   get finalText(): string {
     return this.resultText ?? this.lastText;
+  }
+
+  takeRead(): readonly string[] {
+    return this.replayed.splice(0);
+  }
+
+  takeAnswered(): boolean {
+    const { answered } = this;
+    this.answered = false;
+    return answered;
   }
 
   /** CLI가 실패로 끝냈다면 그 이유 */
@@ -179,6 +194,10 @@ export class ClaudeStream implements AiStream {
   }
 
   private user(event: Json): readonly RunEvent[] {
+    if (event.flag('isReplay')) {
+      this.replayed.push(event.text('uuid'));
+      return [];
+    }
     const results = event
       .child('message')
       .list('content')
@@ -203,13 +222,15 @@ export class ClaudeStream implements AiStream {
 
   private result(event: Json): readonly RunEvent[] {
     this.settle(event);
+    this.answered = true;
     const text = event.text('result');
     if (event.flag('is_error') || event.text('subtype').startsWith('error')) {
       this.failureText = text || event.texts('errors').join('\n') || event.text('subtype');
       return [new RunEvent(RunEvent.ERROR, this.failureText, this.takeOwed())];
     }
-    this.resultText = text || this.lastText;
-    return [new RunEvent(RunEvent.RESULT, this.resultText, this.takeOwed())];
+    const answer = text || this.lastText;
+    this.resultText = this.resultText === null ? answer : `${this.resultText}\n\n${answer}`;
+    return [new RunEvent(RunEvent.RESULT, answer, this.takeOwed())];
   }
 
   /** 쓸 수 있는 창이 하나도 없으면 앞의 값을 지킨다 */
@@ -248,26 +269,14 @@ export class ClaudeStream implements AiStream {
   /** result의 합계와 비교해 모자란 토큰을 더한다 */
   private settle(event: Json): void {
     const models = event.child('modelUsage').values();
-    const usage = event.child('usage');
-    const total =
-      models.length > 0
-        ? models.reduce(
-            (sum, model) =>
-              sum +
-              ClaudeStream.tokensOf(
-                model.number('inputTokens'),
-                model.number('cacheCreationInputTokens'),
-                model.number('outputTokens'),
-              ),
-            0,
-          )
-        : ClaudeStream.tokensOf(
-            usage.number('input_tokens'),
-            usage.number('cache_creation_input_tokens'),
-            usage.number('output_tokens'),
-          );
-    this.owe(Math.max(0, total - this.counted));
-    this.meter.settle(ClaudeStream.usageOf(event, models));
+    // 답이 여럿일 때(도중에 온 말) modelUsage와 비용은 지금까지의 합이고 usage는 그 답의 몫이다
+    const now = ClaudeStream.usageOf(event, models);
+    const sum = models.length > 0 ? now : this.settled.plusTokens(now);
+    this.settled = sum;
+    this.owe(
+      Math.max(0, ClaudeStream.tokensOf(sum.input, sum.cacheWrite, sum.output) - this.counted),
+    );
+    this.meter.settle(sum);
   }
 
   /** result의 합계: modelUsage(하위 에이전트 포함)가 있으면 그 합, 없으면 usage. 비용은 total_cost_usd */

@@ -1,8 +1,16 @@
 import type { Agent } from '../agent/agent';
+import { ChatRequest } from '../chat/chat-request.policy';
 import type { SkillPackage } from '../skill/skill-package';
 import type { TaskRow, TaskRunNew, TaskRunRow } from '../task.tables';
 import { JobRunView } from './job-parts.view';
 import { RunLineage } from './run-lineage.policy';
+
+/** 빌리는 러너가 알린 것: 빌드, 그 엔진의 CLI 버전, 도는 도중에 온 말을 들을 수 있는가 */
+export interface RunnerTraits {
+  build: string | null;
+  cli: string | null;
+  hears: boolean;
+}
 
 // 실행 기록 한 줄 (task.task_runs): 이번 실행이 어떤 규칙으로 돌았나.
 // 에이전트 설정 판, 스킬 판(출처 · 판 번호 · 해시), 지시문 틀(moida-runner)의 판, 러너 빌드, CLI 버전, 세션 키(RunLineage).
@@ -17,8 +25,7 @@ export class RunRecord {
     private readonly skill: SkillPackage | null,
     /** 지시문 틀의 판. 에이전트 없는 일은 null */
     private readonly prompt: SkillPackage | null,
-    private readonly runnerBuild: string | null,
-    private readonly cliVersion: string | null,
+    private readonly by: RunnerTraits,
   ) {}
 
   /** 그 작업(빌린 뒤의 줄) · 러너의 줄. 몇 번째 실행인지(seq)는 Repository가 매긴다 */
@@ -39,8 +46,10 @@ export class RunRecord {
       prompt_source: this.prompt?.source ?? null,
       prompt_revision: this.prompt?.revision ?? null,
       prompt_hash: this.prompt?.hash ?? null,
-      runner_build: this.runnerBuild,
-      cli_version: this.cliVersion,
+      runner_build: this.by.build,
+      cli_version: this.by.cli,
+      // 도중에 온 말은 대화의 회차에만 간다 (ChatSays)
+      hears: this.by.hears && ChatRequest.parse(task.request_id) !== null,
       started_at: now,
       lineage: RunLineage.of(task),
     };
@@ -55,6 +64,7 @@ export class RunRecord {
     const run = this.made;
     if (run === null || !run.lineage) return null;
     const keeps = RunLineage.keeps(this.kind);
-    return new JobRunView(run.lineage, keeps, RunLineage.resumeOf(run, before, keeps));
+    const resume = RunLineage.resumeOf(run, before, keeps);
+    return new JobRunView(run.lineage, keeps, resume, run.hears ?? false);
   }
 }

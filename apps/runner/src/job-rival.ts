@@ -17,7 +17,7 @@ export class JobRival {
 
   /** 지시문 단락 (틀 rival) */
   part(prompts: PromptPack): string {
-    const history = ChatTurn.said(this.lines, prompts);
+    const history = ChatTurn.spoken(this.lines, prompts);
     return prompts.fill('rival', { count: String(this.count), history });
   }
 }

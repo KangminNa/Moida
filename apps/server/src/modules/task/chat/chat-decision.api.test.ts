@@ -159,10 +159,10 @@ describe('중간 판단 알림', () => {
     // 설계(set_plan, 2026-12-08)의 소식도 decision이라 뺀다
     const said = room.news.filter(
       (n: Json) =>
-        n.kind === 'decision' && !n.decision?.planned && !String(n.text).startsWith('설계를'),
+        n.kind === 'decision' && !n.data?.planned && !String(n.text).startsWith('설계를'),
     );
     assert.deepEqual(
-      said.map((n: Json) => [n.text, n.decision]),
+      said.map((n: Json) => [n.text, n.data]),
       [
         ['조사 범위', DECISION],
         ['모양 없는 판단', null],

@@ -358,6 +358,27 @@ body {
   max-height: 160px;
   overflow-y: auto;
 }
+/* 일하는 중에 보낸 말을 AI가 읽었나 */
+#lines .me-say {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+#lines .me-say::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d4a300;
+}
+#lines .me-say.read::before,
+#lines .me-say.swap::before {
+  background: #2f9e55;
+}
 #lines .progress {
   color: var(--soft);
   font-size: 0.8125rem;

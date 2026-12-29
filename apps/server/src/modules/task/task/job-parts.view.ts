@@ -12,6 +12,8 @@ export class JobRunView {
     private readonly lineage: string,
     private readonly keep: boolean,
     private readonly resume: string | null,
+    /** 도중에 온 말을 이 실행이 듣는다: report_progress의 답 say로 온다 (2026-12-29) */
+    private readonly hears: boolean,
   ) {}
 
   toJSON() {
@@ -19,6 +21,7 @@ export class JobRunView {
       lineage: this.lineage,
       keep: this.keep,
       resume: this.resume === null ? null : { cli_session: this.resume },
+      hears: this.hears,
     };
   }
 }

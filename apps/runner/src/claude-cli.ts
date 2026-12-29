@@ -63,6 +63,9 @@ export class ClaudeCli implements AiTool {
   /** 일에 쓰는 모델 계열 (Claude Code의 availableModels). 서버의 위임 모델 고르기(ModelTier.CHOICES)와 같다 */
   private static readonly MODELS: readonly string[] = ['opus', 'sonnet', 'haiku'];
 
+  /** 열린 표준 입력으로 말을 받고, 읽은 말을 되돌려 알린다 (이어서 말하기, RunInbox) */
+  private static readonly LISTEN = ['--input-format', 'stream-json', '--replay-user-messages'];
+
   static readonly HEADLESS_ENV: Readonly<Record<string, string>> = {
     ENABLE_CLAUDEAI_MCP_SERVERS: 'false',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
@@ -87,6 +90,8 @@ export class ClaudeCli implements AiTool {
   private tools: readonly ExternalMcp[] = [];
   /** 세션 파일을 남기는가: 세션 키의 고정 자리에서 도는 일 (2026-11-17) */
   private keep = false;
+  /** 도중에 온 말을 듣는 실행인가 (JobLineage.hears): 표준 입력을 열어 둔다 */
+  private hears = false;
   /** 재개할 CLI 세션. 새로 시작하면 null */
   private resumeFrom: string | null = null;
   /** --effort가 받는 값 (Claude Code 2.1의 도움말). 모르는 값은 넘기지 않고 CLI의 기본으로 */
@@ -127,6 +132,7 @@ export class ClaudeCli implements AiTool {
     this.web = runToken !== null && !this.closed && !readOnly;
     this.tools = runToken === null || job.sandboxed || this.closed ? [] : job.runtime.tools;
     this.keep = place !== null;
+    this.hears = job.lineage?.hears ?? false;
     this.resumeFrom = place === null ? null : (job.lineage?.resumeFrom ?? null);
     return JobWorkspace.open(
       runToken === null
@@ -234,6 +240,7 @@ export class ClaudeCli implements AiTool {
       '--verbose',
       // 쓰는 중인 답 · 생각의 조각 (실시간 보기 run_live, 2026-12-10). ClaudeStream은 이 줄을 넘기고 LiveDraft가 읽는다
       '--include-partial-messages',
+      ...(this.hears ? ClaudeCli.LISTEN : []),
       ...(this.keep ? [] : ['--no-session-persistence']),
       ...(this.resumeFrom === null ? [] : ['--resume', this.resumeFrom]),
       '--strict-mcp-config',
@@ -328,6 +335,7 @@ export class ClaudeCli implements AiTool {
       job.prompt(prompts, workspace.skillReady, null, workspace.outputsDir),
       onLine,
       workspace.user,
+      this.hears,
     );
   }
 }
@@ -341,6 +349,8 @@ export class ClaudeEngine implements EngineAdapter {
   readonly ownFile = null;
   readonly ownMethod = 'subscription';
   readonly resumes = true;
+  /** 재 본 가장 옛 버전 (서버 이미지의 버전). 그 전 CLI는 도중에 온 말을 따로 답한다 */
+  readonly hearsFrom = [2, 1, 302];
   /** 작업 폴더의 photos/에 받은 사진을 Read로 본다 (그림 파일을 읽으면 그림으로 받는다) */
   readonly photos = 'read';
   readonly signin = new ClaudeSignin();

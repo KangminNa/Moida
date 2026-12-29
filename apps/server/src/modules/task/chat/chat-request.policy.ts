@@ -2,6 +2,16 @@ import type { ChatRow } from '../task.tables';
 import type { ChatTurnExtra } from './chat-history.policy';
 import { ChatPlace } from './chat-place.policy';
 
+/** 따로 답할 말 하나 (Chat.reply): turn회차의 nth번째 말. late면 그 회차의 일이 읽지 못하고 끝났다 */
+export interface ReplySaid {
+  turn: number;
+  nth: number;
+  text: string;
+  requestId: string;
+  deviceId: string | null;
+  late: boolean;
+}
+
 // 대화의 일을 찾는 request_id (작업 쪽에 대화를 가리키는 칸을 두지 않아서 이름으로 찾는다. 목표 실행과 같다):
 //   회차 chat:<대화>:<회차>, 그 덧붙인 말의 답 …:reply:<n>, 검토 …:review, 대표 확인 …:accept.
 //   2026-12-02 전의 결재마다 검수는 chat:<대화>:inspect:<결재>였다 (검토 루프 하나로 합치며 없앴다).
@@ -21,6 +31,12 @@ export class ChatRequest {
   /** 회차 작업 */
   static turn(chatId: string, turn: number): string {
     return `${ChatRequest.TURN_PREFIX}${chatId}:${turn}`;
+  }
+
+  /** 회차 작업의 request_id면 그 대화와 회차. 답 · 검토 · 하위 작업이면 null */
+  static parse(requestId: string | null): { chatId: string; turn: number } | null {
+    const [, chatId, turn] = /^chat:([0-9a-f-]{36}):(\d+)$/.exec(requestId ?? '') ?? [];
+    return chatId ? { chatId, turn: Number(turn) } : null;
   }
 
   /** 회차의 결과를 결재 전에 검토하는 작업 (검토 루프 2단계). 회차마다 하나 */
@@ -65,19 +81,14 @@ export class ChatRequest {
     };
   }
 
-  /** 이 대화의 O-2 전 배정 일들의 앞부분 (토큰 합계) */
-  /** 회차에 덧붙인 말의 답 작업이 싣는 payload.chat. 기기가 보낸 말이면 관리자의 말로 보지 않게 via: device */
-  static reply(
-    chatId: string,
-    turn: number,
-    requestId: string,
-    history: unknown,
-    deviceId: string | null,
-  ) {
+  /** 따로 답하는 작업이 싣는 payload.chat. 기기가 보낸 말이면 관리자의 말로 보지 않게 via: device */
+  static reply(chatId: string, said: ReplySaid, history: unknown) {
+    const { turn, requestId, deviceId, late } = said;
     const via = deviceId === null ? {} : { via: 'device', device: deviceId };
-    return { chatId, turn, reply: true, requestId, history, ...via };
+    return { chatId, turn, reply: true, ...(late ? { late } : {}), requestId, history, ...via };
   }
 
+  /** 이 대화의 O-2 전 배정 일들의 앞부분 (토큰 합계) */
   static route(chatId: string): string {
     return `${ChatRequest.ROUTE_PREFIX}${chatId}:`;
   }

@@ -8,7 +8,7 @@ import { ClaudeStream } from './claude-stream';
 // projects/<작업 폴더>/<세션 id>.jsonl에 남기고, 재개(--resume)는 같은 설정 폴더 · 같은 작업 폴더에서만 찾는다.
 // 그래서 세션 키마다 폴더 하나를 두고 실행마다 그 자리를 다시 쓴다:
 //   config/projects/  CLI의 세션 파일 (남긴다)
-//   meta.json         앞 실행이 남긴 CLI 세션과 잘 끝났는지 { cliSession, endedOk, at, tools }
+//   meta.json         앞 실행이 남긴 CLI 세션과 잘 끝났는지 · 관리자가 멈춰 끊겼는지 { cliSession, endedOk, cut, at, tools }
 //   pushed.json       서버에 넣은 세션 파일마다 끝 바이트 { <파일 키>: n } (S1c, SessionUpload)
 //   lock              지금 쓰는 실행의 pid. 같은 세션 키의 일이 동시에 돌면 뒤의 것은 임시 자리에서 새로 시작한다
 //   그 밖(work · home · mcp.json · 설정 파일)은 실행마다 지운다
@@ -109,12 +109,18 @@ export class LineagePlace {
 
   /**
    * 재개할 CLI 세션: 서버의 후보(같은 러너 · 같은 에이전트 설정)와 앞 실행이 남긴 것이 같고, 앞 실행이 잘 끝났고, 도구 이름공간이 같고,
-   * 24시간 안이고, 세션 파일이 남아 있을 때만 그 id. 아니면 null (새로 시작한다)
+   * 24시간 안이고, 세션 파일이 남아 있을 때만 그 id. 아니면 null (새로 시작한다).
+   * cutOk: 관리자가 멈추고 지시를 바꾼 회차라 하던 중에 끊긴 세션도 잇는다 (끊긴 도구는 CLI가 끊겼다고 적어 둔다)
    */
-  async resumable(candidate: string | null, now = new Date()): Promise<string | null> {
+  async resumable(
+    candidate: string | null,
+    cutOk = false,
+    now = new Date(),
+  ): Promise<string | null> {
     if (candidate === null || !LineagePlace.SESSION_ID.test(candidate)) return null;
     const meta = await this.meta();
-    if (meta?.cliSession !== candidate || meta.endedOk !== true) return null;
+    if (meta?.cliSession !== candidate) return null;
+    if (meta.endedOk !== true && !(cutOk && meta.cut === true)) return null;
     if (meta.tools !== LineagePlace.TOOLS) return null;
     if (now.getTime() - Date.parse(String(meta.at)) > LineageStore.KEEP_MS) return null;
     const projects = join(this.root, LineagePlace.CONFIG, LineagePlace.PROJECTS);
@@ -125,11 +131,16 @@ export class LineagePlace {
   }
 
   /** 이번 실행이 남긴 CLI 세션과 잘 끝났는지 (다음 실행이 재개할지 본다). 세션을 모르면 지운다 */
-  async remember(cliSession: string | null, endedOk: boolean, now = new Date()): Promise<void> {
+  async remember(
+    cliSession: string | null,
+    endedOk: boolean,
+    cut = false,
+    now = new Date(),
+  ): Promise<void> {
     const path = join(this.root, LineagePlace.META);
     if (cliSession === null || !LineagePlace.SESSION_ID.test(cliSession))
       return rm(path, { force: true });
-    const meta = { cliSession, endedOk, at: now.toISOString(), tools: LineagePlace.TOOLS };
+    const meta = { cliSession, endedOk, cut, at: now.toISOString(), tools: LineagePlace.TOOLS };
     await writeFile(path, JSON.stringify(meta), { mode: 0o600 });
   }
 

@@ -216,6 +216,7 @@ describe('대화', () => {
     assert.equal(turns.length, 2);
     assert.deepEqual((await task(turns[1].taskId)).payload.chat.history, [
       { from: 'owner', text: '주말 계획 세워 줘\n둘이서 서울에서' },
+      { from: 'owner', text: '마감일만 먼저' },
       { from: 'agent', text: '## 계획\n- 성수 카페' },
     ]);
     assert.equal((await send(answered.chat, '늦은 version')).status, 409);

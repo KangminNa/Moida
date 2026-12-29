@@ -19,6 +19,7 @@ import { LinkCards } from './LinkCards';
 import { MineBubble } from './MineBubble';
 import { ModaHead } from './ModaHead';
 import { groupRounds, looping } from './review-rounds';
+import { sayStateOf } from './say-state';
 import { TodoCards } from './TodoCards';
 
 /** 서버가 연 회차의 머리 (t.pull) */
@@ -176,7 +177,13 @@ export function ChatTurns({
               .filter((n) => n.kind === 'appended' || n.kind === 'reply')
               .map((n) =>
                 n.kind === 'appended' ? (
-                  <MineBubble key={n.n} who={me} at={n.createdAt} text={n.text} />
+                  <MineBubble
+                    key={n.n}
+                    who={me}
+                    at={n.createdAt}
+                    text={n.text}
+                    say={sayStateOf(n, within, last.finishedAt !== null)}
+                  />
                 ) : (
                   <div key={n.n} className="bubble theirs">
                     <span className="bubble-meta">
@@ -199,8 +206,7 @@ export function ChatTurns({
               <Process
                 turn={last}
                 items={within.filter(
-                  (n) =>
-                    PROCESS.includes(n.kind) && !(n.kind === 'decision' && decisionOf(n.decision)),
+                  (n) => PROCESS.includes(n.kind) && !(n.kind === 'decision' && decisionOf(n.data)),
                 )}
                 usage={usage.find((u) => u.turn === last.turn) ?? null}
                 chatId={chatId}

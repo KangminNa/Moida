@@ -6,7 +6,10 @@ import type { TaskRow } from '../task.tables';
 export type ChatTurnRow = Pick<
   TaskRow,
   'id' | 'instruction' | 'result' | 'status' | 'wait_reason' | 'payload'
->;
+> & {
+  /** 그 회차가 도는 동안 한 말과, 따로 답했으면 그 답 (오래된 것부터) */
+  said?: readonly { text: string; answer: string | null }[] | null;
+};
 
 /**
  * 회차 하나에 더 실을 것 (Chat.send): deviceId 기기가 보냈으면, fix 서버가 다시 맡기는 회차, fixBy 다시 맡긴 까닭,
@@ -78,10 +81,20 @@ export class ChatHistory {
         from: 'title',
         text: `${ChatHistory.turnOf(turn)}회차 · ${ChatHistory.firstLine(turn.instruction, ChatHistory.TITLE_MAX)} · ${turn.status}`,
       })),
-      ...full.flatMap((turn) => [
-        { from: 'owner', text: ChatHistory.cut(turn.instruction) },
-        { from: 'agent', text: ChatHistory.cut(ChatHistory.answerOf(turn)) },
-      ]),
+      ...full.flatMap((turn) => ChatHistory.talkOf(turn)),
+    ];
+  }
+
+  /** 회차 하나의 주고받음: 메시지, 일하는 중에 한 말, 답. 따로 답한 말은 그 답과 함께 뒤에 */
+  private static talkOf(turn: ChatTurnRow): Record<string, string>[] {
+    const owner = (text: string) => ({ from: 'owner', text: ChatHistory.cut(text) });
+    const agent = (text: string) => ({ from: 'agent', text: ChatHistory.cut(text) });
+    const said = turn.said ?? [];
+    return [
+      owner(turn.instruction),
+      ...said.filter((s) => !s.answer).map((s) => owner(s.text)),
+      agent(ChatHistory.answerOf(turn)),
+      ...said.flatMap((s) => (s.answer ? [owner(s.text), agent(s.answer)] : [])),
     ];
   }
 

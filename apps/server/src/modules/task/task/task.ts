@@ -20,7 +20,7 @@ import { CodeScope } from './code-scope';
 import { DelegatedView } from './delegated.view';
 import { DelegationPolicy } from './delegation.policy';
 import { type JobSkillView, JobSubtaskResultView, JobView } from './job.view';
-import { JobStateView, ProgressView } from './job-state.view';
+import { JobStateView, type ProgressSay, ProgressView } from './job-state.view';
 import { LeadTalk } from './lead-talk.policy';
 import type { RunRecord } from './run-record';
 import type { SubtaskOrder } from './subtask-order.input';
@@ -154,12 +154,12 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     return this.row.request_id;
   }
 
-  get waitingForSubtasks(): boolean {
-    return this.row.status === Task.WAITING && this.row.wait_reason === Task.WAIT_SUBTASKS;
+  get status(): string {
+    return this.row.status;
   }
 
-  get cancelled(): boolean {
-    return this.row.status === Task.CANCELLED;
+  get waitingForSubtasks(): boolean {
+    return this.row.status === Task.WAITING && this.row.wait_reason === Task.WAIT_SUBTASKS;
   }
 
   /** 이 종류의 일인가 (연결 확인 · 웹 로그인처럼 종류마다 다른 처리) */
@@ -295,7 +295,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
    */
   acceptReport(runnerId: string, now: Date): void {
     this.assertWorkedBy(runnerId);
-    if (this.cancelled || this.row.status === Task.WAITING) return;
+    if (this.status === Task.CANCELLED || this.row.status === Task.WAITING) return;
     this.assertHeldBy(runnerId, now);
     this.put('lease_until', new Date(now.getTime() + Task.LEASE_MS));
   }
@@ -574,8 +574,8 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /** 진행 보고의 답. agentPaused는 이 작업의 에이전트가 멈췄는가, over는 보고한 실행의 몫이 끝났는가 */
-  progressView(agentPaused: boolean, over = false): ProgressView {
-    return new ProgressView(this.row, this.cancelled, agentPaused, over);
+  progressView(paused: boolean, over: boolean, say: ProgressSay): ProgressView {
+    return new ProgressView(this.row, this.status === Task.CANCELLED, paused, over, say);
   }
 
   /** submit_result · release_job의 답 */
@@ -590,7 +590,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /** 웹 로그인을 진행하는 러너에게 주는 답. code는 푼 코드 */
   relayView(code: string | null): AiSigninRelayView {
-    return new AiSigninRelayView(this.row, this.cancelled, code);
+    return new AiSigninRelayView(this.row, this.status === Task.CANCELLED, code);
   }
 
   /** 하위 작업 하나의 결과. 러너는 결과를 { text }로 낸다 */

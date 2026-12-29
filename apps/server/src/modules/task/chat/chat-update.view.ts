@@ -21,6 +21,8 @@ export class ChatUpdateView {
 
   toJSON() {
     const r = this.row;
+    const said = r.kind === 'appended' || r.kind === 'heard';
+    const say = said ? (r.data as { hear: string; says?: number[] } | null) : null;
     return {
       n: Number(r.n),
       chat_id: r.chat_id,
@@ -30,7 +32,12 @@ export class ChatUpdateView {
       task_id: r.task_id,
       created_at: r.created_at.toISOString(),
       /** 판단의 모양 (L1, kind decision만, post_update의 decision 그대로). 없으면 null */
-      decision: r.data,
+      decision: said ? null : r.data,
+      /**
+       * 일하는 중에 보낸 말 (2026-12-29). appended의 hear는 누가 듣는가: now 도는 AI · start 시작할 때 (없으면 따로 답한다).
+       * heard는 says의 말(n)을 AI가 읽었는가: read 읽음 · left 읽기 전에 끝나 따로 답함
+       */
+      say: say && { hear: say.hear, says: say.says ?? [] },
     };
   }
 }

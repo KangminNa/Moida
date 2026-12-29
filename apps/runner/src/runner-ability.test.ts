@@ -3,6 +3,7 @@ import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import { EngineAdapters } from './engine-adapter';
 import { RunnerAbility } from './runner-ability';
 import { RunnerConfig } from './runner-config';
 
@@ -104,5 +105,17 @@ describe('실행 기록에 남기는 것', () => {
     assert.equal(ability.toArgs().runner_build, 'abc1234');
     assert.equal(ability.toArgs().connector_check, true, '커넥터 확인은 AI 없이 어느 러너든');
     assert.equal(RunnerAbility.versionOf('/없는/실행파일', {}), null);
+  });
+
+  test('도중에 온 말을 듣는 엔진: Claude Code 2.1.302부터. 버전을 모르면 듣지 못한다', () => {
+    const [claude, codex] = ['claude', 'codex'].map((name) => EngineAdapters.of(name));
+    assert.ok(claude && codex);
+    const hears = (version: string | null) => EngineAdapters.hears(claude, version);
+    assert.deepEqual(
+      ['2.1.302 (Claude Code)', '2.1.358 (Claude Code)', '2.2.0', '3.0.1'].map(hears),
+      [true, true, true, true],
+    );
+    assert.deepEqual(['2.1.301', '2.0.999', '1.9.400', '', null].map(hears), Array(5).fill(false));
+    assert.equal(EngineAdapters.hears(codex, 'codex-cli 0.164.0'), false);
   });
 });
