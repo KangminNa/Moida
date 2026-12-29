@@ -50,6 +50,10 @@ struct Core {
     quitting: AtomicBool,
     /** 작업 중 표시가 떠 있나 (run이 올 때마다 다시 놓지 않게) */
     acting: AtomicBool,
+    /** 지금 다루는 창의 자리와 뒤에서 하는가 (workAt). 화면을 쓰지 않는 일이면 없다 */
+    stage: Mutex<Option<(glide::Rect, bool)>>,
+    /** 커서 고리를 보이는 중인가 */
+    ringing: AtomicBool,
     /** 커서 고리가 커서를 따라가는 중인가 (따라가는 스레드는 하나만) */
     following: AtomicBool,
     /** 누를 곳 표시(H4g)의 차례. 새 표시가 오면 늘어, 옛 표시의 끄기 타이머가 새 것을 끄지 않게 한다 */
@@ -151,12 +155,11 @@ const MARK_LABEL: f64 = 26.0;
 /** 누를 곳 표시가 저절로 꺼지는 때 (core가 끄기를 보내기 전에 멈췄을 때도) */
 const MARK_HOLD: Duration = Duration::from_millis(1500);
 
-/** 작업 중 표시 (T4): Moda의 스크립트가 도는 동안 화면 가장자리 테두리와 커서 고리. 하는 일은 O.D가 말한다 (V2). 화면 찍기에는 안 찍힌다(contentProtected) */
+/** 작업 중 표시 (T4): Moda의 스크립트가 도는 동안 트레이의 글과, 화면을 쓰면 테두리와 커서 고리. 하는 일은 O.D가 말한다 (V2) */
 fn acting(app: &AppHandle, core: &Core, on: bool) {
     if core.acting.swap(on, Ordering::SeqCst) == on {
         return;
     }
-    let border = app.get_webview_window("acting");
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(if on {
             "Moida 허브 · Moda 작업 중"
@@ -164,24 +167,47 @@ fn acting(app: &AppHandle, core: &Core, on: bool) {
             "Moida 허브"
         }));
     }
-    let ring = app.get_webview_window("ring");
     if !on {
-        let marker = app.get_webview_window("mark");
-        for w in [border, ring, marker].into_iter().flatten() {
-            let _ = w.hide();
+        mark_off(app, core);
+        stage(app, core, None);
+    }
+}
+
+/** 지금 다루는 창이 바뀌었다: 테두리는 그 창이 있는 모니터에, 커서 고리는 Moda가 커서를 움직일 때만.
+ * 둘 다 마우스는 지나가고 화면 찍기에 안 찍힌다(contentProtected) */
+fn stage(app: &AppHandle, core: &Core, now: Option<(glide::Rect, bool)>) {
+    let now = now.filter(|_| core.acting.load(Ordering::SeqCst));
+    *core.stage.lock().unwrap() = now;
+    if let Some(ring) = app.get_webview_window("ring") {
+        let on = now.is_some_and(|(_, behind)| !behind);
+        if core.ringing.swap(on, Ordering::SeqCst) != on {
+            if on {
+                let _ = ring.set_ignore_cursor_events(true);
+                let _ = ring.show();
+                follow(app.clone(), ring);
+            } else {
+                let _ = ring.hide();
+            }
         }
+    }
+    let Some(border) = app.get_webview_window("acting") else {
         return;
-    }
-    if let Some(ring) = ring {
-        let _ = ring.set_ignore_cursor_events(true);
-        let _ = ring.show();
-        follow(app.clone(), ring);
-    }
-    let Some(border) = border else { return };
-    if let Ok(Some(m)) = border.primary_monitor() {
-        let (at, size) = (m.position(), m.size());
-        let _ = border.set_position(PhysicalPosition::new(at.x, at.y));
-        let _ = border.set_size(PhysicalSize::new(size.width, size.height));
+    };
+    let areas = overlay::areas(app);
+    let full = now
+        .and_then(|(win, _)| glide::area_under(&areas, win))
+        .map(|i| areas[i].full);
+    let Some(glide::Rect { x, y, w, h }) = full else {
+        let _ = border.hide();
+        return;
+    };
+    // 자리의 단위는 overlay::areas의 것 그대로 (macOS는 포인트). 옮긴 다음에 크기를 정해야 새 모니터의 배율로 맞는다
+    if cfg!(target_os = "macos") {
+        let _ = border.set_position(LogicalPosition::new(x, y));
+        let _ = border.set_size(LogicalSize::new(w, h));
+    } else {
+        let _ = border.set_position(PhysicalPosition::new(x as i32, y as i32));
+        let _ = border.set_size(PhysicalSize::new(w as u32, h as u32));
     }
     let _ = border.set_ignore_cursor_events(true);
     let _ = border.show();
@@ -194,7 +220,7 @@ fn follow(app: AppHandle, ring: tauri::WebviewWindow) {
         return;
     }
     thread::spawn(move || {
-        while core.acting.load(Ordering::SeqCst) {
+        while core.ringing.load(Ordering::SeqCst) {
             if let Ok(at) = app.cursor_position() {
                 let off = RING_AT * ring.scale_factor().unwrap_or(1.0);
                 let _ = ring.set_position(PhysicalPosition::new(
@@ -218,6 +244,9 @@ fn mark(app: &AppHandle, core: &Core, v: &serde_json::Value) {
         return;
     };
     buddy::aim(core, x, y, w, h);
+    // 사람이 창을 다른 모니터로 옮겼어도 테두리가 누를 곳을 따라간다
+    let behind = core.stage.lock().unwrap().is_some_and(|(_, b)| b);
+    stage(app, core, Some((glide::Rect { x, y, w, h }, behind)));
     let (left, top) = (MARK_PAD, MARK_PAD + MARK_LABEL);
     let pt = v
         .get("box")
@@ -277,6 +306,10 @@ fn on_line(app: &AppHandle, core: &Arc<Core>, line: &str) {
             }
         }
         Some("seatAt") => buddy::seat(core, &v),
+        Some("workAt") => {
+            let behind = v.get("behind").and_then(|b| b.as_bool()) == Some(true);
+            stage(app, core, buddy::rect(v.get("box")).map(|r| (r, behind)));
+        }
         Some("aside") => buddy::aside(app, core, &v),
         // 결과 · 승인은 웹에서 본다: 사람이 쓰는 브라우저로 연다 (앱은 대신 로그인하지 않는다)
         Some("web") => {

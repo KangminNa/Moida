@@ -10,6 +10,7 @@ import { DeskOverview, PHOTO_AREA } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
 import { DeskQuiet } from './desk-quiet';
 import { DeskSeat, type SeatSide } from './desk-seat';
+import { DeskStage } from './desk-stage';
 import { DeskTarget } from './desk-target';
 import { DeskTree } from './desk-tree';
 import { DeskType } from './desk-type';
@@ -56,6 +57,8 @@ export class DesktopHand implements HandDriver {
   /** 배경 창 모드를 정한다 · 사람이 쉰 초 (앱이 서버에 알린다) */
   readonly quiet: DeskQuiet;
   readonly seat: DeskSeat;
+  /** 지금 다루는 창의 자리를 알린다 (작업 중 테두리) */
+  readonly stage: DeskStage;
   private current: DeskWindow | null = null;
   private lastThumb: Uint8Array | null = null;
 
@@ -79,6 +82,7 @@ export class DesktopHand implements HandDriver {
     this.aim = new DeskAim(desk, this.watch, wait, marker);
     this.quiet = new DeskQuiet(desk);
     this.seat = new DeskSeat(desk, side);
+    this.stage = new DeskStage(desk, () => this.quiet.behind);
     const { watch, overview, browser, quiet, seat } = this;
     this.opener = new DeskOpen({ desk, watch, overview, browser, quiet, seat }, wait);
     const typing = new DeskType(desk, this.target, this.effect, this.aim, watch);
@@ -123,7 +127,7 @@ export class DesktopHand implements HandDriver {
       this.quiet,
       ways,
       () => this.current,
-      (w, c) => this.opener.use(w, c),
+      (w, c) => this.opener.use(w, c).finally(() => this.stage.at(w)),
       wait,
     );
     this.verbs = front.all({
@@ -287,6 +291,7 @@ export class DesktopHand implements HandDriver {
 
   settle(): void {
     this.seat.settle();
+    this.stage.clear();
     this.current = null;
     this.lastThumb = null;
     this.whole.forget();
@@ -308,6 +313,7 @@ export class DesktopHand implements HandDriver {
   private attach(w: DeskWindow): void {
     this.current = { window: w.window, app: w.app, title: w.title, bundle: w.bundle };
     this.target.clear();
+    this.stage.at(w);
   }
 
   private need(): DeskWindow {

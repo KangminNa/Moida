@@ -23,6 +23,11 @@ export class DeskQuiet {
     private readonly now = () => Date.now(),
   ) {}
 
+  /** 마지막으로 정한 것이 배경인가 */
+  get behind(): boolean {
+    return this.decided?.quiet ?? false;
+  }
+
   /** 이 스크립트를 배경에서 하는가 */
   async on(ctx: VerbContext): Promise<boolean> {
     if (this.decided?.scriptId === ctx.scriptId) return this.decided.quiet;

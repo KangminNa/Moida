@@ -24,6 +24,13 @@ impl Rect {
         x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
     }
 
+    /** 겹치는 넓이 */
+    fn shared(&self, o: &Rect) -> f64 {
+        let w = (self.x + self.w).min(o.x + o.w) - self.x.max(o.x);
+        let h = (self.y + self.h).min(o.y + o.h) - self.y.max(o.y);
+        w.max(0.0) * h.max(0.0)
+    }
+
     fn center(&self) -> (f64, f64) {
         (self.x + self.w / 2.0, self.y + self.h / 2.0)
     }
@@ -109,6 +116,15 @@ impl Area {
 /** 점이 있는 모니터 (전체 화면으로 본다) */
 pub fn area_of(areas: &[Area], at: (f64, f64)) -> Option<usize> {
     areas.iter().position(|a| a.full.has(at))
+}
+
+/** 창이 가장 많이 걸친 모니터. 어느 모니터에도 없으면(최소화 등) None */
+pub fn area_under(areas: &[Area], win: Rect) -> Option<usize> {
+    (0..areas.len())
+        .map(|i| (i, areas[i].full.shared(&win)))
+        .filter(|(_, n)| *n > 0.0)
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
 }
 
 /** 말풍선을 여는 쪽: (왼쪽으로, 위로). 누르는 중이면 누를 곳의 반대쪽으로 연다 */
@@ -333,5 +349,25 @@ mod tests {
         assert_eq!(area_of(&all, (10.0, 10.0)), Some(0));
         assert_eq!(area_of(&all, (2000.0, 10.0)), Some(1));
         assert_eq!(area_of(&all, (-5.0, 10.0)), None);
+    }
+
+    #[test]
+    fn finds_the_monitor_of_a_window() {
+        // 주 모니터가 가운데, 하나는 왼쪽(음수 자리)
+        let all = [area(0.0, 1.0), area(1920.0, 2.0), area(-1920.0, 1.0)];
+        let win = |x: f64| Rect {
+            x,
+            y: 100.0,
+            w: 800.0,
+            h: 600.0,
+        };
+        assert_eq!(area_under(&all, win(100.0)), Some(0));
+        assert_eq!(area_under(&all, win(2000.0)), Some(1));
+        assert_eq!(area_under(&all, win(-1000.0)), Some(2));
+        // 두 모니터에 걸치면 더 많이 걸친 쪽
+        assert_eq!(area_under(&all, win(1300.0)), Some(0));
+        assert_eq!(area_under(&all, win(1700.0)), Some(1));
+        // Windows의 최소화한 창
+        assert_eq!(area_under(&all, win(-32000.0)), None);
     }
 }
