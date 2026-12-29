@@ -10,6 +10,7 @@ import type { DirectView } from './direct/open-direct';
 import type { HandoffView } from './handoff/handoff';
 import type { PageScreen } from './page/open-page';
 import type { MaskView } from './share/mask-switch';
+import type { ShotsView } from './shot/page-shots';
 // 앱 화면과 core 사이의 작은 모양들 (app-bridge.ts)
 
 /** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
@@ -37,6 +38,8 @@ export interface Told {
   jobPlace: { readonly folder: string; readonly copy: boolean | null };
   /** 연 작업의 폴더에서 본 것. 볼 수 없으면 refused가 까닭 */
   jobCode: CodeLook & { readonly chatId: string } & Readonly<Record<string, unknown>>;
+  /** 보고 있는 작업의 전후 사진 (5d-3) */
+  jobShots: ShotsView;
   works: WorksView;
   todos: TodosView;
   handoff: HandoffView;

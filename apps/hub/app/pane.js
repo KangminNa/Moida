@@ -57,13 +57,19 @@ function paneScreen() {
 function paneTabs(tab) {
   if (tab.kind === 'desktop')
     return tabButton({ on: true, title: '지금 화면', mark: icon('desktop', 14), pick: () => {} });
-  const at = tab.files.includes(tab.show) ? tab.show : 'diff';
+  const at = tab.show === SHOTS || tab.files.includes(tab.show) ? tab.show : 'diff';
   return [
     tabButton({
       on: at === 'diff',
       title: '바뀐 줄',
       mark: icon('branch', 14),
       pick: () => paneShow('diff'),
+    }),
+    tabButton({
+      on: at === SHOTS,
+      title: '화면',
+      mark: icon('desktop', 14),
+      pick: () => paneShow(SHOTS),
     }),
     tab.files.map((path) =>
       tabButton({
@@ -86,6 +92,7 @@ function paneView() {
   const tab = state.on;
   if (!paneCan() || !tab.pane) return null;
   const file = tab.files.includes(tab.show) ? tab.show : null;
+  const code = () => (file ? codeRead(file) : tab.show === SHOTS ? shotsView() : codeDiffs());
   return h(
     'section',
     { class: 'pane', 'aria-label': tab.kind === 'code' ? '코드' : '화면' },
@@ -105,6 +112,6 @@ function paneView() {
           sideFinding?.focus();
         }),
     ),
-    tab.kind === 'desktop' ? paneScreen() : file ? codeRead(file) : codeDiffs(),
+    tab.kind === 'desktop' ? paneScreen() : code(),
   );
 }

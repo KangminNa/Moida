@@ -438,6 +438,33 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
       !log.some((l) => l.includes('"what":"lines","path":".env"')),
       '비밀 파일은 묻지 않는다',
     );
+    // 화면 탭: 전후 사진과 문제, 다시 찍기 (5d-3장)
+    const pane = page.getByRole('navigation', { name: '옆 칸' });
+    await pane.getByRole('button', { name: '화면', exact: true }).click();
+    await pressed({ do: 'shots', chatId: id(4), path: null, again: false });
+    const pic = {
+      path: '/login',
+      height: 844,
+      at: new Date().toISOString(),
+      status: 200,
+      more: false,
+    };
+    const none = { ...pic, wide: 0, errors: [], blocked: 0, note: null, image: '' };
+    const shots = [
+      { ...none, width: 390, side: 'before' as const, wide: 184, note: '버튼이 칸을 넘음' },
+      { ...none, width: 390, side: 'after' as const, blocked: 2 },
+    ];
+    const at = { chatId: id(4), paths: ['/', '/login'], path: '/login', busy: false, error: null };
+    bridge.tell('jobShots', { ...at, url: 'http://localhost:3000/login', shots });
+    await page.getByText('버튼이 칸을 넘음 · 옆으로 184px 넘침').waitFor();
+    assert.equal(await page.getByRole('img', { name: '고친 뒤 /login 390' }).count(), 1);
+    await page.getByRole('button', { name: '다시 찍기' }).click();
+    await pressed({ do: 'shots', chatId: id(4), path: '/login', again: true });
+    await page.getByLabel('페이지').selectOption('/');
+    await pressed({ do: 'shots', chatId: id(4), path: '/', again: false });
+    bridge.tell('jobShots', { ...at, url: null, shots });
+    await page.getByRole('button', { name: '브라우저로 열기', disabled: true }).waitFor();
+
     await page.getByRole('button', { name: '파일', exact: true }).click();
     const entry = (path: string, type: string) => ({ path, type, secret: path === '.env' });
     await see('tree', '', { entries: [entry('src', 'dir'), entry('.env', 'file')], more: false });

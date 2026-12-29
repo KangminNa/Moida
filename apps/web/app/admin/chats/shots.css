@@ -1,0 +1,61 @@
+/* 코드 작업의 전후 사진 (docs/허브.md 5d-3장) */
+.chat-shots {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.chat-shots p,
+.chat-shots figure {
+  margin: 0;
+}
+
+.shot-pair > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.shot-pair figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.shot-pair figcaption b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.shot-pair .bad {
+  color: var(--danger);
+}
+
+.shot-pair img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.shot-none {
+  padding: 24px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+}

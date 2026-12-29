@@ -74,7 +74,7 @@ jobs:
           desk=true
           shell=true
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            if git diff --quiet "$base" HEAD -- apps/hub/desk apps/hub/src/desktop apps/hub/src/page/chrome-*.ts apps/hub/src/setup apps/hub/src/shell apps/runner/src/signin-terminal.ts apps/runner/src/cli-command.ts .github/workflows/ci.yml; then desk=false; fi
+            if git diff --quiet "$base" HEAD -- apps/hub/desk apps/hub/src/desktop apps/hub/src/page/chrome-*.ts apps/hub/src/setup apps/hub/src/shell apps/hub/src/shot apps/runner/src/signin-terminal.ts apps/runner/src/cli-command.ts .github/workflows/ci.yml; then desk=false; fi
             if git diff --quiet "$base" HEAD -- apps/hub/tauri apps/hub/app/buddy.html apps/hub/app/acting.html apps/hub/desk/person apps/hub/src/desktop/desk-seat-smoke.test.ts .github/workflows/ci.yml; then shell=false; fi
           fi
           echo "desk=$desk" >> "$GITHUB_OUTPUT"
@@ -128,6 +128,13 @@ jobs:
         working-directory: apps/hub
         env:
           MOIDA_FENCE_SMOKE: '1'
+      # 설치된 Chrome · Edge를 창 없이 띄워 개발 서버의 페이지를 찍기 (docs/허브.md 5d-3장)
+      - name: 화면 사진 테스트
+        run: node --test -r @swc-node/register src/shot/page-shot-smoke.test.ts
+        working-directory: apps/hub
+        shell: bash
+        env:
+          MOIDA_SHOT_SMOKE: '1'
       - name: 진짜 창 시험
         run: node --test --test-concurrency=1 -r @swc-node/register src/desktop/desk-smoke.test.ts src/desktop/desk-seat-smoke.test.ts src/page/chrome-help-smoke.test.ts
         working-directory: apps/hub

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTeam } from '../../_account/team';
+import { usePageShots } from '../../_hub/live';
 import type { SessionUses } from '../../_session/types';
 import { ApprovalDetail } from '../../_task/ApprovalDetail';
 import { actionLabel, DELIVER_LABELS, when } from '../../_task/labels';
@@ -12,6 +13,7 @@ import { ChatOutputs } from './ChatOutputs';
 import { ChatPlan } from './ChatPlan';
 import { RefChips } from './ChatRefs';
 import { ChatRivals } from './ChatRivals';
+import { ChatShots } from './ChatShots';
 import { fixLine, Process, Reply, Rounds, Status } from './ChatTurnParts';
 import { LinkCards } from './LinkCards';
 import { MineBubble } from './MineBubble';
@@ -115,6 +117,7 @@ export function ChatTurns({
   const { admin } = useTeam();
   const before = news.filter((n) => isBefore(n, turns));
   const todos = useTodoCards(chatId);
+  const shots = usePageShots(chatId);
   return (
     <ol className="chat-log" aria-label="대화 내용">
       {pending !== null && turns.length === 0 && (
@@ -248,6 +251,9 @@ export function ChatTurns({
                   </div>
                 )}
               </div>
+            )}
+            {!picking && (
+              <ChatShots shots={shots.data?.shots ?? []} from={t.createdAt} until={next} />
             )}
             <TodoCards
               cards={(todos.data?.cards ?? []).filter((c) =>

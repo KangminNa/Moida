@@ -53,6 +53,9 @@ import { AppNoteController } from './note/app-note.api';
 import { AppNoteQuery } from './note/app-note.query';
 import { AppNoteService } from './note/app-note.service';
 import { AppOutcomeQuery } from './note/app-outcome.query';
+import { PageShotController } from './page-shot/page-shot.api';
+import { PageShotQuery } from './page-shot/page-shot.query';
+import { PageShotService } from './page-shot/page-shot.service';
 import { PushService } from './push/push.service';
 import { PushDesk } from './push/push-desk';
 import { ScriptController } from './script/script.api';
@@ -103,6 +106,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     AppNoteController,
     AppFeatureController,
     ReplyWatchController,
+    PageShotController,
     SiteFlowController,
   ],
   providers: [
@@ -125,6 +129,8 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     ScriptService,
     HubTransferQuery,
     HubTransferService,
+    PageShotQuery,
+    PageShotService,
     CommandQuery,
     CommandService,
     CommandEndHandler,
@@ -173,6 +179,7 @@ export class HubModule implements OnModuleInit {
     private readonly relay: HubRelay,
     private readonly blobs: BlobStore,
     private readonly transfers: HubTransferQuery,
+    private readonly shots: PageShotQuery,
     private readonly l2: HubL2Service,
     private readonly devices: HubDevices,
     private readonly folders: HubFolders,
@@ -214,6 +221,9 @@ export class HubModule implements OnModuleInit {
     // 옮긴 파일 (H3b): 7일 안의 것만 쓰는 것으로 센다
     this.blobs.registerUse(['hub.transfers.blob_hash'], (actor, hashes) =>
       this.transfers.usedBlobs(actor, hashes),
+    );
+    this.blobs.registerUse(['hub.page_shots.blob_hash'], (actor, hashes) =>
+      this.shots.usedBlobs(actor, hashes),
     );
     // 허브 앱에서 바로 시키기 (T7): 허브 기기가 연 대화의 대상 컴퓨터
     this.devices.register({ hubOf: (actor) => this.query.ownId(actor) });

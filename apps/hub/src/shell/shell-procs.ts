@@ -11,6 +11,8 @@ import type { SecretMask } from '../secret-mask';
 const LIMIT = 3;
 const HOURS = 4;
 const RING = 65_536;
+/** 처음 나온 것은 따로 둔다: 개발 서버의 주소가 뒤의 로그에 밀려 사라지지 않게 */
+const HEAD = 16_384;
 const KILL_MS = 5000;
 /** 끝난 명령도 들여다볼 수 있게 이만큼 남긴다 */
 const ENDED_KEEP = 10;
@@ -28,6 +30,7 @@ interface Proc extends ProcInfo {
   /** 지금까지 나온 바이트 수 (next) */
   total: number;
   ring: Buffer;
+  head: Buffer;
   exit: number | null;
   running: boolean;
   stopping: boolean;
@@ -59,6 +62,12 @@ export class ShellProcs {
 
   cwdOf(id: unknown): string | null {
     return typeof id === 'string' ? (this.procs.get(id)?.cwd ?? null) : null;
+  }
+
+  /** 도는 명령이 처음 낸 출력과 마지막 출력. 끝났거나 없으면 null */
+  said(id: unknown): string | null {
+    const proc = typeof id === 'string' ? this.procs.get(id) : undefined;
+    return proc?.running ? `${proc.head.toString('utf8')}\n${proc.ring.toString('utf8')}` : null;
   }
 
   /** 하나 더 띄울 수 있는가. 아니면 던진다 */
@@ -95,6 +104,7 @@ export class ShellProcs {
       child,
       total: 0,
       ring: Buffer.alloc(0),
+      head: Buffer.alloc(0),
       exit: null,
       running: true,
       stopping: false,
@@ -103,6 +113,7 @@ export class ShellProcs {
     };
     proc.timer.unref?.();
     const take = (chunk: Buffer) => {
+      if (proc.head.length < HEAD) proc.head = Buffer.concat([proc.head, chunk]).subarray(0, HEAD);
       proc.total += chunk.length;
       const joined = Buffer.concat([proc.ring, chunk]);
       proc.ring = joined.length > RING ? joined.subarray(joined.length - RING) : joined;

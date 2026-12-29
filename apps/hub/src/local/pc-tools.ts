@@ -3,23 +3,20 @@ import type { SiteFlows } from '../flow/site-flows';
 import { HandError } from '../hands';
 import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
+import type { PageShots } from '../shot/page-shots';
 import type { ReplyWatches } from '../watch/reply-watches';
 import { LocalRefusal, type LocalScripts } from './local-scripts';
 import { API_TOOLS, apiScript } from './pc-api-script';
 import { PcFlowTool } from './pc-flow-tool';
+import { PcShotTool } from './pc-shot-tool';
 import { PC_TOOLS } from './pc-tool-list';
+import { scriptResult, type ToolResult, textResult } from './pc-view';
 import { PcWatchTools } from './pc-watch-tools';
 
 // 앱의 로컬 MCP 도구 pc_* (M3, docs/허브.md 5j). 모양은 서버의 hub_look · hub_act · hub_run · hub_status · hub_reply · hub_stop과
 // 같고 hub_id만 없다 (이 컴퓨터). 서버의 기본값 · 한도를 그대로 따른다 (ScriptPlanInput · HubActInput)
 
 type Args = Readonly<Record<string, unknown>>;
-
-/** MCP의 tools/call 결과 */
-export interface ToolResult {
-  readonly content: readonly Record<string, unknown>[];
-  readonly isError?: boolean;
-}
 
 const VERB = /^[a-z][a-z_.]{0,39}$/;
 const WAIT_MAX = 120;
@@ -29,12 +26,15 @@ const HANDS = ['files', 'shell', 'desktop'] as const;
 export class PcTools {
   private readonly watch: PcWatchTools | null;
   private readonly flow: PcFlowTool | null;
+  private readonly shot: PcShotTool | null;
 
   constructor(
     private readonly scripts: LocalScripts,
     watches?: ReplyWatches,
     flows?: SiteFlows,
+    shots?: PageShots,
   ) {
+    this.shot = shots ? new PcShotTool(scripts, shots) : null;
     this.flow = flows ? new PcFlowTool(flows) : null;
     this.watch = watches ? new PcWatchTools(watches) : null;
   }
@@ -45,6 +45,7 @@ export class PcTools {
       ({ name }) =>
         (this.watch !== null || !PcWatchTools.NAMES.has(name)) &&
         PcFlowTool.shown(name, this.flow !== null) &&
+        (this.shot !== null || name !== PcShotTool.NAME) &&
         (!read || PcFlowTool.readable(name)),
     );
   }
@@ -55,13 +56,14 @@ export class PcTools {
       if (read && !PcFlowTool.readable(name, args))
         throw new LocalRefusal('read_only', '새것이 와서 시작한 차례라 읽기만 할 수 있어요');
       if (this.flow && name === PcFlowTool.NAME)
-        return PcTools.text(await this.flow.call(taskId, args));
+        return textResult(await this.flow.call(taskId, args));
       if (this.watch && PcWatchTools.NAMES.has(name))
-        return PcTools.text(await this.watch.call(taskId, name, args));
+        return textResult(await this.watch.call(taskId, name, args));
+      if (this.shot && name === PcShotTool.NAME) return await this.shot.call(taskId, args);
       return await this.dispatch(taskId, name, args);
     } catch (error) {
       if (!(error instanceof LocalRefusal || error instanceof HandError)) throw error;
-      return PcTools.text({ code: error.code, message: error.message }, true);
+      return textResult({ code: error.code, message: error.message }, true);
     }
   }
 
@@ -96,7 +98,7 @@ export class PcTools {
         );
       }
       case 'pc_status':
-        return PcTools.view(
+        return scriptResult(
           await this.scripts.wait(taskId, PcTools.id(a), PcTools.wait(a, 0) * 1000),
         );
       case 'pc_reply': {
@@ -107,12 +109,12 @@ export class PcTools {
           steps: a.steps,
         }).steps;
         this.scripts.reply(taskId, id, steps);
-        return PcTools.view(await this.scripts.wait(taskId, id, PcTools.wait(a, 30) * 1000));
+        return scriptResult(await this.scripts.wait(taskId, id, PcTools.wait(a, 30) * 1000));
       }
       case 'pc_stop': {
         const id = PcTools.id(a);
         this.scripts.stop(taskId, id);
-        return PcTools.view(this.scripts.get(taskId, id));
+        return scriptResult(this.scripts.get(taskId, id));
       }
       default:
         throw new LocalRefusal('unknown_tool', `모르는 도구예요: ${name}`);
@@ -127,7 +129,7 @@ export class PcTools {
     waitS: number,
   ): Promise<ToolResult> {
     const id = this.scripts.run(taskId, script, dryRun, requestId);
-    return PcTools.view(await this.scripts.wait(taskId, id, waitS * 1000));
+    return scriptResult(await this.scripts.wait(taskId, id, waitS * 1000));
   }
 
   /** hub_act와 같은 짧은 스크립트: 단계들 + 끝의 보기, 막히면 묻지 않는다 */
@@ -241,51 +243,6 @@ export class PcTools {
     const problems = Protocol.problemsOf('script', spec);
     if (problems.length > 0) PcTools.bad('script', problems.slice(0, 5).join(', '));
     return spec as unknown as ScriptSpec;
-  }
-
-  /** 서버의 ScriptView와 같은 모양. 끝 결과의 그림은 MCP image로 떼어 낸다 */
-  static view(r: ReturnType<LocalScripts['get']>): ToolResult {
-    const images: Record<string, unknown>[] = [];
-    const outputs = (r.result as { outputs?: unknown } | null)?.outputs;
-    const result = Array.isArray(outputs)
-      ? {
-          ...(r.result as object),
-          outputs: outputs.map((o) => {
-            const out = o as Record<string, unknown> | null;
-            if (
-              typeof out?.image !== 'string' ||
-              typeof out.type !== 'string' ||
-              !out.type.startsWith('image/')
-            )
-              return o;
-            images.push({ type: 'image', data: out.image, mimeType: out.type });
-            return { ...out, image: `[그림 ${images.length}]` };
-          }),
-        }
-      : r.result;
-    const body = {
-      id: r.id,
-      goal: r.goal,
-      status: r.status,
-      dryRun: r.dryRun,
-      origin: 'local',
-      summary: r.summary,
-      escalation: r.escalation,
-      waiting: r.waiting,
-      l2Turns: r.l2Turns,
-      createdAt: r.createdAt,
-      endedAt: r.endedAt,
-      ...(r.refused ? { refused: r.refused } : {}),
-      result,
-    };
-    return { content: [{ type: 'text', text: JSON.stringify(body) }, ...images] };
-  }
-
-  private static text(body: unknown, isError = false): ToolResult {
-    return {
-      content: [{ type: 'text', text: JSON.stringify(body) }],
-      ...(isError ? { isError } : {}),
-    };
   }
 
   private static id(a: Args): string {

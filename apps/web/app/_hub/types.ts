@@ -23,6 +23,7 @@ import type {
   AppNoteListView,
   AppNoteRevisionsView,
 } from '../../../server/src/modules/hub/note/app-note.view';
+import type { PageShotListView } from '../../../server/src/modules/hub/page-shot/page-shot.view';
 import type {
   AppOutcomeListView,
   ScriptDetailView,
@@ -87,6 +88,9 @@ export type CodeShip = ReturnType<CodeShipView['toJSON']>;
 export type CodeTree = ReturnType<CodeTreeView['toJSON']>;
 export type CodeFile = ReturnType<CodeFileView['toJSON']>;
 /** 답장 지켜보기 (V5b) */
+/** 코드 작업의 전후 사진 (5d-3장) */
+export type PageShotList = ReturnType<PageShotListView['toJSON']>;
+export type PageShot = PageShotList['shots'][number];
 export type ReplyWatchList = ReturnType<ReplyWatchListView['toJSON']>;
 export type ReplyWatch = ReplyWatchList['watches'][number];
 /** 새것이 오면 도는 자동화의 확인 (8p장) */
