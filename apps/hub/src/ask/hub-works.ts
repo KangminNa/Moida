@@ -54,6 +54,12 @@ interface BoardRow {
   place?: { dir?: unknown; copy?: unknown; branch?: unknown } | null;
 }
 
+/** 대화 하나의 상태판과 다음 커서 */
+interface Seen {
+  readonly item: WorkItem | null;
+  readonly cursor: number | null;
+}
+
 export class HubWorks {
   private static readonly WAIT_SECONDS = 10;
   private static readonly RETRY_MS = 5_000;
@@ -93,6 +99,25 @@ export class HubWorks {
       queued: i.state === 'working' && (line.includes(i.chatId) || !this.begun.has(i.chatId)),
     }));
     return { items, loaded: this.loaded, error: this.error };
+  }
+
+  /** 작업 하나를 지금 물어본다. 닿지 않으면 null */
+  async one(chatId: string): Promise<WorkItem | null> {
+    return (await this.ask(chatId, null).catch(() => null))?.item ?? null;
+  }
+
+  /** 도는 차례(검토까지)가 끝날 때까지 기다린다. 로그아웃했거나 서버가 거절하면 null */
+  async settled(chatId: string): Promise<WorkItem | null> {
+    let after: number | null = null;
+    while (this.loggedIn()) {
+      const got: Seen | null | undefined = await this.ask(chatId, after).catch(() => undefined);
+      if (got === null) return null;
+      if (got && got.item?.state !== 'working' && got.item?.state !== 'approval') return got.item;
+      after = got?.cursor ?? null;
+      // 커서가 있으면 서버가 새 소식까지 붙들어 준다
+      if (after === null) await this.sleep(HubWorks.RETRY_MS);
+    }
+    return null;
   }
 
   /** 탭이 보이는가 */
@@ -153,6 +178,24 @@ export class HubWorks {
       // 커서를 받지 못했으면(거절 · 끊김) 쉬었다가 다시
       if (cursor === null || this.error) await this.sleep(HubWorks.RETRY_MS);
     }
+  }
+
+  /** 대화 하나의 상태판. 서버가 거절하면 null */
+  private async ask(chatId: string, after: number | null): Promise<Seen | null> {
+    const reply = await this.caller.call('agent_updates', {
+      chat_id: chatId,
+      ...(after === null ? {} : { after }),
+      wait_seconds: after === null ? 0 : HubWorks.WAIT_SECONDS,
+    });
+    if ('refused' in reply) return null;
+    const { board, cursor } = reply.value;
+    const row = (Array.isArray(board) ? (board as BoardRow[]) : []).find(
+      (b) => b.chat_id === chatId,
+    );
+    return {
+      item: row ? HubWorks.item(row) : null,
+      cursor: typeof cursor === 'number' ? cursor : null,
+    };
   }
 
   /** 상태판을 한 번 읽는다. 다음 커서를 돌려준다 */

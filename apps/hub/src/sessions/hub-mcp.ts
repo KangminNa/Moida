@@ -1,8 +1,9 @@
 import type { PushCaller, PushReply } from '@moida/transcript';
+import type { HubRest, RestAnswer } from '../ship/app-pulls';
 
 // 허브 기기의 토큰으로 서버의 MCP 도구 하나를 부른다 (T6: session_push).
 // 허브 기기는 권한 hub · sessions를 갖는다 (서버 account/device/device-scope.policy.ts). JSON-RPC over HTTP, 답이 SSE면 마지막 data 줄
-export class HubMcp implements PushCaller {
+export class HubMcp implements PushCaller, HubRest {
   private static readonly TIMEOUT_MS = 60_000;
 
   constructor(
@@ -30,6 +31,23 @@ export class HubMcp implements PushCaller {
     });
     if (!res.ok) throw new Error(`서버가 ${res.status}로 답했어요`);
     return HubMcp.reply(await res.text());
+  }
+
+  /** 앱에 연 REST 경로 하나 (PR 열기, docs/허브.md 5d-4장). 거절도 상태와 함께 돌려준다 */
+  async rest(method: string, path: string, body?: object): Promise<RestAnswer> {
+    const site = this.server();
+    if (!site) throw new Error('서버에 붙기 전이에요');
+    const res = await fetch(`${site.replace(/\/+$/, '')}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${await this.token()}`,
+        ...(body ? { 'content-type': 'application/json' } : {}),
+      },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(HubMcp.TIMEOUT_MS),
+    });
+    const got = await res.json().catch(() => null);
+    return { status: res.status, body: typeof got === 'object' && got !== null ? got : {} };
   }
 
   static reply(text: string): PushReply {

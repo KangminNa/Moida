@@ -41,6 +41,7 @@
         "app/frame.js",
         "app/theme.js",
         "app/place.js",
+        "app/ship.js",
         "app/side.js",
         "app/links.js",
         "app/mask.js",

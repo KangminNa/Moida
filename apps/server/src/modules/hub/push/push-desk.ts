@@ -25,6 +25,12 @@ export class PushDesk {
     return push.state;
   }
 
+  async ownedBy(sql: Sql, hubId: string, deviceId: string): Promise<boolean> {
+    const found = await sql`
+      SELECT 1 FROM hub.hubs WHERE id = ${hubId} AND device_id = ${deviceId}`;
+    return found.length > 0;
+  }
+
   async drop(sql: Sql, spaceId: string, requestId: string): Promise<void> {
     const store = new PushRepository(sql);
     const push = await store.lockRequest(spaceId, requestId);

@@ -2165,6 +2165,167 @@ button.code-job:hover {
   font-size: 12px;
   color: var(--faint);
 }
+/* 커밋 · 올리기 · PR (ship.js) */
+.ship {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.ship > label:not(.ship-sw) {
+  margin-bottom: -4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ship-in {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+textarea.ship-in {
+  min-height: 76px;
+  max-height: 320px;
+}
+.ship-in:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.ship-sw {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.ship-row {
+  display: flex;
+  gap: 6px;
+}
+.ship-row .btn {
+  flex: 1 1 auto;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.ship-row .btn.soft {
+  flex-grow: 0;
+}
+.ship-row.even .btn {
+  flex: 1 1 0;
+}
+.ship-pr {
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--card);
+}
+.ship-pr > b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ship-pr > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ship-st {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 26px;
+}
+.ship-st small {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ship-st > span {
+  flex: none;
+}
+.ship-st.off {
+  color: var(--faint);
+}
+.ship-mark {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--off);
+  border-radius: 50%;
+}
+.ship-mark.ok {
+  border: 0;
+  background: var(--ok);
+}
+.ship-mark.ok::after,
+.ship-f input:checked::after {
+  content: "";
+  width: 7px;
+  height: 4px;
+  margin-top: -2px;
+  border: solid var(--panel);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.ship-mark.bad {
+  border: 0;
+  background: var(--danger);
+}
+.ship-mark.run {
+  border-color: var(--run);
+  border-right-color: transparent;
+  animation: turn 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ship-mark.run {
+    animation: none;
+  }
+}
+.ship-f {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ship-f .tree {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  margin-left: 0;
+}
+.ship-f input {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 1.5px solid var(--off);
+  border-radius: 4px;
+  appearance: none;
+}
+.ship-f input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.ship-f input:checked::after {
+  border-color: var(--on-accent);
+}
+.ship-f input:disabled {
+  opacity: 0.45;
+}
 /* 맨 아래 상태 줄 */
 .bar-b {
   grid-column: 1 / -1;

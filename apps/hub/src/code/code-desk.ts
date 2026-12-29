@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises';
 import { FilePaths } from '../files/file-paths';
 import type { FileUndo } from '../files/file-undo';
 import type { Envelope } from '../protocol';
+import type { ShipAsk } from '../ship/ship-run';
 import { type Git, GitError } from '../workspace/git';
 import { CodeError } from './code-error';
 import { CodeFiles } from './code-files';
@@ -36,7 +37,7 @@ interface CodeAsk {
 type Answer = Readonly<Record<string, unknown>>;
 
 // 코드 화면의 물음에 답한다 (O3 2026-12-22, docs/허브.md 5o): 바뀐 것 · 앞뒤 내용 · 폴더 · 읽기 · 저장 · 되돌리기.
-// 웹에서 사람이 연 것만 오고 AI는 끼지 않는다. 파일 쓰기를 준 폴더와 그 안 저장소의 사본만 본다.
+// 웹과 앱에서 사람이 연 것만 오고 AI는 끼지 않는다. 파일 쓰기를 준 폴더와 그 안 저장소의 사본만 본다.
 // 커밋 · 올리기(O3b)도 여기로 온다. 읽기는 나란히, 쓰기(저장 · 되돌리기 · 커밋)는 하나씩.
 // 올리기는 오래 걸려도 저장을 막지 않게 줄 밖에서 하고, 같은 폴더에서 또 누르면 하던 것을 함께 기다린다
 export class CodeDesk {
@@ -52,16 +53,25 @@ export class CodeDesk {
   ) {}
 
   async handle(msg: Envelope, reply: (data: Answer) => void): Promise<void> {
-    const ask = msg.data as unknown as CodeAsk;
+    let answer = await this.take(msg.data as unknown as CodeAsk);
+    if (Buffer.byteLength(JSON.stringify(answer)) > CodeDesk.ANSWER_MAX)
+      answer = { refused: 'too_large', message: null, value: null };
+    reply({ re: msg.id, ...answer });
+  }
+
+  /** 앱에서 누른 커밋 · 올리기 (5d-4장). 웹에서 온 것과 같은 줄을 서고, 도는 올리기는 함께 기다린다 */
+  ship(dir: string, { op, paths = [], text }: ShipAsk): Promise<Answer> {
+    const none = { path: null, since: null, find: null, sha: null };
+    return this.take({ ...none, op, dir, paths, text: text ?? null });
+  }
+
+  private take(ask: CodeAsk): Promise<Answer> {
     const writes = ['save', 'discard', 'commit'].includes(ask.op);
     const work = () =>
       ask.op === 'push' || ask.op === 'push_fix' ? this.push(ask) : this.answer(ask);
     const going = writes ? this.line.then(work) : work();
     if (writes) this.line = going;
-    let answer = await going;
-    if (Buffer.byteLength(JSON.stringify(answer)) > CodeDesk.ANSWER_MAX)
-      answer = { refused: 'too_large', message: null, value: null };
-    reply({ re: msg.id, ...answer });
+    return going;
   }
 
   /** 앱 화면이 보는 것 (5d-2장). 읽기라 줄을 서지 않는다 */

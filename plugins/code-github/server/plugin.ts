@@ -1,4 +1,5 @@
 import { BasePlugin, type PluginContext } from '../../../apps/server/src/plugin-api';
+import { AppChat, AppPull, AppPullFollow, AppPullOpen, AppRepo } from './app-pulls';
 import { AnalyzeRepo, AskTask, DropAsked, GetAsk, ListAgentRepos, StartAsked } from './asks';
 import { ClaimChecks, ReportChecks } from './ci';
 import { CiJob } from './ci.job';
@@ -96,6 +97,12 @@ export default class CodeGithubPlugin extends BasePlugin {
     // 사람이 웹의 변경 탭에서 여는 PR (O3b 2026-12-22)
     moida.addOperation(new OpenPullRequest(forges, moida.own()));
     moida.addOperation(new KeepOpened());
+    // Moida 앱에서 여는 PR (2026-12-29)
+    moida.addOperation(new AppPull());
+    moida.addOperation(new AppPullOpen(forges, moida.own()));
+    moida.addOperation(new AppPullFollow());
+    moida.addOperation(new AppChat());
+    moida.addOperation(new AppRepo());
     // PR의 CI가 떨어지면 그 PR을 연 세션에서 이어 고치기 (O6a 2026-12-23)
     moida.addOperation(new FollowPull());
     moida.addOperation(new ClaimFollows());

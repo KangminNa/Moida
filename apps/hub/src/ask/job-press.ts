@@ -1,6 +1,8 @@
 import type { AppCommands } from '../app-commands';
 import type { AppMessage } from '../app-message';
 import { CODE_LOOKS, type CodeLook } from '../code/code-look';
+import type { ShipWish } from '../ship/ship-run';
+import { SHIP_ACTS } from '../ship/ship-words';
 
 export type JobKind = 'code' | 'desktop';
 
@@ -56,6 +58,12 @@ export type JobPress =
       readonly version: number;
       readonly taskId: string | null;
     }
+  /** 브랜치 칸: 커밋 · 올리기 · PR의 지금 (5d-4장) */
+  | { readonly do: 'shipLook'; readonly chatId: string }
+  /** 고른 파일을 커밋하고 어디까지 */
+  | { readonly do: 'ship'; readonly chatId: string; readonly wish: ShipWish }
+  /** 열린 PR의 CI 이어 고치기 켜기 · 끄기 */
+  | { readonly do: 'shipFollow'; readonly chatId: string; readonly on: boolean }
   /** 작업(후보면 그 후보의 일)의 전후 사진 보기. again이면 그 페이지를 다시 찍는다 */
   | {
       readonly do: 'shots';
@@ -67,6 +75,9 @@ export type JobPress =
 const FOLDER_MAX = 600;
 const PATH_MAX = 1000;
 const RIVALS_MAX = 3;
+const FILES_MAX = 500;
+const TITLE_MAX = 200;
+const BODY_MAX = 20_000;
 
 /** 화면이 보낸 job 한 줄. 모양이 틀리면 버린다 */
 export function pressJob(got: AppMessage, commands: Pick<AppCommands, 'job'>): void {
@@ -94,6 +105,16 @@ function readJob(got: AppMessage): JobPress | null {
       if (!chatId || (path?.length ?? 0) > PATH_MAX) return null;
       return { do: 'shots', chatId, path, again: got.bool('again') === true };
     }
+    case 'shipLook':
+      return chatId ? { do: 'shipLook', chatId } : null;
+    case 'shipFollow': {
+      const on = got.bool('on');
+      return chatId && on !== undefined && on !== null ? { do: 'shipFollow', chatId, on } : null;
+    }
+    case 'ship': {
+      const wish = readShip(got);
+      return chatId && wish ? { do: 'ship', chatId, wish } : null;
+    }
     case 'engines':
       return { do: 'engines' };
     case 'rivals':
@@ -120,6 +141,17 @@ function readJob(got: AppMessage): JobPress | null {
     default:
       return null;
   }
+}
+
+function readShip(got: AppMessage): ShipWish | null {
+  const act = SHIP_ACTS.find((a) => a === got.str('act'));
+  const title = got.str('title')?.trim() ?? '';
+  const body = got.str('body')?.trim() ?? '';
+  const { files } = got.msg;
+  if (!act || !title || title.length > TITLE_MAX || body.length > BODY_MAX) return null;
+  if (!Array.isArray(files) || files.length > FILES_MAX) return null;
+  if (!files.every((f) => typeof f === 'string' && f !== '' && f.length <= PATH_MAX)) return null;
+  return { act, files, except: [], title, body, follow: got.bool('follow') ?? null };
 }
 
 function readRivals(raw: unknown): RivalWish[] | null {

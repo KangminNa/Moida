@@ -3,11 +3,13 @@ import type { SiteFlows } from '../flow/site-flows';
 import { HandError } from '../hands';
 import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
+import type { WorkShips } from '../ship/work-ships';
 import type { PageShots } from '../shot/page-shots';
 import type { ReplyWatches } from '../watch/reply-watches';
 import { LocalRefusal, type LocalScripts } from './local-scripts';
 import { API_TOOLS, apiScript } from './pc-api-script';
 import { PcFlowTool } from './pc-flow-tool';
+import { PcShipTool } from './pc-ship-tool';
 import { PcShotTool } from './pc-shot-tool';
 import { PC_TOOLS } from './pc-tool-list';
 import { scriptResult, type ToolResult, textResult } from './pc-view';
@@ -27,13 +29,16 @@ export class PcTools {
   private readonly watch: PcWatchTools | null;
   private readonly flow: PcFlowTool | null;
   private readonly shot: PcShotTool | null;
+  private readonly ship: PcShipTool | null;
 
   constructor(
     private readonly scripts: LocalScripts,
     watches?: ReplyWatches,
     flows?: SiteFlows,
     shots?: PageShots,
+    ships?: Pick<WorkShips, 'plea'>,
   ) {
+    this.ship = ships ? new PcShipTool(ships) : null;
     this.shot = shots ? new PcShotTool(scripts, shots) : null;
     this.flow = flows ? new PcFlowTool(flows) : null;
     this.watch = watches ? new PcWatchTools(watches) : null;
@@ -46,6 +51,7 @@ export class PcTools {
         (this.watch !== null || !PcWatchTools.NAMES.has(name)) &&
         PcFlowTool.shown(name, this.flow !== null) &&
         (this.shot !== null || name !== PcShotTool.NAME) &&
+        (this.ship !== null || name !== PcShipTool.NAME) &&
         (!read || PcFlowTool.readable(name)),
     );
   }
@@ -59,6 +65,8 @@ export class PcTools {
         return textResult(await this.flow.call(taskId, args));
       if (this.watch && PcWatchTools.NAMES.has(name))
         return textResult(await this.watch.call(taskId, name, args));
+      if (this.ship && name === PcShipTool.NAME)
+        return textResult(await this.ship.call(taskId, args));
       if (this.shot && name === PcShotTool.NAME) return await this.shot.call(taskId, args);
       return await this.dispatch(taskId, name, args);
     } catch (error) {

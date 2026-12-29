@@ -6,6 +6,7 @@ import type { CodeLook } from '../code/code-look';
 import type { FileUndo } from '../files/file-undo';
 import { type CopyFolder, type Grant, Permits } from '../permits';
 import type { Envelope, UpType } from '../protocol';
+import type { ShipAsk } from '../ship/ship-run';
 import { CheckDesk } from './check-desk';
 import type { CheckFence } from './check-fence';
 import { Gather, type GatherAnswer } from './gather';
@@ -88,6 +89,11 @@ export class Workspaces {
   seeCode(dir: string, look: CodeLook): Promise<Data> {
     const since = this.book.ready.find((e) => e.path === dir)?.base ?? null;
     return this.code.look(dir, look, since);
+  }
+
+  /** 앱에서 누른 커밋 · 올리기 (5d-4장) */
+  ship(dir: string, ask: ShipAsk): Promise<Data> {
+    return this.code.ship(dir, ask);
   }
 
   /** 이 앱이 만든 사본의 폴더. 없거나 치웠으면 null */

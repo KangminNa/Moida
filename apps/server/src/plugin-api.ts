@@ -60,6 +60,8 @@
 //     그 컴퓨터의 앱에 그 브랜치의 올리기를 부탁하고(push · drop), 관리자에게 알린다(tell). 같은 requestId로 다시 부르면 지금 상태
 // 0.41 (2026-12-24, O6b, 허브.md 5x): work.follow.turn이 떨어진 검사(kind ci) 말고 리뷰 의견(kind review)도 받고,
 //     상태와 함께 그 회차의 일 id를 준다 ({ state, taskId }). code-github의 code_review_answer가 그 일의 부름만 받는다
+// 0.42 (2026-12-29, 허브.md 5d-4): work.follow.onDevice — 부른 앱의 컴퓨터에서 일하는 세션인가. Forbidden. 목록 파일 api의 /app/… 경로는
+//     앱 기기의 토큰으로 부른다 (동작의 allow는 Actor.HUB). code-github가 앱에서 PR을 연다
 export {
   ActionResult,
   Actor,
@@ -79,6 +81,7 @@ export {
   ExternalFailure,
   type FollowAsk,
   type FollowPush,
+  Forbidden,
   type How,
   InvalidRequest,
   LeasedWork,

@@ -14,7 +14,7 @@ export interface CodeLook {
 
 type Answer = Readonly<Record<string, unknown>>;
 
-// 앱 화면이 보는 코드 (docs/허브.md 5d-2장). 읽기만 한다: 저장 · 되돌리기 · 커밋은 웹의 코드 화면(5o장)에서
+// 앱 화면이 보는 코드 (docs/허브.md 5d-2장). 읽기만 한다: 저장 · 되돌리기는 웹의 코드 화면(5o장)에서, 커밋 · PR은 ship/ (5d-4장)
 export class CodeLooker {
   /** 새 파일의 줄 수를 세어 주는 만큼 */
   private static readonly COUNTED = 40;

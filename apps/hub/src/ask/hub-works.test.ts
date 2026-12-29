@@ -127,3 +127,38 @@ test('코드 · 데스크톱으로 나누고, 화면 차례를 기다리는 일�
     [false, true, true, true],
   );
 });
+
+test('차례가 끝날 때까지 기다리기: 검토하는 동안은 끝이 아니고, 서버가 거절하면 그만둔다', async () => {
+  const turns: PushReply[] = [
+    { value: { board: [row('a', { state: 'working' })], cursor: 3 } },
+    { value: { board: [row('a', { state: 'waiting_approval' })], cursor: 4 } },
+    { value: { board: [row('b', { state: 'done' }), row('a', { state: 'done' })], cursor: 5 } },
+  ];
+  const asked: unknown[] = [];
+  let naps = 0;
+  const works = new HubWorks(
+    {
+      call: async (_tool: string, args: Record<string, unknown>): Promise<PushReply> => {
+        asked.push([args.chat_id, args.after, args.wait_seconds]);
+        if (asked.length === 1) throw new Error('끊김');
+        return turns.shift() ?? { refused: { code: 'not_found', message: '없는 대화예요' } };
+      },
+    },
+    () => true,
+    () => {},
+    () => [],
+    async () => {
+      naps++;
+    },
+  );
+  assert.equal((await works.settled('a'))?.state, 'done');
+  assert.deepEqual(asked, [
+    ['a', undefined, 0],
+    ['a', undefined, 0],
+    ['a', 3, 10],
+    ['a', 4, 10],
+  ]);
+  assert.equal(naps, 1);
+  assert.equal(await works.settled('a'), null);
+  assert.equal(await works.one('a'), null);
+});
