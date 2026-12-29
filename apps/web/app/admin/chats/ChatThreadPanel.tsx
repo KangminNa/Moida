@@ -135,7 +135,6 @@ export function ChatThreadPanel({
     : d.turns.at(-1)?.waitReason === 'pick'
       ? '후보를 고르면 이어서 보낼 수 있어요'
       : null;
-  const hint = d.state === 'working' ? 'Enter 이어서 말하기 · ⌥Enter 멈추고 바꾸기' : null;
 
   // 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 받지 않는다 (서버 ChatHistory.waiting과 같은 규칙)
   const refsEnabled = !!partner && !TURN_OPEN.includes(d.turns.at(-1)?.status ?? '');
@@ -300,7 +299,6 @@ export function ChatThreadPanel({
               busy={sending.busy !== null}
               problem={sending.problem ?? uploading.problem ?? (asRivals && rivalProblem(asRivals))}
               blocked={blocked}
-              hint={hint}
               refsEnabled={refsEnabled}
               onUpload={team.admin ? uploading.upload : null}
               onSubmit={send}

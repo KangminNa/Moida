@@ -143,7 +143,6 @@ export function ChatNewPanel({
       busy={action.busy !== null || waiting || problem !== null}
       problem={action.problem ?? uploading.problem ?? problem}
       blocked={null}
-      hint={null}
       rows={bare ? 1 : 3}
       refsEnabled
       onUpload={admin ? upload : null}

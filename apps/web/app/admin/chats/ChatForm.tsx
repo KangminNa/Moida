@@ -57,7 +57,6 @@ export function ChatForm({
   busy,
   problem,
   blocked,
-  hint,
   rows = 2,
   refsEnabled = false,
   onUpload = null,
@@ -76,8 +75,6 @@ export function ChatForm({
   problem: string | null;
   /** 보낼 수 없는 까닭 (상대가 바뀜 등). 있으면 칸을 잠근다 */
   blocked: string | null;
-  /** 보내면 어떻게 되는지 (일하는 중이면 이어서 말하기) */
-  hint: string | null;
   /** 입력 칸의 처음 줄 수 (새 대화는 크게) */
   rows?: number;
   /** 참조를 넣을 수 있는가 (새 회차가 될 때) */
@@ -306,11 +303,7 @@ export function ChatForm({
         </div>
       </fieldset>
       {/* 안내는 입력 상자 아래에: 위쪽은 투명하게 비쳐 지나가는 말풍선 · 진행 줄과 겹친다 (2026-12-07) */}
-      {blocked ? (
-        <p className="note chat-compose-hint">{blocked}</p>
-      ) : (
-        hint && <p className="note chat-compose-hint">{hint}</p>
-      )}
+      {blocked && <p className="note chat-compose-hint">{blocked}</p>}
     </form>
   );
 }

@@ -756,9 +756,6 @@ button:focus-visible,
   display: flex;
   gap: 6px;
 }
-.acts .soft {
-  background: var(--card);
-}
 /* 일의 작은 줄 */
 .work {
   display: flex;
@@ -1691,8 +1688,7 @@ button.code-job:hover {
 .box-ft {
   margin-top: 6px;
 }
-.pick-chip,
-.acts .soft {
+.pick-chip {
   background: var(--fill);
 }
 .btn.go {

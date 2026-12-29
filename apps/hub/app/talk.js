@@ -120,37 +120,22 @@ function talkField() {
   return talkInput;
 }
 
-/** 일하는 중에 쓰면 멈추고 바꾸기 · 이어서 말하기. 아니면 보내기. 멈춤은 위 머리에 */
+/** 보내기 하나. 일하는 중이면 도는 Moda가 읽고 더할지 바꿀지 스스로 정한다 (5g-2장). 멈춤은 위 머리에 */
 function talkActs() {
-  const busy = talkBusy();
-  const text = talkInput.value.trim() !== '' || noteReady().length > 0;
-  const off = !talkCan();
-  const button = (label, kind, onclick, more = {}) =>
-    h('button', { class: `btn ${kind} small`, type: 'button', onclick, ...more }, label);
   return h(
     'div',
     { class: 'acts' },
-    busy &&
-      text &&
-      button('멈추고 바꾸기', 'soft', () => talkGo(true), {
-        title: '하던 데서 이 말로 바꿔서 이어요 (Alt+Enter)',
-      }),
-    busy && text
-      ? button('이어서 말하기', 'accent', () => talkGo(), {
-          disabled: off,
-          title: '하던 일을 멈추지 않고 전해요 (Enter)',
-        })
-      : h(
-          'button',
-          {
-            class: 'btn accent go',
-            type: 'button',
-            'aria-label': '보내기',
-            disabled: off,
-            onclick: () => talkGo(),
-          },
-          icon('up', 16, 2.2),
-        ),
+    h(
+      'button',
+      {
+        class: 'btn accent go',
+        type: 'button',
+        'aria-label': '보내기',
+        disabled: !talkCan(),
+        onclick: () => talkGo(),
+      },
+      icon('up', 16, 2.2),
+    ),
   );
 }
 
