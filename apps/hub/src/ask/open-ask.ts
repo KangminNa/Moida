@@ -82,17 +82,17 @@ export function openAsk(
     settled: (chatId) => works.settled(chatId),
     show: (view) => bridge.tell('jobShip', view),
   });
-  /** 보냈다: 최근에 시킨 말에 두고, 커밋 · PR을 시켰는지 읽어 둔다 */
-  const sent = (talk: HubTalk, text: string, redirect: boolean) => {
-    recent.add(text);
+  /** 보냈다: 최근에 시킨 말에 두고, 커밋 · PR을 시켰는지 사람이 쓴 글(said)에서만 읽어 둔다 */
+  const sent = (talk: HubTalk, text: string, redirect: boolean, said: string | null = null) => {
+    if (said === null) recent.add(text);
     const { chatId } = talk.view();
-    if (chatId) ships.said(chatId, text, redirect);
+    if (chatId) ships.said(chatId, said ?? text, redirect);
   };
   const press = async (p: JobPress): Promise<void> => {
     if (p.do === 'open') jobs.open(p.chatId);
     if (p.do === 'send') {
       const { talk } = jobs;
-      if (await jobs.send(p.text, p.redirect, p.place)) sent(talk, p.text, p.redirect);
+      if (await jobs.send(p.text, p.redirect, p.place)) sent(talk, p.text, p.redirect, p.said);
     }
     if (p.do === 'shipLook') void ships.look(p.chatId);
     if (p.do === 'ship') void ships.go(p.chatId, p.wish);

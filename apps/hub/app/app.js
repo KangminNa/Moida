@@ -210,6 +210,7 @@ function take(line) {
       state.on = tabNew('code');
       [state.tabs, state.kind, state.job] = [[state.on], 'code', null];
       CODE_BOOKS.clear();
+      noteClear();
       rivalReset();
     }
     state.login = msg;
@@ -250,6 +251,7 @@ function take(line) {
   if (msg.type === 'job' && tabTake(msg)) {
     const was = state.job;
     state.job = msg;
+    noteTake(msg, was?.chatId !== msg.chatId);
     codeStale(was, msg);
   }
   if (msg.type === 'jobCode') codeTake(msg);
@@ -829,6 +831,7 @@ function render() {
     [setupTyping, todoTyping, jobTyping, sideTyping].some((typing) => typing(focused))
       ? [focused.selectionStart, focused.selectionEnd]
       : null;
+  const reading = focused?.classList.contains('code') ? focused : null;
   const confirm = [...state.confirms.values()][0] ?? null;
   state.tick = null;
   const out = (state.login && state.login.state !== 'done') || state.status?.refused === 'login';
@@ -848,6 +851,7 @@ function render() {
     focused.focus();
     focused.setSelectionRange(...range);
   }
+  if (reading && app.contains(reading)) reading.focus({ preventScroll: true });
   for (const box of app.querySelectorAll('.talk-lines')) box.scrollTop = box.scrollHeight;
   watchWorks(out);
 }

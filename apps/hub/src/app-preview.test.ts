@@ -400,7 +400,7 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
     const input = page.getByLabel('Moda에게 할 말');
     await input.fill('로그인 고쳐줘');
     await page.getByRole('button', { name: '보내기' }).click();
-    const sent = { do: 'send', text: '로그인 고쳐줘', redirect: false };
+    const sent = { do: 'send', text: '로그인 고쳐줘', said: null, redirect: false };
     await pressed({ ...sent, place: { kind: 'code', folder: '/src/app', copy: true, rivals: [] } });
 
     // 셸을 주지 않은 폴더는 시작하기 전에 알린다

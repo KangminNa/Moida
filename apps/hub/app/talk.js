@@ -1,5 +1,5 @@
 // 가운데 칸: 연 작업의 대화 (docs/허브.md 5d-2 · 8d장). core의 job{chatId, state, lines, error, message, live{doing, text}, spent}를 그리고
-// 입력은 job{do: 'send', text, redirect?, kind, folder, copy, rivals?} · 멈춤은 workStop{chatId}로 보낸다. 승인과 아주 긴 결과는 웹에서 본다.
+// 입력은 job{do: 'send', text, said?(메모를 붙였으면 사람이 쓴 글만), redirect?, kind, folder, copy, rivals?} · 멈춤은 workStop{chatId}로 보낸다. 승인과 아주 긴 결과는 웹에서 본다.
 // O.D · 빠른 입력의 대화(talk)는 따로다 (buddy-chat.js).
 // 글은 h()의 글 자식(textContent)으로만 넣는다 (Moda · 서버에서 온 글이 섞인다). app.js보다 먼저 읽힌다
 /** 이보다 긴 답은 앞부분만 보이고 나머지는 웹에서 */
@@ -7,6 +7,7 @@ const ANSWER_MAX = 6000;
 const TALK_ERROR = {
   no_login: '서버에 로그인하면 시킬 수 있어요',
   offline: '서버에 닿지 않아요. 잠시 뒤 다시 이어요',
+  notes_long: '메모와 글을 합쳐 8000자까지 보낼 수 있어요. 나눠서 보내 주세요',
   too_long: '8000자까지 쓸 수 있어요. 긴 글은 웹에서 파일로 붙여 주세요',
   refused: '서버가 받지 않았어요',
 };
@@ -40,20 +41,24 @@ function talkRestore(chatId, kind) {
 }
 
 const talkBusy = () => Boolean(state.job?.chatId && state.job.state === 'working');
+/** 보낼 글: 모은 메모가 있으면 함께 */
+const talkSay = () => noteFields(talkInput.value.trim(), noteFresh(noteReady()));
+const talkLong = () => talkInput.value.length > ASK_MAX || talkSay().text.length > ASK_MAX;
 /** 지금 보낼 수 있나 */
 const talkCan = () =>
-  talkInput.value.trim() !== '' &&
-  talkInput.value.length <= ASK_MAX &&
+  (talkInput.value.trim() !== '' || noteReady().length > 0) &&
+  !talkLong() &&
   state.job?.state !== 'sending' &&
   !rivalOpen() &&
   (Boolean(state.on.chatId) || placeReady());
 
 /** Alt+Enter(redirect)는 하던 일을 멈추고 이 말로 바꾼다 (H4h). 하는 중이 아니면 그냥 보내기 */
 function talkGo(redirect = false) {
-  const text = talkInput.value.trim();
   if (!talkCan()) return;
+  const notes = noteReady();
   const more = redirect && talkBusy() ? { redirect: true } : {};
-  send({ type: 'job', do: 'send', text, ...more, ...placeWish() });
+  send({ type: 'job', do: 'send', ...talkSay(), ...more, ...placeWish() });
+  noteSent(notes);
   talkInput.value = '';
   talkDrafts.delete(talkKey(state.on.chatId, state.kind));
   state.follow = true;
@@ -73,8 +78,8 @@ function talkField() {
       'aria-label': 'Moda에게 할 말',
       oninput: () => {
         talkGrow();
-        if (talkUnpasted || talkInput.value.length > ASK_MAX !== talkOver) {
-          talkOver = talkInput.value.length > ASK_MAX;
+        if (talkUnpasted || talkLong() !== talkOver) {
+          talkOver = talkLong();
           talkUnpasted = '';
           render();
         }
@@ -110,7 +115,7 @@ function talkField() {
 /** 일하는 중에 쓰면 바꾸기 · 덧붙이기. 아니면 보내기. 멈춤은 위 머리에 */
 function talkActs() {
   const busy = talkBusy();
-  const text = talkInput.value.trim() !== '';
+  const text = talkInput.value.trim() !== '' || noteReady().length > 0;
   const off = !talkCan();
   const button = (label, kind, onclick, more = {}) =>
     h('button', { class: `btn ${kind} small`, type: 'button', onclick, ...more }, label);
@@ -201,7 +206,15 @@ const webLinkButton = (label, chatId, main = false) =>
 
 function talkLine(l, chatId) {
   const text = String(l.text ?? '');
-  if (l.kind === 'me') return h('div', { class: 'me' }, text);
+  // 메모에 붙은 코드는 코드로 보인다. 그 밖의 글은 쓴 그대로
+  if (l.kind === 'me')
+    return h(
+      'div',
+      { class: 'me' },
+      text
+        .split(/^(`{3,})\n([\s\S]*?)\n\1(?:\n|$)/m)
+        .map((part, i) => (i % 3 === 0 ? part : i % 3 === 2 && h('pre', { tabindex: '0' }, part))),
+    );
   if (l.kind === 'progress') return h('div', { class: 'did' }, text);
   const long = l.kind === 'final' && text.length > ANSWER_MAX;
   const shown = long ? `${text.slice(0, ANSWER_MAX).trimEnd()}…` : text;
@@ -323,7 +336,10 @@ function talkView() {
     .filter(Boolean);
   const error = t?.error
     ? `${TALK_ERROR[t.error] ?? '보내지 못했어요'}${t.error === 'refused' && t.message ? ` · ${t.message}` : ''}`
-    : talkUnpasted || (talkInput?.value.length > ASK_MAX ? TALK_ERROR.too_long : '');
+    : talkUnpasted ||
+      (talkInput && talkLong()
+        ? TALK_ERROR[noteReady().length > 0 ? 'notes_long' : 'too_long']
+        : '');
   return [
     h(
       'div',
@@ -373,6 +389,7 @@ function talkView() {
       ? h(
           'div',
           { class: 'box' },
+          noteBar(),
           talkField(),
           h('div', { class: 'box-ft' }, h('div', { class: 'chips' }, placeChips()), talkActs()),
         )

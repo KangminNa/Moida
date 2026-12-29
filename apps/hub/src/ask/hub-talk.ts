@@ -131,6 +131,7 @@ export class HubTalk {
     this.error = null;
     this.message = null;
     this.push({ kind: 'me', text, at: new Date().toISOString() });
+    this.emit();
     let reply: Awaited<ReturnType<PushCaller['call']>>;
     try {
       reply = await this.caller.call('ask_agent', {
