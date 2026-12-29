@@ -27,6 +27,7 @@ import type {
   HubScriptDetail,
   HubScriptList,
   HubSessions,
+  PageShotList,
   ReplyWatchList,
   ShareAskList,
   SiteFlowList,
@@ -69,6 +70,18 @@ export function useReplyWatches(chatId: string) {
     `reply-watches:${chatId}`,
     () => api<ReplyWatchList>('GET', `/api/reply-watches?chat=${chatId}`),
     HUB_TOPICS,
+  );
+}
+
+/** 변경 신호의 주제 (서버 PageShot.SIGNAL) */
+const SHOT_TOPICS = ['hub.shot'];
+
+/** 이 대화의 코드 작업이 찍은 화면 사진, 찍은 차례로 */
+export function usePageShots(chatId: string) {
+  return useLiveValue(
+    `page-shots:${chatId}`,
+    () => api<PageShotList>('GET', `/api/page-shots?chat=${chatId}`),
+    SHOT_TOPICS,
   );
 }
 

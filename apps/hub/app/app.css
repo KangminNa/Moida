@@ -1663,6 +1663,82 @@ button.code-job:hover {
 .pad {
   padding: 14px;
 }
+/* 고치기 전 · 고친 뒤 사진 */
+.shot-t {
+  flex: 1;
+  color: var(--faint);
+}
+.pane-h .btn {
+  flex: none;
+}
+.shot-p {
+  max-width: 45%;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+}
+.shot-s {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.shot-n {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.shot-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.shot-1 {
+  margin: 0;
+  min-width: 0;
+}
+.shot-1 figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.shot-1 figcaption span {
+  color: var(--faint);
+}
+.shot-1 figcaption .bad {
+  color: var(--danger);
+}
+.shot-1 img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.shot-1 code {
+  display: block;
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.shot-no {
+  padding: 24px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  text-align: center;
+}
+.shot-w {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--faint);
+  font-size: 12px;
+}
 .df-h {
   position: sticky;
   top: 0;

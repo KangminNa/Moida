@@ -30,6 +30,7 @@
         "app/jobs.js",
         "app/tabs.js",
         "app/code.js",
+        "app/shots.js",
         "app/pane.js",
         "app/frame.js",
         "app/theme.js",

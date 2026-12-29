@@ -29,7 +29,14 @@ export type JobPress =
   /** 작업이 일하는 폴더를 파일 탐색기로 */
   | { readonly do: 'folder'; readonly chatId: string }
   /** 작업의 폴더에서 바뀐 것 · 파일 보기 */
-  | { readonly do: 'code'; readonly chatId: string; readonly look: CodeLook };
+  | { readonly do: 'code'; readonly chatId: string; readonly look: CodeLook }
+  /** 작업의 전후 사진 보기. again이면 그 페이지를 다시 찍는다 */
+  | {
+      readonly do: 'shots';
+      readonly chatId: string;
+      readonly path: string | null;
+      readonly again: boolean;
+    };
 
 const FOLDER_MAX = 600;
 const PATH_MAX = 1000;
@@ -54,6 +61,11 @@ function readJob(got: AppMessage): JobPress | null {
       const path = got.str('path') ?? '';
       if (!chatId || !what || path.length > PATH_MAX) return null;
       return { do: 'code', chatId, look: { what, path } };
+    }
+    case 'shots': {
+      const path = got.str('path') ?? null;
+      if (!chatId || (path?.length ?? 0) > PATH_MAX) return null;
+      return { do: 'shots', chatId, path, again: got.bool('again') === true };
     }
     case 'look':
       return folder ? { do: 'look', folder } : null;

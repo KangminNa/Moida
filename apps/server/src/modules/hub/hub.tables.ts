@@ -277,6 +277,34 @@ export interface HubRow {
 }
 export type HubNew = Partial<HubRow> & Pick<HubRow, 'id' | 'space_id' | 'device_id' | 'name' | 'os' | 'arch' | 'app_version'>;
 
+/** hub.page_shots.side (값 목록 CHECK) */
+export const PAGE_SHOT_SIDE = ['before', 'after'] as const;
+export type PageShotSide = (typeof PAGE_SHOT_SIDE)[number];
+/** hub.page_shots */
+export interface PageShotRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  script_id: string;
+  chat_id: string;
+  side: PageShotSide;
+  path: string;
+  width: number;
+  height: number;
+  wide: number;
+  status: number | null;
+  errors: number;
+  blocked: number;
+  more: boolean;
+  note: string | null;
+  mime: string;
+  blob_hash: string;
+  created_at: Date;
+  expires_at: Date;
+  version: number;
+}
+export type PageShotNew = Partial<PageShotRow> & Pick<PageShotRow, 'id' | 'space_id' | 'hub_id' | 'script_id' | 'chat_id' | 'side' | 'path' | 'width' | 'height' | 'wide' | 'errors' | 'blocked' | 'more' | 'mime' | 'blob_hash' | 'expires_at'>;
+
 /** hub.pushes.state (값 목록 CHECK) */
 export const PUSH_STATE = ['open', 'pushed', 'held', 'refused'] as const;
 export type PushState = (typeof PUSH_STATE)[number];

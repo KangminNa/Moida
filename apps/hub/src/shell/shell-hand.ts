@@ -9,6 +9,7 @@ import {
   type VerbContext,
 } from '../hands';
 import { SecretMask } from '../secret-mask';
+import type { PageShots } from '../shot/page-shots';
 import { type FencedRun, type Fencing, NO_FENCE } from './fence';
 import { fenceBlocked } from './fence-blocked';
 import { quietEnv } from './shell-env';
@@ -51,9 +52,13 @@ export class ShellHand implements HandDriver {
     readonly procs: ShellProcs = new ShellProcs(mask),
     private readonly view = new ShellView(),
     private readonly fence: Fencing = NO_FENCE,
+    shots: Pick<PageShots, 'take'> | null = null,
   ) {
     this.gate = new ShellGate(fence);
-    const known = (mode: 'read' | 'write', run: (id: unknown, args: Args) => unknown): Verb => ({
+    const known = (
+      mode: 'read' | 'write',
+      run: (id: unknown, args: Args, ctx: VerbContext) => unknown,
+    ): Verb => ({
       mode,
       ownerOnly: true,
       target: (args) => this.procs.cwdOf(args.proc_id),
@@ -63,7 +68,7 @@ export class ShellHand implements HandDriver {
         if (!cwd) throw new HandError('no_proc', `그런 명령이 없어요: ${String(args.proc_id)}`);
         if (!ctx.allows(cwd, mode, 'shell'))
           throw new HandError('out_of_scope', `권한 밖이에요: ${cwd}`);
-        return run(args.proc_id, args);
+        return run(args.proc_id, args, ctx);
       },
     });
     this.verbs = {
@@ -87,6 +92,7 @@ export class ShellHand implements HandDriver {
       },
       peek: known('read', (id, args) => this.procs.peek(id, args.since)),
       stop: known('write', (id) => this.procs.stop(id)),
+      ...(shots ? { shot: known('read', (_, args, ctx) => shots.take(args, ctx)) } : {}),
     };
   }
 

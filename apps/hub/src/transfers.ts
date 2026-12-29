@@ -19,6 +19,14 @@ export interface TransferClient {
   download(transferId: string, dest: string, signal: AbortSignal): Promise<number>;
 }
 
+/** 화면 사진의 정보 (docs/허브.md 5d-3장) */
+export type ShotAbout = Readonly<Record<string, string | number | boolean | null>>;
+
+export interface ShotSender {
+  /** 사진 한 장을 그 스크립트의 대화에 남긴다 */
+  shot(scriptId: string, about: ShotAbout, jpeg: Buffer): Promise<{ chatId: string }>;
+}
+
 export interface SentFile {
   readonly transferId: string;
   readonly name: string;
@@ -26,7 +34,7 @@ export interface SentFile {
   readonly mime: string;
 }
 
-export class HubTransfers implements TransferClient {
+export class HubTransfers implements TransferClient, ShotSender {
   constructor(
     private readonly server: () => string | null,
     private readonly token: () => Promise<string>,
@@ -58,6 +66,21 @@ export class HubTransfers implements TransferClient {
       size: Number(body.size),
       mime: String(body.mime),
     };
+  }
+
+  async shot(scriptId: string, about: ShotAbout, jpeg: Buffer) {
+    const query = new URLSearchParams({ script: scriptId, about: JSON.stringify(about) });
+    const res = await fetch(`${this.base()}/api/hub/page-shots?${query}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await this.token()}`,
+        'content-type': 'application/octet-stream',
+      },
+      body: new Uint8Array(jpeg),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) throw await HubTransfers.refused(res);
+    return { chatId: String(((await res.json()) as Record<string, unknown>).chatId) };
   }
 
   async download(transferId: string, dest: string, signal: AbortSignal) {

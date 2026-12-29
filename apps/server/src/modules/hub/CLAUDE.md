@@ -5,7 +5,7 @@
 허브 · 사람이 준 권한 · Moda가 맡긴 스크립트와 그 사건을 들고, 허브와 웹소켓 `/api/hub` 하나로 이야기한다. AI는 없다 (원칙 6).
 
 ## 소유 데이터
-스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8), workspaces(O2), check_commands · checks(O4c), pushes(O6a)
+스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8), workspaces(O2), check_commands · checks(O4c), pushes(O6a), page_shots(7일)
 
 ## 데이터 묶음
 - 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자와 그 Moda는 공간의 허브, 팀원과 그 Moda는 자기 것 · 허락받은 것이고 나머지는 `others`에 이름과 주인만, 허브 앱은 자기 허브만. 거르는 곳은 `whole` · `sharedWith`와 `HubView`의 `whole`이고, 허브에 칸을 더하면 허락받은 사람에게 보일지 먼저 정한다) · `hub_list` · `api/hubs`
@@ -37,6 +37,7 @@
   - 허락 (`share/`, O5b 2026-12-23, docs/팀.md 7장): `HubShare`(사람 × 손 × 대상 × 모드 × 기한, 주인만 · `over_grant` · `shell_term`) · `ShareRequest`(draft → asked → allowed · denied · closed) · `HubShareService`(둘의 쓰기 한 곳) · `hub_share_ask`(카드만, 보내기는 사람) · `MemberSharesHandler`(내보낸 사람의 것을 끝냄). 맡기기는 `ScriptGate.checkGuest`가 `check`보다 먼저. `personId`가 null이면 관리자이고 "없음"이 아니다. 앱이 다시 보므로 옛 앱(`hello.shares` 없음)에는 보내지 않는다
   - `state.user_idle_s`(배경 창 모드 5i)는 표가 아니라 `HubLinks.noteIdle`(메모리, 끊기면 지움)에 두고 `HubView.inUse`(60초 안)로 보인다. 스크립트의 `background`는 `ScriptPlanInput`이 모양만 보고 그대로 허브에 넘긴다
   - `state.procs`(H3b)는 `Hub.noteProcs`로 `hubs.procs`에 둔다 (보내지 않으면 그대로). 끄기 `api/hubs/:id/procs/:procId/stop`은 관리자만, 허브에 `proc.stop`을 보내기만 한다 (연결 없으면 409 `offline`)
+- 화면 사진 (`page-shot/`, 2026-12-29, docs/허브.md 5d-3장): 앱이 찍은 전후 사진. `PageShot`(JPEG만 · 2MB · 7일)과 `PageShotService`(대화는 앱이 보낸 값이 아니라 스크립트의 일로 `ChatTargets`가 정한다). 사진 내용은 `registerUse`로 7일 안의 것만 지킨다
 - 파일 주고받기 (`transfer/`, H3b): `HubTransfer`(up · down, 100MB `TooLarge`, 7일 `assertLive`, 이름 다듬기) · `HubTransferService`(receive: 그 허브의 끝나지 않은 스크립트를 흘려 받기 전 · 뒤 두 번 보고 platform `BlobStore.saveStream`, offer: drive의 파일을 내려보낼 것으로, keep: drive `DriveFileService.adopt`) · `HubTransferQuery`(허브는 자기 down만 받고, Moda는 up만 읽는다) · `api/hub/transfers`(허브 기기 토큰, `ActorGuard`의 `/mcp` 밖 예외) · MCP `hub_file` · `hub_file_keep` · `hub_file_offer`
   - 파일 저장소의 해시는 `registerUse('hub.transfers.blob_hash')`로 7일 안의 것만 지킨다
   - `HubModule.onModuleInit`이 platform `SocketGate.channel('/api/hub', 'bearer', …)`로 등록하고, 허브 프로필이 아닌 기기는 연결을 열 때 막는다 (`refused` + 4003)

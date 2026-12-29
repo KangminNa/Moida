@@ -25,6 +25,7 @@ export class PageWire {
   private constructor(
     private readonly socket: WebSocket,
     private readonly gone: () => void,
+    private readonly answerMs: number,
   ) {
     socket.onmessage = (e) => this.take(String(e.data));
     socket.onclose = () => this.end();
@@ -32,7 +33,12 @@ export class PageWire {
   }
 
   /** 붙는다. Chrome이 그 사람에게 물어 허용을 누를 때까지 열리지 않는다. 거절 · 시간이 지남은 null */
-  static open(address: string, ms: number, gone: () => void): Promise<PageWire | null> {
+  static open(
+    address: string,
+    ms: number,
+    gone: () => void,
+    answerMs = ANSWER_MS,
+  ): Promise<PageWire | null> {
     return new Promise((resolve) => {
       const socket = new WebSocket(address);
       const no = () => {
@@ -49,7 +55,7 @@ export class PageWire {
       socket.onclose = no;
       socket.onopen = () => {
         clearTimeout(timer);
-        resolve(new PageWire(socket, gone));
+        resolve(new PageWire(socket, gone, answerMs));
       };
     });
   }
@@ -65,7 +71,7 @@ export class PageWire {
       const timer = setTimeout(() => {
         this.waiting.delete(id);
         reject(new PageLost('페이지가 답하지 않아요'));
-      }, ANSWER_MS);
+      }, this.answerMs);
       const done = (result: Json) => resolve(result as T);
       this.waiting.set(id, { done, fail: reject, timer, session });
       this.socket.send(JSON.stringify({ id, method, params, sessionId: session }));

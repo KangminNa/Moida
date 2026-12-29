@@ -66,6 +66,8 @@ export class MemberRoutes {
     'POST /api/hubs/:id/shares',
     'POST /api/hub-shares/:id/revoke',
     'GET /api/reply-watches',
+    'GET /api/page-shots',
+    'GET /api/page-shots/:id/image',
     'POST /api/reply-watches/:id/stop',
     'GET /api/share-requests',
     'POST /api/hubs/:id/share-requests',

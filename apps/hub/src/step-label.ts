@@ -31,7 +31,9 @@ export class StepLabel {
             ? '도는 명령 보기'
             : step.verb === 'stop'
               ? '도는 명령 끄기'
-              : `shell.${step.verb}`;
+              : step.verb === 'shot'
+                ? StepLabel.cut(`화면 찍기 · ${String(args.path ?? '/')}`)
+                : `shell.${step.verb}`;
     if (step.hand === 'desktop') return StepLabel.desktop(step.verb, args);
     if (step.hand !== 'browser') return `${step.hand}.${step.verb}`;
     const name = StepLabel.target(args);

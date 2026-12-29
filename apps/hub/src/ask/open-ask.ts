@@ -2,6 +2,7 @@ import type { PushCaller } from '@moida/transcript';
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
 import { openFolder } from '../open-folder';
+import type { PageShots } from '../shot/page-shots';
 import type { Workspaces } from '../workspace/workspaces';
 import { HubJobs } from './hub-jobs';
 import { HubTalk } from './hub-talk';
@@ -32,6 +33,7 @@ export function openAsk(
   workspaces: Pick<Workspaces, 'canCopy' | 'seeCode'>,
   /** 화면 차례를 기다리는 대화 */
   inLine: () => readonly string[],
+  shots: Pick<PageShots, 'look' | 'again'>,
 ): OpenAsk {
   const quick: HubTalk = new HubTalk(mcp, loggedIn, (view) => {
     bridge.talk(view);
@@ -54,6 +56,10 @@ export function openAsk(
     if (p.do === 'send' && (await jobs.send(p.text, p.redirect, p.place))) recent.add(p.text);
     if (p.do === 'look')
       bridge.tell('jobPlace', { folder: p.folder, copy: await workspaces.canCopy(p.folder) });
+    if (p.do === 'shots') {
+      if (p.again && p.path !== null) await shots.again(p.chatId, p.path);
+      else shots.look(p.chatId, p.path);
+    }
     if (p.do !== 'folder' && p.do !== 'code') return;
     // 서버가 알려 준 자리라도 이 컴퓨터에서 허락한 폴더만 연다
     const at = works.view().items.find((i) => i.chatId === p.chatId)?.place;
