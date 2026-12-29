@@ -62,11 +62,12 @@ function placePick() {
 function placeWish() {
   if (state.kind === 'desktop') return { kind: 'desktop' };
   const folder = placeFolder();
-  return { kind: 'code', folder, copy: PLACE.copy && PLACE.can.get(folder) === true };
+  const copy = PLACE.copy && PLACE.can.get(folder) === true;
+  return { kind: 'code', folder, copy, ...rivalWish() };
 }
 
 // biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
-const placeReady = () => state.kind === 'desktop' || placeFolder() !== null;
+const placeReady = () => state.kind === 'desktop' || (placeFolder() !== null && rivalReady());
 
 const placeChip = (label, title, onclick) =>
   h('button', { class: 'pick-chip', type: 'button', title, onclick }, label);
@@ -98,6 +99,7 @@ function placeCode() {
   return [
     select,
     can === true &&
+      !RIVAL.rows &&
       h(
         'button',
         {
@@ -114,7 +116,8 @@ function placeCode() {
         },
         PLACE.copy ? '사본에서' : '이 폴더에서 바로',
       ),
-    can === false && h('span', { class: 'pick-note' }, '이 폴더에서 바로 해요'),
+    can !== null && rivalChip(),
+    can === false && !RIVAL.rows && h('span', { class: 'pick-note' }, '이 폴더에서 바로 해요'),
     can === null && h('span', { class: 'pick-note bad' }, '볼 수 없는 폴더예요'),
   ];
 }

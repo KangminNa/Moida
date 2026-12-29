@@ -92,3 +92,19 @@ test('끝난 작업이 다시 돌면 소식을 다시 받는다', async () => {
   await settle();
   assert.ok(calls.length > before);
 });
+
+test('후보 여럿: 저장소면 사본에서 후보와 함께, 저장소가 아니면 하나에게 맡기지 않고 알린다', async () => {
+  const rivals = [
+    { engine: 'claude', model: '' },
+    { engine: 'codex', model: '' },
+  ];
+  const wish = { ...CODE, copy: false, rivals };
+  const ok = make();
+  await ok.jobs.send('고쳐줘', false, wish);
+  const ask = ok.calls.find((c) => c.tool === 'ask_agent')?.args;
+  assert.deepEqual([ask?.copy, ask?.rivals], [true, rivals]);
+  const no = make(false);
+  await no.jobs.send('고쳐줘', false, wish);
+  assert.equal(no.calls.filter((c) => c.tool === 'ask_agent').length, 0);
+  assert.match(no.jobs.talk.view().message ?? '', /저장소인 폴더/);
+});

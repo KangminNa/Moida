@@ -237,6 +237,7 @@ export const pageShots = hubSchema.table('page_shots', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
+  rival_id: uuid('rival_id'),
 });
 
 /** hub.pushes */

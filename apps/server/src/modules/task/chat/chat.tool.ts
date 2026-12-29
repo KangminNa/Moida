@@ -4,6 +4,7 @@ import { CHAT_KIND } from '../task.tables';
 import { Chat } from './chat';
 import { AskAgentInput, StopAgentInput } from './chat-ask.input';
 import { ChatAskService } from './chat-ask.service';
+import { ChatRival } from './chat-rival.policy';
 import type { AskedView, StoppedAgentView } from './chat-update.view';
 
 // 내 컴퓨터의 AI 도구가 서버 팀에 일을 맡기는 MCP 도구 (기기 권한 delegate, 관리자가 기기 메뉴에서 켠다, 2026-11-14).
@@ -38,6 +39,18 @@ export class AskAgentTool extends BaseTool {
       copy: { type: 'boolean' },
       from: { type: 'string', enum: [...AskAgentInput.FROM] },
       kind: { type: 'string', enum: [...CHAT_KIND] },
+      rivals: {
+        type: 'array',
+        maxItems: ChatRival.MAX,
+        items: {
+          type: 'object',
+          properties: {
+            engine: { type: 'string', maxLength: 40 },
+            model: { type: 'string', maxLength: 80 },
+          },
+          required: ['engine'],
+        },
+      },
     },
     required: ['request_id', 'message'],
   };

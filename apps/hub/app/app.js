@@ -87,6 +87,8 @@ const state = {
   fence: null,
   /** 연 작업의 대화 (5d-2): {chatId, state, lines, error, message} */
   job: null,
+  /** 연 작업의 후보들 (rivals.js) */
+  rivals: null,
   /** 보고 있는 종류 (연 탭의 것) · 열어 둔 작업들 · 지금 보는 탭 (tabs.js) */
   kind: 'code',
   tabs: [],
@@ -206,6 +208,7 @@ function take(line) {
       state.on = tabNew('code');
       [state.tabs, state.kind, state.job] = [[state.on], 'code', null];
       CODE_BOOKS.clear();
+      rivalReset();
     }
     state.login = msg;
   }
@@ -228,7 +231,10 @@ function take(line) {
   }
   if (msg.type === 'answerReady' || msg.type === 'grantAsk') state.view = 'notice';
   if (msg.type === 'skip') state.skip = msg;
-  if (msg.type === 'claude') state.claude = msg;
+  if (msg.type === 'claude') {
+    state.claude = msg;
+    rivalFresh();
+  }
   if (msg.type === 'buddyPrefs')
     state.buddyPrefs = {
       show: msg.show === true,
@@ -246,6 +252,8 @@ function take(line) {
   if (msg.type === 'jobCode') codeTake(msg);
   if (msg.type === 'jobShots') state.shots = msg;
   if (msg.type === 'jobPlace') placeTake(msg);
+  if (msg.type === 'engines') rivalEngines(msg);
+  if (msg.type === 'rivals') rivalTake(msg);
   if (msg.type === 'works') {
     state.works = msg;
     tabSync();

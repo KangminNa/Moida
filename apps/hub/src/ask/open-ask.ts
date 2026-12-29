@@ -5,6 +5,7 @@ import { openFolder } from '../open-folder';
 import type { PageShots } from '../shot/page-shots';
 import type { Workspaces } from '../workspace/workspaces';
 import { HubJobs } from './hub-jobs';
+import { HubRivals, type RivalChange } from './hub-rivals';
 import { HubTalk } from './hub-talk';
 import { HubTodos } from './hub-todos';
 import { HubWorks, type WorksView } from './hub-works';
@@ -12,6 +13,7 @@ import type { JobPress } from './job-press';
 import type { LiveLine } from './live-line';
 import { RecentAsks } from './recent-asks';
 
+type RivalFile = { readonly plus: number | null; readonly minus: number | null };
 const NO_FOLDER = { refused: 'no_folder', message: null, value: null } as const;
 /** O.D · 빠른 입력에서 시킨 일 */
 const QUICK = { kind: 'desktop', folder: null, copy: false } as const;
@@ -30,10 +32,10 @@ export function openAsk(
   mcp: PushCaller,
   loggedIn: () => boolean,
   bridge: AppBridge,
-  workspaces: Pick<Workspaces, 'canCopy' | 'seeCode'>,
+  workspaces: Pick<Workspaces, 'canCopy' | 'seeCode' | 'copyAt'>,
   /** 화면 차례를 기다리는 대화 */
   inLine: () => readonly string[],
-  shots: Pick<PageShots, 'look' | 'again'>,
+  shots: Pick<PageShots, 'look' | 'again' | 'after'>,
 ): OpenAsk {
   const quick: HubTalk = new HubTalk(mcp, loggedIn, (view) => {
     bridge.talk(view);
@@ -51,6 +53,23 @@ export function openAsk(
     jobs.seen(view.items);
   };
   const works = new HubWorks(mcp, loggedIn, showWorks, inLine);
+  const changed = async (copy: string): Promise<RivalChange | null> => {
+    const dir = workspaces.copyAt(copy);
+    const seen = dir && (await workspaces.seeCode(dir, { what: 'changes', path: '' }));
+    const files = seen && (seen.value as { files: RivalFile[] } | null)?.files;
+    if (!files) return null;
+    const sum = (side: 'plus' | 'minus') => files.reduce((n, f) => n + (f[side] ?? 0), 0);
+    return { files: files.length, plus: sum('plus'), minus: sum('minus') };
+  };
+  const rivals = new HubRivals(
+    mcp,
+    loggedIn,
+    { changed, after: (id) => shots.after(id) },
+    {
+      engines: (view) => bridge.tell('engines', view),
+      rivals: (view) => bridge.tell('rivals', view),
+    },
+  );
   const press = async (p: JobPress): Promise<void> => {
     if (p.do === 'open') jobs.open(p.chatId);
     if (p.do === 'send' && (await jobs.send(p.text, p.redirect, p.place))) recent.add(p.text);
@@ -60,12 +79,16 @@ export function openAsk(
       if (p.again && p.path !== null) await shots.again(p.chatId, p.path);
       else shots.look(p.chatId, p.path);
     }
+    if (p.do === 'engines') void rivals.engines();
+    if (p.do === 'rivals') rivals.look(p.chatId);
+    if (p.do === 'pick') void rivals.pick(p);
     if (p.do !== 'folder' && p.do !== 'code') return;
     // 서버가 알려 준 자리라도 이 컴퓨터에서 허락한 폴더만 연다
     const at = works.view().items.find((i) => i.chatId === p.chatId)?.place;
     if (p.do === 'code') {
-      const seen = at ? await workspaces.seeCode(at.copy ?? at.dir, p.look) : NO_FOLDER;
-      bridge.tell('jobCode', { chatId: p.chatId, ...p.look, ...seen });
+      const dir = p.copy === null ? (at?.copy ?? at?.dir) : workspaces.copyAt(p.copy);
+      const seen = dir ? await workspaces.seeCode(dir, p.look) : NO_FOLDER;
+      bridge.tell('jobCode', { chatId: p.chatId, copy: p.copy, ...p.look, ...seen });
       return;
     }
     if (at && (await workspaces.canCopy(at.dir)) !== null) openFolder(at.copy ?? at.dir);
@@ -88,6 +111,7 @@ export function openAsk(
       recent.clear();
       works.clear();
       todos.clear();
+      rivals.clear();
     },
     commands: {
       ask: (text, redirect) =>
@@ -105,6 +129,7 @@ export function openAsk(
       works: (open) => {
         works.watch(open);
         todos.watch(open);
+        rivals.watch(open);
       },
       workStop: (chatId) => void works.stop(chatId),
       todo: (p) => void todos.press(p),

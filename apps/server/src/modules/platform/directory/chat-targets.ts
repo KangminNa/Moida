@@ -37,6 +37,8 @@ export interface ChatTargetDesk {
   workingIn(spaceId: string, hubId: string): Promise<string[]>;
   /** 그 대화가 이어받은 대화 · 세션 (거슬러 올라가며, O5c). 이어받지 않았으면 빈 목록 */
   takenBy(spaceId: string, chatId: string): Promise<TakenSources>;
+  /** 그 일이 후보이거나 후보가 나눈 일이면 그 후보의 일 id (O4b). 아니면 null */
+  rivalOf(spaceId: string, taskId: string): Promise<string | null>;
 }
 
 // 대화의 대상 컴퓨터 (T3 2026-12-18, docs/허브.md 5b장): 관리자가 대화마다 "이 서버" 또는 연결된 컴퓨터 하나를 고른다.
@@ -77,5 +79,10 @@ export class ChatTargets {
   takenBy(spaceId: string, chatId: string): Promise<TakenSources> {
     if (!this.desk) throw new Error('대화 대상 창구를 등록한 모듈이 없어요');
     return this.desk.takenBy(spaceId, chatId);
+  }
+
+  rivalOf(spaceId: string, taskId: string): Promise<string | null> {
+    if (!this.desk) throw new Error('대화 대상 창구를 등록한 모듈이 없어요');
+    return this.desk.rivalOf(spaceId, taskId);
   }
 }

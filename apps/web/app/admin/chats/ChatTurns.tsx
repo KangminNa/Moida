@@ -253,7 +253,12 @@ export function ChatTurns({
               </div>
             )}
             {!picking && (
-              <ChatShots shots={shots.data?.shots ?? []} from={t.createdAt} until={next} />
+              <ChatShots
+                // 후보가 찍은 것은 그 후보의 카드에 보인다
+                shots={(shots.data?.shots ?? []).filter((s) => s.rivalId === null)}
+                from={t.createdAt}
+                until={next}
+              />
             )}
             <TodoCards
               cards={(todos.data?.cards ?? []).filter((c) =>

@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { useCodeChanges, useHubCopy } from '../../_hub/live';
+import { useCodeChanges, useHubCopy, usePageShots } from '../../_hub/live';
+import type { PageShot } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { taskStatusLabel, tokens, took } from '../../_task/labels';
 import { useChatRivals } from '../../_task/live';
 import { MarkdownText } from '../../_task/MarkdownText';
 import type { ChatRival, ChatRivals as Rivals } from '../../_task/types';
+import { ChatShots } from './ChatShots';
 import { RivalCheck, RivalCheckBar, SaidTests } from './RivalCheck';
 import { WorkDot } from './WorkRow';
 import { kidState, mergeLabel } from './work-rail';
@@ -28,6 +30,7 @@ export function ChatRivals({
   onPart?: (copy: string) => void;
 }) {
   const seen = useChatRivals(chatId, turn);
+  const shots = usePageShots(chatId);
   const action = useAction();
   const d = seen.data;
   if (seen.error) return <p className="error">{seen.error}</p>;
@@ -80,6 +83,7 @@ export function ChatRivals({
           <RivalCard
             key={r.taskId ?? `wait:${i}`}
             rival={r}
+            shots={(shots.data?.shots ?? []).filter((s) => s.rivalId && s.rivalId === r.taskId)}
             hubId={d.hubId}
             picked={d.decided && r.taskId === d.picked && r.taskId !== null}
             onShow={onPart}
@@ -100,6 +104,7 @@ function headOf(d: Rivals, running: number): string {
 
 function RivalCard({
   rival: r,
+  shots,
   hubId,
   picked,
   busy,
@@ -107,6 +112,8 @@ function RivalCard({
   onPick,
 }: {
   rival: ChatRival;
+  /** 이 후보가 찍은 화면 */
+  shots: readonly PageShot[];
   hubId: string | null;
   picked: boolean;
   busy: boolean;
@@ -157,6 +164,7 @@ function RivalCard({
       </dl>
       {r.error && <p className="error">{r.error}</p>}
       {r.text && <Said text={r.text} />}
+      <ChatShots shots={shots} from="" until={null} />
       <div className="row">
         {onPick && (
           <button type="button" className="cta small fit" disabled={busy} onClick={onPick}>

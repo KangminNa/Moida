@@ -1,5 +1,5 @@
 // 가운데 칸: 연 작업의 대화 (docs/허브.md 5d-2 · 8d장). core의 job{chatId, state, lines, error, message, live{doing, text}, spent}를 그리고
-// 입력은 job{do: 'send', text, redirect?, kind, folder, copy} · 멈춤은 workStop{chatId}로 보낸다. 승인과 아주 긴 결과는 웹에서 본다.
+// 입력은 job{do: 'send', text, redirect?, kind, folder, copy, rivals?} · 멈춤은 workStop{chatId}로 보낸다. 승인과 아주 긴 결과는 웹에서 본다.
 // O.D · 빠른 입력의 대화(talk)는 따로다 (buddy-chat.js).
 // 글은 h()의 글 자식(textContent)으로만 넣는다 (Moda · 서버에서 온 글이 섞인다). app.js보다 먼저 읽힌다
 /** 이보다 긴 답은 앞부분만 보이고 나머지는 웹에서 */
@@ -45,6 +45,7 @@ const talkCan = () =>
   talkInput.value.trim() !== '' &&
   talkInput.value.length <= ASK_MAX &&
   state.job?.state !== 'sending' &&
+  !rivalOpen() &&
   (Boolean(state.on.chatId) || placeReady());
 
 /** Alt+Enter(redirect)는 하던 일을 멈추고 이 말로 바꾼다 (H4h). 하는 중이 아니면 그냥 보내기 */
@@ -92,15 +93,17 @@ function talkField() {
     });
   }
   const t = state.job;
-  talkInput.placeholder = talkBusy()
-    ? '덧붙이기'
-    : t?.state === 'question'
-      ? '답하기'
-      : t?.chatId
-        ? '이어서 말하기'
-        : state.kind === 'code'
-          ? '이 폴더에서 할 일'
-          : '이 컴퓨터의 화면에서 할 일';
+  talkInput.placeholder = rivalOpen()
+    ? '후보를 고르면 이어서 말할 수 있어요'
+    : talkBusy()
+      ? '덧붙이기'
+      : t?.state === 'question'
+        ? '답하기'
+        : t?.chatId
+          ? '이어서 말하기'
+          : state.kind === 'code'
+            ? '이 폴더에서 할 일'
+            : '이 컴퓨터의 화면에서 할 일';
   return talkInput;
 }
 
@@ -258,7 +261,7 @@ function talkLines(lines, t) {
 
 /** 지금 하는 일 한 줄과 쓰는 중인 글 */
 function talkLive(t) {
-  if (t.state !== 'working') return null;
+  if (t.state !== 'working' || rivalOpen()) return null;
   const last = t.lines.at(-1);
   const doing = t.live?.doing || (last?.kind === 'me' ? '생각하는 중' : '');
   return [
@@ -339,6 +342,7 @@ function talkView() {
           { class: 'log', role: 'log', 'aria-label': 'Moda와 나눈 대화' },
           talkLines(lines, t),
           talkLive({ ...t, lines }),
+          rivalTalk(),
           t.spent && h('div', { class: 'did spent' }, t.spent),
           t.state === 'approval' && webLinkButton('웹에서 승인하기', t.chatId, true),
         ),
@@ -363,6 +367,7 @@ function talkView() {
         setupButton('끄기', () => send({ type: 'preview', on: false })),
       ),
     placeNote(),
+    rivalPick(),
     jobAsks()
       ? h(
           'div',

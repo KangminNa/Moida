@@ -49,7 +49,7 @@ function sideFind() {
 const sideTyping = (el) => el !== null && el === sideFinding;
 
 function sideEntry(e, deep, whole = false) {
-  const book = codeBook(state.on.chatId);
+  const book = codeBook();
   const dir = e.type === 'dir';
   const open = dir && book.dirs.has(e.path);
   const name = folderName(e.path);
@@ -162,8 +162,8 @@ function sideBranch() {
       {
         class: 'btn accent',
         type: 'button',
-        disabled: !some || !state.status?.web,
-        title: '웹의 코드 화면에서 이어 해요',
+        disabled: !some || !state.status?.web || rivalOpen(),
+        title: rivalOpen() ? '먼저 후보를 골라 주세요' : '웹의 코드 화면에서 이어 해요',
         onclick: () => openWeb(chatId),
       },
       icon('branch', 15),

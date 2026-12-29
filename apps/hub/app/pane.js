@@ -21,7 +21,7 @@ function paneFile(path) {
 /** 바뀐 줄에서 그 파일로 */
 // biome-ignore lint/correctness/noUnusedVariables: side.js가 부른다
 function paneDiff(path) {
-  codeBook(state.on.chatId).open.set(path, true);
+  codeBook().open.set(path, true);
   paneShow('diff');
   document.querySelector(`.df[data-path="${CSS.escape(path)}"]`)?.scrollIntoView();
 }
@@ -54,11 +54,24 @@ function paneScreen() {
   ];
 }
 
+/** 보고 있는 탭. 후보를 맡긴 작업이면 비교부터 */
+function paneAt(tab) {
+  if (tab.show === SHOTS || tab.files.includes(tab.show)) return tab.show;
+  return rivalCan() && (tab.show === null || tab.show === RIVALS) ? RIVALS : 'diff';
+}
+
 function paneTabs(tab) {
   if (tab.kind === 'desktop')
     return tabButton({ on: true, title: '지금 화면', mark: icon('desktop', 14), pick: () => {} });
-  const at = tab.show === SHOTS || tab.files.includes(tab.show) ? tab.show : 'diff';
+  const at = paneAt(tab);
   return [
+    rivalCan() &&
+      tabButton({
+        on: at === RIVALS,
+        title: '비교',
+        mark: icon('split', 14),
+        pick: () => paneShow(RIVALS),
+      }),
     tabButton({
       on: at === 'diff',
       title: '바뀐 줄',
@@ -91,8 +104,9 @@ function paneTabs(tab) {
 function paneView() {
   const tab = state.on;
   if (!paneCan() || !tab.pane) return null;
-  const file = tab.files.includes(tab.show) ? tab.show : null;
-  const code = () => (file ? codeRead(file) : tab.show === SHOTS ? shotsView() : codeDiffs());
+  const at = paneAt(tab);
+  const views = { diff: codeDiffs, [SHOTS]: shotsView, [RIVALS]: rivalsView };
+  const code = () => (views[at] ? views[at]() : codeRead(at));
   return h(
     'section',
     { class: 'pane', 'aria-label': tab.kind === 'code' ? '코드' : '화면' },

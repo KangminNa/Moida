@@ -10,8 +10,11 @@ let shotsAsked = null;
 /** 큰 사진을 화면을 그릴 때마다 다시 만들지 않게 */
 let shotsMade = null;
 
+/** 보는 사진의 주인: 후보를 맡긴 작업이면 그 후보의 일 */
+const shotsOf = () => rivalAt()?.task_id ?? state.on.chatId;
+
 function shotsAsk(path = null, again = false) {
-  shotsAsked = state.on.chatId;
+  shotsAsked = shotsOf();
   send({ type: 'job', do: 'shots', chatId: shotsAsked, path, again });
 }
 
@@ -76,6 +79,7 @@ function shotsHead(v) {
   return h(
     'div',
     { class: 'pane-h' },
+    rivalSelect(),
     v.paths.length > 1
       ? h(
           'select',
@@ -115,18 +119,22 @@ function shotsHead(v) {
 
 // biome-ignore lint/correctness/noUnusedVariables: pane.js가 부른다
 function shotsView() {
-  if (shotsAsked !== state.on.chatId) shotsAsk();
-  const v = state.shots?.chatId === state.on.chatId ? state.shots : null;
+  const id = shotsOf();
+  if (shotsAsked !== id) shotsAsk();
+  const v = state.shots?.chatId === id ? state.shots : null;
   if (!v?.shots.length)
-    return h(
-      'div',
-      { class: 'pane-b' },
+    return [
+      rivalOpen() && h('div', { class: 'pane-h' }, rivalSelect()),
       h(
         'div',
-        { class: 'empty pad' },
-        v ? '화면이 바뀌는 작업이면 고치기 전과 고친 뒤의 사진이 여기에 보여요' : '불러오는 중…',
+        { class: 'pane-b' },
+        h(
+          'div',
+          { class: 'empty pad' },
+          v ? '화면이 바뀌는 작업이면 고치기 전과 고친 뒤의 사진이 여기에 보여요' : '불러오는 중…',
+        ),
       ),
-    );
+    ];
   if (shotsMade?.of !== v.shots) shotsMade = { of: v.shots, el: shotsBody(v) };
   return [
     shotsHead(v),

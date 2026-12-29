@@ -90,7 +90,7 @@ export class ChatAskService extends BaseService {
         kind: hubId === null ? null : req.kind,
       });
       chat.aimAt(undefined, place.workDir, now, place.copy);
-      return new ChatTalk(tx).open(chat, now);
+      return new ChatTalk(tx).open(chat, now, place.rivals);
     });
   }
 

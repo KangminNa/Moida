@@ -41,6 +41,7 @@ async function setup(t: { after: (fn: () => void) => void }) {
     shot: [] as string[],
     sent: [] as ShotAbout[],
     refuse: false,
+    rivalId: null as string | null,
     views: [] as ShotsView[],
     book: new ShotBook(dir),
   };
@@ -57,7 +58,7 @@ async function setup(t: { after: (fn: () => void) => void }) {
       shot: async (_script, about) => {
         if (w.refuse) throw new Error('404');
         w.sent.push(about);
-        return { chatId: CHAT };
+        return { chatId: CHAT, rivalId: w.rivalId };
       },
     },
     new SecretMask({ MY_SECRET: 'hunter2hunter2' }),
@@ -153,4 +154,27 @@ test('7일이 지난 사진은 앱을 켤 때 지운다', async (t) => {
   utimesSync(join(w.dir, `${CHAT}.json`), old, old);
   assert.equal(new ShotBook(w.dir).read(CHAT), null);
   assert.equal(new ShotBook(w.dir).read('../../etc/passwd'), null);
+});
+
+test('같은 대화의 후보들은 사진이 섞이지 않고, 견줄 때는 고친 뒤의 가장 좁은 화면', async (t) => {
+  const { w, shots, ctx } = await setup(t);
+  const [a, b] = ['0193e000-0000-7000-8000-0000000000a1', '0193e000-0000-7000-8000-0000000000b2'];
+  const args = { proc_id: 'p1', path: '/login', port: w.port };
+  for (const [i, id] of [a, b].entries()) {
+    w.rivalId = id;
+    w.next = [photo(1280), photo(390)];
+    await shots.take({ ...args, when: 'before' }, ctx(`before${i}`));
+    assert.equal(shots.after(id), null, '고치기 전의 사진은 결과가 아니다');
+    w.next = [photo(1280), photo(390, { wide: i * 100, jpeg: Buffer.from(id) })];
+    await shots.take({ ...args, when: 'after' }, ctx(`after${i}`));
+  }
+  const seen = [a, b].map((id) => shots.after(id));
+  assert.deepEqual(
+    seen.map((s) => [s?.path, s?.image, s?.sizes.map((z) => z.wide)]),
+    [
+      ['/login', Buffer.from(a).toString('base64'), [0, 0]],
+      ['/login', Buffer.from(b).toString('base64'), [100, 0]],
+    ],
+  );
+  assert.equal(shots.after(CHAT), null);
 });

@@ -67,6 +67,7 @@ export class TaskProjects implements OnModuleInit {
       busy: (spaceId, chatId) => this.chatRead.busy(spaceId, chatId),
       workingIn: (spaceId, hubId) => this.chatRead.workingIn(spaceId, hubId),
       takenBy: (spaceId, chatId) => this.taken.sources(spaceId, chatId),
+      rivalOf: (spaceId, taskId) => this.chatRead.rivalOf(spaceId, taskId),
     });
   }
 }

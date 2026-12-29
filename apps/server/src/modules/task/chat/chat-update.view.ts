@@ -11,6 +11,7 @@ type BoardLine = ChatRow & {
   state: string;
   active: number;
   ask: string | null;
+  rivals: boolean;
   kids: { title: string; status: string }[] | null;
   last_text: string | null;
 };
@@ -60,6 +61,8 @@ export class ChatBoardView {
       progress: r.kids
         ? { done: r.kids.filter((k) => k.status === 'done').length, total: r.kids.length }
         : null,
+      /** 마지막 회차를 후보 여럿에게 맡겼는가 (앱의 비교 탭) */
+      rivals: r.rivals,
       last_text: r.last_text,
       turns: r.turns,
       updated_at: r.updated_at.toISOString(),

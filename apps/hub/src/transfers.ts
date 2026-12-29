@@ -24,7 +24,13 @@ export type ShotAbout = Readonly<Record<string, string | number | boolean | null
 
 export interface ShotSender {
   /** 사진 한 장을 그 스크립트의 대화에 남긴다 */
-  shot(scriptId: string, about: ShotAbout, jpeg: Buffer): Promise<{ chatId: string }>;
+  shot(scriptId: string, about: ShotAbout, jpeg: Buffer): Promise<ShotKept>;
+}
+
+export interface ShotKept {
+  readonly chatId: string;
+  /** 후보가 찍었으면 그 후보의 일. 옛 서버는 보내지 않는다 */
+  readonly rivalId?: string | null;
 }
 
 export interface SentFile {
@@ -80,7 +86,8 @@ export class HubTransfers implements TransferClient, ShotSender {
       signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) throw await HubTransfers.refused(res);
-    return { chatId: String(((await res.json()) as Record<string, unknown>).chatId) };
+    const { chatId, rivalId } = (await res.json()) as Record<string, unknown>;
+    return { chatId: String(chatId), rivalId: typeof rivalId === 'string' ? rivalId : null };
   }
 
   async download(transferId: string, dest: string, signal: AbortSignal) {

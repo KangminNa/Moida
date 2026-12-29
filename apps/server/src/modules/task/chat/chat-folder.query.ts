@@ -18,6 +18,9 @@ import { type ChatCopy, ChatPlace } from './chat-place.policy';
 import { ChatRival } from './chat-rival.policy';
 import { ChatRivals } from './chat-rivals';
 
+/** 기기나 할 일 카드가 고른 자리 */
+type AskedPlace = Pick<AskAgentInput, 'workDir' | 'copy'> & Partial<Pick<AskAgentInput, 'rivals'>>;
+
 // 작업 폴더 (L1 2026-12-20, docs/허브.md 5k장): 대화가 고른 컴퓨터의 폴더 하나.
 // 권한은 hub의 표라 platform HubFolders로 묻는다 (사람이 그 컴퓨터에 준 파일 쓰기 권한이 덮어야 고를 수 있다)
 @Injectable()
@@ -78,6 +81,7 @@ export class ChatFolderQuery extends BaseQuery {
     }: Pick<CreateChatInput, 'workDir' | 'copy' | 'rivals'>,
     now: Date,
   ): Promise<{ workDir: string | null; copy: ChatCopy | null; rivals: ChatRivals | null }> {
+    if (wanted.length > 0) actor.assertOwner();
     await this.assertAim(actor, hubId);
     const workDir = await this.checked(actor, hubId, raw);
     const rivals = await this.rivals(actor, wish === null ? null : hubId, wanted, 1);
@@ -90,21 +94,23 @@ export class ChatFolderQuery extends BaseQuery {
 
   /**
    * 기기가 맡긴 새 대화의 폴더와 사본 (A2, docs/허브.md 5v). 사람이 고를 때와 같은 권한 · 같은 사본 수를 본다.
-   * 폴더는 Moida 앱의 기기만 줄 수 있다 (대상 컴퓨터가 그 앱의 것이라)
+   * 폴더는 Moida 앱의 기기만 줄 수 있다 (대상 컴퓨터가 그 앱의 것이라). 후보도 관리자의 앱에서만
    */
   async askedPlace(
     actor: Actor,
     hubId: string | null,
-    { workDir: raw, copy }: Pick<AskAgentInput, 'workDir' | 'copy'>,
+    { workDir: raw, copy, rivals: wanted = [] }: AskedPlace,
     now: Date,
-  ): Promise<{ workDir: string | null; copy: ChatCopy | null }> {
+  ): Promise<{ workDir: string | null; copy: ChatCopy | null; rivals: ChatRivals | null }> {
     actor.assertCan(Actor.DELEGATE);
+    if (wanted.length > 0) ChatRival.assertApp(actor);
     await this.assertAim(actor, hubId);
     const workDir = await this.within(actor, hubId, raw);
-    if (!copy) return { workDir, copy: null };
+    const rivals = await this.rivals(actor, copy ? hubId : null, wanted, 1);
+    if (!copy) return { workDir, copy: null, rivals };
     if (workDir === null || hubId === null) throw ChatFolderQuery.needsDir();
     await this.folders.assertCopyRoom(actor, hubId);
-    return { workDir, copy: ChatPlace.copy(ChatPlace.HERE, now) };
+    return { workDir, copy: ChatPlace.copy(ChatPlace.HERE, now), rivals };
   }
 
   private static needsDir(): RuleViolation {
@@ -115,13 +121,14 @@ export class ChatFolderQuery extends BaseQuery {
   async rivalsFor(actor: Actor, { id, rivals }: SendChatInput): Promise<ChatRivals | null> {
     actor.assertPerson();
     if (rivals.length === 0) return null;
+    actor.assertOwner();
     const [chat] = await this.sql<{ hub: string | null }[]>`
       SELECT target_hub_id AS hub FROM task.chats
       WHERE space_id = ${actor.requireSpace()} AND id = ${id} AND workspace_id IS NOT NULL`;
     return this.rivals(actor, chat?.hub ?? null, rivals, 0);
   }
 
-  /** 후보를 맡길 수 있는가: 사본 · 켜진 컴퓨터 · 그 컴퓨터의 엔진 · 사본을 둘 자리 (more는 함께 만들 세션의 사본) */
+  /** 후보를 맡길 수 있는가 (맡길 수 있는 사람인지는 부르는 쪽이 먼저): 사본 · 켜진 컴퓨터 · 그 컴퓨터의 엔진 · 사본을 둘 자리 (more는 함께 만들 세션의 사본) */
   private async rivals(
     actor: Actor,
     hubId: string | null,
@@ -129,7 +136,6 @@ export class ChatFolderQuery extends BaseQuery {
     more: number,
   ): Promise<ChatRivals | null> {
     if (wanted.length === 0) return null;
-    actor.assertOwner();
     const options = ChatRival.options(wanted);
     if (hubId === null)
       throw new RuleViolation('여럿에게 맡기기는 사본에서 일하는 세션에서만 써요').because(

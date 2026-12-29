@@ -90,6 +90,11 @@ export class Workspaces {
     return this.code.look(dir, look, since);
   }
 
+  /** 이 앱이 만든 사본의 폴더. 없거나 치웠으면 null */
+  copyAt(id: string): string | null {
+    return this.book.ready.find((e) => e.id === id)?.path ?? null;
+  }
+
   /** 멈춤: 도는 테스트를 멈추고 서버에 알린다 */
   halt(): void {
     this.checks.haltAll();
