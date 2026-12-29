@@ -123,5 +123,6 @@ export async function sharePair() {
     theirs.link.close();
     return api.close();
   };
-  return { api, owner, member, memberId, mine, theirs, chatId, moda, close };
+  const taskId = String(job.task.id);
+  return { api, owner, member, memberId, mine, theirs, chatId, taskId, moda, close };
 }

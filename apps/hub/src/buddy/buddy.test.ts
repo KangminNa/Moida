@@ -42,6 +42,8 @@ function make(ready = false) {
       thought: '',
       text: '',
       state,
+      dir: null,
+      files: [],
       ...more,
     });
   const last = () => views.at(-1);

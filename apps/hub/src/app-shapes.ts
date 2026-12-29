@@ -9,6 +9,7 @@ import type { SeatView } from './desktop/open-seat';
 import type { SheetsView } from './desktop/open-sheets';
 import type { DirectView } from './direct/open-direct';
 import type { HandoffView } from './handoff/handoff';
+import type { OverlapView } from './overlap/overlap-desk';
 import type { PageScreen } from './page/open-page';
 import type { MaskView } from './share/mask-switch';
 import type { ShotsView } from './shot/page-shots';
@@ -52,6 +53,8 @@ export interface Told {
   handoff: HandoffView;
   mask: MaskView;
   direct: DirectView;
+  /** 같은 파일을 고치는 다른 세션 (5p-6) */
+  overlaps: OverlapView;
   page: PageScreen;
   seat: SeatView;
   /** 지금 일하는 창의 자리 (손가락의 단위). O.D가 그리로 간다. 일이 끝나면 null */

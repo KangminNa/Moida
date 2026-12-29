@@ -33,13 +33,13 @@ import type { WatchView } from './watch/reply-watches';
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message, live{doing, text}}(O.D의 대화, T7) · job(화면에 연 작업, talk과 같은 모양) · jobPlace{folder, copy}(5d-2) · engines · rivals(후보 견주기, 5t) · works{items, loaded, error}(작업 목록) · todos{items, busy, dropped, error}(할 일 카드, 8q장) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
-//             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) · mask{on, error}(Claude Code 비밀값 가리기) · direct{on, busy, tools, error, items}(직접 연 세션, 5p-3) · page{on, state}(Chrome 직접 연결, 8n장) ·
+//             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) · mask{on, error}(Claude Code 비밀값 가리기) · direct{on, busy, tools, error, items}(직접 연 세션, 5p-3) · overlaps{items}(같은 파일을 고치는 세션, 5p-6) · page{on, state}(Chrome 직접 연결, 8n장) ·
 //             skip{folders, seen}(모으지 않을 폴더) · claude{on, error, cli, version, installError, installLine, signin, check, first}(처음 준비 · 내 Claude 로그인) ·
 //             buddy{mood, title, doing, thought, more, moda, outside, chatId}(따라다니는 O.D, mood가 null이면 숨김, idle은 쉬는 모습) · buddyPrefs{show, thoughts, stay, bar}(bar는 빠른 입력의 단축키, 5p-5) · asks{items}(최근에 시킨 말) · keys{ok, bar}(단축키를 잡았나, 껍데기가) · aside{on, id}(누르기 전에 비키기, V2)
 //             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다)
 //             seatAt{box}(지금 일하는 창의 자리, null이면 끝남. 껍데기의 O.D가 간다) ·
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
-//   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · direct{on}(5p-3) · page{on}(Chrome 직접 연결. on이 null이면 지금 연결) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
+//   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · direct{on}(5p-3) · overlapOk{id}(5p-6) · page{on}(Chrome 직접 연결. on이 null이면 지금 연결) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(8000자까지, redirect는 H4h) · askNew(T7) · works{open} · workStop{chatId}(작업 목록) · job{do: open · send · look · folder · engines · rivals · pick, …}(5d-2 · 5t, job-press.ts) · todo{do, id, version, folder?}(할 일 카드) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
@@ -282,8 +282,7 @@ export class AppBridge implements Confirm {
     if (!got) return;
     const { msg, str, bool } = got;
     const id = str('id');
-    const grantId = str('grantId');
-    const scriptId = str('scriptId');
+    const [grantId, scriptId] = [str('grantId'), str('scriptId')];
     const paused = bool('paused');
     const open = bool('open');
     const site = str('site');
@@ -328,6 +327,7 @@ export class AppBridge implements Confirm {
     if (msg.type === 'handoff' && tools) commands.handoff(tools);
     if (msg.type === 'mask' && on !== null) commands.mask(on);
     if (msg.type === 'direct' && on !== null) commands.direct(on);
+    if (msg.type === 'overlapOk' && id) commands.overlapOk(id);
     if (msg.type === 'page') commands.page(on);
     if (msg.type === 'seat') commands.seat(str('side'));
     if (msg.type === 'sheetOff' && id) commands.sheetOff(id);

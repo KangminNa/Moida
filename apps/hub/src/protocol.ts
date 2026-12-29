@@ -34,7 +34,8 @@ export type DownType =
   | 'watch.turn'
   | 'watch.off'
   | 'flow.turn'
-  | 'flow.set';
+  | 'flow.set'
+  | 'direct.overlap';
 /** 허브 → 서버 메시지 종류 */
 export type UpType =
   | 'hello'

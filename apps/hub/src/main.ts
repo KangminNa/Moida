@@ -7,7 +7,6 @@ import { AppBridge } from './app-bridge';
 import type { AppCommands } from './app-commands';
 import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
-import { readLive } from './ask/live-line';
 import { openAsk } from './ask/open-ask';
 import { openBuddy } from './buddy/open-buddy';
 import { AsideDesk } from './desktop/desk-aside';
@@ -70,10 +69,9 @@ function run(preview: boolean): void {
   let loggingIn = false;
   let token: (() => Promise<string>) | null = null;
   const moda = new AppModa(
-    (body) => {
-      const line = body === null ? null : readLive(body);
-      if (body === null) od.buddy.clear();
-      if (!line) return;
+    (line) => {
+      tools.overlap.heard(line);
+      if (!line) return od.buddy.clear();
       od.buddy.heard(line);
       ask.heard(line);
     },
@@ -109,6 +107,7 @@ function run(preview: boolean): void {
     site: () => server,
     status: () => link?.status ?? null,
     buddy: () => od.buddy,
+    workspaces: () => workspaces,
     working: () => od.buddy.working || shell.procs.list().length > 0,
   });
   let hubId: string | null = null;
@@ -231,6 +230,7 @@ function run(preview: boolean): void {
       watches: watch.watches,
       preview: previewMode,
       direct: tools.direct,
+      overlaps: tools.overlap.desk,
       sessions: {
         set: (on, from, tools) => auto.set(on, from, tools),
         importNow: tab.commands.sessionsImport,

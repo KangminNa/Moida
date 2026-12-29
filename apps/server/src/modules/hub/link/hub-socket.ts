@@ -61,7 +61,7 @@ export interface HubSocketServices {
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
-// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · share.off(허락 거두기, O5b) · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · direct.state(사람이 직접 연 세션, 5p-4) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b) · check.state(후보의 테스트, O4c) · watch.state(답장 지켜보기, V5b) · site.api(배운 읽기 API, 8o장) · flow.state · flow.new(켜 둔 사이트의 새것, 8p장). 잘못된 메시지는 error로 답하고 연결은 둔다
+// 첫 메시지는 hello여야 한다. 그 뒤 event · script.local(앱의 로컬 MCP 기록, M3) · pause · halt(멈춤 단축키, H4h) · grant.off · share.off(허락 거두기, O5b) · state · l2.ask(서버의 빠른 모델, T2) · sessions.state(세션 탭, L1) · direct.state(사람이 직접 연 세션 · 고친 파일, 5p-4 · 5p-6) · repo.state · workspace.state(작업 공간, O2) · code.state(코드 화면, O3) · app.trail(화면을 보며 한 일의 자취, V3b) · check.state(후보의 테스트, O4c) · watch.state(답장 지켜보기, V5b) · site.api(배운 읽기 API, 8o장) · flow.state · flow.new(켜 둔 사이트의 새것, 8p장). 잘못된 메시지는 error로 답하고 연결은 둔다
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
@@ -105,6 +105,9 @@ export class HubSocket implements SocketChannel {
     this.services.links.detach(hubId, this.link);
     this.services.hubs.left(this.link.actor, hubId).catch((error: Error) => {
       this.log.warn(`허브 끊김을 적지 못했어요: ${error.message}`);
+    });
+    this.services.direct.left(this.link.actor).catch((error: Error) => {
+      this.log.warn(`겹친 세션을 다시 알리지 못했어요: ${error.message}`);
     });
   }
 

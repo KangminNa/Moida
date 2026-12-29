@@ -3,6 +3,7 @@ import type { Confirm, Hands } from './hands';
 import type { HubBooks } from './hub-books';
 import type { HubStatus } from './hub-status';
 import type { L2 } from './l2';
+import type { OverlapDesk } from './overlap/overlap-desk';
 import type { PreviewMode } from './preview-mode';
 import type { RunObserver } from './run-board';
 import type { SessionOrders } from './sessions/session-state';
@@ -57,6 +58,8 @@ export interface HubLinkOptions {
   readonly sessions?: SessionOrders;
   /** 사람이 직접 연 세션 (5p-4) */
   readonly direct?: Pick<DirectReport, 'joined' | 'refused'>;
+  /** 서버가 찾은, 같은 파일을 고친 다른 세션 (5p-6) */
+  readonly overlaps?: Pick<OverlapDesk, 'take' | 'clear'>;
   /** 저장소의 사본 (O2, docs/허브.md 5n) */
   readonly workspaces?: Pick<Workspaces, 'copies' | 'take'>;
   /** 답장을 기다리는 대화창 (V5b) */

@@ -102,8 +102,12 @@ test('창구는 모양이 틀린 것을 받지 않는다', () => {
     cwd: '/srv/moida',
     agent: 'a',
     act: 'b',
+    files: ['/srv/moida/a.ts'],
   };
   assert.deepEqual(DirectWindow.eventOf(JSON.stringify({ ...good, prompt: '비밀' })), good);
+  const files = ['a.ts', 3, `/${'x'.repeat(1000)}`, ...Array(30).fill('/b.ts')];
+  const seen = DirectWindow.eventOf(JSON.stringify({ ...good, files }))?.files;
+  assert.deepEqual([seen?.length, new Set(seen)], [17, new Set(['/b.ts'])]);
   assert.equal(DirectWindow.eventOf(JSON.stringify({ ...good, cwd: undefined }))?.cwd, null);
   for (const bad of [{ tool: 'x' }, { session: '' }, { folder: 'x'.repeat(81) }, { act: 1 }])
     assert.equal(DirectWindow.eventOf(JSON.stringify({ ...good, ...bad })), null);

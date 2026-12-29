@@ -124,6 +124,7 @@ test('훅은 말 · 답 · 명령 없이 상태만 보내고 아무것도 찍지
   assert.equal(await run({}), '0');
   assert.equal(await run({ hook_event_name: 'PostToolUse' }), '0');
   assert.equal(heard.length, 2);
+  assert.deepEqual([heard[0]?.files, heard[1]?.files], [[], []]);
   assert.ok(heard[0]?.cwd?.endsWith('/moida'), '모으지 않을 폴더인지 보게 전체 경로를 앱에');
   assert.deepEqual([heard[0]?.folder, heard[0]?.act], ['moida', heard[1]?.act]);
   const rest = heard.map((e) => ({ ...e, cwd: null }));
@@ -131,6 +132,27 @@ test('훅은 말 · 답 · 명령 없이 상태만 보내고 아무것도 찍지
   await run({}, { MOIDA_BY_MODA: '1' });
   await run({}, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' });
   assert.equal(heard.length, 2, 'Moda와 스크립트가 띄운 것은 세지 않는다');
+  // 고친 파일 (5p-6): 편집 도구가 끝났을 때 경로만. 내용은 싣지 않는다
+  const edit = (tool_name: string, tool_input: unknown, hook_event_name = 'PostToolUse') =>
+    run({ hook_event_name, tool_name, tool_input });
+  await edit('Edit', { file_path: '/home/kim/work/moida/a.ts', new_string: '비밀 계획' });
+  await edit('Read', { file_path: '/home/kim/work/moida/b.ts' });
+  await edit('Write', { file_path: '/home/kim/work/moida/c.ts' }, 'PermissionRequest');
+  const patch = [
+    '*** Begin Patch',
+    '*** Update File: src/d.ts',
+    '*** Move to: src/e.ts',
+    '-비밀 계획',
+    '*** Add File: ../f.ts',
+    '*** End Patch',
+  ].join('\n');
+  await edit('apply_patch', { command: ['apply_patch', patch] });
+  const at = '/home/kim/work';
+  assert.deepEqual(
+    heard.slice(2).map((e) => e.files),
+    [[`${at}/moida/a.ts`], [], [], [`${at}/moida/src/d.ts`, `${at}/moida/src/e.ts`, `${at}/f.ts`]],
+  );
+  assert.doesNotMatch(JSON.stringify(heard.slice(2)), /비밀/);
   power.halt();
   const from = Date.now();
   assert.equal(await run({}), '0');

@@ -148,7 +148,7 @@ export class CodexStream implements AiStream {
           .list('changes')
           .map((change) => change.text('path'))
           .filter(Boolean);
-        return [new RunEvent(RunEvent.WRITE, `파일 ${paths.join(', ')}`.trim(), 0)];
+        return [new RunEvent(RunEvent.WRITE, `파일 ${paths.join(', ')}`.trim(), 0, paths)];
       }
       case 'error':
         return [new RunEvent(RunEvent.ERROR, item.text('message'), 0)];

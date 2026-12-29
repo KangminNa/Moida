@@ -40,6 +40,7 @@
         "app/links.js",
         "app/mask.js",
         "app/direct.js",
+        "app/overlap.js",
         "app/own.js",
         "app/page.js",
         "app/seat.js",

@@ -7,7 +7,7 @@ import { ago } from '../../_lib/time-ago';
 import { useTodoCards } from '../../_task/live';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { DirectSessionItem } from './DirectSessionItem';
-import { directShown, directState } from './direct-rail';
+import { directShown, directState, overlapText } from './direct-rail';
 import { WorkDot, WorkKids } from './WorkRow';
 import {
   computerName,
@@ -39,7 +39,8 @@ export function WorkBoard({
   const [all, setAll] = useState(false);
   // 시작 전의 할 일 카드 (허브.md 8q장). 시작한 것은 그 세션이 아래 칸에 있다
   const todos = (useTodoCards().data?.cards ?? []).filter((c) => c.stage === 'ready');
-  const direct = directShown(useDirectSessions().data?.sessions ?? []);
+  const seen = useDirectSessions().data;
+  const direct = directShown(seen?.sessions ?? []);
   if (!chats) return <p className="label-mono loading">불러오는 중…</p>;
   return (
     <div className="work-board" data-todo={todos.length > 0 || undefined}>
@@ -82,6 +83,8 @@ export function WorkBoard({
               const state = workState(c);
               const project = projectOf(c, projects).name;
               const at = c.last?.at ?? c.updatedAt;
+              const overlaps = seen?.chats.find((o) => o.chatId === c.id)?.overlaps ?? [];
+              const same = overlapText(overlaps, ownerOf);
               return (
                 <button key={c.id} type="button" className="work-card" onClick={() => onPick(c.id)}>
                   <span className="work-row-top">
@@ -90,6 +93,7 @@ export function WorkBoard({
                   </span>
                   {state === 'ask' && c.ask && <small className="work-ask">{c.ask}</small>}
                   {state === 'run' && <WorkKids kids={c.kids} />}
+                  {same && <small className="work-ask">{same}</small>}
                   <span className="work-card-foot">
                     <span className="clamp-1">
                       {ownerOf(c.ownerId) ? `${ownerOf(c.ownerId)} · ` : ''}

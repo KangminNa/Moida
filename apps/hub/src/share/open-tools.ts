@@ -4,6 +4,7 @@ import type { Buddy } from '../buddy/buddy';
 import type { DirectReport } from '../direct/direct-report';
 import { openDirect } from '../direct/open-direct';
 import { type HandoffNeeds, openHandoff } from '../handoff/open-handoff';
+import { type OpenOverlap, type OverlapNeeds, openOverlap } from '../overlap/open-overlap';
 import type { SessionSkip } from '../sessions/session-skip';
 import { MaskSwitch } from './mask-switch';
 import { openShare } from './open-share';
@@ -14,6 +15,7 @@ export interface ToolsNeeds extends Omit<HandoffNeeds, 'skips'> {
   readonly skip: SessionSkip;
   readonly push: () => Promise<void>;
   readonly buddy: () => Buddy;
+  readonly workspaces: OverlapNeeds['workspaces'];
 }
 
 /** 사람이 쓰던 Claude Code · Codex에 넣는 것 한 벌: 지난 세션 붙이기(F1~F3) · Moda에게 맡기기(A2) · 비밀값 가리기 · 직접 연 세션 보기(5p-3). 스위치는 따로다 */
@@ -21,11 +23,16 @@ export interface OpenTools {
   attach(site: string, device: string): void;
   halt(): void;
   forget(): void;
-  readonly commands: Pick<AppCommands, 'share' | 'shareMark' | 'handoff' | 'mask' | 'direct'>;
+  readonly commands: Pick<
+    AppCommands,
+    'share' | 'shareMark' | 'handoff' | 'mask' | 'direct' | 'overlapOk'
+  >;
   /** 화면이 준비된 뒤: 로그인과 상관없는 비밀값 가리기 · 직접 연 세션 보기를 켜고 지금 모습을 보낸다 */
   open(): void;
   /** 직접 연 세션을 서버에 알리는 것 (5p-4) */
   readonly direct: DirectReport;
+  /** 같은 파일을 고치는 세션 알려 주기 (5p-6) */
+  readonly overlap: OpenOverlap;
 }
 
 /** 앞의 둘은 앱 안의 러너가 일하므로 러너가 없는 빌드에서는 아무것도 하지 않는다 (화면에도 없다) */
@@ -49,9 +56,12 @@ export function openTools(
     : null;
   const handoff = moda.files ? openHandoff(hubHome, { ...needs, skips }, run) : null;
   const mask = new MaskSwitch(hubHome, (view) => needs.bridge().tell('mask', view));
-  const direct = openDirect(hubHome, needs.bridge, needs.buddy, needs.skip);
+  const direct = openDirect(hubHome, needs.bridge, needs.buddy, needs.skip, (changed) =>
+    openOverlap(hubHome, needs, changed),
+  );
   return {
     direct: direct.report,
+    overlap: direct.overlap,
     open: () => {
       mask.open();
       direct.open();
@@ -68,6 +78,7 @@ export function openTools(
     forget: () => {
       share?.forget();
       handoff?.forget();
+      direct.overlap.forget();
     },
     commands: {
       share: (tools) => void share?.set(tools),
@@ -75,6 +86,7 @@ export function openTools(
       handoff: (tools) => void handoff?.set(tools),
       mask: (on) => mask.set(on),
       direct: (on) => direct.set(on),
+      overlapOk: (id) => direct.overlap.desk.ok(id),
     },
   };
 }

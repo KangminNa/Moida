@@ -72,6 +72,7 @@ export class Buddy {
   /** 직접 연 세션의 오류를 보이는 시간 */
   static readonly FAIL_MS = 60_000;
   static readonly HALT_MS = 2_000;
+  static readonly TELL_MS = 20_000;
   /** 대화를 알 수 없는 일(나눈 일)이 기다릴 때 남기는 시간 */
   static readonly WAIT_MAX_MS = 10 * 60_000;
   /** 서버에 다시 묻는 사이 */
@@ -188,6 +189,16 @@ export class Buddy {
     const keep = now?.mood === 'done' ? Buddy.DONE_MS : now?.mood === 'fail' ? Buddy.FAIL_MS : 0;
     const until = keep > 0 ? Date.now() + keep : null;
     if (now) this.items.set(key, { ...now, key, chatId: null, thought: '', outside: true, until });
+    this.draw();
+  }
+
+  /** 같은 파일을 고치는 다른 세션이 있다 (5p-6): 잠깐 알리고 사라진다. 자세한 것은 앱 화면에 있다 */
+  tells(key: string, said: Pick<Item, 'title' | 'doing'>): void {
+    const until = Date.now() + Buddy.TELL_MS;
+    this.items.set(key, {
+      ...said,
+      ...{ key, chatId: null, thought: '', mood: 'wait', outside: true, until },
+    });
     this.draw();
   }
 

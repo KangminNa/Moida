@@ -58,6 +58,7 @@ function jobNote(i, note) {
     'span',
     { class: 'job-n' },
     h('em', null, i.from === 'app' ? note : `${note} · ${WORK_FROM[i.from]}`),
+    overlapCount((o) => o.chatId === i.chatId),
     h('time', null, jobAgo(i.at)),
   );
 }

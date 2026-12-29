@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { AppBridge } from '../app-bridge';
 import type { Buddy } from '../buddy/buddy';
+import type { OpenOverlap } from '../overlap/open-overlap';
 import type { SessionSkip } from '../sessions/session-skip';
 import { SetupCli } from '../setup/setup-cli';
 import { HookFiles } from '../share/hook-files';
@@ -21,6 +22,8 @@ export interface OpenDirect {
   set(on: boolean): void;
   /** 서버에 알리는 것 (5p-4). HubLink가 붙을 때 부른다 */
   readonly report: DirectReport;
+  /** 같은 파일을 고치는 세션 알려 주기 (5p-6) */
+  readonly overlap: OpenOverlap;
 }
 
 const NAME = 'moida-state';
@@ -31,9 +34,14 @@ export function openDirect(
   bridge: () => AppBridge,
   buddy: () => Buddy,
   skip: Pick<SessionSkip, 'covers' | 'onChange'>,
+  overlapped: (changed: () => void) => OpenOverlap,
 ): OpenDirect {
   const report = new DirectReport();
-  const tell = () => report.put(power.view().on ? sessions.shared((cwd) => skip.covers(cwd)) : []);
+  const skips = (cwd: string | null) => skip.covers(cwd);
+  const editsOf = (key: string) => overlap.book.of(key, skips);
+  const tell = () =>
+    report.put(power.view().on ? sessions.shared(skips, editsOf) : [], overlap.works(skips));
+  const overlap = overlapped(tell);
   const show = () => {
     bridge().tell('direct', { ...power.view(), items: power.view().on ? sessions.items() : [] });
     tell();
@@ -55,7 +63,11 @@ export function openDirect(
   const power: DirectSwitch = new DirectSwitch({
     hook: (tool, kind) => new ToolHook(tool, files.bin, undefined, undefined, undefined, kind),
     files,
-    window: new DirectWindow(join(hubHome, 'direct-window.json'), (e) => sessions.heard(e)),
+    window: new DirectWindow(join(hubHome, 'direct-window.json'), (e) => {
+      sessions.heard(e);
+      if (e.event === 'SessionEnd') overlap.book.drop(DirectSessions.key(e));
+      else if (e.files?.length) void overlap.book.add(DirectSessions.key(e), e.files);
+    }),
     claudeVersion: async () => {
       await cli.look();
       return cli.view().version;
@@ -64,10 +76,14 @@ export function openDirect(
   });
   return {
     report,
+    overlap,
     open: () => void power.open(),
     halt: () => power.halt(),
     set: (on) => {
-      if (!on) sessions.clear();
+      if (!on) {
+        for (const { key } of sessions.items()) overlap.book.drop(key);
+        sessions.clear();
+      }
       void power.set(on);
     },
   };

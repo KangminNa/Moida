@@ -1,4 +1,4 @@
-import { readLive } from './ask/live-line';
+import { type LiveLine, readLive } from './ask/live-line';
 import { splitSpent } from './ask/spent';
 import type { SiteFlows } from './flow/site-flows';
 import type { LocalScripts } from './local/local-scripts';
@@ -20,9 +20,9 @@ export class AppModa {
   private joined = false;
   private folders: readonly string[] = [];
 
-  /** live: 앱 안의 Moda가 지금 하는 일 (V2, ModaRunner) */
+  /** live: 앱 안의 Moda가 지금 하는 일 (V2, ModaRunner). 러너가 꺼지면 null */
   constructor(
-    private readonly live: (body: string | null) => void,
+    private readonly live: (line: LiveLine | null) => void,
     private readonly claude: OwnClaude,
     private readonly codex: OwnCodex,
     /** 함께 실은 러너 (없으면 Moda는 서버가 한다) */
@@ -124,7 +124,7 @@ export class AppModa {
     // Moda가 일한 시간에서 이 컴퓨터가 화면을 보고 움직인 시간을 뗀다
     const spent = line.spent?.moda && state !== 'ready';
     const split = spent && line.spent && splitSpent(line.spent, scripts.takeSpent(taskId));
-    this.live(split ? JSON.stringify({ ...line, spent: split }) : body);
+    this.live(split ? { ...line, spent: split } : line);
     if (chatId) scripts.heard(taskId, chatId);
     if (['done', 'failed', 'gone'].includes(state)) scripts.left(taskId);
   }

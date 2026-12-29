@@ -367,6 +367,7 @@ function talkView() {
         setupButton('끄기', () => send({ type: 'preview', on: false })),
       ),
     placeNote(),
+    overlapCards(),
     rivalPick(),
     jobAsks()
       ? h(

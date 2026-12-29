@@ -49,6 +49,8 @@ export interface AppCommands {
   mask(on: boolean): void;
   /** 직접 연 세션도 보기 켜기 · 끄기 (5p-3) */
   direct(on: boolean): void;
+  /** 같은 파일을 고치는 세션의 카드에서 알겠어요 (5p-6) */
+  overlapOk(id: string): void;
   /** Chrome 직접 연결 켜기 · 끄기. null이면 지금 연결 (8n장) */
   page(on: boolean | null): void;
   /** Moda 자리 고르기 (5i-2장). 모르는 값은 버린다 */
