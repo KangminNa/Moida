@@ -1,4 +1,4 @@
-// 일의 작은 줄들 (docs/허브.md 5d-2 · 8d장): 지금 이 컴퓨터를 쓰는 동작, 계속 도는 명령, 오늘 한 동작. 작업 목록은 jobs.js.
+// 일의 작은 줄들 (docs/허브.md 5d-2 · 8d장): 지금 이 컴퓨터를 쓰는 동작, 계속 도는 명령, 오늘 한 동작. 작업 목록은 jobs.js, 자리는 side.js.
 // app.js보다 먼저 읽힌다
 const WORK_FROM = {
   claude_code: 'Claude Code에서 맡김',
@@ -21,38 +21,33 @@ const workWeb = (label, chatId, main = false) => {
   return b;
 };
 
-/** 지금 이 컴퓨터의 화면 · 파일 · 셸을 쓰는 동작 */
-function runCard(run) {
+/** 지금 이 컴퓨터를 쓰는 동작의 단계. 화면은 pane.js가 보인다 */
+// biome-ignore lint/correctness/noUnusedVariables: side.js가 부른다
+function runSteps(run) {
   const steps = run.steps ?? [];
-  const doneCount = steps.filter((x) => x.state === 'done').length;
   const at = Math.max(
     0,
     steps.findIndex((x) => x.state === 'now'),
   );
-  const from = Math.max(0, Math.min(at - 2, steps.length - 6));
-  const mark = (x) =>
-    x.state === 'done' ? icon('check', 12, 2.4) : x.state === 'fail' ? icon('x', 12, 2.4) : '';
-  return h(
-    'div',
-    { class: 'card' },
+  const from = Math.max(0, Math.min(at - 4, steps.length - 10));
+  const doneCount = steps.filter((x) => x.state === 'done').length;
+  const DOTS = { done: 'ok', now: 'spin', fail: 'bad' };
+  return [
     h(
       'div',
-      { class: 'top' },
-      h('div', { class: 'h2' }, run.goal),
-      h('div', { class: 'count' }, `${Math.min(doneCount + 1, steps.length)} / ${steps.length}`),
+      { class: 'row-h' },
+      h('b', null, run.goal),
+      h('span', { class: 'count' }, `${Math.min(doneCount + 1, steps.length)} / ${steps.length}`),
     ),
-    h('div', { class: 'note' }, `${run.by ? `${run.by} 님이 시킴 · ` : ''}이 컴퓨터를 쓰는 중`),
-    image(run.shot, '하는 중인 화면'),
+    run.by && h('div', { class: 'note' }, `${run.by} 님이 시킴`),
     h(
       'div',
-      { class: 'steps-now' },
+      null,
       steps
-        .slice(from, from + 6)
-        .map((x) =>
-          h('div', { class: `step ${x.state}` }, h('b', null, mark(x)), h('span', null, x.label)),
-        ),
+        .slice(from, from + 10)
+        .map((x) => h('div', { class: `step ${x.state}` }, jobDot(DOTS[x.state] ?? ''), x.label)),
     ),
-  );
+  ];
 }
 
 function procRows() {

@@ -120,6 +120,18 @@ describe('작업 공간', () => {
     assert.equal(git(pc.source, 'worktree', 'list').split('\n').length, 2);
   });
 
+  test('앱 화면이 보는 사본은 시작한 커밋과 견준다 (5d-2장)', async () => {
+    const pc = new Desk();
+    const path = (await pc.make()).path as string;
+    pc.write('b.txt', '새', path);
+    git(path, 'add', '.');
+    git(path, 'commit', '-qm', '한 일');
+    const see = async (dir: string) =>
+      (await pc.spaces.seeCode(dir, { what: 'changes', path: '' })).value as Data;
+    assert.deepEqual((await see(path)).commits, ['한 일']);
+    assert.deepEqual((await see(pc.source)).files, []);
+  });
+
   test('권한: 원본을 덮는 쓰기 권한이 있을 때만 만들고, 사본도 그 권한을 따른다', async () => {
     const pc = new Desk();
     const path = (await pc.make()).path as string;

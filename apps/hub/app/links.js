@@ -17,12 +17,11 @@ function toolChips() {
         {
           type: 'button',
           class: on ? null : 'off',
-          title: on ? 'Moda와 연결됨' : '연결 안 됨',
+          title: on ? 'Moda와 연결됨' : '연결하기',
           onclick: () => settingsOpen('연결'),
         },
-        h('i'),
         name,
-        h('span', { class: 'sr' }, on ? ' 연결됨' : ' 연결 안 됨'),
+        on ? ' 연결됨' : ' 연결 안 됨',
       );
     }),
   );
@@ -54,9 +53,6 @@ function linksView() {
       maskView(),
       skipView(),
       sessionRows(),
-      state.buddyPrefs && h('div', { class: 'lab' }, '화면의 O.D'),
-      buddyCard(),
-      barKeyCard(),
       directCard(),
     ),
   ];

@@ -29,11 +29,11 @@ const talkDrafts = new Map();
 
 const talkKey = (chatId, kind) => chatId ?? kind;
 /** 다른 작업으로 넘어가기 전에 쓰던 글을 적어 둔다 */
-// biome-ignore lint/correctness/noUnusedVariables: jobs.js가 부른다
+// biome-ignore lint/correctness/noUnusedVariables: tabs.js가 부른다
 function talkKeep() {
-  if (talkInput) talkDrafts.set(talkKey(state.at[state.kind], state.kind), talkInput.value);
+  if (talkInput) talkDrafts.set(talkKey(state.on.chatId, state.kind), talkInput.value);
 }
-// biome-ignore lint/correctness/noUnusedVariables: jobs.js가 부른다
+// biome-ignore lint/correctness/noUnusedVariables: tabs.js가 부른다
 function talkRestore(chatId, kind) {
   talkField().value = talkDrafts.get(talkKey(chatId, kind)) ?? '';
   talkUnpasted = '';
@@ -45,7 +45,7 @@ const talkCan = () =>
   talkInput.value.trim() !== '' &&
   talkInput.value.length <= ASK_MAX &&
   state.job?.state !== 'sending' &&
-  (Boolean(state.job?.chatId) || placeReady());
+  (Boolean(state.on.chatId) || placeReady());
 
 /** Alt+Enter(redirect)는 하던 일을 멈추고 이 말로 바꾼다 (H4h). 하는 중이 아니면 그냥 보내기 */
 function talkGo(redirect = false) {
@@ -54,7 +54,7 @@ function talkGo(redirect = false) {
   const more = redirect && talkBusy() ? { redirect: true } : {};
   send({ type: 'job', do: 'send', text, ...more, ...placeWish() });
   talkInput.value = '';
-  talkDrafts.delete(talkKey(state.at[state.kind], state.kind));
+  talkDrafts.delete(talkKey(state.on.chatId, state.kind));
   state.follow = true;
   render();
 }
@@ -203,9 +203,57 @@ function talkLine(l, chatId) {
   const long = l.kind === 'final' && text.length > ANSWER_MAX;
   const shown = long ? `${text.slice(0, ANSWER_MAX).trimEnd()}…` : text;
   return [
-    h('div', { class: `a ${l.kind}` }, answerBlocks(shown)),
+    h(
+      'div',
+      { class: `a ${l.kind}` },
+      l.kind === 'question' && h('b', { class: 'ask-t' }, '답을 기다려요'),
+      answerBlocks(shown),
+    ),
     long && webLinkButton('전체는 웹에서 보기', chatId),
   ];
+}
+
+/** 한 일은 한 줄로 접는다. 누르면 펴고, 일하는 중이면 마지막 줄은 늘 보인다 */
+const talkOpen = new Set();
+function talkDid(did, chatId, last) {
+  const key = `${chatId}:${did[0].at}`;
+  const open = talkOpen.has(key);
+  return [
+    h(
+      'button',
+      {
+        class: 'wk',
+        type: 'button',
+        'aria-expanded': open ? 'true' : 'false',
+        onclick: () => {
+          if (open) talkOpen.delete(key);
+          else talkOpen.add(key);
+          render();
+        },
+      },
+      `한 일 ${did.length}개`,
+      icon(open ? 'down' : 'right', 13),
+    ),
+    (open ? did : last ? did.slice(-1) : []).map((l) => talkLine(l, chatId)),
+  ];
+}
+
+function talkLines(lines, t) {
+  const out = [];
+  let did = [];
+  const flush = (last = false) => {
+    if (did.length > 0) out.push(talkDid(did, t.chatId, last));
+    did = [];
+  };
+  for (const l of lines) {
+    if (l.kind === 'progress') did.push(l);
+    else {
+      flush();
+      out.push(talkLine(l, t.chatId));
+    }
+  }
+  flush(t.state === 'working');
+  return out;
 }
 
 /** 지금 하는 일 한 줄과 쓰는 중인 글 */
@@ -247,28 +295,12 @@ function helloView() {
         ),
       ),
     ),
-  );
-}
-
-/** 가운데 칸의 머리: 무슨 일을 어디서 */
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 render가 부른다
-function talkHead() {
-  const { chatId, state: now } = state.job ?? {};
-  const p = jobItem()?.place;
-  const where = p && [folderName(p.dir), p.branch].filter(Boolean).join(' · ');
-  return h(
-    'div',
-    { class: 'hd2' },
-    h('b', { title: jobTitle() }, jobTitle()),
-    where && h('span', { title: where }, where),
-    chatId &&
-      h(
-        'div',
-        { class: 'hd2-acts' },
-        (now === 'working' || now === 'question' || now === 'approval') &&
-          setupButton('멈춤', () => send({ type: 'workStop', chatId })),
-        setupButton('웹에서 보기', () => openWeb(chatId)),
-      ),
+    state.kind === 'code' &&
+      frameTodos() > 0 &&
+      setupButton(`모인 할 일 ${frameTodos()}개 보기`, () => {
+        state.view = 'todos';
+        render();
+      }),
   );
 }
 
@@ -283,7 +315,6 @@ function talkView() {
     waitCards(),
     askCards(),
     autoAskView(),
-    !t?.chatId && state.kind === 'code' && todoSection(),
   ]
     .flat(3)
     .filter(Boolean);
@@ -306,7 +337,7 @@ function talkView() {
         h(
           'div',
           { class: 'log', role: 'log', 'aria-label': 'Moda와 나눈 대화' },
-          lines.flatMap((l) => talkLine(l, t.chatId)),
+          talkLines(lines, t),
           talkLive({ ...t, lines }),
           t.spent && h('div', { class: 'did spent' }, t.spent),
           t.state === 'approval' && webLinkButton('웹에서 승인하기', t.chatId, true),

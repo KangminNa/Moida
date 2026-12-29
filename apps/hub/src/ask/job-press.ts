@@ -1,5 +1,6 @@
 import type { AppCommands } from '../app-commands';
 import type { AppMessage } from '../app-message';
+import { CODE_LOOKS, type CodeLook } from '../code/code-look';
 
 export type JobKind = 'code' | 'desktop';
 
@@ -26,9 +27,12 @@ export type JobPress =
   /** 이 폴더의 사본에서 할 수 있나 */
   | { readonly do: 'look'; readonly folder: string }
   /** 작업이 일하는 폴더를 파일 탐색기로 */
-  | { readonly do: 'folder'; readonly chatId: string };
+  | { readonly do: 'folder'; readonly chatId: string }
+  /** 작업의 폴더에서 바뀐 것 · 파일 보기 */
+  | { readonly do: 'code'; readonly chatId: string; readonly look: CodeLook };
 
 const FOLDER_MAX = 600;
+const PATH_MAX = 1000;
 
 /** 화면이 보낸 job 한 줄. 모양이 틀리면 버린다 */
 export function pressJob(got: AppMessage, commands: Pick<AppCommands, 'job'>): void {
@@ -45,6 +49,12 @@ function readJob(got: AppMessage): JobPress | null {
       return { do: 'open', chatId };
     case 'folder':
       return chatId ? { do: 'folder', chatId } : null;
+    case 'code': {
+      const what = CODE_LOOKS.find((w) => w === got.str('what'));
+      const path = got.str('path') ?? '';
+      if (!chatId || !what || path.length > PATH_MAX) return null;
+      return { do: 'code', chatId, look: { what, path } };
+    }
     case 'look':
       return folder ? { do: 'look', folder } : null;
     case 'send': {

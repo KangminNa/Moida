@@ -5,6 +5,7 @@ import type { Envelope } from '../protocol';
 import { type Git, GitError } from '../workspace/git';
 import { CodeError } from './code-error';
 import { CodeFiles } from './code-files';
+import { type CodeLook, CodeLooker } from './code-look';
 import { CodeRepo } from './code-repo';
 import { CodeShip } from './code-ship';
 
@@ -63,6 +64,15 @@ export class CodeDesk {
     reply({ re: msg.id, ...answer });
   }
 
+  /** 앱 화면이 보는 것 (5d-2장). 읽기라 줄을 서지 않는다 */
+  look(dir: string, look: CodeLook, since: string | null): Promise<Answer> {
+    return this.guarded(async () => {
+      const files = new CodeFiles(this.git, await this.folder(dir));
+      const repo = new CodeRepo(this.git, files, this.undo);
+      return new CodeLooker(this.git, files, repo).see(look, since);
+    });
+  }
+
   private push(ask: CodeAsk): Promise<Answer> {
     const key = `${ask.op}:${ask.dir}`;
     const going = this.pushing.get(key);
@@ -72,9 +82,13 @@ export class CodeDesk {
     return push;
   }
 
-  private async answer(ask: CodeAsk): Promise<Answer> {
+  private answer(ask: CodeAsk): Promise<Answer> {
+    return this.guarded(() => this.act(ask));
+  }
+
+  private async guarded(act: () => Promise<Answer>): Promise<Answer> {
     try {
-      return { refused: null, message: null, value: await this.act(ask) };
+      return { refused: null, message: null, value: await act() };
     } catch (error) {
       if (error instanceof CodeError) {
         const message = error.message === error.code ? null : error.message.slice(0, 300);

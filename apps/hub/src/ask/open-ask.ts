@@ -11,6 +11,7 @@ import type { JobPress } from './job-press';
 import type { LiveLine } from './live-line';
 import { RecentAsks } from './recent-asks';
 
+const NO_FOLDER = { refused: 'no_folder', message: null, value: null } as const;
 /** O.D · 빠른 입력에서 시킨 일 */
 const QUICK = { kind: 'desktop', folder: null, copy: false } as const;
 
@@ -28,7 +29,7 @@ export function openAsk(
   mcp: PushCaller,
   loggedIn: () => boolean,
   bridge: AppBridge,
-  workspaces: Pick<Workspaces, 'canCopy'>,
+  workspaces: Pick<Workspaces, 'canCopy' | 'seeCode'>,
   /** 화면 차례를 기다리는 대화 */
   inLine: () => readonly string[],
 ): OpenAsk {
@@ -53,9 +54,14 @@ export function openAsk(
     if (p.do === 'send' && (await jobs.send(p.text, p.redirect, p.place))) recent.add(p.text);
     if (p.do === 'look')
       bridge.tell('jobPlace', { folder: p.folder, copy: await workspaces.canCopy(p.folder) });
-    if (p.do !== 'folder') return;
+    if (p.do !== 'folder' && p.do !== 'code') return;
     // 서버가 알려 준 자리라도 이 컴퓨터에서 허락한 폴더만 연다
     const at = works.view().items.find((i) => i.chatId === p.chatId)?.place;
+    if (p.do === 'code') {
+      const seen = at ? await workspaces.seeCode(at.copy ?? at.dir, p.look) : NO_FOLDER;
+      bridge.tell('jobCode', { chatId: p.chatId, ...p.look, ...seen });
+      return;
+    }
     if (at && (await workspaces.canCopy(at.dir)) !== null) openFolder(at.copy ?? at.dir);
   };
   const todos = new HubTodos(

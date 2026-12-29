@@ -129,7 +129,7 @@ const PLACE_SEAT = {
 /** 입력 칸 아래의 칩들. 이미 시작한 작업이면 어디서 하는지 보이기만 한다 */
 // biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function placeChips() {
-  if (state.job?.chatId) {
+  if (state.on.chatId) {
     const p = jobItem()?.place;
     if (!p) return [];
     return [
@@ -145,7 +145,7 @@ function placeChips() {
 /** 시작하기 전에 알릴 것 */
 // biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function placeNote() {
-  if (state.job?.chatId || state.kind !== 'code') return null;
+  if (state.on.chatId || state.kind !== 'code') return null;
   const folder = placeFolder();
   const error = state.claude?.first?.error;
   if (PLACE.before && error) return h('div', { class: 'line bad', role: 'alert' }, error);

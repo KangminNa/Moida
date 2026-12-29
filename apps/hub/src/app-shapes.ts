@@ -2,6 +2,7 @@ import type { TalkView } from './ask/hub-talk';
 import type { TodosView } from './ask/hub-todos';
 import type { WorksView } from './ask/hub-works';
 import type { RecentView } from './ask/recent-asks';
+import type { CodeLook } from './code/code-look';
 import type { Rect } from './desktop/desk-seat';
 import type { SeatView } from './desktop/open-seat';
 import type { SheetsView } from './desktop/open-sheets';
@@ -34,6 +35,8 @@ export interface Told {
   job: TalkView;
   /** 물은 폴더의 사본에서 할 수 있나 */
   jobPlace: { readonly folder: string; readonly copy: boolean | null };
+  /** 연 작업의 폴더에서 본 것. 볼 수 없으면 refused가 까닭 */
+  jobCode: CodeLook & { readonly chatId: string } & Readonly<Record<string, unknown>>;
   works: WorksView;
   todos: TodosView;
   handoff: HandoffView;
