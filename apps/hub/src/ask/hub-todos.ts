@@ -1,7 +1,7 @@
 import type { PushCaller } from '@moida/transcript';
 import type { TodoPress } from './todo-press';
 
-// "Moda 일" 탭 맨 위의 할 일 카드 (3b, docs/허브.md 8q장): Moda가 새 쪽지에서 찾은, 이 컴퓨터에서 할 일.
+// 새 작업 화면의 할 일 카드 (3b, docs/허브.md 8q장): Moda가 새 쪽지에서 찾은, 이 컴퓨터에서 할 일.
 // 서버에는 이 앱의 로그인으로만 닿는 도구(todo_cards · todo_start · todo_act)로 묻고, 시작 · 안 함 · 끝냄은 화면에서 사람이 누른 것만 보낸다.
 // 앱 안의 Moda에게는 이 길을 주지 않는다. 탭이 보이는 동안만 묻는다
 

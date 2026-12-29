@@ -63,6 +63,11 @@ export class DeskPhotos {
     return { photo: id };
   }
 
+  /** 화면이 다른 작업에 넘어갔다: 앞에서 본 사진의 자리로 누르지 않는다 */
+  clear(): void {
+    this.kept = [];
+  }
+
   find(id: unknown, ctx: VerbContext): KeptPhoto {
     const fresh = this.kept.filter((p) => this.now() - p.at < KEEP_MS);
     if (id === undefined) {

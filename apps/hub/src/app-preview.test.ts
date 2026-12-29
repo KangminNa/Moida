@@ -52,6 +52,7 @@ const commands: AppCommands = {
   web: (chatId) => log.push(chatId ? `web:${chatId}` : 'web'),
   works: (open) => log.push(`works:${open}`),
   workStop: (chatId) => log.push(`workStop:${chatId}`),
+  job: (press) => log.push(`job:${JSON.stringify(press)}`),
   todo: (press) => log.push(`todo:${JSON.stringify(press)}`),
   answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
   watchOff: (id) => log.push(`watchOff:${id}`),
@@ -151,7 +152,7 @@ test('막는 것: 다른 Host · 토큰 없는 사건 · 토큰이나 Origin이 
 test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }, async () => {
   const browser = await chromium.launch({ executablePath: exe?.executablePath });
   try {
-    const page = await browser.newPage({ viewport: { width: 400, height: 760 } });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
     bridge.status(STATUS);
     bridge.run({
       scriptId: 's1',
@@ -168,11 +169,18 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
       { at: new Date().toISOString(), goal: '영수증 정리', by: null, outcome: 'done' },
     ]);
     await page.goto(url);
-    await page.getByRole('tab', { name: 'Moda 일' }).click();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page
+      .getByRole('navigation', { name: '작업 목록' })
+      .getByRole('button', { name: '새 데스크톱 작업' })
+      .click();
     await page.getByText('경비 보고 보내기').waitFor();
     await page.getByText('일하는 중', { exact: false }).first().waitFor();
+    await page.getByRole('button', { name: '한 동작' }).click();
     assert.ok(await page.getByText('영수증 정리').isVisible());
-    assert.ok(log.includes('works:true'), '탭이 보이는 동안만 서버에 묻는다');
+    await page.getByRole('button', { name: '화면', exact: true }).click();
+    assert.ok(log.includes('works:true'), '창이 보이는 동안만 서버에 묻는다');
 
     const answer = bridge.ask({
       hand: 'browser',
@@ -206,7 +214,6 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
       until: new Date(Date.now() + 3_600_000).toISOString(),
       draft: { id: 'd1', text: '내일 드릴게요', error: null, said: ['자료 언제 돼요?'] },
     };
-    await page.getByRole('tab', { name: '대화' }).click();
     bridge.watches([watch]);
     const input = page.getByLabel('보낼 답');
     await input.waitFor();
@@ -223,6 +230,7 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
     bridge.watches([]);
     await input.waitFor({ state: 'detached' });
 
+    await page.getByRole('button', { name: '설정', exact: true }).click();
     await page.getByRole('tab', { name: '권한' }).click();
     await page.getByRole('switch').first().click();
     await page.waitForFunction(() => true);
@@ -230,11 +238,25 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
       await page.waitForTimeout(50);
     assert.ok(log.includes(`grantOff:${GRANT}`));
 
-    await page.getByRole('tab', { name: 'Moda 일' }).click();
+    // 밝은 화면은 다시 그려도, 창을 다시 열어도 남는다
+    const theme = () => page.evaluate('document.documentElement.dataset.theme');
+    assert.equal(await theme(), 'dark');
+    await page.getByRole('tab', { name: '화면' }).click();
+    await page.getByRole('switch', { name: '밝은 화면' }).click();
+    assert.equal(await theme(), 'light');
+    await page.reload();
+    await page.getByRole('button', { name: '작업', exact: true }).waitFor();
+    assert.equal(await theme(), 'light');
+
+    await page
+      .getByRole('navigation', { name: '작업 목록' })
+      .getByRole('button', { name: '새 데스크톱 작업' })
+      .click();
     await page.getByRole('button', { name: '이 컴퓨터에서 손 떼기' }).click();
     for (let i = 0; i < 20 && !log.includes('stop:s1'); i++) await page.waitForTimeout(50);
     assert.ok(log.includes('stop:s1'));
     assert.ok(log.includes('watch:true'));
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }
@@ -266,7 +288,7 @@ test('할 일 카드: 보이는 것 · 시작 · 폴더 적기 · 끝냄 · 되�
     assert.ok(log.includes(line), log.filter((l) => l.startsWith('todo:')).join(' '));
   };
   try {
-    const page = await browser.newPage({ viewport: { width: 400, height: 760 } });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
     bridge.status({ ...STATUS, asks: [] });
     const items = [card(1), card(2, { folder: null, copy: null }), card(3), card(4)];
     bridge.tell('todos', {
@@ -274,7 +296,7 @@ test('할 일 카드: 보이는 것 · 시작 · 폴더 적기 · 끝냄 · 되�
       ...none,
     });
     await page.goto(url);
-    await page.getByRole('tab', { name: 'Moda 일' }).click();
+    await page.getByRole('button', { name: /^할 일/ }).click();
     const first = page.getByRole('group', { name: '할 일 1' });
     for (const text of ['김서연 · 쿠폰 문의', '월요일까지', 'src/coupon.ts:12'])
       assert.ok(await first.getByText(text).isVisible(), text);
@@ -311,6 +333,145 @@ test('할 일 카드: 보이는 것 · 시작 · 폴더 적기 · 끝냄 · 되�
     assert.ok(await first.getByRole('button', { name: '안 함' }).isDisabled());
   } finally {
     bridge.tell('todos', { items: [], ...none });
+    await browser.close();
+  }
+});
+
+test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른 작업 열기 · 쓰던 글 (5d-2장)', {
+  skip: !exe,
+}, async () => {
+  const browser = await chromium.launch({ executablePath: exe?.executablePath });
+  const id = (n: number) => `0193e000-0000-7000-8000-0000000000c${n}`;
+  const talk = (chatId: string | null, state: string, text = '') =>
+    bridge.tell('job', {
+      chatId,
+      state: state as never,
+      lines: text ? [{ kind: 'final' as never, text, at: new Date().toISOString() }] : [],
+      error: null,
+      message: null,
+      live: null,
+      spent: null,
+    });
+  const item = (n: number, more: object) => ({
+    chatId: id(n),
+    title: `작업 ${n}`,
+    from: 'app' as const,
+    state: 'working' as const,
+    ask: null,
+    progress: null,
+    doing: '',
+    kind: 'code' as const,
+    place: null,
+    queued: false,
+    at: new Date().toISOString(),
+    ...more,
+  });
+  const pressed = async (want: object) => {
+    const line = `job:${JSON.stringify(want)}`;
+    for (let i = 0; i < 40 && !log.includes(line); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(log.includes(line), log.filter((l) => l.startsWith('job:')).join(' '));
+  };
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
+    const grant = (n: number, hand: string, target: string) =>
+      ({ id: id(n), hand, target, mode: 'write', localOff: false }) as HubStatus['grants'][number];
+    bridge.run(null);
+    bridge.status({
+      ...STATUS,
+      grants: [grant(1, 'files', '/src/app'), grant(2, 'shell', '/src'), grant(3, 'files', '/doc')],
+    });
+    talk(null, 'idle');
+    const place = { dir: '/src/app', copy: '/w/a', branch: 'moida/1229-aaaa' };
+    bridge.tell('works', {
+      items: [
+        item(4, { place }),
+        item(5, { kind: 'desktop', queued: true }),
+        item(6, { kind: 'desktop', from: 'web', state: 'done' }),
+      ],
+      loaded: true,
+      error: null,
+    });
+    await page.goto(url);
+    await pressed({ do: 'look', folder: '/src/app' });
+    bridge.tell('jobPlace', { folder: '/src/app', copy: true });
+    await page.getByRole('button', { name: '사본에서' }).waitFor();
+    const input = page.getByLabel('Moda에게 할 말');
+    await input.fill('로그인 고쳐줘');
+    await page.getByRole('button', { name: '보내기' }).click();
+    const sent = { do: 'send', text: '로그인 고쳐줘', redirect: false };
+    await pressed({ ...sent, place: { kind: 'code', folder: '/src/app', copy: true } });
+
+    // 셸을 주지 않은 폴더는 시작하기 전에 알린다
+    await page.getByLabel('작업할 폴더').selectOption('/doc');
+    await page.getByText('파일만 허용한 폴더예요', { exact: false }).waitFor();
+
+    // 쓰다 만 글은 그 작업에 남는다
+    await input.fill('쓰다 만 글');
+    await page.getByRole('button', { name: /^작업 4/ }).click();
+    await pressed({ do: 'open', chatId: id(4) });
+    talk(id(4), 'working', '| 파일 | 줄 |\n|---|---|\n| a.ts | 3 |');
+    await page.getByRole('cell', { name: 'a.ts' }).waitFor();
+    assert.equal(await input.inputValue(), '');
+
+    // 바뀐 줄과 파일: 묻고, 받은 것을 옆 칸에 보인다. 글은 글로만 그린다
+    const see = async (what: string, path: string, value: object | null, refused?: string) => {
+      await pressed({ do: 'code', chatId: id(4), look: { what, path } });
+      const said = { refused: refused ?? null, message: null, value: value as never };
+      bridge.tell('jobCode', { chatId: id(4), what: what as never, path, ...said });
+    };
+    const file = { path: 'src/a.ts', kind: 'modified', plus: 1, minus: 1, secret: false };
+    const files = [file, { ...file, path: '.env', secret: true, plus: null, minus: null }];
+    await see('changes', '', {
+      branch: 'moida/1229-aaaa',
+      files,
+      more: false,
+      commits: ['첫 커밋'],
+    });
+    const line = (kind: string, text: string) => ({ kind, at: 1, text });
+    const lines = [line('cut', 'const a = 1;'), line('add', '<img src=x onerror=alert(1)>')];
+    await see('lines', 'src/a.ts', { lines, more: false, why: null });
+    const diff = page.getByRole('region', { name: 'src/a.ts의 바뀐 줄' });
+    await diff.getByText('<img src=x onerror=').waitFor();
+    assert.equal(await diff.locator('img').count(), 0);
+    assert.ok(await page.getByText('첫 커밋').isVisible());
+    assert.ok(
+      !log.some((l) => l.includes('"what":"lines","path":".env"')),
+      '비밀 파일은 묻지 않는다',
+    );
+    await page.getByRole('button', { name: '파일', exact: true }).click();
+    const entry = (path: string, type: string) => ({ path, type, secret: path === '.env' });
+    await see('tree', '', { entries: [entry('src', 'dir'), entry('.env', 'file')], more: false });
+    const side = page.getByRole('complementary', { name: '작업의 자리' });
+    assert.ok(await side.getByRole('button', { name: '.env' }).isDisabled());
+    await page.getByRole('button', { name: 'src', exact: true }).click();
+    await see('tree', 'src', { entries: [entry('src/b.ts', 'file')], more: false });
+    await page.getByRole('button', { name: 'b.ts', exact: true }).click();
+    await see('read', 'src/b.ts', null, 'not_granted');
+    await page.getByText('파일 쓰기를 허용한 폴더가 아니에요').waitFor();
+    await page.getByRole('button', { name: '폴더 열기' }).click();
+    await pressed({ do: 'folder', chatId: id(4) });
+    await page
+      .getByRole('navigation', { name: '작업 목록' })
+      .getByRole('button', { name: '새 코드 작업' })
+      .click();
+    talk(null, 'idle');
+    assert.equal(await input.inputValue(), '쓰다 만 글');
+
+    // 연 작업은 탭으로 남고, 닫은 작업의 늦은 소식은 새 작업 탭을 차지하지 않는다
+    const tabs = page.getByRole('navigation', { name: '연 작업' });
+    await tabs.getByRole('button', { name: '작업 4', exact: true }).waitFor();
+    await tabs.getByRole('button', { name: '작업 4 닫기' }).click();
+    talk(id(4), 'done', '늦게 온 답');
+    await page.waitForTimeout(100);
+    assert.equal(await page.getByText('늦게 온 답').count(), 0);
+
+    // 데스크톱: 차례를 기다리는 일과, 웹에서 연 일은 보기만
+    await page.getByText('앞의 일이 끝나면 시작해요').waitFor();
+    await page.getByRole('button', { name: /^작업 6/ }).click();
+    talk(id(6), 'done', '다 했어요');
+    await page.getByText('이어서 말하기는 웹에서 해요', { exact: false }).waitFor();
+    assert.equal(await input.count(), 0);
+  } finally {
     await browser.close();
   }
 });

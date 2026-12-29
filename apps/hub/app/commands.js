@@ -2,7 +2,7 @@
 // 보기만 한다: 부르는 것은 Moda이고, 끄기 · 판 고르기는 웹(컴퓨터 › 명령)에서. app.js보다 먼저 읽힌다
 const HAND_LABEL = { browser: '브라우저', files: '파일', shell: '셸', desktop: '데스크톱' };
 
-// biome-ignore lint/correctness/noUnusedVariables: works.js가 부른다
+// biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function commandsCard() {
   const items = Array.isArray(state.commands) ? state.commands : [];
   if (items.length === 0) return null;

@@ -1,4 +1,5 @@
 import type { Tool } from '@moida/transcript';
+import type { JobPress } from './ask/job-press';
 import type { TodoPress } from './ask/todo-press';
 import type { BuddyChoice } from './buddy/buddy-prefs';
 import type { SetupStep } from './setup/setup-step';
@@ -68,10 +69,12 @@ export interface AppCommands {
   preview(on: boolean): void;
   /** 새 대화로 시작 (T7) */
   askNew(): void;
-  /** Moda 일 탭이 보이는가 */
+  /** 작업 목록이 보이는가 */
   works(open: boolean): void;
   /** 대화 하나의 도는 일 멈추기 */
   workStop(chatId: string): void;
+  /** 코드 · 데스크톱 화면의 작업 열기 · 말하기 (5d-2) */
+  job(press: JobPress): void;
   /** 할 일 카드의 시작 · 안 함 · 끝냄 · 되돌리기 (8q장) */
   todo(press: TodoPress): void;
   /** 웹에서 보기 (5f): 사람이 쓰는 브라우저로 연다. chatId면 그 세션을 (V2) */

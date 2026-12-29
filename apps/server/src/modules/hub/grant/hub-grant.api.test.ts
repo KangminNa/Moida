@@ -84,12 +84,19 @@ describe('허브 권한 (api/hubs/:id/grants, api/hub-grants)', () => {
         [data.grants.map((g: Json) => [g.hand, g.target, g.mode]), data.waits],
         [[['files', '/Users/me/work', 'write']], []],
       );
+      // 고른 폴더 안의 명령 실행도 앱에서 준다 (2026-12-29)
+      pc.send('grant.give', { hand: 'shell', target: '/Users/me/work', mode: 'write' });
+      const shell = (await pc.next('grants')).data.grants.find((g: Json) => g.hand === 'shell');
+      assert.deepEqual([shell?.target, shell?.mode], ['/Users/me/work', 'write']);
       const { hubs } = ok(await api.get('/api/hubs', owner));
       const other = (hubs as Json[]).find((h) => h.id === hubId);
       assert.ok(!other?.grants.some((g: Json) => g.target === '/Users/me/work'));
       for (const bad of [
         { hand: 'files', target: '../etc', mode: 'write' },
         { hand: 'shell', target: '', mode: 'write' },
+        { hand: 'shell', target: '  ', mode: 'write' },
+        { hand: 'shell', target: '/', mode: 'write' },
+        { hand: 'shell', target: 'C:\\', mode: 'write' },
       ]) {
         pc.send('grant.give', bad);
         assert.notEqual((await pc.next('error')).data.code, 'internal');

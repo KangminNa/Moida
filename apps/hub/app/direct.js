@@ -1,5 +1,5 @@
 // 사람이 직접 연 Claude Code · Codex 세션 (docs/허브.md 5p-3). core의 direct{on, busy, tools, error, items}.
-// "Moda 일" 탭에는 지금 상태를, "연결" 탭에는 켜는 스위치를 보인다. 여기서 멈추거나 허락하는 길은 없다. app.js보다 먼저 읽힌다
+// 왼쪽 목록의 프로젝트 아래에는 지금 상태를, "연결" 탭에는 켜는 스위치를 보인다. 여기서 멈추거나 허락하는 길은 없다. app.js보다 먼저 읽힌다
 const DIRECT_STATE = {
   wait: '답을 기다려요',
   fail: '오류로 멈췄어요',
@@ -11,23 +11,33 @@ const DIRECT_STATE = {
 const DIRECT_SEEN =
   '도구 · 폴더 이름 · 상태만 봐요. 팀의 콘솔에도 보이고, 모으지 않을 폴더의 것은 보내지 않아요';
 
-// biome-ignore lint/correctness/noUnusedVariables: works.js가 부른다
-function directRows() {
-  const d = state.direct;
-  if (!d?.on) return null;
-  const name = (tool) => HANDOFF_TOOLS.find(([t]) => t === tool)?.[1] ?? tool;
-  return [
-    h('div', { class: 'lab' }, '직접 연 세션'),
-    d.items.map((i) =>
-      workRow(
-        i.folder ? `${name(i.tool)} · ${i.folder}` : name(i.tool),
-        `${DIRECT_STATE[i.state]} · ${clock(i.at)}`,
-        i.state === 'wait' ? h('span', { class: 'chip r' }, '답 필요') : null,
-      ),
+const directItems = () =>
+  state.direct?.on
+    ? state.direct.items.filter((i) => i.folder.toLowerCase().includes(jobFind()))
+    : [];
+
+const DIRECT_DOT = { wait: 'ask', fail: 'bad', work: 'spin', done: 'ok' };
+
+/** 프로젝트 아래의 한 줄 */
+// biome-ignore lint/correctness/noUnusedVariables: jobs.js가 부른다
+const directRow = (i) =>
+  h(
+    'div',
+    { class: 'code-job own' },
+    h(
+      'span',
+      { class: 'job-t' },
+      jobDot(DIRECT_DOT[i.state] ?? ''),
+      h('b', null, HANDOFF_TOOLS.find(([t]) => t === i.tool)?.[1] ?? i.tool),
+      h('small', null, '직접 연 세션'),
     ),
-    d.items.length === 0 && h('div', { class: 'empty' }, '말을 걸면 여기에 보여요'),
-  ];
-}
+    h(
+      'span',
+      { class: 'job-n' },
+      h('em', null, DIRECT_STATE[i.state]),
+      h('time', null, jobAgo(i.at)),
+    ),
+  );
 
 // biome-ignore lint/correctness/noUnusedVariables: links.js가 부른다
 function directCard() {

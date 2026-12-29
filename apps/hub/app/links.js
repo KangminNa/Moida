@@ -1,8 +1,8 @@
 // "연결" 탭 (docs/허브.md 8d장): Moda가 이어 주는 것이 먼저다. 어떤 AI와 했든 누가 했든 같은 작업의 세션을 모으고 붙인다.
 // 그 아래에 Moda를 부를 수 있는 도구 · Moda가 쓰는 내 AI · 가리기와 뺄 것. app.js보다 먼저 읽힌다
 
-/** 머리 줄 아래: 이 컴퓨터의 도구가 Moda와 이어져 있는가 */
-// biome-ignore lint/correctness/noUnusedVariables: app.js의 render가 부른다
+/** 왼쪽 칸 아래: 이 컴퓨터의 도구가 Moda와 이어져 있는가 */
+// biome-ignore lint/correctness/noUnusedVariables: jobs.js가 부른다
 function toolChips() {
   const shared = state.share?.tools ?? [];
   const called = state.handoff?.tools ?? [];
@@ -17,15 +17,11 @@ function toolChips() {
         {
           type: 'button',
           class: on ? null : 'off',
-          title: on ? 'Moda와 연결됨' : '연결 안 됨',
-          onclick: () => {
-            state.tab = '연결';
-            render();
-          },
+          title: on ? 'Moda와 연결됨' : '연결하기',
+          onclick: () => settingsOpen('연결'),
         },
-        h('i'),
         name,
-        h('span', { class: 'sr' }, on ? ' 연결됨' : ' 연결 안 됨'),
+        on ? ' 연결됨' : ' 연결 안 됨',
       );
     }),
   );
@@ -57,9 +53,6 @@ function linksView() {
       maskView(),
       skipView(),
       sessionRows(),
-      state.buddyPrefs && h('div', { class: 'lab' }, '화면의 O.D'),
-      buddyCard(),
-      barKeyCard(),
       directCard(),
     ),
   ];

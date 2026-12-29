@@ -23,6 +23,7 @@ function worksWith(
   stop: PushReply = { value: { stopped: true } },
 ) {
   const calls: { tool: string; args: Record<string, unknown> }[] = [];
+  const inLine: string[] = [];
   let seen: WorksView = { items: [], loaded: false, error: null };
   const works = new HubWorks(
     {
@@ -38,9 +39,10 @@ function worksWith(
     (view) => {
       seen = view;
     },
+    () => inLine,
     async () => {},
   );
-  return { works, calls, last: () => seen };
+  return { works, calls, inLine, last: () => seen };
 }
 
 test('탭이 보이는 동안만 묻고, 맡긴 곳 · 상태 · 진행 · 지금 하는 일을 싣는다', async () => {
@@ -88,4 +90,40 @@ test('멈추기는 그 대화 하나만. 서버가 받지 않으면 까닭을 �
 
 test('모양이 틀린 live 줄은 버린다', () => {
   for (const bad of ['{', 'null', '[]', '{"title":"x"}']) assert.equal(readLive(bad), null);
+});
+
+test('코드 · 데스크톱으로 나누고, 화면 차례를 기다리는 일을 알린다 (5d-2)', async () => {
+  const place = { dir: '/src/app', copy: '/w/a', branch: 'moida/1229-aaaa' };
+  const { works, inLine, last } = worksWith([
+    row('code', { kind: 'code', place }),
+    row('desk', { kind: 'desktop' }),
+    row('folder', { place: { dir: '/src/app', copy: null, branch: null } }),
+    row('old', {}),
+  ]);
+  works.watch(true);
+  await settle();
+  const seen = () => last().items.map((i) => [i.kind, i.place?.copy ?? null, i.queued]);
+  assert.deepEqual(seen(), [
+    ['code', '/w/a', true],
+    ['desktop', null, true],
+    ['code', null, true],
+    ['desktop', null, true],
+  ]);
+  for (const id of ['code', 'desk']) {
+    const line = readLive(`{"taskId":"${id}","chatId":"${id}","doing":"보는 중","state":"work"}`);
+    assert.ok(line);
+    works.heard(line);
+  }
+  assert.deepEqual(
+    last().items.map((i) => i.queued),
+    [false, false, true, true],
+  );
+  inLine.push('desk');
+  const again = readLive('{"taskId":"code","chatId":"code","doing":"고치는 중","state":"work"}');
+  assert.ok(again);
+  works.heard(again);
+  assert.deepEqual(
+    last().items.map((i) => i.queued),
+    [false, true, true, true],
+  );
 });

@@ -10,7 +10,10 @@ import { pickCommand } from './folder-pick';
 
 // 처음 준비의 세 단계: 새로 로그인하면 열리고, 허락은 서버가 켠 권한이 와야 끝난다
 
-function make(t: TestContext, over: { picked?: string | null; answers?: boolean } = {}) {
+function make(
+  t: TestContext,
+  over: { picked?: string | null; answers?: boolean; shell?: boolean } = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), 'moida-first-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const given: string[] = [];
@@ -21,6 +24,7 @@ function make(t: TestContext, over: { picked?: string | null; answers?: boolean 
       status: () => ({ grants }) as unknown as HubStatus,
       give: (hand, target) => {
         given.push(`${hand}:${target}`);
+        if (hand === 'shell' && over.shell === false) return;
         if (over.answers !== false) grants = [...grants, { id: `g${given.length}`, hand }];
       },
       show: () => busy.push(steps.view().busy),
@@ -53,11 +57,11 @@ test('쓰던 앱에서는 열지 않고, 새로 로그인하면 시작하기를 
   assert.equal(m.steps.view().open, false);
 });
 
-test('화면은 전체를, 파일은 고른 폴더만 준다', async (t) => {
+test('화면은 전체를, 파일과 명령 실행은 고른 폴더만 준다', async (t) => {
   const m = make(t);
   await m.steps.step({ do: 'desktop' });
   await m.steps.step({ do: 'folder' });
-  assert.deepEqual(m.given, ['desktop:', 'files:/Users/me/code']);
+  assert.deepEqual(m.given, ['desktop:', 'files:/Users/me/code', 'shell:/Users/me/code']);
   assert.deepEqual(m.busy, [true, false, true, false]);
   assert.equal(m.steps.view().error, null);
 });
@@ -95,4 +99,10 @@ test('폴더 고르기 명령이 문법에 맞다 (창은 열지 않는다)', {
           `$null = [ScriptBlock]::Create(@'\n${args.at(-1)}\n'@)`,
         ]);
   assert.equal(out.status, 0, String(out.stderr));
+});
+
+test('명령 실행을 받지 않는 옛 서버면 파일만 허용됐다고 알린다', async (t) => {
+  const m = make(t, { shell: false });
+  await m.steps.step({ do: 'folder' });
+  assert.match(m.steps.view().error ?? '', /파일만 허용했어요/);
 });

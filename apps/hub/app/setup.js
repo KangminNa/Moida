@@ -247,10 +247,7 @@ function permRow() {
     'desktop',
     '화면 제어 권한',
     '화면을 보고 누르는 일에 필요해요',
-    setupButton('켜기', () => {
-      state.tab = '권한';
-      render();
-    }),
+    setupButton('켜기', () => settingsOpen('권한')),
   );
 }
 
@@ -260,7 +257,7 @@ function setupPending() {
   const c = state.claude;
   if (!c || c.cli === 'checking' || c.codex?.cli === 'checking') return false;
   // 확인이 끝났다는 줄은 말을 시작하면 걷는다 (연결 탭에 남는다)
-  const talked = Boolean(state.talk?.lines?.length);
+  const talked = Boolean(state.job?.lines?.length);
   const checked = (x) => x.check && !(x.check === 'ok' && talked);
   const going = (x) => Boolean(x && (x.signin || checked(x) || x.cli === 'installing'));
   return !aiOn(c) || going(c) || going(c.codex);

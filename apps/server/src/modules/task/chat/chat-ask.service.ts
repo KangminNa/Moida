@@ -87,6 +87,7 @@ export class ChatAskService extends BaseService {
         deliver: ChatResult.deliverOf(req.deliver),
         // 도구를 거치지 않고 앱에서 바로 한 말
         asked_from: req.from ?? (hubId === null ? null : 'app'),
+        kind: hubId === null ? null : req.kind,
       });
       chat.aimAt(undefined, place.workDir, now, place.copy);
       return new ChatTalk(tx).open(chat, now);

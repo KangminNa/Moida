@@ -30,7 +30,7 @@ apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · ta
 apps/web/      Next.js (App Router). app/(blog)/ 공개 화면, app/admin/<메뉴>/ 콘솔, app/_task/ 작업·결재·에이전트 공용
 apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로만 서버와 이야기하고 DB에 닿지 않는다 (서버 러너의 첫 연결만 REST)
 apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/allow.txt)의 호스트로만 HTTPS 터널을 연다 (docs/코드작업.md)
-apps/hub/      Moida 앱(예전 이름 허브). 묶어 둔 러너(dist/runner)를 띄워 그 컴퓨터의 Moda를 돌린다(M2). src/ core(TypeScript, 서버와 웹소켓 하나 protocol.v1) · app/ 화면 · tauri/ 앱 껍데기(Rust Tauri 2). 릴리스는 태그 hub-v<판> (docs/허브.md 8h장)
+apps/hub/      Moida 앱(예전 이름 허브). 묶어 둔 러너(dist/runner)를 띄워 그 컴퓨터의 Moda를 돌린다(M2). src/ core(TypeScript, 서버와 웹소켓 하나 protocol.v1) · app/ 화면(코드 · 데스크톱 작업, 5d-2장) · tauri/ 앱 껍데기(Rust Tauri 2). 릴리스는 태그 hub-v<판> (docs/허브.md 8h장)
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey · 세션 옮기기 moida session push. 배포 전에는 pnpm moida

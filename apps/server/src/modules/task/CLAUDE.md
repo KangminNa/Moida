@@ -134,7 +134,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 
 ## 지켜야 할 것
 - 열린 상태(queued · running · waiting) · 끝난 상태(done · failed · cancelled)의 목록은 `TaskStates`(`task/task-states.policy.ts`)의 `OPEN` · `FINISHED` · `isOpen` · `isFinished`만 쓴다. SQL은 `status = ANY(${[...TaskStates.OPEN]}::text[])` (2026-12-09)
-- 잠깐 멈추기(2026-12-09, `ChatPauseService`): 임대를 쥔 일은 `Task.hold` → waiting `paused`(러너가 조용히 멈춘다), 나머지 열린 일은 `ChatPauseRepository.heldTaskIds`로 `lockNext`가 건너뛴다. 이어서 하기는 `paused`만 대기열로. 요청 시간은 멈춘 동안에도 흐르고, 거두기(`ChatWithdraw.openWork`)가 열린 멈춤을 stopped로 닫는다
+- 잠깐 멈추기(2026-12-09, `ChatPauseService`): 임대를 쥔 일은 `Task.hold` → waiting `paused`(러너가 조용히 멈춘다), 나머지 열린 일은 `ChatPauseRepository.heldTaskIds`로 `lockNext`가 건너뛴다. 이어서 하기는 `paused`만 대기열로. 요청 시간은 멈춘 동안에도 흐르고, 거두기(`ChatWithdraw.openWork`)가 열린 멈춤을 stopped로 닫는다. 한 컴퓨터의 데스크톱 작업(`chats.kind`)은 둘까지만 빌려준다(`heldDesktop`, 허브.md 5d-2)
 - 대화의 끝나지 않은 일 거두기는 `ChatWithdraw.openWork` 한 곳이다 (관리자의 멈춤 · 휴지통은 카드까지, 요청 예산 · 검토 루프의 고치기는 카드를 남긴다, 2026-12-09). 새 거두기를 따로 쓰지 않는다
 - 상태는 set으로 바꾸지 않는다. 메서드마다 어느 상태에서 올 수 있는지 적는다 (`Task.move(from, to)`): 상태 쌍만 보면 `lease()`가 결재 대기를 가로챌 수 있다
 - `.view.ts`는 표 인터페이스(`task.tables.ts`)의 타입만 import한다 (`pnpm check`가 막는다). 웹이 `import type`으로 가져온다

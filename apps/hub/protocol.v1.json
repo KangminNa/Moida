@@ -193,7 +193,7 @@
       "additionalProperties": false,
       "properties": {
         "hand": {
-          "enum": ["desktop", "files"]
+          "enum": ["desktop", "files", "shell"]
         },
         "target": {
           "type": "string",

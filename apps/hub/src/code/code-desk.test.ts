@@ -20,6 +20,7 @@ import { FileUndo } from '../files/file-undo';
 import { Protocol } from '../protocol';
 import { Git } from '../workspace/git';
 import { CodeDesk } from './code-desk';
+import type { CodeLook } from './code-look';
 import { CodeText } from './code-text';
 
 // 코드 화면 (O3, docs/허브.md 5o): 진짜 git 저장소에서 보고 저장하고 되돌린다
@@ -140,6 +141,39 @@ describe('코드 화면 (code.ask)', () => {
     });
     const inner = await pc.ok('pair', { dir: `${pc.dir}/src`, path: '한글 이름.ts' });
     assert.equal(inner.before.text, 'const a = 1;\n');
+  });
+
+  test('앱 화면이 보는 것 (5d-2장): 바뀐 줄 · 새 파일의 줄 수 · 커밋 · 볼 수 없는 것', async () => {
+    const pc = new Pc();
+    const since = pc.git('rev-parse', 'HEAD');
+    const see = (what: CodeLook['what'], path = '', from: string | null = since) =>
+      pc.desk.look(pc.dir, { what, path }, from) as Promise<Json>;
+    pc.write('b.txt', '새로\n둘\n');
+    pc.commit('둘째');
+    pc.write('a.txt', '하나\n두울\n셋\n');
+    pc.write('.env', 'KEY=1');
+    pc.write('c.txt', '더\n');
+    const { value } = await see('changes');
+    assert.deepEqual(value.commits, ['둘째']);
+    assert.equal(value.files.find((f: Json) => f.path === 'c.txt').plus, 1);
+    assert.equal((await see('changes', '', null)).value.commits, null, '사본이 아니면 모른다');
+    const lines = async (path: string) =>
+      (await see('lines', path)).value.lines.map((l: Json) => [l.kind, l.at, l.text]);
+    assert.deepEqual(await lines('a.txt'), [
+      ['same', 1, '하나'],
+      ['cut', 2, '둘'],
+      ['add', 2, '두울'],
+      ['same', 3, '셋'],
+    ]);
+    assert.deepEqual(await lines('c.txt'), [['add', 1, '더']]);
+    assert.equal((await see('read', '.env')).value.why, 'secret_file');
+    const env = await see('lines', '.env');
+    assert.ok(!JSON.stringify(env).includes('KEY'));
+    writeFileSync(join(pc.base, '밖.txt'), '비밀');
+    const out = (await see('read', '../../밖.txt')).value;
+    assert.deepEqual([out.text, out.why], [null, 'not_found']);
+    pc.granted = '/없음';
+    assert.equal((await see('changes')).refused, 'not_granted');
   });
 
   test('커밋이 없는 저장소 · 저장소가 아닌 폴더', async () => {

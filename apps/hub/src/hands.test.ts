@@ -17,7 +17,7 @@ function fake(name: Hand, image: string | null): HandDriver {
   } as unknown as HandDriver;
 }
 
-const ctx = {} as VerbContext;
+const ctx = { scriptId: 's' } as VerbContext;
 
 test('thumb: 움직인 손의 그림, 그림이 없는 손이면 없음, 끝나면 첫 손으로', async () => {
   const hands = new Hands([fake('browser', 'B'), fake('files', null), fake('desktop', 'D')]);
@@ -26,6 +26,6 @@ test('thumb: 움직인 손의 그림, 그림이 없는 손이면 없음, 끝나�
   assert.equal(await hands.thumb(), 'D');
   await hands.verb('files', 'go')?.run({}, ctx);
   assert.equal(await hands.thumb(), null);
-  hands.settle();
+  hands.settle('s');
   assert.equal(await hands.thumb(), 'B');
 });

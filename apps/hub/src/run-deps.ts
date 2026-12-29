@@ -1,8 +1,8 @@
-import type { ActingLock } from './acting-lock';
+import type { ActingLock, Lane } from './acting-lock';
 import type { Confirm, Hands } from './hands';
 import type { L2 } from './l2';
 import type { Permits } from './permits';
-import type { Emit, EndStatus } from './script';
+import type { Emit, EndStatus, StepSpec } from './script';
 
 // 스크립트 하나(ScriptRun)가 쓰는 것과 끝나는 까닭
 
@@ -17,6 +17,8 @@ export interface RunDeps {
   readonly expectMs?: number;
   /** 손을 대는 스크립트의 줄 (없으면 줄 세우지 않는다: 시험) */
   readonly lock?: ActingLock;
+  /** 이 단계들이 설 줄. 없으면 모두와 차례대로 */
+  readonly lane?: (steps: readonly StepSpec[]) => Lane;
   /** 확인 창이 기다리는 시간 (confirm.wait의 until) */
   readonly confirmMs?: number;
   /** 이 컴퓨터의 미리 보기 모드 (H4h): 켜져 있으면 쓰기 동작은 대상만 표시하고 하지 않는다 */

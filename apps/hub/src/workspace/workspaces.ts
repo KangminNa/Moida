@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { CodeDesk } from '../code/code-desk';
+import type { CodeLook } from '../code/code-look';
 import type { FileUndo } from '../files/file-undo';
 import { type CopyFolder, type Grant, Permits } from '../permits';
 import type { Envelope, UpType } from '../protocol';
@@ -81,6 +82,12 @@ export class Workspaces {
     if (!this.allowed(path)) return null;
     const reason = await new Repo(this.git, path).reason();
     return reason === 'no_folder' ? null : reason === null;
+  }
+
+  /** 앱 화면이 작업의 폴더에서 보는 것 (5d-2장). 이 앱이 만든 사본이면 시작한 커밋과 견준다 */
+  seeCode(dir: string, look: CodeLook): Promise<Data> {
+    const since = this.book.ready.find((e) => e.path === dir)?.base ?? null;
+    return this.code.look(dir, look, since);
   }
 
   /** 멈춤: 도는 테스트를 멈추고 서버에 알린다 */

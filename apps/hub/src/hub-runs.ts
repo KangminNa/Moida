@@ -1,8 +1,9 @@
+import { laneOf } from './acting-lane';
 import { ActingLock } from './acting-lock';
 import type { Guest } from './guest';
 import type { Confirm, Hands } from './hands';
 import { type L2, NO_L2 } from './l2';
-import type { Permits } from './permits';
+import type { CopyFolder, Permits } from './permits';
 import type { PreviewMode } from './preview-mode';
 import type { UpType } from './protocol';
 import type { RunObserver } from './run-board';
@@ -20,6 +21,8 @@ export interface RunsDeps {
   readonly l2: L2;
   readonly confirm: Confirm;
   readonly permits: () => Permits;
+  /** 준비된 사본들: 사본 안의 일은 사본마다 줄을 선다 */
+  readonly copies?: () => readonly CopyFolder[];
   readonly preview?: PreviewMode;
   readonly observer?: RunObserver;
   /** 서버에 보낸다. 연결이 없으면(또는 hello 전) null */
@@ -91,10 +94,12 @@ export interface StartOptions {
   readonly sends?: RunDeps['sends'];
   /** 시킨 대화 */
   readonly chat?: RunDeps['chat'];
+  /** 화면을 빌릴 작업. 없으면 서버가 맡긴 일로 본다 */
+  readonly owner?: string;
 }
 
 // 이 컴퓨터에서 도는 스크립트들 (HubLink에서 나눔, M3 2026-12-20). 스크립트는 id마다 한 번만 돈다.
-// 손을 대는 스크립트는 한 번에 하나(ActingLock, 서버 것 · 로컬 것 함께). 끝난 것의 마지막 script.end는 200개까지 기억해
+// 손을 대는 스크립트는 닿는 것끼리 차례대로(ActingLock, 서버 것 · 로컬 것 함께). 끝난 것의 마지막 script.end는 200개까지 기억해
 // 끊긴 사이 끝나 서버가 다시 보내면 돌리지 않고 그 끝을 다시 알린다
 export class HubRuns {
   private static readonly RESULT_MAX = 384 * 1024;
@@ -102,7 +107,7 @@ export class HubRuns {
   private readonly ended = new Map<string, Readonly<Record<string, unknown>>>();
   /** 남이 시킨 도는 스크립트 (O5b): 허락이 끝나면 멈춘다 */
   private readonly guests = new Map<string, () => boolean>();
-  private readonly lock = new ActingLock();
+  private readonly lock = new ActingLock(() => this.deps.hands.handover());
   /** 로컬 스크립트들 (M3). 서버가 다시 보내도 새로 돌리지 않는다 */
   private readonly locals = new Set<string>();
   readonly outbox: LocalOutbox;
@@ -124,6 +129,11 @@ export class HubRuns {
 
   stopAll(summary: string): void {
     for (const run of this.runs.values()) run.stop(summary);
+  }
+
+  /** 그 작업이 끝났다: 빌린 화면을 다음 작업에 */
+  leave(owner: string): void {
+    this.lock.leave(owner);
   }
 
   stop(id: string, summary: string): void {
@@ -171,6 +181,7 @@ export class HubRuns {
       return;
     }
     const { local = null, guest } = opts;
+    const owner = opts.owner ?? (guest ? `guest:${guest.name}` : 'server');
     if (local) this.locals.add(id);
     const deps = this.deps;
     const did = new RunDid(script, dryRun);
@@ -180,6 +191,11 @@ export class HubRuns {
       confirm: deps.confirm,
       confirmMs: deps.confirm.waitMs,
       lock: this.lock,
+      lane: (steps) => {
+        const copies = deps.copies?.() ?? [];
+        const lane = laneOf(steps, script.scope, deps.hands, copies, owner);
+        return opts.sends ? { ...lane, now: true } : lane;
+      },
       permits: guest ? () => guest.permits : (opts.permits ?? deps.permits),
       guest: guest?.name,
       sends: opts.sends,

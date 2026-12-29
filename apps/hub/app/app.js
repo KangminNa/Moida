@@ -1,4 +1,4 @@
-// 허브 앱 화면 (docs/허브.md 8d장). core(AppBridge)가 보낸 상태를 그리고, 사람이 누른 것을 돌려보낸다.
+// 허브 앱 화면 (docs/허브.md 5d-2 · 8d장). 아이콘 줄(frame.js) · 작업 목록(jobs.js) · 대화(tabs.js · talk.js) · 바뀐 줄과 화면(pane.js · code.js) · 오른쪽 칸(side.js). core(AppBridge)가 보낸 상태를 그리고, 사람이 누른 것을 돌려보낸다.
 // 통로: Tauri가 있으면 이벤트 'hub'와 명령 'hub_send'(H1b), 없으면 개발용 preview 서버(SSE + POST).
 // 글은 모두 textContent로 넣는다 (페이지 · 스크립트에서 온 글이 섞인다)
 
@@ -17,6 +17,25 @@ const ICONS = {
   pause: '<path d="M9 6.5v11M15 6.5v11"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
   sync: '<path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M17.5 3.5v3.3h-3.3M6.5 20.5v-3.3h3.3"/>',
+  up: '<path d="M12 19V5.5M6.5 11L12 5.5l5.5 5.5"/>',
+  stack:
+    '<path d="M12 3.5l8.5 4.7-8.5 4.7-8.5-4.7zM3.5 12.3l8.5 4.7 8.5-4.7M3.5 16.3l8.5 4.2 8.5-4.2"/>',
+  bell: '<path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 5 2 6.5 2 6.5h-15s2-1.5 2-6.5zM10 19.5h4"/>',
+  list: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+  plug: '<path d="M4.5 4.5h6v6h-6zM13.5 13.5h6v6h-6zM4.5 13.5h6v6h-6zM16.5 4.5v6M13.5 7.5h6"/>',
+  gear: '<path d="M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8"/><circle cx="15" cy="7.5" r="2.8"/><circle cx="9" cy="16.5" r="2.8"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  sidel: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M9.5 5v14"/>',
+  sider: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M14.5 5v14"/>',
+  split: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M12 5v14"/>',
+  docs: '<path d="M8.5 3.5h6l4 4v9h-10zM5.5 7.5v13h9.5"/>',
+  doc: '<path d="M6.5 3.5h7l4 4v13h-11zM13 3.8V8h4.2"/>',
+  branch:
+    '<circle cx="7" cy="17.5" r="2.5"/><circle cx="17" cy="6.5" r="2.5"/><path d="M7 4v11M17 9c0 4.5-7 3.5-9.3 6.3"/>',
+  checks: '<path d="M4 7.5l1.8 1.8L9 6M4 16.5l1.8 1.8L9 15M13 7.5h7M13 16.5h7"/>',
+  down: '<path d="M7 10l5 5 5-5"/>',
+  right: '<path d="M10 7l5 5-5 5"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
 };
 /** 손 (브라우저는 H4f부터 화면 손이 다룬다) */
@@ -66,8 +85,16 @@ const state = {
   /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
   osPerm: null,
   fence: null,
-  /** 앱에서 맡긴 대화 (T7): {chatId, state, lines, error, message} */
-  talk: null,
+  /** 연 작업의 대화 (5d-2): {chatId, state, lines, error, message} */
+  job: null,
+  /** 보고 있는 종류 (연 탭의 것) · 열어 둔 작업들 · 지금 보는 탭 (tabs.js) */
+  kind: 'code',
+  tabs: [],
+  on: null,
+  /** 좁은 창에서 보이는 칸: talk · pane */
+  front: 'talk',
+  /** job · notice · todos · settings */
+  view: 'job',
   /** 할 수 있는 일 (T8c): [{name, summary, hands}] */
   commands: [],
   /** 미리 보기 (H4h): 쓰기를 하지 않고 누를 곳만 보여 준다. skipped는 미리 본 동작 수 */
@@ -80,8 +107,9 @@ const state = {
   /** 멈춤 단축키를 잡지 못했으면 true (H4h) */
   keysFailed: false,
   confirms: new Map(),
-  tab: '대화',
-  /** Moda 일 (HubWorks): {items, loaded, error} */
+  /** 설정에서 보는 탭 */
+  tab: '연결',
+  /** 작업 목록 (HubWorks): {items, loaded, error} */
   works: null,
   todos: null,
   /** O.D가 보이는 것: 머리 줄의 '일하는 중 · 2건' */
@@ -94,6 +122,9 @@ const state = {
   site: '',
 };
 
+state.on = tabNew('code');
+state.tabs.push(state.on);
+
 /** 요소 만들기: 속성(on* 함수는 이벤트)과 자식(글 · 요소) */
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -104,7 +135,7 @@ function h(tag, attrs, ...kids) {
     else if (k === 'style') el.style.cssText = v;
     else el.setAttribute(k, v === true ? '' : String(v));
   }
-  for (const kid of kids.flat(4))
+  for (const kid of kids.flat(Infinity))
     if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
   return el;
 }
@@ -155,16 +186,27 @@ function take(line) {
   } catch {
     return;
   }
-  if (msg.type === 'status') state.status = msg;
-  if (msg.type === 'grants')
+  if (msg.type === 'status') {
+    if (msg.paused !== state.status?.paused) placeStale();
+    state.status = msg;
+  }
+  if (msg.type === 'grants') {
+    placeStale();
     for (const key of ['grants', 'waits', 'shares', 'asks'])
       state[key] = Array.isArray(msg[key]) ? msg[key] : [];
+  }
   if (msg.type === 'run') state.run = msg.run;
   if (msg.type === 'today') state.today = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'confirm') state.confirms.set(msg.id, msg);
   if (msg.type === 'confirmDone') state.confirms.delete(msg.id);
   if (msg.type === 'login') {
     if (msg.state === 'waiting') state.step = 2;
+    if (msg.state !== 'done') {
+      // 다른 사람이 로그인할 수 있다: 열어 둔 작업과 읽은 코드를 비운다
+      state.on = tabNew('code');
+      [state.tabs, state.kind, state.job] = [[state.on], 'code', null];
+      CODE_BOOKS.clear();
+    }
     state.login = msg;
   }
   if (msg.type === 'procs') state.procs = Array.isArray(msg.items) ? msg.items : [];
@@ -184,7 +226,7 @@ function take(line) {
     const live = new Set(state.watches.map((w) => w.draft?.id));
     for (const id of [...state.answers.keys()]) if (!live.has(id)) state.answers.delete(id);
   }
-  if (msg.type === 'answerReady' || msg.type === 'grantAsk') state.tab = '대화';
+  if (msg.type === 'answerReady' || msg.type === 'grantAsk') state.view = 'notice';
   if (msg.type === 'skip') state.skip = msg;
   if (msg.type === 'claude') state.claude = msg;
   if (msg.type === 'buddyPrefs')
@@ -195,8 +237,18 @@ function take(line) {
       bar: typeof msg.bar === 'string' ? msg.bar : null,
     };
   if (msg.type === 'ready') state.ready = msg;
-  if (msg.type === 'talk') state.talk = msg;
-  if (msg.type === 'works') state.works = msg;
+  // 앞에 보던 작업의 늦은 소식은 버린다
+  if (msg.type === 'job' && tabTake(msg)) {
+    const was = state.job;
+    state.job = msg;
+    codeStale(was, msg);
+  }
+  if (msg.type === 'jobCode') codeTake(msg);
+  if (msg.type === 'jobPlace') placeTake(msg);
+  if (msg.type === 'works') {
+    state.works = msg;
+    tabSync();
+  }
   if (msg.type === 'todos') state.todos = msg;
   if (msg.type === 'buddy') state.buddy = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
@@ -293,31 +345,34 @@ const image = (src, alt) =>
 function working() {
   const b = state.buddy;
   const seen = b?.mood === 'work' || b?.mood === 'hand' ? Number(b.moda) || 0 : 0;
-  return Math.max(seen, state.run || talkBusy() ? 1 : 0);
+  const jobs = (state.works?.items ?? []).filter((i) => i.state === 'working' && !i.queued);
+  return Math.max(seen, jobs.length, state.run || talkBusy() ? 1 : 0);
 }
 
-function header(confirm) {
+/** 이 컴퓨터의 상태: [점, 한 줄] */
+function statusLine(confirm) {
   const s = state.status;
+  if (state.login && state.login.state !== 'done') return ['', '로그인 전'];
+  if (!s?.connected) return s?.refused === 'login' ? ['bad', '다시 로그인 필요'] : ['', '연결 중…'];
+  if (confirm) return ['on', '확인 기다리는 중'];
+  if (s.paused) return ['', '멈춤'];
+  if (state.run?.by) return ['on', `${state.run.by} 님이 쓰는 중`];
   const count = working();
-  let dot = 'ok';
-  let line = '연결됨 · 쉬는 중';
-  if (state.login && state.login.state !== 'done') [dot, line] = ['', '로그인 전'];
-  else if (!s?.connected)
-    [dot, line] = s?.refused === 'login' ? ['bad', '다시 로그인 필요'] : ['', '연결 중…'];
-  else if (confirm) [dot, line] = ['on', '확인 기다리는 중'];
-  else if (s.paused) [dot, line] = ['', '멈춤'];
-  else if (state.run?.by) [dot, line] = ['on', `${state.run.by} 님이 쓰는 중`];
-  else if (state.talk?.state === 'approval') [dot, line] = ['on', '승인을 기다려요'];
-  else if (count > 0) [dot, line] = ['on', count > 1 ? `일하는 중 · ${count}건` : '일하는 중'];
-  const busy = dot === 'on';
+  if (count > 0) return ['on', count > 1 ? `일하는 중 · ${count}건` : '일하는 중'];
+  return ['ok', '연결됨'];
+}
+
+/** 로그인 · 처음 준비 화면의 머리 */
+function header(confirm) {
+  const [dot, line] = statusLine(confirm);
   return h(
     'header',
     { class: 'hd' },
-    h('div', { class: busy ? 'face on' : 'face' }, OdPixel.face(1)),
+    h('div', { class: dot === 'on' ? 'face on' : 'face' }, OdPixel.face(1)),
     h(
       'div',
       { class: 'who' },
-      h('div', { class: 'name' }, s?.name ?? 'Moida'),
+      h('div', { class: 'name' }, state.status?.name ?? 'Moida'),
       h('div', { class: 'sub', role: 'status' }, h('span', { class: `dot ${dot}` }), line),
     ),
   );
@@ -568,7 +623,7 @@ function grantsView() {
   return [
     h(
       'div',
-      { class: 'body' },
+      { class: 'body', 'data-keep': 'grants' },
       waitCards(),
       askCards(),
       osPermView(),
@@ -597,6 +652,16 @@ function grantsView() {
         { class: 'btn soft', type: 'button', onclick: openWeb, disabled: !state.status?.web },
         icon('out', 15),
         '웹에서 권한 주기',
+      ),
+      h(
+        'button',
+        {
+          class: 'btn soft',
+          type: 'button',
+          onclick: () => send({ type: 'pause', paused: !state.status?.paused }),
+        },
+        icon('pause', 16, 2),
+        state.status?.paused ? '다시 켜기' : '이 컴퓨터 잠시 멈추기',
       ),
       h(
         'button',
@@ -647,74 +712,124 @@ function undosView() {
   ];
 }
 
+/** 이 앱과 O.D가 어떻게 보일지 */
+function screenView() {
+  return h(
+    'div',
+    { class: 'body', 'data-keep': 'screen-set' },
+    lookCard(),
+    state.buddyPrefs && h('div', { class: 'lab' }, 'O.D'),
+    buddyCard(),
+    barKeyCard(),
+  );
+}
+
+/** 설정을 연다 (연결 · 권한 · 화면 · 되돌리기) */
+function settingsOpen(tab) {
+  state.view = 'settings';
+  state.tab = tab;
+  render();
+}
+
+function settingsView() {
+  const views = { 연결: linksView, 권한: grantsView, 화면: screenView, 되돌리기: undosView };
+  return [
+    h(
+      'div',
+      { class: 'tabs-bar' },
+      h(
+        'div',
+        { class: 'tabs-l', role: 'tablist', 'aria-label': '설정' },
+        Object.keys(views).map((t) =>
+          h(
+            'button',
+            {
+              class: 'tab-i one',
+              type: 'button',
+              role: 'tab',
+              'aria-selected': state.tab === t ? 'true' : 'false',
+              onclick: () => settingsOpen(t),
+            },
+            t,
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'tabs-r' },
+        iconButton('x', '설정 닫기', () => {
+          state.view = 'job';
+          render();
+        }),
+      ),
+    ),
+    views[state.tab](),
+  ];
+}
+
+/** 읽던 자리: 칸마다 [data-keep]의 스크롤 */
+function keepScroll(app) {
+  const kept = new Map();
+  for (const el of app.querySelectorAll('[data-keep]'))
+    kept.set(el.dataset.keep, {
+      top: el.scrollTop,
+      end: el.scrollHeight - el.scrollTop - el.clientHeight < 60,
+    });
+  return () => {
+    for (const el of app.querySelectorAll('[data-keep]')) {
+      const was = kept.get(el.dataset.keep);
+      const talk = el.dataset.keep === 'talk';
+      // 대화는 끝을 보고 있었으면 새 줄을 따라간다
+      const follow = talk && (!was || was.end || state.follow);
+      el.scrollTop = follow ? el.scrollHeight : (was?.top ?? 0);
+      if (talk) state.follow = false;
+    }
+  };
+}
+
+/** 가운데와 오른쪽: 확인이 먼저, 그다음 고른 화면 */
+function mainView(confirm) {
+  if (confirm) return h('section', { class: 'c narrow' }, confirmView(confirm));
+  const pages = { settings: settingsView, notice: noticeView, todos: todoView };
+  const page = pages[state.view];
+  if (page) return h('section', { class: 'c settings' }, page());
+  return [
+    h('section', { class: 'c talk-c', 'aria-label': '대화' }, tabBar(), talkView()),
+    paneView(),
+    lookRight() && sideView(),
+  ];
+}
+
+const frameView = (confirm) => [
+  h('div', { class: 'l' }, topView(), railView(), look.left && navView()),
+  h('main', { class: 'm' }, mainView(confirm)),
+  footView(confirm),
+];
+
 function render() {
   const app = document.getElementById('app');
   // 계속 쓰는 입력 칸(맡기기 T7)은 다시 그린 뒤에도 포커스 · 커서를 지킨다.
   // 새 화면을 만들며 칸이 옮겨지면 포커스가 빠지므로 만들기 전에 적어 둔다
   const focused = document.activeElement;
   const range =
-    focused?.tagName === 'TEXTAREA' || setupTyping(focused) || todoTyping(focused)
+    focused?.tagName === 'TEXTAREA' ||
+    [setupTyping, todoTyping, jobTyping, sideTyping].some((typing) => typing(focused))
       ? [focused.selectionStart, focused.selectionEnd]
       : null;
   const confirm = [...state.confirms.values()][0] ?? null;
-  const tabs = ['대화', 'Moda 일', '연결', '권한', '되돌리기'];
   state.tick = null;
-  const kids = [header(confirm)];
   const out = (state.login && state.login.state !== 'done') || state.status?.refused === 'login';
-  if (out) kids.push(...loginView());
-  else if (confirm) kids.push(...confirmView(confirm));
-  else if (state.claude?.first?.open) kids.push(...stepsView());
-  else {
-    kids.push(
-      toolChips(),
-      h(
-        'div',
-        { class: 'tabs', role: 'tablist' },
-        tabs.map((t) =>
-          h(
-            'button',
-            {
-              class: 'tab',
-              type: 'button',
-              role: 'tab',
-              'aria-selected': state.tab === t ? 'true' : 'false',
-              onclick: () => {
-                state.tab = t;
-                render();
-              },
-            },
-            t,
-          ),
-        ),
-      ),
-    );
-    kids.push(
-      ...(state.tab === '권한'
-        ? grantsView()
-        : state.tab === '되돌리기'
-          ? undosView()
-          : state.tab === '연결'
-            ? linksView()
-            : state.tab === 'Moda 일'
-              ? worksView()
-              : talkView()),
-    );
-  }
-  // 다시 그려도 읽던 자리를 지킨다. 대화는 끝을 보고 있었으면 새 줄을 따라간다
-  const old = app.querySelector('[data-keep]');
-  const kept = old && {
-    of: old.dataset.keep,
-    top: old.scrollTop,
-    end: old.scrollHeight - old.scrollTop - old.clientHeight < 60,
-  };
-  app.replaceChildren(...kids.flat(3).filter(Boolean));
-  const now = app.querySelector('[data-keep]');
-  if (now) {
-    const same = kept?.of === now.dataset.keep;
-    const follow = now.dataset.keep === 'talk' && (!same || kept.end || state.follow);
-    now.scrollTop = follow ? now.scrollHeight : same ? kept.top : 0;
-    if (now.dataset.keep === 'talk') state.follow = false;
-  }
+  const first = !out && state.claude?.first?.open;
+  const restore = keepScroll(app);
+  const wide = !out && !first;
+  app.className = wide ? 'wide' : 'panel';
+  app.dataset.left = look.left ? 'on' : 'off';
+  app.dataset.front = paneNarrow() ? state.front : 'both';
+  const kids = wide
+    ? [frameView(confirm)]
+    : [header(confirm), out ? loginView() : confirm ? confirmView(confirm) : stepsView()];
+  app.replaceChildren(...kids.flat(Infinity).filter(Boolean));
+  restore();
   if (talkInput?.isConnected) talkGrow();
   if (range && app.contains(focused)) {
     focused.focus();
@@ -724,10 +839,10 @@ function render() {
   watchWorks(out);
 }
 
-/** Moda 일 탭이 보이는 동안만 core가 서버에 묻는다. 로그아웃하면 core가 그만두므로 다시 붙으면 새로 알린다 */
+/** 작업 목록이 보이는 동안만 core가 서버에 묻는다. 로그아웃하면 core가 그만두므로 다시 붙으면 새로 알린다 */
 let worksOpen = false;
 function watchWorks(out) {
-  const open = !out && state.tab === 'Moda 일' && document.visibilityState === 'visible';
+  const open = !out && document.visibilityState === 'visible';
   if (open === worksOpen) return;
   worksOpen = open;
   send({ type: 'works', open });

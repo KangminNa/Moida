@@ -39,9 +39,8 @@ const WITHHELD_MAX = 20;
 export class ShellHand implements HandDriver {
   readonly name = 'shell' as const;
   readonly verbs: Readonly<Record<string, Verb>>;
-  private lastOut = '';
-  private lastExit: number | null = null;
-  private lastLine = '';
+  /** 스크립트마다 마지막 명령 (expect · glance) */
+  private readonly last = new Map<string, { line: string; exit: number | null; out: string }>();
   private readonly gate: ShellGate;
   /** 아는 명령인데 물은 까닭 (확인 창) */
   private readonly reasons = new WeakMap<Args, string>();
@@ -134,21 +133,21 @@ export class ShellHand implements HandDriver {
     return { title, fields };
   }
 
-  async matches(cond: Condition): Promise<boolean> {
+  async matches(cond: Condition, _signal: AbortSignal, scriptId: string): Promise<boolean> {
     if (cond.text === undefined && cond.event === undefined) return false;
-    if (cond.event !== undefined && !(cond.event === 'exit0' && this.lastExit === 0)) return false;
-    return cond.text === undefined || this.lastOut.includes(cond.text);
+    const last = this.last.get(scriptId);
+    if (cond.event !== undefined && !(cond.event === 'exit0' && last?.exit === 0)) return false;
+    return cond.text === undefined || (last?.out ?? '').includes(cond.text);
   }
 
-  async glance(): Promise<string> {
-    if (!this.lastLine) return '아직 돌린 명령이 없어요';
-    return `마지막 명령: ${this.lastLine} → 종료 코드 ${this.lastExit}\n${this.lastOut.slice(-1500)}`;
+  async glance(_signal: AbortSignal, scriptId: string): Promise<string> {
+    const last = this.last.get(scriptId);
+    if (!last) return '아직 돌린 명령이 없어요';
+    return `마지막 명령: ${last.line} → 종료 코드 ${last.exit}\n${last.out.slice(-1500)}`;
   }
 
-  settle(): void {
-    this.lastOut = '';
-    this.lastExit = null;
-    this.lastLine = '';
+  settle(scriptId: string): void {
+    this.last.delete(scriptId);
   }
 
   private async run(args: Args, ctx: VerbContext): Promise<unknown> {
@@ -194,15 +193,14 @@ export class ShellHand implements HandDriver {
       // 막지 못한 채 생긴 도구 설정 · 하위 저장소: 다음에 그대로 도는 것이라 봐야 한다
       ...(made.length ? { touched: made.slice(0, 10) } : {}),
     };
-    this.lastLine = line;
-    this.lastExit = done.exit;
-    this.lastOut = `${result.out}\n${result.err}`;
+    const out = `${result.out}\n${result.err}`;
+    this.last.set(ctx.scriptId, { line, exit: done.exit, out });
     const gone = fenced && done.exit === 127 && /(command not found|: not found)/.test(done.err);
     if (done.missing || gone)
       throw new HandError('no_hand', `${ShellPolicy.program(argv)} 프로그램이 없어요`, result);
     if (done.timedOut)
       throw new HandError('timeout', `${seconds}초가 지나 멈췄어요: ${line}`, result);
-    const blocked = fenced ? fenceBlocked(this.lastOut) : [];
+    const blocked = fenced ? fenceBlocked(out) : [];
     const hint = blocked.length ? '격리가 막았을 수 있어요 (blocked). ' : '';
     if (done.exit !== 0)
       throw new HandError(
@@ -277,7 +275,8 @@ export class ShellHand implements HandDriver {
       run.done();
       throw error;
     }
-    this.lastLine = line;
+    const before = this.last.get(ctx.scriptId) ?? { exit: null, out: '' };
+    this.last.set(ctx.scriptId, { ...before, line });
     const withheld = quiet?.withheld.slice(0, WITHHELD_MAX) ?? [];
     return {
       procId: proc.id,

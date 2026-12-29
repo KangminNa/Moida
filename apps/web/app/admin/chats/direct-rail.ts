@@ -6,7 +6,7 @@ import type { RailGroup, WorkState } from './work-rail';
 /** 도구의 이름 */
 const TOOL: Readonly<Record<string, string>> = { claude_code: 'Claude Code', codex: 'Codex' };
 
-/** 상태의 문구 (앱의 "Moda 일" 탭과 같은 말) */
+/** 상태의 문구 (앱의 작업 목록과 같은 말) */
 export const DIRECT_TEXT: Readonly<Record<DirectSession['state'], string>> = {
   wait: '답을 기다려요',
   work: '일하는 중',

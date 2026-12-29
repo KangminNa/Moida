@@ -19,7 +19,7 @@ export interface FirstView {
 export interface FirstNeeds {
   readonly status: () => HubStatus | null;
   /** 이 컴퓨터의 사람이 앱에서 권한을 준다 */
-  readonly give: (hand: 'desktop' | 'files', target: string) => void;
+  readonly give: (hand: 'desktop' | 'files' | 'shell', target: string) => void;
   readonly show: () => void;
   readonly found: (tool: 'claude' | 'codex') => boolean;
   readonly pick?: () => Promise<string | null>;
@@ -69,7 +69,12 @@ export class FirstSteps {
     const hand = step.do === 'desktop' ? 'desktop' : 'files';
     const before = new Set(this.needs.status()?.grants.map((g) => g.id));
     this.needs.give(hand, target);
-    this.set(false, (await this.came(hand, before)) ? null : '허용하지 못했어요. 웹에서 해 주세요');
+    // 고른 폴더 안에서는 명령도 돌린다 (2026-12-29). 위험한 명령은 그때마다 묻는다
+    if (hand === 'files') this.needs.give('shell', target);
+    if (!(await this.came(hand, before)))
+      return this.set(false, '허용하지 못했어요. 웹에서 해 주세요');
+    const ran = hand !== 'files' || (await this.came('shell', before));
+    this.set(false, ran ? null : '파일만 허용했어요. 명령 실행은 웹에서 해 주세요');
   }
 
   /** 서버가 켠 새 권한이 왔는가 (끊겼거나 옛 서버면 오지 않는다) */

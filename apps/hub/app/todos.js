@@ -1,4 +1,4 @@
-// "Moda 일" 탭 맨 위의 할 일 카드 (docs/허브.md 8q장): core의 todos{items[{id, version, title, detail, notes, sources, places, folder, copy, stage, chatId}], busy, dropped, error}.
+// 새 코드 작업 화면의 할 일 카드 (docs/허브.md 8q장): core의 todos{items[{id, version, title, detail, notes, sources, places, folder, copy, stage, chatId}], busy, dropped, error}.
 // 누르면 todo{do, id, version, folder?}. 카드에 보이는 것이 새 세션이 받는 전부다. app.js보다 먼저 읽힌다
 const TODO_SHOWN = 3;
 let todoAll = false;
@@ -102,7 +102,7 @@ function todoBegun(card) {
   );
 }
 
-// biome-ignore lint/correctness/noUnusedVariables: works.js가 부른다
+// biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function todoSection() {
   const t = state.todos;
   if (!t || (t.items.length === 0 && !t.dropped && !t.error)) return null;
@@ -111,7 +111,7 @@ function todoSection() {
   const ready = t.items.filter((i) => i.stage === 'ready');
   const shown = todoAll ? ready : ready.slice(0, TODO_SHOWN);
   const more = ready.length - shown.length;
-  // 아래 "지금"에 보이는 세션은 두 번 보이지 않는다
+  // 왼쪽 목록에 보이는 작업은 두 번 보이지 않는다
   const now = (state.works?.items ?? []).filter((i) => i.state === 'working').map((i) => i.chatId);
   return h(
     'div',

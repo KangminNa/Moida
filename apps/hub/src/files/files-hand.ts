@@ -25,9 +25,8 @@ const FIND_MAX = 200;
 export class FilesHand implements HandDriver {
   readonly name = 'files' as const;
   readonly verbs: Readonly<Record<string, Verb>>;
-  /** expect의 text · glance: 마지막으로 읽은 글과 본 경로 */
-  private lastText = '';
-  private lastPath = '';
+  /** 스크립트마다 마지막으로 읽은 글과 본 경로 (expect의 text · glance) */
+  private readonly last = new Map<string, { path: string; text: string }>();
 
   constructor(
     private readonly paths = new FilePaths(),
@@ -46,7 +45,8 @@ export class FilesHand implements HandDriver {
       confirm: () => false,
       run: async (args, ctx) => {
         const real = await this.paths.check(args[key], ctx, mode);
-        this.lastPath = real;
+        const text = this.last.get(ctx.scriptId)?.text ?? '';
+        this.last.set(ctx.scriptId, { path: real, text });
         return run(real, args, ctx).catch((error: NodeJS.ErrnoException) => {
           throw FilesHand.fail(error, real);
         });
@@ -70,7 +70,7 @@ export class FilesHand implements HandDriver {
           modifiedAt: info.mtime.toISOString(),
         };
       }),
-      read: verb('read', 'path', (real, args) => this.read(real, args)),
+      read: verb('read', 'path', (real, args, ctx) => this.read(real, args, ctx)),
       find: verb('read', 'path', async (real, args, ctx) => {
         const name = typeof args.name === 'string' && args.name ? FileWalk.glob(args.name) : null;
         const text = typeof args.text === 'string' && args.text ? args.text : null;
@@ -112,27 +112,28 @@ export class FilesHand implements HandDriver {
     };
   }
 
-  async matches(cond: Condition): Promise<boolean> {
+  async matches(cond: Condition, _signal: AbortSignal, scriptId: string): Promise<boolean> {
     if (cond.path === undefined && cond.text === undefined) return false;
     if (cond.path !== undefined) {
       const path = this.paths.target(cond.path);
       if (path === null || !FilePaths.absolute(path) || FilePaths.secret(path)) return false;
       if (!(await stat(path).catch(() => null))) return false;
     }
-    return cond.text === undefined || this.lastText.includes(cond.text);
+    const text = this.last.get(scriptId)?.text ?? '';
+    return cond.text === undefined || text.includes(cond.text);
   }
 
-  async glance(): Promise<string> {
-    if (!this.lastPath) return '아직 본 파일이 없어요';
-    return `마지막으로 본 경로: ${this.lastPath}${this.lastText ? `\n${this.lastText.slice(0, 1500)}` : ''}`;
+  async glance(_signal: AbortSignal, scriptId: string): Promise<string> {
+    const last = this.last.get(scriptId);
+    if (!last) return '아직 본 파일이 없어요';
+    return `마지막으로 본 경로: ${last.path}${last.text ? `\n${last.text.slice(0, 1500)}` : ''}`;
   }
 
-  settle(): void {
-    this.lastText = '';
-    this.lastPath = '';
+  settle(scriptId: string): void {
+    this.last.delete(scriptId);
   }
 
-  private async read(real: string, args: Args): Promise<unknown> {
+  private async read(real: string, args: Args, ctx: VerbContext): Promise<unknown> {
     const offset = Math.max(Number(args.offset ?? 0) || 0, 0);
     const bytes = Math.min(
       Math.max(Number(args.bytes ?? READ_DEFAULT) || READ_DEFAULT, 1),
@@ -154,7 +155,7 @@ export class FilesHand implements HandDriver {
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
       const end = FilesHand.charEnd(buffer, bytesRead, offset + bytesRead < info.size);
       const text = this.mask.hide(buffer.subarray(0, end).toString('utf8'));
-      this.lastText = text;
+      this.last.set(ctx.scriptId, { path: real, text });
       const next = offset + end;
       return { path: real, size: info.size, offset, text, ...(next < info.size ? { next } : {}) };
     } finally {

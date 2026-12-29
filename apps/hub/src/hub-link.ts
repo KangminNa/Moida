@@ -58,6 +58,7 @@ export class HubLink {
         l2: options.l2,
         confirm: options.confirm,
         permits: () => this.permits,
+        copies: this.copies,
         preview: options.preview,
         observer: options.observer,
         // hello 앞에 다른 메시지를 보내면 서버가 연결을 닫는다: welcome 뒤에만
@@ -167,7 +168,7 @@ export class HubLink {
   }
 
   /** 그 컴퓨터의 사람이 앱에서 직접 준다 (처음 준비). 켜는 것은 서버의 grants가 올 때 */
-  grantGive(hand: 'desktop' | 'files', target: string): void {
+  grantGive(hand: 'desktop' | 'files' | 'shell', target: string): void {
     if (this.connected) this.send('grant.give', { hand, target, mode: 'write' });
   }
 
