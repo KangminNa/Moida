@@ -131,17 +131,14 @@ function drawTalk() {
   drawActs();
 }
 
-/** 일하는 중에 빈 칸이면 멈춤, 쓰면 바꾸기 · 이어서. 아니면 보내기 */
+/** 일하는 중에 빈 칸이면 멈춤, 아니면 보내기 */
 function drawActs() {
   const busy = working();
   const text = input.value.trim() !== '';
   $('halt').hidden = !busy || text;
-  $('swap').hidden = !busy || !text;
   $('go').hidden = busy && !text;
-  $('go').textContent = busy ? '이어서' : '보내기';
   const over = input.value.length > ASK_MAX;
   $('go').disabled = !text || over || talk?.state === 'sending';
-  $('swap').disabled = over;
   input.placeholder =
     talk?.state === 'question'
       ? '답하기'
@@ -213,7 +210,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && opened && !e.isComposing && e.keyCode !== 229) openChat(false);
 });
 $('go').addEventListener('click', () => ask(false));
-$('swap').addEventListener('click', () => ask(true));
 $('halt').addEventListener('click', () => send({ type: 'halt', reason: 'tray' }));
 $('fresh').addEventListener('click', () => {
   send({ type: 'askNew' });

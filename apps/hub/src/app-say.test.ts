@@ -42,7 +42,7 @@ const STEPS: readonly { name: string; state: TalkState; lines: TalkLine[]; says:
 ];
 const scale = process.env.OUT ? 2 : 1;
 
-test('앱 화면: Enter는 이어서 말하기, Alt Enter는 멈추고 바꾸기. 말 아래에 상태', {
+test('앱 화면: 일하는 중에도 보내기 하나. Alt Enter는 멈추고 바꾸기. 말 아래에 상태', {
   skip: !existsSync(path),
 }, async (t) => {
   const sends: Extract<JobPress, { do: 'send' }>[] = [];
@@ -94,8 +94,8 @@ test('앱 화면: Enter는 이어서 말하기, Alt Enter는 멈추고 바꾸기
   talk('working', [ASKED, DOING]);
   const say = page.getByLabel('Moda에게 할 말');
   await say.fill(MORE);
-  await page.getByRole('button', { name: '멈추고 바꾸기' }).waitFor();
-  await page.getByRole('button', { name: '이어서 말하기' }).waitFor();
+  await page.getByRole('button', { name: '보내기' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /바꾸기|이어서/ }).count(), 0);
   if (process.env.OUT) await page.screenshot({ path: `${process.env.OUT}/app-write.png` });
   await say.press('Enter');
   await say.fill('100원 미만으로');
@@ -162,8 +162,7 @@ test('O.D 대화창에도 같은 상태', { skip: !existsSync(path) }, async (t)
     message: null,
   });
   await page.locator('#text').fill(MORE);
-  assert.equal(await page.locator('#go').textContent(), '이어서');
-  assert.equal(await page.locator('#swap').textContent(), '바꾸기');
+  assert.deepEqual(await page.locator('#acts button:visible').allTextContents(), ['보내기']);
   if (process.env.OUT) await page.screenshot({ path: `${process.env.OUT}/od-write.png` });
   assert.deepEqual(errors, []);
 });
