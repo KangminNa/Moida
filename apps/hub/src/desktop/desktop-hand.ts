@@ -294,6 +294,10 @@ export class DesktopHand implements HandDriver {
     this.watch.clear();
   }
 
+  handover(): void {
+    this.whole.photos.clear();
+  }
+
   /** 이 창을 지금 창으로 (배경 창 모드가 아니면 앞으로, desk-open.ts) */
   private async use(pick: DeskWindow, ctx: VerbContext): Promise<unknown> {
     const out = await this.opener.use(pick, ctx);

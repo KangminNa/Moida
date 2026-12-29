@@ -223,3 +223,35 @@ test('끝나면 걸린 시간을 나눠 한 줄로. 새로 시키면 다시 잰�
   await settle();
   assert.equal(last().spent, null, '잰 것이 없으면 비운다');
 });
+
+test('지난 대화를 열면 한 말과 소식을 때의 차례로 보이고, 끝나지 않았으면 이어 따라간다 (5d-2)', async () => {
+  const server = new FakeServer();
+  const at = (n: number) => `2026-12-29T10:0${n}:00.000Z`;
+  const first = updates('working', [
+    { ...news(1, 'final', '로그인을 고쳤어요'), created_at: at(1) },
+    { ...news(2, 'appended', '테스트도'), created_at: at(3) },
+    { ...news(3, 'progress', '테스트를 쓰는 중'), created_at: at(4) },
+  ]);
+  const said = [
+    { text: '로그인 고쳐줘', at: at(0) },
+    { text: '이어서', at: at(2) },
+  ];
+  server.updates.push({ value: { ...first.value, said } });
+  server.updates.push(updates('done', [news(4, 'final', '다 했어요')], 4));
+  const { talk, last } = talkWith(server);
+  await talk.load('chat-1');
+  await settle();
+  assert.deepEqual(
+    last().lines.map((l) => [l.kind, l.text]),
+    [
+      ['me', '로그인 고쳐줘'],
+      ['final', '로그인을 고쳤어요'],
+      ['me', '이어서'],
+      ['me', '테스트도'],
+      ['progress', '테스트를 쓰는 중'],
+      ['final', '다 했어요'],
+    ],
+  );
+  assert.equal(server.calls[0]?.args.after, undefined);
+  assert.equal(server.calls[1]?.args.after, 3);
+});

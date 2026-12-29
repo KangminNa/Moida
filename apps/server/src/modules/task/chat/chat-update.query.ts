@@ -33,6 +33,7 @@ export class ChatUpdateQuery extends BaseQuery {
   /** 커서 없이 부르면 최근 이만큼부터 */
   private static readonly RECENT = 20;
   private static readonly PAGE = 50;
+  private static readonly SAID = 10;
   /** 후보를 고르라는 한 줄 (O4b) */
   private static readonly CHOOSE = '후보 가운데 하나를 골라 주세요';
   private static readonly BOARD = 20;
@@ -69,7 +70,8 @@ export class ChatUpdateQuery extends BaseQuery {
       const left = deadline - Date.now();
       if (news.length > 0 || left <= 0 || this.changes.closed) {
         const cursor = Number(news.at(-1)?.n ?? req.after ?? last);
-        return new AgentUpdatesView(news, cursor, await this.board(...scope));
+        const said = req.after === null ? await this.said(spaceId, device, req.chatId) : null;
+        return new AgentUpdatesView(news, cursor, await this.board(...scope), said);
       }
       await this.changes.wait(
         (signal) => signal.spaceId === spaceId && signal.topic === ChatUpdates.TOPIC,
@@ -270,6 +272,26 @@ export class ChatUpdateQuery extends BaseQuery {
       ORDER BY c.pinned_at DESC NULLS LAST, c.updated_at DESC, c.id DESC LIMIT ${limit}`;
   }
 
+  /** 대화 하나에서 사람이 회차마다 한 말 (최근 SAID개, 오래된 것부터). 앱이 지난 작업을 다시 열 때 */
+  private async said(spaceId: string, device: DeviceScope | null, chatId: string | null) {
+    if (chatId === null) return null;
+    const sql = this.sql;
+    const rows = await sql<{ text: string; at: Date }[]>`
+      SELECT m.instruction AS text, m.created_at AS at
+      FROM task.chats c JOIN task.tasks m ON m.space_id = c.space_id
+        AND m.request_id LIKE ${`${ChatRequest.TURN_PREFIX}${chatId}:%`} AND m.request_id ~ ':[0-9]+$'
+      WHERE c.space_id = ${spaceId} AND c.id = ${chatId} AND c.deleted_at IS NULL
+        ${this.opened(device)} ${this.byPerson()}
+      ORDER BY m.created_at DESC LIMIT ${ChatUpdateQuery.SAID}`;
+    return rows.reverse();
+  }
+
+  /** 서버가 연 회차(고치기 · CI)가 아닌 것 */
+  private byPerson() {
+    return this.sql`AND coalesce(m.payload->'chat'->>'fix', 'false') <> 'true'
+      AND m.payload->'chat'->>'ci' IS NULL`;
+  }
+
   /** 그 기기가 연 대화. Moida 앱이면 그 컴퓨터를 대상으로 한 대화까지 */
   private opened(device: DeviceScope | null) {
     const sql = this.sql;
@@ -286,8 +308,7 @@ export class ChatUpdateQuery extends BaseQuery {
       SELECT 1 FROM task.tasks m
       WHERE m.space_id = c.space_id AND m.request_id LIKE ${ChatRequest.TURN_PREFIX} || c.id || ':%'
         AND m.request_id ~ ':[0-9]+$'
-        AND coalesce(m.payload->'chat'->>'fix', 'false') <> 'true'
-        AND m.payload->'chat'->>'ci' IS NULL
+        ${this.byPerson()}
         AND strpos(lower(m.instruction), ${needle}) > 0))`;
   }
 }

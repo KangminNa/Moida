@@ -206,13 +206,15 @@ export class JobService extends BaseService {
       const pool = { ready, able, work: workTools ?? Engines.names() };
       const testTools = LeasePolicy.testTools(req.tools, usable);
       // 관리자가 멈춘 대화의 일은 빌려주지 않는다 (2026-12-09)
-      const paused = await new ChatPauseRepository(tx).heldTaskIds(spaceId);
+      const pauses = new ChatPauseRepository(tx);
+      const paused = await pauses.heldTaskIds(spaceId);
+      const waiting = await pauses.heldDesktop(spaceId, hubId);
       const picked = await tasks.lockNext(spaceId, pool, look, {
         testTools,
         ...req.leaseFilter,
         browser: JobService.serverBrowser(actor, req),
         sandbox,
-        held: [...paused, ...folders],
+        held: [...paused, ...folders, ...waiting],
         runsOn: runner.hub_id,
         owner,
       });

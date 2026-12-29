@@ -1,32 +1,63 @@
 import type { PushCaller } from '@moida/transcript';
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
+import { openFolder } from '../open-folder';
 import type { Workspaces } from '../workspace/workspaces';
+import { HubJobs } from './hub-jobs';
 import { HubTalk } from './hub-talk';
 import { HubTodos } from './hub-todos';
-import { HubWorks } from './hub-works';
+import { HubWorks, type WorksView } from './hub-works';
+import type { JobPress } from './job-press';
 import type { LiveLine } from './live-line';
 import { RecentAsks } from './recent-asks';
+
+/** O.D · 빠른 입력에서 시킨 일 */
+const QUICK = { kind: 'desktop', folder: null, copy: false } as const;
 
 /** main이 앱의 대화에 닿는 길 */
 export interface OpenAsk {
   heard(line: LiveLine): void;
   /** 로그아웃 */
   stop(): void;
-  readonly commands: Pick<AppCommands, 'ask' | 'askNew' | 'works' | 'workStop' | 'todo'>;
+  readonly commands: Pick<AppCommands, 'ask' | 'askNew' | 'works' | 'workStop' | 'todo' | 'job'>;
 }
 
-/** 앱에서 Moda에게 맡기기 한 벌 (T7): 대화 하나와 "Moda 일" 목록 · 할 일 카드 */
+/** 앱에서 Moda에게 맡기기 한 벌 (T7 · 5d-2): O.D의 대화, 화면에 연 작업, 작업 목록, 할 일 카드 */
 export function openAsk(
   hubHome: string,
   mcp: PushCaller,
   loggedIn: () => boolean,
   bridge: AppBridge,
   workspaces: Pick<Workspaces, 'canCopy'>,
+  /** 화면 차례를 기다리는 대화 */
+  inLine: () => readonly string[],
 ): OpenAsk {
-  const talk = new HubTalk(mcp, loggedIn, (view) => bridge.talk(view));
+  const quick: HubTalk = new HubTalk(mcp, loggedIn, (view) => {
+    bridge.talk(view);
+    if (jobs.talk === quick) bridge.tell('job', view);
+  });
+  const jobs: HubJobs = new HubJobs({
+    quick,
+    talk: () => new HubTalk(mcp, loggedIn, (view) => bridge.tell('job', view)),
+    canCopy: (folder) => workspaces.canCopy(folder),
+    show: (talk) => bridge.tell('job', talk.view()),
+  });
   const recent = new RecentAsks(hubHome, (view) => bridge.tell('asks', view));
-  const works = new HubWorks(mcp, loggedIn, (view) => bridge.tell('works', view));
+  const showWorks = (view: WorksView) => {
+    bridge.tell('works', view);
+    jobs.seen(view.items);
+  };
+  const works = new HubWorks(mcp, loggedIn, showWorks, inLine);
+  const press = async (p: JobPress): Promise<void> => {
+    if (p.do === 'open') jobs.open(p.chatId);
+    if (p.do === 'send' && (await jobs.send(p.text, p.redirect, p.place))) recent.add(p.text);
+    if (p.do === 'look')
+      bridge.tell('jobPlace', { folder: p.folder, copy: await workspaces.canCopy(p.folder) });
+    if (p.do !== 'folder') return;
+    // 서버가 알려 준 자리라도 이 컴퓨터에서 허락한 폴더만 연다
+    const at = works.view().items.find((i) => i.chatId === p.chatId)?.place;
+    if (at && (await workspaces.canCopy(at.dir)) !== null) openFolder(at.copy ?? at.dir);
+  };
   const todos = new HubTodos(
     mcp,
     loggedIn,
@@ -35,27 +66,36 @@ export function openAsk(
   );
   return {
     heard: (line) => {
-      talk.heard(line);
+      quick.heard(line);
+      if (jobs.talk !== quick) jobs.talk.heard(line);
       works.heard(line);
     },
     stop: () => {
-      talk.stop();
+      quick.stop();
+      jobs.clear();
       recent.clear();
       works.clear();
       todos.clear();
     },
     commands: {
       ask: (text, redirect) =>
-        void talk.send(text, redirect).then(() => {
-          if (talk.view().error === null) recent.add(text);
+        void quick.send(text, redirect, QUICK).then(() => {
+          if (quick.view().error === null) recent.add(text);
         }),
-      askNew: () => talk.reset(),
+      askNew: () => {
+        // 화면이 같은 대화를 보고 있으면 화면은 그 대화를 그대로 둔다
+        const { chatId } = quick.view();
+        const shared = jobs.talk === quick;
+        quick.reset();
+        if (shared && chatId) jobs.open(chatId);
+      },
+      job: (p) => void press(p),
       works: (open) => {
         works.watch(open);
         todos.watch(open);
       },
       workStop: (chatId) => void works.stop(chatId),
-      todo: (press) => void todos.press(press),
+      todo: (p) => void todos.press(p),
     },
   };
 }

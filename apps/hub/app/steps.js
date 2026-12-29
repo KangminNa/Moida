@@ -84,7 +84,7 @@ function allowRows(first) {
       '작업 폴더',
       folders.length
         ? folders.map((g) => g.target || '전체').join(' · ')
-        : '고른 폴더 안의 파일만 읽고 고쳐요',
+        : '고른 폴더에서만 파일을 고치고 명령을 돌려요. 위험한 명령은 먼저 물어요',
       button(folders.length ? '더하기' : '고르기', 'folder'),
     ),
     first.error &&
@@ -124,7 +124,7 @@ function stepUse(c) {
       stepMark(3),
       waitCards(),
       h('div', { class: 'h2' }, 'Moda에게 허락할 것'),
-      h('div', { class: 'note' }, '언제든 권한 탭에서 끌 수 있어요'),
+      h('div', { class: 'note' }, '언제든 설정의 권한에서 끌 수 있어요'),
       h(
         'div',
         { class: 'card grants setup' },

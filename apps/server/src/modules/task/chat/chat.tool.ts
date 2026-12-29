@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
+import { CHAT_KIND } from '../task.tables';
 import { Chat } from './chat';
 import { AskAgentInput, StopAgentInput } from './chat-ask.input';
 import { ChatAskService } from './chat-ask.service';
@@ -36,6 +37,7 @@ export class AskAgentTool extends BaseTool {
       work_dir: { type: 'string', maxLength: 600 },
       copy: { type: 'boolean' },
       from: { type: 'string', enum: [...AskAgentInput.FROM] },
+      kind: { type: 'string', enum: [...CHAT_KIND] },
     },
     required: ['request_id', 'message'],
   };

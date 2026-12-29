@@ -1,4 +1,5 @@
 import { BaseRequest, type RequestFields } from '../../platform';
+import { CHAT_KIND, type ChatKind } from '../task.tables';
 import { Chat } from './chat';
 
 /**
@@ -23,6 +24,8 @@ export class AskAgentInput extends BaseRequest {
     readonly copy: boolean,
     /** 맡긴 사람의 도구 (A2) */
     readonly from: AskedFrom | null,
+    /** 코드 작업인가 데스크톱 작업인가 (허브.md 5d-2). Moida 앱이 적는다 */
+    readonly kind: ChatKind | null,
   ) {
     super();
   }
@@ -49,17 +52,20 @@ export class AskAgentInput extends BaseRequest {
     );
   }
 
-  /** 폴더 · 사본 · 도구는 대화를 열 때만 정한다 */
+  /** 폴더 · 사본 · 도구 · 종류는 대화를 열 때만 정한다 */
   private static placeOf(
     f: RequestFields,
     body: Record<string, unknown>,
-  ): [string | null, boolean, AskedFrom | null] {
-    for (const name of ['work_dir', 'copy', 'from'])
+  ): [string | null, boolean, AskedFrom | null, ChatKind | null] {
+    for (const name of ['work_dir', 'copy', 'from', 'kind'])
       if (body.chat_id && body[name]) f.reject(name, '새 대화를 열 때만 정해요');
     const from = f.optionalText('from', 20);
     const known = AskAgentInput.FROM.find((tool) => tool === from) ?? null;
     if (from !== null && known === null) f.reject('from', 'claude_code · codex 중 하나예요');
-    return [f.optionalText('work_dir', 600), f.optionalBoolean('copy'), known];
+    const wish = f.optionalText('kind', 20);
+    const kind = CHAT_KIND.find((k) => k === wish) ?? null;
+    if (wish !== null && kind === null) f.reject('kind', 'code · desktop 중 하나예요');
+    return [f.optionalText('work_dir', 600), f.optionalBoolean('copy'), known, kind];
   }
 }
 type AskedFrom = (typeof AskAgentInput.FROM)[number];

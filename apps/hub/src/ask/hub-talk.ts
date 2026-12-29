@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { PushCaller } from '@moida/transcript';
+import type { JobPlace } from './job-press';
 import type { LiveLine } from './live-line';
 import { addSpent, type Spent, spentLine } from './spent';
 
 // 허브 앱에서 바로 시키기 (T7 2026-12-18, docs/허브.md 8d장).
 // 앱 입력창의 말을 서버의 Moda에게 맡기고(MCP ask_agent), 그 대화의 소식을 긴 기다림으로 이어 받는다(agent_updates).
-// 허브가 연 대화는 서버가 이 컴퓨터를 대상으로 정한다. 승인은 웹에서만. 대화는 메모리에 하나.
+// 허브가 연 대화는 서버가 이 컴퓨터를 대상으로 정한다. 승인은 웹에서만. 이 객체 하나가 대화 하나다 (HubJobs가 바꿔 연다).
 // 이 컴퓨터의 Moda가 쓰는 중인 답은 서버를 거치지 않고 러너의 live 줄로 바로 보인다 (heard, 2026-12-26)
 
 export type TalkState =
@@ -58,7 +59,7 @@ interface Board {
 export class HubTalk {
   /** 서버 Chat.MESSAGE_MAX와 같다 */
   static readonly TEXT_MAX = 8000;
-  static readonly LINES_MAX = 20;
+  static readonly LINES_MAX = 60;
   private static readonly WAIT_SECONDS = 25;
   private static readonly RETRY_MS = 5000;
   /** 소식의 종류 → 화면의 줄. 없는 종류(덧붙인 말 · 맡김 · 검토 · 하위 끝남)는 싣지 않는다 */
@@ -90,6 +91,10 @@ export class HubTalk {
   private cursor: number | null = null;
   /** 지금 따라가는 대화 (바뀌면 이전 고리는 멈춘다) */
   private following: string | null = null;
+  /** 화면이 다른 작업으로 넘어갔다: 더 알리지 않고 따라가지 않는다 */
+  private closed = false;
+  /** 마지막으로 끝난 것을 본 때 */
+  endedAt = '';
 
   constructor(
     private readonly caller: PushCaller,
@@ -113,9 +118,9 @@ export class HubTalk {
 
   /**
    * 입력창의 말: 대화가 있으면 이어서(질문의 답 · 덧붙인 말), 없으면 새 대화.
-   * redirect(H4h)면 하던 차례를 멈추고 이 말로 새 차례를 연다 (대화가 있을 때만)
+   * redirect(H4h)면 하던 차례를 멈추고 이 말로 새 차례를 연다 (대화가 있을 때만). place는 새 대화가 일할 자리 (5d-2)
    */
-  async send(raw: string, redirect = false): Promise<void> {
+  async send(raw: string, redirect = false, place?: JobPlace): Promise<void> {
     const text = raw.trim();
     if (!text || this.state === 'sending') return;
     if (text.length > HubTalk.TEXT_MAX) return this.fail('too_long');
@@ -131,7 +136,7 @@ export class HubTalk {
       reply = await this.caller.call('ask_agent', {
         request_id: randomUUID(),
         message: text,
-        ...(this.chatId ? { chat_id: this.chatId } : {}),
+        ...(this.chatId ? { chat_id: this.chatId } : HubTalk.placed(place)),
         ...(this.chatId && redirect ? { redirect: true } : {}),
         wait_seconds: 0,
       });
@@ -152,6 +157,60 @@ export class HubTalk {
     this.state = 'working';
     this.emit();
     void this.follow();
+  }
+
+  /** 지난 대화를 연다: 사람이 한 말과 소식을 한 번에 받고, 끝나지 않았으면 이어 따라간다 */
+  async load(chatId: string): Promise<void> {
+    this.chatId = chatId;
+    this.following = null;
+    this.state = 'working';
+    this.emit();
+    try {
+      const reply = await this.caller.call('agent_updates', { chat_id: chatId, wait_seconds: 0 });
+      if (this.closed || this.chatId !== chatId) return;
+      if ('refused' in reply) {
+        this.refuse(reply.refused.message);
+        return;
+      }
+      this.lines = HubTalk.past(chatId, reply.value);
+      this.cursor = null;
+      if (this.take(chatId, { ...reply.value, news: [] })) return;
+    } catch {
+      if (this.closed) return;
+      this.fail('offline');
+    }
+    void this.follow();
+  }
+
+  /** 보내지 못한 까닭을 보인다 */
+  refuse(message: string): false {
+    this.message = message || null;
+    this.fail('refused');
+    return false;
+  }
+
+  /** 화면이 떠났다 */
+  close(): void {
+    this.closed = true;
+    this.following = null;
+  }
+
+  private static placed(place: JobPlace | undefined): Record<string, unknown> {
+    if (!place) return {};
+    const { kind, folder, copy } = place;
+    return { kind, ...(folder ? { work_dir: folder, copy } : {}) };
+  }
+
+  /** 지난 대화의 줄들: 회차마다 한 말(said) · 덧붙인 말 · 소식을 때의 차례로 */
+  private static past(chatId: string, value: Record<string, unknown>): TalkLine[] {
+    const said = (Array.isArray(value.said) ? value.said : []) as { text: string; at: string }[];
+    const news = (Array.isArray(value.news) ? value.news : []) as News[];
+    const lines: TalkLine[] = said.map((s) => ({ kind: 'me', text: s.text, at: s.at }));
+    for (const n of news) {
+      const kind = n.kind === 'appended' ? 'me' : HubTalk.SHOWN[n.kind];
+      if (kind && n.chat_id === chatId) lines.push({ kind, text: n.text, at: n.created_at });
+    }
+    return lines.sort((a, b) => a.at.localeCompare(b.at)).slice(-HubTalk.LINES_MAX);
   }
 
   /** 러너의 live 줄 (AppLive). 이 대화의 것만 */
@@ -189,7 +248,7 @@ export class HubTalk {
   /** 대화가 끝날 때까지(done · failed) 소식을 이어 받는다. 대화마다 고리 하나 */
   private async follow(): Promise<void> {
     const chatId = this.chatId;
-    if (!chatId || this.following === chatId) return;
+    if (!chatId || this.closed || this.following === chatId) return;
     this.following = chatId;
     while (this.following === chatId) {
       let reply: Awaited<ReturnType<PushCaller['call']>>;
@@ -237,7 +296,9 @@ export class HubTalk {
     if (this.state !== 'working') this.live = null;
     this.error = null;
     this.emit();
-    return this.state === 'done' || this.state === 'failed';
+    const ended = this.state === 'done' || this.state === 'failed';
+    if (ended) this.endedAt = new Date().toISOString();
+    return ended;
   }
 
   private push(line: TalkLine): void {
@@ -250,6 +311,6 @@ export class HubTalk {
   }
 
   private emit(): void {
-    this.changed(this.view());
+    if (!this.closed) this.changed(this.view());
   }
 }

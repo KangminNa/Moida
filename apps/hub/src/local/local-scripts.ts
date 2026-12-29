@@ -122,6 +122,7 @@ export class LocalScripts {
       local: { watch: (kind, data, result) => this.note(record, kind, data, result) },
       permits: () => this.permits() ?? permits,
       sends: extra?.sends,
+      owner: taskId,
       chat: () => this.chats.get(taskId) ?? taskId,
     });
     return id;
@@ -150,6 +151,12 @@ export class LocalScripts {
   /** 마지막으로 받은 권한 */
   get permitsNow(): Permits | null {
     return this.permits();
+  }
+
+  /** 화면 차례를 기다리는 대화들 (앱의 작업 목록) */
+  get inLine(): readonly string[] {
+    const queued = [...this.records.values()].filter((r) => r.waiting?.for === 'queue');
+    return queued.flatMap((r) => this.chats.get(r.taskId) ?? []);
   }
 
   /** 스크립트 하나 (그 일의 것만) */
@@ -199,6 +206,8 @@ export class LocalScripts {
     for (const r of this.records.values())
       if (r.endedAt === null && !r.released && (taskId === null || r.taskId === taskId))
         this.runs.stop(r.id, 'Moda의 일이 끝나 멈췄어요');
+    const ended = taskId === null ? [...this.records.values()].map((r) => r.taskId) : [taskId];
+    for (const id of new Set(ended)) this.runs.leave(id);
   }
 
   /** 봉투를 보냈다 (HubRuns가 알린다) */

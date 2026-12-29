@@ -123,11 +123,13 @@ export interface HandDriver {
   readonly name: Hand;
   readonly verbs: Readonly<Record<string, Verb>>;
   /** 지금 상태가 조건에 맞는가 */
-  matches(cond: Condition, signal: AbortSignal): Promise<boolean>;
+  matches(cond: Condition, signal: AbortSignal, scriptId: string): Promise<boolean>;
   /** L2에게 줄 지금 화면의 짧은 요약 (접근성 표 · 주소 · 고른 것). 비밀번호 칸은 넣지 않는다 (원칙 8) */
-  glance(signal: AbortSignal): Promise<string>;
-  /** 스크립트가 끝났다: 동작 중에 건 범위 지킴을 푼다 (그 뒤는 사람이 쓰는 창) */
-  settle?(): void;
+  glance(signal: AbortSignal, scriptId: string): Promise<string>;
+  /** 이 손을 쓴 스크립트가 끝났다. 사본의 일은 나란히 돌아서 기억을 스크립트마다 둔다 */
+  settle?(scriptId: string): void;
+  /** 화면을 다른 작업이 넘겨받는다: 앞 작업이 본 화면을 버린다 */
+  handover?(): void;
   /** 앱 화면에 보일 지금 화면 (JPEG data URL, 48KB까지). 없으면 null */
   thumb?(): Promise<string | null>;
 }
@@ -186,8 +188,8 @@ export const DANGEROUS_NAME =
 
 export class Hands {
   private readonly drivers = new Map<Hand, HandDriver>();
-  /** 이번 스크립트에서 마지막으로 움직인 손. 앱 화면의 그림은 이 손의 것 */
-  private acting: Hand | null = null;
+  /** 도는 스크립트마다 움직인 손 (마지막 것이 끝). 앱 화면의 그림은 이 손들의 것 */
+  private readonly acting = new Map<string, Set<Hand>>();
 
   constructor(drivers: readonly HandDriver[] = []) {
     for (const d of drivers) this.drivers.set(d.name, d);
@@ -209,7 +211,9 @@ export class Hands {
     return {
       ...v,
       run: (args, ctx) => {
-        this.acting = hand;
+        const used = this.acting.get(ctx.scriptId) ?? new Set();
+        used.delete(hand);
+        this.acting.set(ctx.scriptId, used.add(hand));
         return v.run(args, ctx);
       },
     };
@@ -228,10 +232,15 @@ export class Hands {
   }
 
   /** 고른 손 가운데 하나라도 조건에 맞는가 (손마다 자기가 아는 칸만 본다) */
-  async matches(allowed: readonly Hand[], cond: Condition, signal: AbortSignal): Promise<boolean> {
+  async matches(
+    allowed: readonly Hand[],
+    cond: Condition,
+    signal: AbortSignal,
+    scriptId: string,
+  ): Promise<boolean> {
     for (const hand of allowed) {
       const d = this.drivers.get(hand);
-      if (d && (await d.matches(cond, signal))) return true;
+      if (d && (await d.matches(cond, signal, scriptId))) return true;
     }
     return false;
   }
@@ -239,26 +248,35 @@ export class Hands {
   /** 앱 화면에 보일 지금 화면: 지금 움직이는 손의 그림. 그 손이 그림을 못 내면(파일 · 셸) 없음.
    *  아직 움직인 손이 없으면 그림을 낼 수 있는 첫 손 */
   async thumb(): Promise<string | null> {
-    const acting = this.acting ? this.drivers.get(this.acting) : null;
-    if (acting) return (await acting.thumb?.().catch(() => null)) ?? null;
-    for (const d of this.drivers.values()) {
+    // 나란히 도는 스크립트 가운데 화면을 쓰는 것의 그림. 저마다 마지막으로 움직인 손을 본다
+    const now = [...this.acting.values()].flatMap((used) => [...used].at(-1) ?? []);
+    const shown = now.length > 0 ? now : [...this.drivers.keys()];
+    for (const hand of shown) {
+      const d = this.drivers.get(hand);
+      if (!d) continue;
       const image = await d.thumb?.().catch(() => null);
       if (image) return image;
     }
     return null;
   }
 
-  /** 스크립트가 끝났다 */
-  settle(): void {
-    this.acting = null;
-    for (const d of this.drivers.values()) d.settle?.();
+  /** 스크립트가 끝났다: 그 스크립트가 쓴 손만 정리한다 (다른 스크립트가 다른 손을 쓰는 중일 수 있다) */
+  settle(scriptId: string): void {
+    const used = this.acting.get(scriptId) ?? [];
+    this.acting.delete(scriptId);
+    for (const hand of used) this.drivers.get(hand)?.settle?.(scriptId);
   }
 
-  async glance(allowed: readonly Hand[], signal: AbortSignal): Promise<string> {
+  /** 화면이 다른 작업에 넘어갔다 */
+  handover(): void {
+    for (const d of this.drivers.values()) d.handover?.();
+  }
+
+  async glance(allowed: readonly Hand[], signal: AbortSignal, scriptId: string): Promise<string> {
     const parts: string[] = [];
     for (const hand of allowed) {
       const d = this.drivers.get(hand);
-      if (d) parts.push(`[${hand}] ${(await d.glance(signal)).slice(0, 4000)}`);
+      if (d) parts.push(`[${hand}] ${(await d.glance(signal, scriptId)).slice(0, 4000)}`);
     }
     return parts.join('\n');
   }

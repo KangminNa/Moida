@@ -255,6 +255,9 @@ export type ChatStopMode = (typeof CHAT_STOP_MODE)[number];
 /** task.chats.asked_from (값 목록 CHECK) */
 export const CHAT_ASKED_FROM = ['claude_code', 'codex', 'app'] as const;
 export type ChatAskedFrom = (typeof CHAT_ASKED_FROM)[number];
+/** task.chats.kind (값 목록 CHECK) */
+export const CHAT_KIND = ['code', 'desktop'] as const;
+export type ChatKind = (typeof CHAT_KIND)[number];
 /** task.chats */
 export interface ChatRow {
   id: string;
@@ -289,6 +292,7 @@ export interface ChatRow {
   taken_session_id: string | null;
   taken_turn: number | null;
   asked_from: ChatAskedFrom | null;
+  kind: ChatKind | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 

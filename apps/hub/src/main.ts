@@ -144,7 +144,8 @@ function run(preview: boolean): void {
     web: (id) => webLink(server, id) ?? '',
   });
   // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
-  const ask = openAsk(hubHome, mcp, () => token !== null, bridge, workspaces);
+  const inLine = () => link?.local.inLine ?? [];
+  const ask = openAsk(hubHome, mcp, () => token !== null, bridge, workspaces, inLine);
   // 따라다니는 O.D (V2, 5p): 지금 하는 일 · 생각 · 답을 기다리는 세션
   const od = openBuddy(hubHome, mcp, bridge, { server: at, hubId: () => hubId });
   // 답장을 기다리는 대화창 (V5b, 5z-3): 이 컴퓨터의 claude가 있을 때만

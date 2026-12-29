@@ -1,3 +1,4 @@
+import { ALONE, type Lane } from './acting-lock';
 import { ConfirmWait } from './confirm-wait';
 import { type ConfirmDetail, DANGEROUS, HandError, modeOf, type VerbContext } from './hands';
 import type { ExactStep } from './l2';
@@ -12,7 +13,7 @@ import { StepLabel } from './step-label';
 // 맞지 않으면 retries만큼 다시, 그래도 아니면 L2, 그래도 아니면 Moda에게 묻는다(escalate → reply).
 // intent 단계는 L2가 한 턴에 명령 6개까지 내고 core가 권한 · 확인을 보며 실행한다.
 // 미리 보기(dryRun)는 손을 대지 않고 할 일 · 대상 · 권한만 모은다 (read 권한이면 된다)
-// H3c: 손을 대는 스크립트는 허브마다 하나씩(ActingLock, 기다리면 queued), 같은 동작 4번이면 repeat로 묻고,
+// H3c: 손을 대는 스크립트는 닿는 것끼리 차례대로(ActingLock, 기다리면 queued), 같은 동작 4번이면 repeat로 묻고,
 // 확인을 기다리는 동안 confirm.wait · 답이 오면 confirm.done을 알린다. 시간이 지난 확인은 unconfirmed(자리에 없음)
 
 export class ScriptRun {
@@ -29,6 +30,8 @@ export class ScriptRun {
   private current = 0;
   /** 확인 창과 그 기다림 알림 (시간이 지난 확인은 손이 declined로 던져도 unconfirmed로 바꾼다) */
   private readonly confirms: ConfirmWait;
+  /** 선 줄 */
+  private lane: Lane | null = null;
   private answer: ((steps: StepSpec[] | null) => void) | null = null;
 
   constructor(
@@ -48,10 +51,9 @@ export class ScriptRun {
 
   /** 끝까지 돈다. 끝은 늘 script.end 하나 */
   async run(): Promise<EndStatus> {
-    const lock = this.dryRun ? undefined : this.deps.lock;
-    if (lock) {
+    if (!this.dryRun) {
       try {
-        await lock.take(this.id, this.abort.signal, (ahead) => this.deps.emit('queued', { ahead }));
+        await this.line();
       } catch {
         const end = this.abortReason() ?? new RunEnd('stopped', '멈췄어요');
         this.deps.emit('script.end', { status: end.status, summary: end.summary }, { outputs: [] });
@@ -61,8 +63,25 @@ export class ScriptRun {
     try {
       return await this.drive();
     } finally {
-      lock?.release(this.id);
+      this.deps.lock?.release(this.id);
     }
+  }
+
+  /** 지금 단계들에 맞는 줄에 선다 */
+  private async line(): Promise<void> {
+    const { lock, lane, emit } = this.deps;
+    this.lane = lane?.(this.steps) ?? ALONE;
+    await lock?.take(this.id, this.lane, this.abort.signal, (ahead) => emit('queued', { ahead }));
+  }
+
+  /** Moda의 답으로 단계가 바뀌었다: 닿는 곳이 달라졌으면 놓고 다시 선다 */
+  private async lineAgain(): Promise<void> {
+    if (this.dryRun || !this.lane) return;
+    const next = this.deps.lane?.(this.steps) ?? ALONE;
+    const { copy, screen, all } = this.lane;
+    if (next.copy === copy && next.screen === screen && next.all === all) return;
+    this.deps.lock?.release(this.id);
+    await this.line();
   }
 
   /** 차례가 온 뒤: 시간 한도는 여기서부터 잰다 */
@@ -85,7 +104,7 @@ export class ScriptRun {
       summary = end?.summary ?? `멈췄어요: ${(error as Error).message}`;
     } finally {
       clearTimeout(timer);
-      this.deps.hands.settle();
+      this.deps.hands.settle(this.id);
     }
     const result = this.dryRun
       ? { plan: this.rehearsal.plan }
@@ -168,7 +187,7 @@ export class ScriptRun {
         {
           goal: this.script.goal,
           task,
-          screen: await this.deps.hands.glance(scope.hands, this.abort.signal),
+          screen: await this.deps.hands.glance(scope.hands, this.abort.signal, this.id),
           verbs: this.deps.hands.catalog(scope.hands),
           tried,
         },
@@ -292,6 +311,8 @@ export class ScriptRun {
     this.live();
     if (steps === null) throw new RunEnd('stopped', '멈췄어요');
     this.steps = [...this.steps.slice(0, i), ...steps];
+    await this.lineAgain();
+    this.live();
     await this.step(i);
   }
 
@@ -300,7 +321,7 @@ export class ScriptRun {
     const until = Date.now() + (this.deps.expectMs ?? 2000);
     const hands = this.script.scope.hands.filter((hand) => this.mayMatch(hand, cond.path));
     for (;;) {
-      if (await this.deps.hands.matches(hands, cond, this.abort.signal)) return true;
+      if (await this.deps.hands.matches(hands, cond, this.abort.signal, this.id)) return true;
       if (Date.now() >= until || this.abort.signal.aborted) return false;
       await new Promise((r) => setTimeout(r, 100));
     }

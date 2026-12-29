@@ -66,6 +66,7 @@ function commands(log: string[]): AppCommands {
     preview: (on) => log.push(`preview:${on}`),
     web: (chatId) => log.push(chatId ? `web:${chatId}` : 'web'),
     works: (open) => log.push(`works:${open}`),
+    job: (press) => log.push(`job:${JSON.stringify(press)}`),
     todo: (press) => log.push(`todo:${JSON.stringify(press)}`),
     workStop: (chatId) => log.push(`workStop:${chatId}`),
     answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
@@ -352,4 +353,40 @@ test('새 권한: 처음 볼 때만 창을 띄우고, 답은 허용 · 거절이
   say({ type: 'grantAnswer', grantId: 'w1' });
   say({ type: 'grantAnswer', ok: true });
   assert.deepEqual(log, ['grantAnswer:w1:true', 'grantAnswer:w2:false']);
+});
+
+test('작업 화면에서 누른 것(5d-2)도 고른 모양만 받는다', () => {
+  const bridge = new AppBridge();
+  const log: string[] = [];
+  const say = (more: object) =>
+    bridge.receive(JSON.stringify({ type: 'job', ...more }), commands(log));
+  const chatId = '0193e000-0000-7000-8000-0000000000a1';
+  say({ do: 'open', chatId });
+  say({ do: 'open', chatId: null });
+  say({ do: 'send', text: '고쳐줘', kind: 'code', folder: ' /src/app ', copy: true });
+  say({ do: 'look', folder: '/src/app' });
+  say({ do: 'folder', chatId });
+  for (const bad of [
+    { do: 'send', text: '고쳐줘', kind: 'other' },
+    { do: 'send', text: '', kind: 'code' },
+    { do: 'look', folder: '/'.repeat(601) },
+    { do: 'folder', chatId: '../x' },
+    { do: 'nope' },
+  ])
+    say(bad);
+  assert.deepEqual(
+    log.map((l) => JSON.parse(l.slice(4))),
+    [
+      { do: 'open', chatId },
+      { do: 'open', chatId: null },
+      {
+        do: 'send',
+        text: '고쳐줘',
+        redirect: false,
+        place: { kind: 'code', folder: '/src/app', copy: true },
+      },
+      { do: 'look', folder: '/src/app' },
+      { do: 'folder', chatId },
+    ],
+  );
 });

@@ -1,3 +1,4 @@
+import type { TalkView } from './ask/hub-talk';
 import type { TodosView } from './ask/hub-todos';
 import type { WorksView } from './ask/hub-works';
 import type { RecentView } from './ask/recent-asks';
@@ -29,6 +30,10 @@ export interface AppBridgeOptions {
 
 /** 앱 화면에 모습 그대로 보내는 것들 (AppBridge.tell) */
 export interface Told {
+  /** 화면에 연 작업의 대화 (5d-2) */
+  job: TalkView;
+  /** 물은 폴더의 사본에서 할 수 있나 */
+  jobPlace: { readonly folder: string; readonly copy: boolean | null };
   works: WorksView;
   todos: TodosView;
   handoff: HandoffView;

@@ -52,6 +52,10 @@ export class ChatBoardView {
       active: Number(r.active),
       /** 맡긴 곳 (claude_code · codex · app). 웹에서 열었으면 null */
       asked_from: r.asked_from,
+      /** 코드 작업 · 데스크톱 작업 (앱이 적은 것만). 아니면 null */
+      kind: r.kind,
+      /** 일하는 원본 폴더와 사본의 자리 · 브랜치. 폴더 없이 하는 일이면 null */
+      place: r.work_dir ? { dir: r.work_dir, copy: r.work_path, branch: r.work_branch } : null,
       /** 나눈 일의 진행. 나누지 않았으면 null */
       progress: r.kids
         ? { done: r.kids.filter((k) => k.status === 'done').length, total: r.kids.length }
@@ -69,6 +73,8 @@ export class AgentUpdatesView {
     private readonly news: readonly UpdateLine[],
     private readonly cursor: number,
     private readonly board: readonly BoardLine[],
+    /** 대화 하나를 처음 볼 때: 그 대화에서 사람이 한 말 */
+    private readonly said: readonly { text: string; at: Date }[] | null = null,
   ) {}
 
   toJSON() {
@@ -76,6 +82,9 @@ export class AgentUpdatesView {
       news: this.news.map((r) => new ChatUpdateView(r).toJSON()),
       cursor: this.cursor,
       board: this.board.map((r) => new ChatBoardView(r).toJSON()),
+      ...(this.said
+        ? { said: this.said.map((s) => ({ text: s.text, at: s.at.toISOString() })) }
+        : {}),
     };
   }
 }

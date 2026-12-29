@@ -1,5 +1,5 @@
 // 사람이 직접 연 Claude Code · Codex 세션 (docs/허브.md 5p-3). core의 direct{on, busy, tools, error, items}.
-// "Moda 일" 탭에는 지금 상태를, "연결" 탭에는 켜는 스위치를 보인다. 여기서 멈추거나 허락하는 길은 없다. app.js보다 먼저 읽힌다
+// 코드 작업 목록 아래에는 지금 상태를, "연결" 탭에는 켜는 스위치를 보인다. 여기서 멈추거나 허락하는 길은 없다. app.js보다 먼저 읽힌다
 const DIRECT_STATE = {
   wait: '답을 기다려요',
   fail: '오류로 멈췄어요',
@@ -11,7 +11,7 @@ const DIRECT_STATE = {
 const DIRECT_SEEN =
   '도구 · 폴더 이름 · 상태만 봐요. 팀의 콘솔에도 보이고, 모으지 않을 폴더의 것은 보내지 않아요';
 
-// biome-ignore lint/correctness/noUnusedVariables: works.js가 부른다
+// biome-ignore lint/correctness/noUnusedVariables: jobs.js가 부른다
 function directRows() {
   const d = state.direct;
   if (!d?.on) return null;

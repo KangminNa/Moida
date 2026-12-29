@@ -199,6 +199,64 @@ describe('허브 앱에서 Moda에게 맡기기 (T7)', () => {
     await refused({ chat_id: sent.body.id, work_dir: '/Users/me/code' }, '새 대화를 열 때만');
   });
 
+  test('코드 작업 · 데스크톱 작업 (5d-2): 종류와 자리가 상태판에, 다시 열면 사람이 한 말도 온다', async () => {
+    const ask = (args: Json) => tool(hubToken, 'ask_agent', { request_id: randomUUID(), ...args });
+    const code = await ask({
+      message: '버튼 고쳐 줘',
+      kind: 'code',
+      work_dir: '/Users/me/code/app',
+      copy: true,
+    });
+    assert.ok(code.ok, code.body.text);
+    const look = async (chatId: string, more: Json = {}) =>
+      (await tool(hubToken, 'agent_updates', { chat_id: chatId, wait_seconds: 0, ...more })).body;
+    const seen = await look(code.body.id);
+    assert.equal(seen.board[0].kind, 'code');
+    assert.equal(seen.board[0].place.dir, '/Users/me/code/app');
+    assert.match(seen.board[0].place.branch, /^moida\//);
+    assert.deepEqual(
+      seen.said.map((s: Json) => s.text),
+      ['버튼 고쳐 줘'],
+    );
+    assert.equal(
+      (await look(code.body.id, { after: seen.cursor })).said,
+      undefined,
+      '처음 볼 때만',
+    );
+
+    const bad = await ask({ message: '몰라', kind: 'video' });
+    assert.match(bad.body.text, /code · desktop/);
+    const moved = await ask({ message: '이어서', chat_id: code.body.id, kind: 'desktop' });
+    assert.match(moved.body.text, /새 대화를 열 때만/);
+  });
+
+  test('데스크톱 작업은 두 개까지만 함께 빌려준다. 코드 작업은 그대로 나간다 (5d-2)', async () => {
+    const pc = await TestHub.device(api, owner, 'ask 화면 노트북');
+    const link = await TestHub.ready(api, pc, { name: '화면 노트북' });
+    try {
+      const take = async () => {
+        const args = { wait_seconds: 0, limit: 10, tools: ['claude'] };
+        const got = await tool(pc, 'next_jobs', args);
+        assert.ok(got.ok, got.body.text);
+        return ((got.body.jobs ?? []) as Json[]).map((j) => j.task.payload.chat.chatId as string);
+      };
+      await take(); // 이 컴퓨터가 일을 받는다고 알린다
+      const ids: string[] = [];
+      for (const kind of ['desktop', 'desktop', 'desktop', undefined]) {
+        const args = { request_id: randomUUID(), message: '해 줘', ...(kind ? { kind } : {}) };
+        const sent = await tool(pc, 'ask_agent', args);
+        assert.ok(sent.ok, sent.body.text);
+        ids.push(sent.body.id);
+      }
+      assert.deepEqual((await take()).sort(), [ids[0], ids[1], ids[3]].sort());
+      assert.deepEqual(await take(), []);
+      assert.ok((await tool(pc, 'stop_agent', { chat_id: ids[0] })).ok);
+      assert.deepEqual(await take(), [ids[2]], '하나가 끝나면 다음 것');
+    } finally {
+      link.close();
+    }
+  });
+
   test('Moida 앱이 아닌 기기는 폴더를 주지 못한다 (A2)', async () => {
     const plain = await api.connectDevice(owner, 'ask 도구');
     const { devices } = ok(await api.get('/api/devices', owner));

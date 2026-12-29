@@ -4,7 +4,8 @@ import type { AppCommands } from './app-commands';
 import { AppMessage } from './app-message';
 import type { AppBridgeOptions, HubReady, LoginState, Told } from './app-shapes';
 import type { TalkView } from './ask/hub-talk';
-import { readTodo } from './ask/todo-press';
+import { pressJob } from './ask/job-press';
+import { pressTodo } from './ask/todo-press';
 import type { BuddyView } from './buddy/buddy';
 import { type BuddyChoice, readChoice } from './buddy/buddy-prefs';
 import type { BookCommand } from './command-book';
@@ -29,7 +30,7 @@ import type { WatchView } from './watch/reply-watches';
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
 //             osPerm{accessibility, events, screen}(macOS, H4b) · fence{on, why}(빌드 · 테스트 격리, 8f-2장) · sessions{tools, recent, busy, last, auto}(T6 · B1) ·
-//             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message, live{doing, text}}(Moda에게 맡기기, T7) · works{items, loaded, error}(Moda 일) · todos{items, busy, dropped, error}(할 일 카드, 8q장) ·
+//             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message, live{doing, text}}(O.D의 대화, T7) · job(화면에 연 작업, talk과 같은 모양) · jobPlace{folder, copy}(5d-2) · works{items, loaded, error}(작업 목록) · todos{items, busy, dropped, error}(할 일 카드, 8q장) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) ·
 //             share{on, tools, past, waiting, error, last, book{counts, items, error}}(지난 세션 붙이기, F1 · F3)
 //             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) · mask{on, error}(Claude Code 비밀값 가리기) · direct{on, busy, tools, error, items}(직접 연 세션, 5p-3) · page{on, state}(Chrome 직접 연결, 8n장) ·
@@ -40,7 +41,7 @@ import type { WatchView } from './watch/reply-watches';
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
 //   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · direct{on}(5p-3) · page{on}(Chrome 직접 연결. on이 null이면 지금 연결) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
-//             ask{text, redirect?}(8000자까지, redirect는 H4h) · askNew(T7) · works{open} · workStop{chatId}(Moda 일) · todo{do, id, version, folder?}(할 일 카드) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
+//             ask{text, redirect?}(8000자까지, redirect는 H4h) · askNew(T7) · works{open} · workStop{chatId}(작업 목록) · job{do: open · send · look · folder, …}(5d-2, job-press.ts) · todo{do, id, version, folder?}(할 일 카드) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
 //             skipLook(고를 폴더 찾기) · skipFolder{path, on} · claudeLogin{token|null}(O5a) · setup{do, code?}(처음 준비) ·
 //             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?, stay?, bar?} · web{chatId?}(웹에서 보기, V2. 답은 web{url}) · typing(O.D 대화창에 쓰는 중, 글은 싣지 않는다)
@@ -346,8 +347,8 @@ export class AppBridge implements Confirm {
     if (msg.type === 'web') commands.web(chatId);
     if (msg.type === 'works' && open !== null) commands.works(open);
     if (msg.type === 'workStop' && chatId) commands.workStop(chatId);
-    const todo = msg.type === 'todo' ? readTodo(got) : null;
-    if (todo) commands.todo(todo);
+    if (msg.type === 'todo') pressTodo(got, commands);
+    if (msg.type === 'job') pressJob(got, commands);
     if (msg.type === 'asideDone' && typeof msg.id === 'number') this.cleared(msg.id, true);
     if (msg.type === 'buddyHide') commands.buddyHide();
     if (msg.type === 'buddyPrefs') commands.buddyPrefs(readChoice(msg));
