@@ -7,7 +7,7 @@ export class HintText {
   private static all: string | null = null;
 
   /** 틀 하나. 빌드한 앱은 dist/skills, 저장소에서는 skills의 원본 */
-  static of(name: 'context-hint' | 'context-done' | 'context-rules'): string {
+  static of(name: 'context-hint' | 'context-done' | 'context-rules' | 'context-overlap'): string {
     if (HintText.all === null) {
       const rest = 'skills/moida-runner/references/prompts-context.md';
       const built = join(__dirname, '../..', rest);

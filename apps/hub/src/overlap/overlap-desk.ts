@@ -1,7 +1,8 @@
 import type { Envelope } from '../protocol';
+import { OverlapNotes } from './overlap-notes';
 
 /** 서버가 찾은, 내 세션과 같은 파일을 고친 다른 세션 (direct.overlap) */
-interface Found {
+export interface Found {
   /** 두 세션의 짝마다 하나 */
   readonly id: string;
   /** 내 세션: 직접 연 세션이면 session, Moda의 작업이면 chatId */
@@ -34,6 +35,8 @@ export interface OverlapItem {
   readonly at: string;
   /** 사람이 알겠어요를 눌렀다: 카드만 치운다 */
   readonly seen: boolean;
+  /** 내 AI에게도 알렸다 */
+  readonly told: boolean;
 }
 
 export interface OverlapView {
@@ -52,15 +55,19 @@ export interface OverlapDeskParts {
   readonly tell: (key: string, said: { title: string; doing: string }) => void;
   /** 저장소 안의 경로를 그 대화의 폴더에서의 경로로 */
   readonly within: (chatId: string, path: string) => string;
+  /** 앱 안의 Moda에게: 그 대화의 AI가 읽을 글 */
+  readonly mail: (chatId: string, text: string) => void;
 }
 
-// 서버가 알린 겹친 세션 (docs/허브.md 5p-6). 막거나 잠그지 않고 알리기만 한다. 짝마다 O.D는 한 번만 말하고 그 뒤는 화면의 수만 바뀐다
+// 서버가 알린 겹친 세션 (docs/허브.md 5p-6). 막거나 잠그지 않고 알리기만 한다. 짝마다 O.D는 한 번만 말하고 그 뒤는 화면의 수만 바뀐다.
+// 내 AI에게도 사실을 한 번 알린다 (OverlapNotes): 직접 연 세션은 훅이 물을 때, Moda는 바로
 export class OverlapDesk {
   /** 말한 짝 · 닫은 짝을 기억하는 수 */
   private static readonly KNOWN = 500;
   private items: readonly Found[] = [];
   private readonly told = new Set<string>();
   private readonly seen = new Set<string>();
+  private readonly notes = new OverlapNotes();
 
   constructor(private readonly parts: OverlapDeskParts) {}
 
@@ -68,6 +75,14 @@ export class OverlapDesk {
   take(msg: Envelope): boolean {
     if (msg.type !== 'direct.overlap') return false;
     this.items = msg.data.items as readonly Found[];
+    for (const chatId of new Set(this.items.flatMap((f) => f.mine.chatId ?? []))) {
+      const mine = this.items.filter((f) => f.mine.chatId === chatId);
+      const text = this.notes.text(
+        chatId,
+        mine.map((f) => ({ ...f, files: f.files.map((p) => this.parts.within(chatId, p)) })),
+      );
+      if (text) this.parts.mail(chatId, text);
+    }
     this.show();
     for (const f of this.items) {
       if (this.told.has(f.id)) continue;
@@ -83,6 +98,15 @@ export class OverlapDesk {
     if (this.items.length === 0) return;
     this.items = [];
     this.show();
+  }
+
+  /** 직접 연 세션의 AI(하위 에이전트면 그 표시도)가 아직 모르는 것. 없으면 '' */
+  note(session: string, agent: string): string {
+    const mine = this.items.filter((f) => f.mine.session === session);
+    if (mine.length === 0) return '';
+    const text = this.notes.text(`${session}\0${agent}`, mine);
+    if (text) this.show();
+    return text;
   }
 
   /** 알겠어요 */
@@ -106,6 +130,7 @@ export class OverlapDesk {
           files: chatId ? f.files.map((p) => this.parts.within(chatId, p)) : f.files,
           at: f.at,
           seen: this.seen.has(f.id),
+          told: this.notes.knows(f.id),
         };
       }),
     });

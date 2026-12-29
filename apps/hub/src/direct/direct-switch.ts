@@ -6,6 +6,8 @@ import type { LocalWindow } from '../share/local-window';
 import { HookError, type HookKind, type ToolHook } from '../share/tool-hook';
 
 const MATCH_ALL = '*';
+export const STATE = 'moida-state';
+export const OVERLAP = 'moida-overlap';
 /** 훅이 생긴 Claude Code 버전. 이보다 옛 버전에는 그 훅을 넣지 않는다 */
 const CLAUDE: readonly (HookKind & { event: string; since?: string })[] = [
   { event: 'UserPromptSubmit' },
@@ -16,7 +18,13 @@ const CLAUDE: readonly (HookKind & { event: string; since?: string })[] = [
   { event: 'StopFailure' },
   { event: 'Interrupt', since: '2.1.335' },
   { event: 'SessionEnd' },
-].map((k) => ({ name: 'moida-state', background: k.event !== 'SessionEnd', ...k }));
+  // 겹친 파일을 AI에게 알리는 훅 (5p-6): 뒤에서 돌면 다음 차례에야 닿아 기다리게 두고, 파일을 만질 때만 돌게 한다
+  { name: OVERLAP, event: 'UserPromptSubmit', background: false },
+  {
+    ...{ name: OVERLAP, event: 'PostToolUse', background: false },
+    matcher: 'Read|Edit|Write|MultiEdit|NotebookEdit',
+  },
+].map((k) => ({ name: STATE, background: k.event !== 'SessionEnd', ...k }));
 /** Codex의 옛 버전은 뒤에서 도는(async) 훅을 건너뛰어 기다리게 둔다. 앱이 없으면 바로 끝난다 */
 const CODEX: readonly (HookKind & { event: string; since?: string })[] = [
   { event: 'UserPromptSubmit' },
@@ -25,7 +33,7 @@ const CODEX: readonly (HookKind & { event: string; since?: string })[] = [
   { event: 'Stop' },
   { event: 'Interrupt' },
   { event: 'SessionEnd' },
-].map((k) => ({ name: 'moida-state', ...k }));
+].map((k) => ({ name: STATE, ...k }));
 
 export interface DirectSwitchView {
   readonly on: boolean;

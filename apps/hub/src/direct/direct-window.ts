@@ -2,11 +2,21 @@ import { isAbsolute } from 'node:path';
 import { LocalWindow } from '../share/local-window';
 import type { DirectEvent } from './direct-sessions';
 
-/** 직접 연 세션의 상태를 받는 창구. 받기만 하고 아무것도 돌려주지 않는다: 이 비밀이 새어도 O.D의 모습만 바꿀 수 있다 */
+/**
+ * 직접 연 세션의 상태를 받는 창구. 돌려주는 것은 그 세션과 겹친 파일의 글(5p-6)뿐이다: 이 비밀이 새어도 O.D의 모습을 바꾸거나 그 글을 볼 수만 있다.
+ * Claude Code의 상태 훅은 뒤에서 돌아 글이 늦게 닿으므로 따로 기다리는 훅이 /overlap으로 묻고, Codex는 상태 훅이 답을 바로 붙인다
+ */
 export class DirectWindow extends LocalWindow {
   private static readonly FILES_MAX = 20;
+  /** Codex가 붙인 글을 받는 때 */
+  private static readonly SAYS = ['UserPromptSubmit', 'PostToolUse'];
 
-  constructor(file: string, heard: (event: DirectEvent) => void) {
+  constructor(
+    file: string,
+    heard: (event: DirectEvent) => void,
+    /** 그 세션의 AI가 아직 모르는 겹친 파일. 없으면 '' */
+    note: (session: string, agent: string) => string,
+  ) {
     super(
       file,
       new Map([
@@ -14,12 +24,31 @@ export class DirectWindow extends LocalWindow {
           '/state',
           async (body: string) => {
             const event = DirectWindow.eventOf(body);
-            if (event) heard(event);
-            return event && {};
+            if (!event) return null;
+            heard(event);
+            const says = event.tool === 'codex' && DirectWindow.SAYS.includes(event.event);
+            return says ? { text: note(event.session, event.agent) } : {};
+          },
+        ],
+        [
+          '/overlap',
+          async (body: string) => {
+            const asked = DirectWindow.askedOf(body);
+            return asked && { text: note(asked.session, asked.agent) };
           },
         ],
       ]),
     );
+  }
+
+  private static askedOf(body: string): { session: string; agent: string } | null {
+    try {
+      const { session, agent } = JSON.parse(body) as Record<string, unknown>;
+      const ok = [session, agent].every((v) => typeof v === 'string' && v.length <= 200);
+      return ok && session ? { session: session as string, agent: agent as string } : null;
+    } catch {
+      return null;
+    }
   }
 
   /** 모양이 틀리면 null */

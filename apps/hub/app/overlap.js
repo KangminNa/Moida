@@ -1,4 +1,4 @@
-// 같은 파일을 고치는 다른 세션 (docs/허브.md 5p-6). core의 overlaps{items[{id, session, chatId, who, title, computer, risk, files, at, seen}]}.
+// 같은 파일을 고치는 다른 세션 (docs/허브.md 5p-6). core의 overlaps{items[{id, session, chatId, who, title, computer, risk, files, at, seen, told}]}.
 // 막지 않고 알리기만 한다: 연 작업의 입력 칸 위에 카드, 작업 목록에 수, 바뀐 파일 줄에 누가 고치는지. app.js보다 먼저 읽힌다
 const overlapItems = () => state.overlaps?.items ?? [];
 
@@ -20,6 +20,7 @@ function overlapCards() {
           null,
           h('b', null, o.title),
           h('p', null, [o.computer, when, o.risk].filter(Boolean).join(' · ')),
+          o.told && h('p', null, 'Moda에게도 알렸어요'),
         ),
         h(
           'span',

@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { AppBridge } from '../app-bridge';
 import type { LiveLine } from '../ask/live-line';
 import type { Buddy } from '../buddy/buddy';
@@ -7,6 +8,7 @@ import { EditBook } from './edit-book';
 import { FilePlaces } from './file-places';
 import { type ModaWork, ModaWorks } from './moda-works';
 import { OverlapDesk } from './overlap-desk';
+import { OverlapMail } from './overlap-mail';
 
 export interface OverlapNeeds {
   readonly bridge: () => AppBridge;
@@ -31,6 +33,8 @@ export function openOverlap(
   needs: OverlapNeeds,
   /** 알릴 것이 바뀌었다 */
   changed: () => void,
+  /** 앱 안의 러너에 글의 자리를 알린다 */
+  useNotes: (dir: string) => void,
 ): OpenOverlap {
   const places = new FilePlaces(new Git(hubHome));
   const book = new EditBook(places, changed);
@@ -44,10 +48,13 @@ export function openOverlap(
       return (seen.value as { files: { path: string; kind: string }[] } | null)?.files ?? null;
     },
   });
+  const mail = new OverlapMail(join(hubHome, 'overlap-notes'));
+  useNotes(mail.dir);
   const desk = new OverlapDesk({
     show: (view) => needs.bridge().tell('overlaps', view),
     tell: (key, said) => needs.buddy().tells(key, said),
     within: (chatId, path) => moda.within(chatId, path),
+    mail: (chatId, text) => mail.put(chatId, text),
   });
   return {
     desk,

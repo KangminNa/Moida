@@ -14,10 +14,12 @@ export class AiMask {
     return AiMask.SCRUBBER.scrub(text);
   }
 
-  /** Claude Code settings.json의 hooks. 러너와 같은 node로 돌린다 */
-  static hooks(): object {
+  /** Claude Code settings.json의 hooks. 러너와 같은 node로 돌린다. more: PostToolUse에 더할 다른 훅 */
+  static hooks(more: readonly object[] = []): object {
     const loader =
       extname(MaskHook.script) === '.ts' ? ['-r', require.resolve('@swc-node/register')] : [];
-    return MaskHook.settings(process.execPath, [...loader, MaskHook.script, AiMask.KEY]);
+    const args = [...loader, MaskHook.script, AiMask.KEY];
+    const { PostToolUse = [], ...rest } = MaskHook.settings(process.execPath, args);
+    return { ...rest, PostToolUse: [...PostToolUse, ...more] };
   }
 }

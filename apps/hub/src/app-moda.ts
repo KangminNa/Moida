@@ -5,6 +5,7 @@ import type { LocalScripts } from './local/local-scripts';
 import { PcMcp } from './local/pc-mcp';
 import { PcTools } from './local/pc-tools';
 import { ModaRunner, type RunnerFiles, type RunnerSpawn } from './moda-runner';
+import { OverlapMail } from './overlap/overlap-mail';
 import type { OwnClaude, OwnClaudeView } from './own-claude';
 import type { OwnCodex } from './own-codex';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
@@ -19,6 +20,8 @@ export class AppModa {
   /** 이번 로그인에서 서버가 이 컴퓨터를 알았는가 */
   private joined = false;
   private folders: readonly string[] = [];
+  /** 대화마다 AI에게 알릴 글의 자리 (OverlapMail) */
+  private notes: NodeJS.ProcessEnv = {};
 
   /** live: 앱 안의 Moda가 지금 하는 일 (V2, ModaRunner). 러너가 꺼지면 null */
   constructor(
@@ -87,7 +90,7 @@ export class AppModa {
       this.launch,
       undefined,
       (body) => this.heard(scripts, body),
-      () => ({ ...this.claude.env(), ...this.codex.env() }),
+      () => ({ ...this.claude.env(), ...this.codex.env(), ...this.notes }),
     );
     runner.useFolders(this.folders);
     this.runner = runner;
@@ -141,6 +144,11 @@ export class AppModa {
   useFolders(folders: readonly string[]): void {
     this.folders = folders;
     this.runner?.useFolders(folders);
+  }
+
+  /** 러너를 띄우기 전에 부른다 */
+  useNotes(dir: string): void {
+    this.notes = { [OverlapMail.ENV]: dir };
   }
 
   /** 사람의 질문에 붙일 지난 세션 (F1) */

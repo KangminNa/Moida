@@ -7,22 +7,38 @@ import { test } from 'node:test';
 import { HookFiles } from '../share/hook-files';
 import { ToolHook } from '../share/tool-hook';
 import type { DirectEvent } from './direct-sessions';
-import { DirectSwitch, type DirectSwitchView } from './direct-switch';
+import { DirectSwitch, type DirectSwitchView, OVERLAP, STATE } from './direct-switch';
 import { DirectWindow } from './direct-window';
 
 function setup(version: string | null = '2.1.358', tools = ['.claude', '.codex']) {
   const home = mkdtempSync(join(tmpdir(), 'direct-'));
   for (const t of tools) mkdirSync(join(home, t));
   const script = join(__dirname, '../../hooks/moida-state.mjs');
-  const files = new HookFiles(home, script, 'linux', process.execPath, {}, 'moida-state');
+  const files = new HookFiles(home, script, 'linux', process.execPath, {}, STATE);
+  const twins = new HookFiles(
+    home,
+    script.replace(STATE, OVERLAP),
+    'linux',
+    process.execPath,
+    {},
+    OVERLAP,
+  );
   const heard: DirectEvent[] = [];
   const place = join(home, 'direct-window.json');
   let view: DirectSwitchView | null = null;
-  const at = { version };
+  const at = { version, note: (_: string, __: string) => '' };
   const power = new DirectSwitch({
-    hook: (tool, kind) => new ToolHook(tool, files.bin, 'linux', {}, home, kind),
-    files,
-    window: new DirectWindow(place, (e) => heard.push(e)),
+    hook: (tool, kind) =>
+      new ToolHook(tool, (kind.name === OVERLAP ? twins : files).bin, 'linux', {}, home, kind),
+    files: {
+      write: () => [files, twins].map((f) => f.write()),
+      remove: () => [files, twins].map((f) => f.remove()),
+    },
+    window: new DirectWindow(
+      place,
+      (e) => heard.push(e),
+      (session, agent) => at.note(session, agent),
+    ),
     claudeVersion: async () => at.version,
     changed: (v) => {
       view = v;
@@ -32,7 +48,7 @@ function setup(version: string | null = '2.1.358', tools = ['.claude', '.codex']
     const path = join(home, file);
     return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')).hooks : undefined;
   };
-  return { home, power, files, heard, place, at, hooks, view: () => view };
+  return { home, power, files, twins, heard, place, at, hooks, view: () => view };
 }
 const CLAUDE = '.claude/settings.json';
 const CODEX = '.codex/hooks.json';
@@ -57,6 +73,12 @@ test('켜면 두 도구에 훅을 넣고, 끄면 우리 것만 뺀다', async ()
     'Claude Code를 기다리게 하지 않는다',
   );
   assert.equal(claude.SessionEnd[0].hooks[0].async, undefined);
+  // 겹친 파일을 알리는 훅만 기다리게 두고, 파일을 만질 때와 말할 때만 돈다 (5p-6)
+  const [state, twin] = claude.PostToolUse;
+  assert.deepEqual([state.matcher, state.hooks[0].async], ['*', true]);
+  assert.deepEqual([twin.matcher.includes('Bash'), twin.hooks[0].async], [false, undefined]);
+  assert.match(twin.hooks[0].command, /moida-overlap/);
+  assert.doesNotMatch(JSON.stringify(hooks(CODEX)), /moida-overlap/, 'Codex는 다시 묻지 않게');
   assert.ok(claude.Interrupt);
   assert.equal(hooks(CODEX).Stop[0].hooks[0].async, undefined);
   assert.equal(existsSync(place), true);
@@ -157,4 +179,61 @@ test('훅은 말 · 답 · 명령 없이 상태만 보내고 아무것도 찍지
   const from = Date.now();
   assert.equal(await run({}), '0');
   assert.ok(Date.now() - from < 1_500, '앱이 꺼져 있으면 바로 끝난다');
+});
+
+test('겹친 파일의 글: Claude Code는 따로 기다리는 훅이, Codex는 상태 훅이 붙인다', {
+  skip: process.platform === 'win32',
+}, async () => {
+  const { power, files, twins, heard, at } = setup();
+  await power.set(true);
+  const { CLAUDE_CODE_ENTRYPOINT: _, MOIDA_BY_MODA: __, ...own } = process.env;
+  const run = (bin: string, tool: string, hook_event_name: string, more: object = {}, env = {}) =>
+    new Promise<string | null>((resolve) => {
+      const p = spawn(bin, [tool], { env: { ...own, ...env } });
+      let out = '';
+      p.stdout.on('data', (d) => {
+        out += d;
+      });
+      p.on('close', () => {
+        const said = out && JSON.parse(out).hookSpecificOutput;
+        resolve(said ? `${said.hookEventName}: ${said.additionalContext}` : null);
+      });
+      const input = { hook_event_name, session_id: 's1', cwd: '/w', tool_name: 'Read', ...more };
+      p.stdin.end(JSON.stringify(input));
+    });
+  assert.equal(await run(twins.bin, 'claude_code', 'PostToolUse'), null, '겹치지 않았다');
+  const asked: string[][] = [];
+  at.note = (...who) => {
+    asked.push(who);
+    return '지은도\n고침';
+  };
+  assert.equal(
+    await run(files.bin, 'claude_code', 'PostToolUse'),
+    null,
+    '뒤에서 도는 훅은 조용하다',
+  );
+  assert.deepEqual(asked, []);
+  assert.equal(
+    await run(twins.bin, 'claude_code', 'PostToolUse', { agent_id: 'a1' }),
+    'PostToolUse: 지은도\n고침',
+  );
+  assert.match(
+    (await run(twins.bin, 'claude_code', 'UserPromptSubmit')) ?? '',
+    /^UserPromptSubmit/,
+  );
+  assert.deepEqual(asked, [
+    ['s1', 'a1'],
+    ['s1', ''],
+  ]);
+  assert.equal(await run(files.bin, 'codex', 'PostToolUse'), 'PostToolUse: 지은도\n고침');
+  assert.equal(await run(files.bin, 'codex', 'PermissionRequest'), null, '허락에는 답하지 않는다');
+  const count = [asked.length, heard.length];
+  assert.equal(
+    await run(twins.bin, 'claude_code', 'PostToolUse', {}, { MOIDA_BY_MODA: '1' }),
+    null,
+  );
+  assert.equal(await run(twins.bin, 'claude_code', 'PostToolUse', { session_id: 7 }), null);
+  assert.deepEqual([asked.length, heard.length], count);
+  power.halt();
+  assert.equal(await run(twins.bin, 'claude_code', 'PostToolUse'), null, '앱이 꺼졌다');
 });

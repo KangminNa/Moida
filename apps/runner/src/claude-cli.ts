@@ -12,6 +12,7 @@ import type { ExternalMcp } from './external-mcp';
 import type { Job } from './job';
 import { JobWorkspace } from './job-workspace';
 import type { LineagePlace } from './lineage-store';
+import { OverlapNote } from './overlap-note';
 import type { PromptPack } from './prompt-pack';
 import type { RunnerConfig } from './runner-config';
 import type { SandboxRoom } from './sandbox-room';
@@ -101,6 +102,8 @@ export class ClaudeCli implements AiTool {
     private readonly browserUrl: string | null = null,
     /** 자격이 API 키인가: ANTHROPIC_API_KEY로 넘기고 setup-token 칸은 비운다 */
     private readonly apiKey = false,
+    /** 겹친 파일을 알리는 글의 자리 (OverlapNote). 앱 밖의 러너는 null */
+    private readonly notesDir: string | null = null,
   ) {}
 
   /**
@@ -129,7 +132,7 @@ export class ClaudeCli implements AiTool {
       runToken === null
         ? null
         : ClaudeCli.mcpConfig(this.mcpUrl, runToken, this.browser, this.tools, this.devtools),
-      ClaudeCli.settings(process.env.HOME, job.workDir),
+      ClaudeCli.settings(process.env.HOME, job.workDir, OverlapNote.hooks(job, this.notesDir)),
       job.skill,
       this.skillsDir,
       room,
@@ -202,7 +205,11 @@ export class ClaudeCli implements AiTool {
    * 작업 폴더 밖 읽기는 물어도 답할 사람이 없어 어차피 거절되지만, deny는 묻지도 않고 권한 모드가 바뀌어도 남는다.
    * HOME은 빈 임시 폴더로 바꾸므로 `~`가 아니라 절대 경로로 적는다. 앞의 //가 절대 경로라는 표시다.
    */
-  static settings(ownerHome: string | undefined, folder: string | null = null): string {
+  static settings(
+    ownerHome: string | undefined,
+    folder: string | null = null,
+    hooks: readonly object[] = [],
+  ): string {
     const home = ownerHome?.replace(/\/+$/, '');
     // 홈 아래의 작업 폴더(L1, 앱 안의 러너)면 홈 전체 대신 숨김 폴더(.ssh · .aws · AI 도구의 자격) · Library만 막는다
     const inHome = home && folder !== null && folder.startsWith(`${home}/`);
@@ -212,7 +219,7 @@ export class ClaudeCli implements AiTool {
       : [];
     return JSON.stringify({
       permissions: { deny },
-      hooks: AiMask.hooks(),
+      hooks: AiMask.hooks(hooks),
       // 쓰는 모델 (2026-11-19, Fable은 쓰지 않음): 서버 · 러너가 먼저 거절하고, 그래도 들어오면 CLI가 허락된 가장 새 모델로 바꾼다
       availableModels: ClaudeCli.MODELS,
     });
@@ -346,6 +353,7 @@ export class ClaudeEngine implements EngineAdapter {
       config.skillsDir,
       config.browserUrl,
       method === 'api_key',
+      config.notesDir,
     );
   }
 }
