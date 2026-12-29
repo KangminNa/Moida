@@ -2,6 +2,8 @@ import type { PushCaller } from '@moida/transcript';
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
 import { openFolder } from '../open-folder';
+import { AppPulls, type HubRest } from '../ship/app-pulls';
+import { WorkShips } from '../ship/work-ships';
 import type { PageShots } from '../shot/page-shots';
 import type { Workspaces } from '../workspace/workspaces';
 import { HubJobs } from './hub-jobs';
@@ -21,6 +23,8 @@ const QUICK = { kind: 'desktop', folder: null, copy: false } as const;
 /** main이 앱의 대화에 닿는 길 */
 export interface OpenAsk {
   heard(line: LiveLine): void;
+  /** Moda의 도구가 커밋 · PR을 청하는 곳 (PcShipTool) */
+  readonly ships: Pick<WorkShips, 'plea'>;
   /** 로그아웃 */
   stop(): void;
   readonly commands: Pick<AppCommands, 'ask' | 'askNew' | 'works' | 'workStop' | 'todo' | 'job'>;
@@ -29,10 +33,10 @@ export interface OpenAsk {
 /** 앱에서 Moda에게 맡기기 한 벌 (T7 · 5d-2): O.D의 대화, 화면에 연 작업, 작업 목록, 할 일 카드 */
 export function openAsk(
   hubHome: string,
-  mcp: PushCaller,
+  mcp: PushCaller & HubRest,
   loggedIn: () => boolean,
   bridge: AppBridge,
-  workspaces: Pick<Workspaces, 'canCopy' | 'seeCode' | 'copyAt'>,
+  workspaces: Pick<Workspaces, 'canCopy' | 'seeCode' | 'copyAt' | 'ship'>,
   /** 화면 차례를 기다리는 대화 */
   inLine: () => readonly string[],
   shots: Pick<PageShots, 'look' | 'again' | 'after'>,
@@ -70,9 +74,29 @@ export function openAsk(
       rivals: (view) => bridge.tell('rivals', view),
     },
   );
+  const ships = new WorkShips({
+    git: (dir, ask) => workspaces.ship(dir, ask),
+    pulls: new AppPulls(mcp),
+    seen: (chatId) => works.view().items.find((i) => i.chatId === chatId) ?? null,
+    work: (chatId) => works.one(chatId),
+    settled: (chatId) => works.settled(chatId),
+    show: (view) => bridge.tell('jobShip', view),
+  });
+  /** 보냈다: 최근에 시킨 말에 두고, 커밋 · PR을 시켰는지 읽어 둔다 */
+  const sent = (talk: HubTalk, text: string, redirect: boolean) => {
+    recent.add(text);
+    const { chatId } = talk.view();
+    if (chatId) ships.said(chatId, text, redirect);
+  };
   const press = async (p: JobPress): Promise<void> => {
     if (p.do === 'open') jobs.open(p.chatId);
-    if (p.do === 'send' && (await jobs.send(p.text, p.redirect, p.place))) recent.add(p.text);
+    if (p.do === 'send') {
+      const { talk } = jobs;
+      if (await jobs.send(p.text, p.redirect, p.place)) sent(talk, p.text, p.redirect);
+    }
+    if (p.do === 'shipLook') void ships.look(p.chatId);
+    if (p.do === 'ship') void ships.go(p.chatId, p.wish);
+    if (p.do === 'shipFollow') void ships.follow(p.chatId, p.on);
     if (p.do === 'look')
       bridge.tell('jobPlace', { folder: p.folder, copy: await workspaces.canCopy(p.folder) });
     if (p.do === 'shots') {
@@ -100,10 +124,12 @@ export function openAsk(
     (view) => bridge.tell('todos', view),
   );
   return {
+    ships,
     heard: (line) => {
       quick.heard(line);
       if (jobs.talk !== quick) jobs.talk.heard(line);
       works.heard(line);
+      ships.heard(line);
     },
     stop: () => {
       quick.stop();
@@ -112,11 +138,12 @@ export function openAsk(
       works.clear();
       todos.clear();
       rivals.clear();
+      ships.clear();
     },
     commands: {
       ask: (text, redirect) =>
         void quick.send(text, redirect, QUICK).then(() => {
-          if (quick.view().error === null) recent.add(text);
+          if (quick.view().error === null) sent(quick, text, redirect);
         }),
       askNew: () => {
         // 화면이 같은 대화를 보고 있으면 화면은 그 대화를 그대로 둔다
@@ -130,6 +157,7 @@ export function openAsk(
         works.watch(open);
         todos.watch(open);
         rivals.watch(open);
+        ships.watch(open);
       },
       workStop: (chatId) => void works.stop(chatId),
       todo: (p) => void todos.press(p),

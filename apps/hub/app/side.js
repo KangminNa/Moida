@@ -46,7 +46,7 @@ function sideFind() {
 
 /** 다시 그려도 커서를 지킬 칸인가 */
 // biome-ignore lint/correctness/noUnusedVariables: app.js의 render가 부른다
-const sideTyping = (el) => el !== null && el === sideFinding;
+const sideTyping = (el) => el !== null && (el === sideFinding || shipTyping(el));
 
 function sideEntry(e, deep, whole = false) {
   const book = codeBook();
@@ -124,17 +124,23 @@ function sideChange(f) {
   const [letter, what] = SIDE_KIND[f.kind];
   const name = folderName(f.path);
   const who = overlapWho(f.path);
-  return h(
+  const check = shipCheck(f);
+  const row = h(
     'button',
     { class: 'tree', type: 'button', title: f.path, onclick: () => paneDiff(f.path) },
-    icon('doc', 14),
+    !check && icon('doc', 14),
     h('span', null, name),
     who
       ? h('small', { class: 'overlap-n' }, who)
-      : h('small', null, f.path === name ? '' : f.path.slice(0, -name.length - 1)),
+      : h(
+          'small',
+          null,
+          f.secret ? '비밀 파일이라 커밋에서 빼요' : f.path.slice(0, -name.length - 1),
+        ),
     codeCount(f),
     h('b', { class: `k ${f.kind}`, title: what }, letter),
   );
+  return check ? h('div', { class: 'ship-f' }, check, row) : row;
 }
 
 function sideBranch() {
@@ -143,10 +149,9 @@ function sideBranch() {
   if (!chatId) return state.kind === 'code' ? sideFolders() : sideNone();
   if (!place) return sideNone();
   const { value, why } = codeSee('changes');
-  const files = value?.files ?? [];
+  const files = shipFiles(value?.files ?? []);
   const sum = (key) => files.reduce((n, f) => n + (f[key] ?? 0), 0);
   const { commits } = value ?? {};
-  const some = files.length > 0 || commits?.length > 0;
   return [
     h(
       'div',
@@ -160,20 +165,7 @@ function sideBranch() {
         ? `${folderName(place.dir)}의 사본 · 원본은 그대로예요`
         : `${folderName(place.dir)}의 파일을 바로 고쳐요`,
     ),
-    h(
-      'button',
-      {
-        class: 'btn accent',
-        type: 'button',
-        disabled: !some || !state.status?.web || rivalOpen(),
-        title: rivalOpen() ? '먼저 후보를 골라 주세요' : '웹의 코드 화면에서 이어 해요',
-        onclick: () => openWeb(chatId),
-      },
-      icon('branch', 15),
-      '커밋하고 PR 열기',
-      icon('out', 13),
-    ),
-    why && sideNote(why, true),
+    why ? sideNote(why, true) : shipCard(),
     sideHead('바뀐 파일', value ? files.length : null),
     files.map(sideChange),
     value && files.length === 0 && h('div', { class: 'empty' }, '아직 없어요'),

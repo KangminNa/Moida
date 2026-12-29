@@ -119,6 +119,8 @@ export interface FollowPushDesk {
     requestId: string,
     ask: FollowPushAsk & FollowWork,
   ): Promise<FollowPush>;
+  /** 그 앱 기기의 컴퓨터인가 */
+  ownedBy(sql: Sql, hubId: string, deviceId: string): Promise<boolean>;
   /** 아직 올리지 않았으면 올리지 않는다 */
   drop(sql: Sql, spaceId: string, requestId: string): Promise<void>;
 }
@@ -133,6 +135,12 @@ export class ChatFollow {
 
   async ready(spaceId: string, chatId: string): Promise<boolean> {
     return (await this.turns.placeOf(this.sql, spaceId, chatId)) !== null;
+  }
+
+  /** 그 앱 기기의 컴퓨터에서 일하는 관리자의 세션인가 (0.42) */
+  async onDevice(spaceId: string, chatId: string, deviceId: string): Promise<boolean> {
+    const at = await this.turns.placeOf(this.sql, spaceId, chatId);
+    return at !== null && this.pushes.ownedBy(this.sql, at.hubId, deviceId);
   }
 
   turn(spaceId: string, chatId: string, requestId: string, ask: FollowAsk): Promise<FollowTurn> {

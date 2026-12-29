@@ -9,6 +9,7 @@ import { OverlapMail } from './overlap/overlap-mail';
 import type { OwnClaude, OwnClaudeView } from './own-claude';
 import type { OwnCodex } from './own-codex';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
+import type { WorkShips } from './ship/work-ships';
 import type { PageShots } from './shot/page-shots';
 import type { ReplyWatches } from './watch/reply-watches';
 
@@ -74,12 +75,13 @@ export class AppModa {
     watches?: ReplyWatches,
     flows?: SiteFlows,
     shots?: PageShots,
+    ships?: Pick<WorkShips, 'plea'>,
   ): void {
     this.stop();
     watches?.attach(scripts);
     this.again = () => {
       const { joined } = this;
-      this.start(site, token, scripts, watches, flows, shots);
+      this.start(site, token, scripts, watches, flows, shots, ships);
       if (joined) this.join();
     };
     const runner = new ModaRunner(
@@ -95,7 +97,7 @@ export class AppModa {
     runner.useFolders(this.folders);
     this.runner = runner;
     if (this.files) {
-      const pc = new PcMcp(new PcTools(scripts, watches, flows, shots));
+      const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships));
       this.pc = pc;
       pc.start().then(
         (url) => runner.useLocal(url, pc.secret),

@@ -12,6 +12,7 @@ import type { HandoffView } from './handoff/handoff';
 import type { OverlapView } from './overlap/overlap-desk';
 import type { PageScreen } from './page/open-page';
 import type { MaskView } from './share/mask-switch';
+import type { ShipView } from './ship/work-ships';
 import type { ShotsView } from './shot/page-shots';
 // 앱 화면과 core 사이의 작은 모양들 (app-bridge.ts)
 
@@ -48,6 +49,8 @@ export interface Told {
   rivals: RivalsView;
   /** 보고 있는 작업의 전후 사진 (5d-3) */
   jobShots: ShotsView;
+  /** 보고 있는 작업의 커밋 · 올리기 · PR (5d-4) */
+  jobShip: ShipView;
   works: WorksView;
   todos: TodosView;
   handoff: HandoffView;

@@ -63,6 +63,7 @@ function tabClose(tab) {
   if (tab.chatId) {
     tabClosed.add(tab.chatId);
     codeForget(tab.chatId);
+    SHIPS.delete(tab.chatId);
   }
   if (state.tabs.length === 0) state.tabs.push(tabNew(tab.kind));
   if (tab === state.on) tabShow(state.tabs[Math.min(at, state.tabs.length - 1)]);

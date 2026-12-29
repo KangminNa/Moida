@@ -26,8 +26,8 @@ type FollowInput = {
  * 켜면 횟수를 처음부터 다시 센다. 전에 연 PR은 지금 세션(chatId)에 묶고, 다른 세션이 연 PR이면 그 세션에서만 켠다
  */
 export class FollowPull extends Command<FollowInput> {
-  readonly name = 'followPull';
-  readonly allow = Operation.OWNER;
+  readonly name: string = 'followPull';
+  readonly allow: string = Operation.OWNER;
 
   input(raw: unknown): FollowInput {
     const given = (raw ?? {}) as { follow?: unknown; followReviews?: unknown };

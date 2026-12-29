@@ -56,22 +56,33 @@ export const taken = (pull: PullRow): TakenPull => ({
   title: pull.title,
 });
 
-/** owner/이름 → 이 공간에 등록한 저장소 (보관한 것은 빼고). 주소 끝이 같은 것 */
+/** owner/이름 → 이 공간에 등록한 저장소 (보관한 것은 빼고). 주소 끝이 같은 것. 없으면 null */
+export async function knownRepo(
+  work: Work,
+  space: string,
+  fullName: string,
+): Promise<RepoRow | null> {
+  if (!FULL_NAME.test(fullName)) throw new RuleViolation('저장소는 owner/이름 모양이에요');
+  const tail = `/${fullName.toLowerCase()}`;
+  const rows = await work.rows(repos, { space_id: space, archived_at: null });
+  return (
+    rows.find((r) =>
+      r.url
+        .toLowerCase()
+        .replace(/\.git$/, '')
+        .endsWith(tail),
+    ) ?? null
+  );
+}
+
+/** knownRepo와 같고, 없으면 422 */
 export async function registered(
   work: Work,
   space: string,
   fullName: string,
   hint = 'repo_link로 먼저 이어 주세요',
 ): Promise<RepoRow> {
-  if (!FULL_NAME.test(fullName)) throw new RuleViolation('저장소는 owner/이름 모양이에요');
-  const tail = `/${fullName.toLowerCase()}`;
-  const rows = await work.rows(repos, { space_id: space, archived_at: null });
-  const repo = rows.find((r) =>
-    r.url
-      .toLowerCase()
-      .replace(/\.git$/, '')
-      .endsWith(tail),
-  );
+  const repo = await knownRepo(work, space, fullName);
   if (!repo)
     throw new RuleViolation(`등록하지 않은 저장소예요: ${fullName}. ${hint}`).because(
       'repo_unknown',

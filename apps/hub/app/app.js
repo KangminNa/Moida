@@ -253,6 +253,7 @@ function take(line) {
     codeStale(was, msg);
   }
   if (msg.type === 'jobCode') codeTake(msg);
+  if (msg.type === 'jobShip') shipTake(msg);
   if (msg.type === 'jobShots') state.shots = msg;
   if (msg.type === 'jobPlace') placeTake(msg);
   if (msg.type === 'engines') rivalEngines(msg);

@@ -42,3 +42,44 @@ test('고르기: 후보 하나이거나 모두 쓰지 않기를 밝힌 것만', 
   assert.equal(pick({ taskId: TASK, none: true }), undefined);
   assert.equal(pick({ taskId: TASK, version: '2' }), undefined);
 });
+
+test('커밋 · PR: 고른 파일과 제목이 있어야 하고, 어디까지인지는 셋 가운데 하나', () => {
+  const ship = (more: object) =>
+    press({
+      do: 'ship',
+      chatId: ID,
+      act: 'pr',
+      files: ['a.ts'],
+      title: ' 고치기 ',
+      body: '',
+      ...more,
+    });
+  const wish = { act: 'pr', files: ['a.ts'], except: [], title: '고치기', body: '', follow: null };
+  assert.deepEqual(ship({}), { do: 'ship', chatId: ID, wish });
+  assert.deepEqual(ship({ follow: true, act: 'commit' }), {
+    do: 'ship',
+    chatId: ID,
+    wish: { ...wish, act: 'commit', follow: true },
+  });
+  assert.deepEqual(ship({ files: [] }), { do: 'ship', chatId: ID, wish: { ...wish, files: [] } });
+  for (const bad of [
+    { act: 'merge' },
+    { act: undefined },
+    { title: '  ' },
+    { title: '가'.repeat(201) },
+    { body: '가'.repeat(20_001) },
+    { files: 'a.ts' },
+    { files: [''] },
+    { files: [1] },
+    { files: Array(501).fill('a.ts') },
+    { chatId: undefined },
+  ])
+    assert.equal(ship(bad), undefined, JSON.stringify(bad).slice(0, 40));
+  assert.deepEqual(press({ do: 'shipLook', chatId: ID }), { do: 'shipLook', chatId: ID });
+  assert.equal(press({ do: 'shipFollow', chatId: ID }), undefined);
+  assert.deepEqual(press({ do: 'shipFollow', chatId: ID, on: false }), {
+    do: 'shipFollow',
+    chatId: ID,
+    on: false,
+  });
+});
