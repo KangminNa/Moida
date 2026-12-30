@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BaseTool, ToolTextBody } from '../platform';
+import { SessionNoteAnswerTool, SessionNoteTakeTool } from './note/session-note.tool';
 import { SessionCardsTool, SessionPlanTool, SessionRelatedTool } from './plan/session-plan.tool';
 import { SessionPushTool } from './push/session-push.tool';
 import {
@@ -34,6 +35,8 @@ export class SessionTools {
     SessionRulesTool,
     SessionRuleTakeTool,
     SessionRuleAnswerTool,
+    SessionNoteTakeTool,
+    SessionNoteAnswerTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -54,6 +57,8 @@ export class SessionTools {
     rules: SessionRulesTool,
     ruleTake: SessionRuleTakeTool,
     ruleAnswer: SessionRuleAnswerTool,
+    noteTake: SessionNoteTakeTool,
+    noteAnswer: SessionNoteAnswerTool,
   ) {
     this.tools = [
       push,
@@ -69,6 +74,8 @@ export class SessionTools {
       rules,
       ruleTake,
       ruleAnswer,
+      noteTake,
+      noteAnswer,
     ];
   }
 }

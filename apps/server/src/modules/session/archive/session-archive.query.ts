@@ -49,6 +49,8 @@ export class SessionArchiveQuery extends BaseQuery implements OnModuleInit {
       SELECT to_jsonb(s) - 'space_id' AS row FROM session.rules s WHERE ${space} ORDER BY s.id`;
     const proofs = await this.sql<{ row: ArchiveRow }[]>`
       SELECT to_jsonb(s) - 'space_id' AS row FROM session.rule_proofs s WHERE ${space} ORDER BY s.id`;
+    const notes = await this.sql<{ row: ArchiveRow }[]>`
+      SELECT to_jsonb(s) - 'space_id' AS row FROM session.notes s WHERE ${space} ORDER BY s.id`;
     return [
       ArchiveTable.file(
         `${SessionRestore.DIR}/rules.json`,
@@ -57,6 +59,10 @@ export class SessionArchiveQuery extends BaseQuery implements OnModuleInit {
       ArchiveTable.file(
         `${SessionRestore.DIR}/rule_proofs.json`,
         proofs.map((r) => r.row),
+      ),
+      ArchiveTable.file(
+        `${SessionRestore.DIR}/notes.json`,
+        notes.map((r) => r.row),
       ),
       ArchiveTable.file(
         `${SessionRestore.DIR}/share_marks.json`,

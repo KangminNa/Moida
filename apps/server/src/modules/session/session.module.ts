@@ -8,6 +8,11 @@ import { SessionBudgetService } from './budget/session-budget.service';
 import { SessionMarkController } from './mark/session-mark.api';
 import { SessionMarkQuery } from './mark/session-mark.query';
 import { SessionMarkService } from './mark/session-mark.service';
+import { SessionNoteController } from './note/session-note.api';
+import { SessionNoteQuery } from './note/session-note.query';
+import { SessionNoteService } from './note/session-note.service';
+import { SessionNoteLearnService } from './note/session-note-learn.service';
+import { SessionNoteTurnsQuery } from './note/session-note-turns.query';
 import { SessionCardsQuery } from './plan/session-cards.query';
 import { SessionChooseQuery } from './plan/session-choose.query';
 import { SessionLearnQuery } from './plan/session-learn.query';
@@ -48,6 +53,7 @@ import { SessionShareService } from './share/session-share.service';
     SessionBudgetController,
     SessionShareController,
     SessionRuleController,
+    SessionNoteController,
     SessionReadController,
   ],
   providers: [
@@ -78,6 +84,10 @@ import { SessionShareService } from './share/session-share.service';
     SessionRuleWordsQuery,
     SessionRuleService,
     SessionRuleLearnService,
+    SessionNoteQuery,
+    SessionNoteTurnsQuery,
+    SessionNoteService,
+    SessionNoteLearnService,
     SessionTools,
     ...SessionTools.PROVIDERS,
   ],

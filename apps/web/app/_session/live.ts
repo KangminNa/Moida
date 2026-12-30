@@ -7,6 +7,7 @@ import type {
   SessionFolders,
   SessionLines,
   SessionList,
+  SessionNotes,
   SessionOutline,
   SessionPlanStats,
   SessionRules,
@@ -102,6 +103,15 @@ export function useWithheld() {
   return useAdminValue(
     'session-withheld',
     () => api<SessionWithheld>('GET', '/api/sessions/withheld'),
+    null,
+  );
+}
+
+/** 세션 하나의 결론 (docs/세션.md 13장) */
+export function useSessionNotes(id: string) {
+  return useLiveValue(
+    `session-notes:${id}`,
+    () => api<SessionNotes>('GET', `/api/sessions/${id}/notes`),
     null,
   );
 }

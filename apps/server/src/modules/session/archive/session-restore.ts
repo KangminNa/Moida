@@ -57,6 +57,17 @@ export class SessionRestore extends ArchiveTableSet {
         ['session_id', 'sessions', false],
       ],
     },
+    {
+      name: 'notes',
+      table: 'session.notes',
+      label: '세션의 결론',
+      key: 'id',
+      spaced: true,
+      refs: [
+        ['session_id', 'sessions', false],
+        ['replaced_by', 'notes', true],
+      ],
+    },
   ];
 
   private constructor(
@@ -118,6 +129,7 @@ export class SessionRestore extends ArchiveTableSet {
         ['share_marks', tables.get('share_marks') ?? []],
         ['rules', tables.get('rules') ?? []],
         ['rule_proofs', tables.get('rule_proofs') ?? []],
+        ['notes', tables.get('notes') ?? []],
       ]),
       chunks,
       sealed,

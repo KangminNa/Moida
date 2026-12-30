@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { LineKind, LineRole, PlanBudgetKind, PlanMarkMark, PlanPrefChoose, RuleClosedBy, RuleProofKind, RuleReadState, RuleState, RuleWrittenBy, SessionOrigin, SessionParentKind, SessionTool, ShareMarkMark, TurnTargetKind, TurnTargetVerb, UseVia } from './session.tables';
+import type { LineKind, LineRole, NoteClosedBy, NoteKind, NoteReadState, NoteState, NoteWrittenBy, PlanBudgetKind, PlanMarkMark, PlanPrefChoose, RuleClosedBy, RuleProofKind, RuleReadState, RuleState, RuleWrittenBy, SessionOrigin, SessionParentKind, SessionTool, ShareMarkMark, TurnTargetKind, TurnTargetVerb, UseVia } from './session.tables';
 
 const sessionSchema = pgSchema('session');
 
@@ -17,6 +17,38 @@ export const lines = sessionSchema.table('lines', {
   cut: boolean('cut').notNull(),
   at: timestamp('at', { withTimezone: true }),
   source_ref: text('source_ref').notNull(),
+});
+
+/** session.note_reads */
+export const noteReads = sessionSchema.table('note_reads', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  to_n: integer('to_n').notNull(),
+  state: text('state').$type<NoteReadState>().notNull(),
+  given: jsonb('given'),
+  tries: integer('tries').notNull(),
+  asked_at: timestamp('asked_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
+});
+
+/** session.notes */
+export const notes = sessionSchema.table('notes', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  session_id: uuid('session_id').notNull(),
+  from_n: integer('from_n').notNull(),
+  n: integer('n').notNull(),
+  kind: text('kind').$type<NoteKind>().notNull(),
+  note: text('note').notNull(),
+  state: text('state').$type<NoteState>().notNull(),
+  written_by: text('written_by').$type<NoteWrittenBy>().notNull(),
+  closed_by: text('closed_by').$type<NoteClosedBy>(),
+  replaced_by: uuid('replaced_by'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
 });
 
 /** session.plan_budgets */

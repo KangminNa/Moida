@@ -1,3 +1,5 @@
+import type { SessionNote } from './types';
+
 // 세션 값 → 화면 문구 (S1f)
 
 /** 세션을 남긴 도구 (서버 SESSION_TOOL · 출처 moda) */
@@ -44,6 +46,14 @@ export const SIGNAL_KIND: Record<string, string> = {
   compact: '압축',
   files_changed: '바꾼 파일',
   api_error: 'API 오류',
+};
+
+/** 결론의 종류 (서버 NoteKind) */
+export const NOTE_KIND: Record<SessionNote['kind'], string> = {
+  decided: '정함',
+  made: '만듦',
+  removed: '지움',
+  left: '남음',
 };
 
 /** 하위 세션이 부모와 이어진 방식 (서버 SESSION_PARENT_KIND) */

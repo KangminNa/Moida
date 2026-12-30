@@ -22,6 +22,55 @@ export interface LineRow {
 }
 export type LineNew = Partial<LineRow> & Pick<LineRow, 'session_id' | 'seq' | 'role' | 'kind' | 'text' | 'source_ref'>;
 
+/** session.note_reads.state (값 목록 CHECK) */
+export const NOTE_READ_STATE = ['taken', 'done'] as const;
+export type NoteReadState = (typeof NOTE_READ_STATE)[number];
+/** session.note_reads */
+export interface NoteReadRow {
+  id: string;
+  space_id: string;
+  to_n: number;
+  state: NoteReadState;
+  given: unknown | null;
+  tries: number;
+  asked_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type NoteReadNew = Partial<NoteReadRow> & Pick<NoteReadRow, 'id' | 'space_id' | 'to_n' | 'state' | 'created_at' | 'updated_at'>;
+
+/** session.notes.kind (값 목록 CHECK) */
+export const NOTE_KIND = ['decided', 'made', 'removed', 'left'] as const;
+export type NoteKind = (typeof NOTE_KIND)[number];
+/** session.notes.state (값 목록 CHECK) */
+export const NOTE_STATE = ['active', 'off'] as const;
+export type NoteState = (typeof NOTE_STATE)[number];
+/** session.notes.written_by (값 목록 CHECK) */
+export const NOTE_WRITTEN_BY = ['ai', 'person'] as const;
+export type NoteWrittenBy = (typeof NOTE_WRITTEN_BY)[number];
+/** session.notes.closed_by (값 목록 CHECK) */
+export const NOTE_CLOSED_BY = ['ai', 'person'] as const;
+export type NoteClosedBy = (typeof NOTE_CLOSED_BY)[number];
+/** session.notes */
+export interface NoteRow {
+  id: string;
+  space_id: string;
+  session_id: string;
+  from_n: number;
+  n: number;
+  kind: NoteKind;
+  note: string;
+  state: NoteState;
+  written_by: NoteWrittenBy;
+  closed_by: NoteClosedBy | null;
+  replaced_by: string | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type NoteNew = Partial<NoteRow> & Pick<NoteRow, 'id' | 'space_id' | 'session_id' | 'from_n' | 'n' | 'kind' | 'note' | 'state' | 'written_by' | 'created_at' | 'updated_at'>;
+
 /** session.plan_budgets.kind (값 목록 CHECK) */
 export const PLAN_BUDGET_KIND = ['chat', 'code', 'browser'] as const;
 export type PlanBudgetKind = (typeof PLAN_BUDGET_KIND)[number];

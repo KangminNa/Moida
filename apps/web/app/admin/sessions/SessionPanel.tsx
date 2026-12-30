@@ -9,6 +9,7 @@ import { useSessionLines, useSessionOutline } from '../../_session/live';
 import type { SessionItem, SessionOutline } from '../../_session/types';
 import { TakeLines, TakeOver } from '../chats/TakeOver';
 import { SessionLinks } from './SessionLinks';
+import { SessionNotes } from './SessionNotes';
 import { SessionTurns } from './SessionTurns';
 
 // 세션 하나 (S1f): 규칙 카드 · 부모와 하위 세션 · 목차 · 줄 200개씩. 처음 열면 이어 읽을 자리(마지막 compact 요약)부터.
@@ -49,6 +50,7 @@ export function SessionPanel({ id, at = null }: { id: string; at?: number | null
         </Link>
       )}
       {owner && resumable && <TakeOver from={{ sessionId: id }} owner={owner} />}
+      <SessionNotes id={id} onRead={setFrom} />
       <SessionTurns sessionId={id} turns={outline.data.turns} onRead={setFrom} />
       <SessionLinks related={outline.data.related} />
       {outline.data.marks.length > 0 && (
