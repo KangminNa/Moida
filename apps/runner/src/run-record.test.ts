@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { ClaudeCli } from './claude-cli';
 import { ClaudeStream } from './claude-stream';
+import { CODEX_SESSIONS } from './cli-sessions';
 import { CodexCli } from './codex-cli';
 import { CodexStream } from './codex-stream';
 import { Job } from './job';
@@ -198,11 +199,46 @@ describe('재개 (지시문 · CLI 인자)', () => {
     await plainSpace.remove();
   });
 
-  test('Codex: 늘 새로 시작한다 (--ephemeral)', async () => {
+  test('Codex: 고정 자리면 세션 파일만 남기고 로그인 · 설정은 지운다', async () => {
+    const place = new LineagePlace(join(dir, 'codex'), CODEX_SESSIONS);
+    const day = join(place.root, 'config', 'sessions', '2026', '12', '30');
+    mkdirSync(day, { recursive: true });
+    const file = join(day, 'rollout-2026-12-30T01-02-03-th-1.jsonl');
+    writeFileSync(file, '{}');
+    // 같은 대화를 앞서 Claude가 맡았다: 그 세션은 Codex가 열지 못한다
+    mkdirSync(join(place.root, 'config', 'projects', '-work'), { recursive: true });
+    writeFileSync(join(place.root, 'config', 'projects', '-work', 'cl-1.jsonl'), '{}');
+    await place.remember('cl-1', true);
+    assert.equal(await place.resumable('cl-1'), null);
+    await place.remember('th-1', true);
+    assert.equal(await place.resumable('th-1'), 'th-1');
+    assert.equal(await place.resumable('1'), null, '이름의 뒷부분만 같은 세션');
+
     const codex = new CodexCli('codex', '{"tokens":{}}', 'https://blog/mcp', dir);
-    const workspace = await codex.open(job({ lineage: 'task:t-1', keep: true, resume: null }));
-    assert.ok(codex.args(workspace).includes('--ephemeral'));
+    const ready = job({ lineage: 'task:t-1', keep: true, resume: null });
+    const workspace = await codex.open(ready, null, place);
+    assert.ok(existsSync(join(workspace.configDir, 'auth.json')));
+    assert.ok(codex.args(workspace).includes('--ephemeral'), 'codex exec는 남기지 않는다');
     await workspace.remove();
+    assert.deepEqual(readdirSync(join(place.root, 'config')), ['sessions']);
+    assert.ok(existsSync(file));
+  });
+
+  test('세션이 스킬 글을 기억하는지는 세션 파일로 본다. CLI가 대화를 줄인 뒤에는 다시', async () => {
+    const place = new LineagePlace(join(dir, 'skill'), CODEX_SESSIONS);
+    mkdirSync(join(place.root, 'config', 'sessions'), { recursive: true });
+    const file = join(place.root, 'config', 'sessions', 'rollout-x-th-2.jsonl');
+    const said = JSON.stringify({ type: 'response_item', payload: { text: '앞\n"글"\n뒤' } });
+    const cut = (payload: object) => JSON.stringify({ time: 1, type: 'compacted', payload });
+    writeFileSync(file, `${said}\n`);
+    assert.equal(await place.remembers('th-2', '"글"\n뒤'), true);
+    assert.equal(await place.remembers('th-2', '고친 글'), false);
+    assert.equal(await place.remembers('th-2', ''), false);
+    assert.equal(await place.remembers('th-3', '"글"'), false, '없는 세션');
+    writeFileSync(file, `${said}\n${cut({ message: '요약' })}\n`);
+    assert.equal(await place.remembers('th-2', '"글"\n뒤'), false);
+    writeFileSync(file, `${said}\n${cut({ history: ['"글"\n뒤'] })}\n`);
+    assert.equal(await place.remembers('th-2', '"글"\n뒤'), true, '줄인 대화에도 남았다');
   });
 
   test('스트림이 CLI 세션 id를 읽는다 (Claude의 init, Codex의 thread)', () => {

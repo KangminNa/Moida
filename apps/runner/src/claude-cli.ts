@@ -6,6 +6,7 @@ import { ClaudeSignin } from './claude-signin';
 import { ClaudeStream } from './claude-stream';
 import { CliCommand } from './cli-command';
 import { CliRuntime } from './cli-runtime';
+import { CLAUDE_SESSIONS } from './cli-sessions';
 import { DevtoolsMcp } from './devtools-mcp';
 import type { EngineAdapter } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
@@ -348,7 +349,7 @@ export class ClaudeEngine implements EngineAdapter {
   readonly ownLogin = 'CLAUDE_CODE_OAUTH_TOKEN';
   readonly ownFile = null;
   readonly ownMethod = 'subscription';
-  readonly resumes = true;
+  readonly sessions = CLAUDE_SESSIONS;
   /** 재 본 가장 옛 버전 (서버 이미지의 버전). 그 전 CLI는 도중에 온 말을 따로 답한다 */
   readonly hearsFrom = [2, 1, 302];
   /** 작업 폴더의 photos/에 받은 사진을 Read로 본다 (그림 파일을 읽으면 그림으로 받는다) */

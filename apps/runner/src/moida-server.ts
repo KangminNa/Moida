@@ -23,6 +23,7 @@ import type { UploadFile } from './upload-files';
 /** session_push로 보내는 조각 하나 */
 export type SessionChunk = {
   requestId: string;
+  tool: 'claude_code' | 'codex';
   fileKey: string;
   fromByte: number;
   data: Buffer;
@@ -180,7 +181,7 @@ export class MoidaServer {
   async pushSession(chunk: SessionChunk): Promise<number> {
     const body = await this.mcp.call('session_push', {
       request_id: chunk.requestId,
-      tool: 'claude_code',
+      tool: chunk.tool,
       file_key: chunk.fileKey,
       from_byte: chunk.fromByte,
       data: chunk.data.toString('base64'),

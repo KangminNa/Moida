@@ -6,7 +6,7 @@ import { ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import type { RunLog } from './redactor';
 
-// Moda 세션 넣기 (S1c, docs/세션.md 5장). 세션 파일을 남기는 일(run.keep, Claude)이 끝나면
+// Moda 세션 넣기 (S1c, docs/세션.md 5장). 세션 파일을 남기는 일(run.keep, Claude · Codex)이 끝나면
 // 세션 키 자리의 CLI 세션 파일(본 세션 + 하위 에이전트)을 서버에 바이트 자리로 이어 넣는다.
 // 러너 기기 토큰으로 보내고 task_id를 붙인다: 작업 토큰은 일이 끝나면 죽는다. 서버는 이 러너가 돌린 일인지 본다.
 // 파일 키는 "<세션 키 자리 이름>/<자리 안 경로>"라 같은 대화의 다음 회차가 같은 파일을 이어 쓰면 같은 세션에 붙는다.
@@ -44,13 +44,21 @@ export class SessionUpload {
       let from = await place.pushedTo(fileKey);
       if (from > size) from = 0; // 파일이 새로 쓰였다: 서버가 겹침 · 틈으로 알려 준다
       let realign = 0;
+      const { tool } = place.sessions;
       while (from < size) {
         const data = Buffer.alloc(Math.min(SessionUpload.CHUNK, size - from));
         const { bytesRead } = await file.read(data, 0, data.length, from);
         if (bytesRead === 0) break;
         const chunk = data.subarray(0, bytesRead);
         const sent = await this.server
-          .pushSession({ requestId: randomUUID(), fileKey, fromByte: from, data: chunk, taskId })
+          .pushSession({
+            requestId: randomUUID(),
+            tool,
+            fileKey,
+            fromByte: from,
+            data: chunk,
+            taskId,
+          })
           .catch((error: unknown) => SessionUpload.expectedOf(error));
         if (sent === from) throw new Error('서버가 조각을 받지 않았어요');
         // 서버가 받은 끝이 다르다 (pushed.json을 잃었거나 다른 실행이 먼저 넣음): 그 자리부터

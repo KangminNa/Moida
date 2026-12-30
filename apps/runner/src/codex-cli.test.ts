@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -86,6 +86,22 @@ describe('Codex 설정', () => {
       assert.doesNotMatch(own, /approval_mode/);
     } finally {
       await workspace.remove();
+    }
+  });
+
+  test('사람 폴더에서 하는 일이면 그 폴더의 .codex 설정을 믿지 않는다', async () => {
+    const cli = new CodexCli('codex', AUTH, 'http://x/mcp', skills);
+    const folder = await realpath(await mkdtemp(join(tmpdir(), 'codex-folder-')));
+    const chat = { chatId: 'c', turn: 1, workDir: folder };
+    const task = { id: 'task-1', kind: 'general', title: '초안', payload: { chat } };
+    const workspace = await cli.open(job({ task }));
+    try {
+      const toml = await readFile(join(workspace.configDir, 'config.toml'), 'utf8');
+      const untrusted = `[projects.${JSON.stringify(folder)}]\ntrust_level = "untrusted"`;
+      assert.ok(toml.includes(untrusted), toml);
+    } finally {
+      await workspace.remove();
+      await rm(folder, { recursive: true });
     }
   });
 

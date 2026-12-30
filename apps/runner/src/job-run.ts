@@ -87,7 +87,7 @@ export class JobRun {
     this.reporter.method = login.method;
     this.credentials = new CredentialWriteBack(server, job.taskId, log, login);
     const store = new LineageStore(config.lineagesDir);
-    this.recorder = new RunRecorder(store, engine?.resumes ?? false, log, server);
+    this.recorder = new RunRecorder(store, engine?.sessions ?? null, log, server);
   }
 
   async perform(): Promise<void> {
@@ -195,7 +195,7 @@ export class JobRun {
     const wake = new AbortController();
     const child = tool.start(job, place, prompts, (line) => {
       this.reporter.add(stream.read(line), line);
-      this.reporter.noteStream(stream, job.lineage?.resumed ?? false);
+      this.reporter.noteStream(stream, stream.resumed ?? job.lineage?.resumed ?? false);
       if (stream.breach !== null || stream.stuck !== null) wake.abort();
     });
     this.reporter.inbox.attach(child, (text) => prompts.fill('chat-say', { text }));

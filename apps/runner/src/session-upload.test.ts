@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import { CODEX_SESSIONS } from './cli-sessions';
 import { Json } from './json';
 import { LineagePlace } from './lineage-store';
 import { ToolRefused } from './mcp-client';
@@ -79,6 +80,26 @@ describe('SessionUpload', () => {
       [[SessionUpload.CHUNK + 10, 'bb', 'task-2']],
     );
     assert.equal(ends.get('p1/config/projects/-work/sess-1.jsonl'), SessionUpload.CHUNK + 12);
+  });
+
+  test('Codex의 세션 파일은 codex로 넣고 다음 실행은 이어서', async () => {
+    const place = new LineagePlace(join(dir, 'cx'), CODEX_SESSIONS);
+    const day = join('config', 'sessions', '2026', '12', '30');
+    mkdirSync(join(place.root, day), { recursive: true });
+    const path = join(day, 'rollout-2026-12-30T01-02-03-01a2-b3.jsonl');
+    writeFileSync(join(place.root, path), 'a\n');
+    writeFileSync(join(place.root, day, 'rollout-2026-12-30T01-02-03-other.jsonl'), 'x\n');
+    const { server, sent } = fakeServer();
+    await new SessionUpload(server, log).push(place, '01a2-b3', 'task-1');
+    appendFileSync(join(place.root, path), 'b\n');
+    await new SessionUpload(server, log).push(place, '01a2-b3', 'task-2');
+    assert.deepEqual(
+      sent.map((c) => [c.tool, c.fileKey, c.fromByte, c.data.toString(), c.taskId]),
+      [
+        ['codex', `cx/${path}`, 0, 'a\n', 'task-1'],
+        ['codex', `cx/${path}`, 2, 'b\n', 'task-2'],
+      ],
+    );
   });
 
   test('pushed.json을 잃으면 서버가 받은 끝부터', async () => {

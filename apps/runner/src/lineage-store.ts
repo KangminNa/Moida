@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { chmod, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ClaudeStream } from './claude-stream';
+import { CLAUDE_SESSIONS, type CliSessions } from './cli-sessions';
 
 // 세션 키마다 고정 자리 (CLI 세션 재개, 기획서 결정 2026-11-17). Claude Code는 세션 파일을 설정 폴더의
 // projects/<작업 폴더>/<세션 id>.jsonl에 남기고, 재개(--resume)는 같은 설정 폴더 · 같은 작업 폴더에서만 찾는다.
+// Codex는 sessions/<날짜>/rollout-…-<세션 id>.jsonl에 남기고 같은 설정 폴더에서 찾는다 (2026-12-30. 엔진마다의 자리는 CliSessions).
 // 그래서 세션 키마다 폴더 하나를 두고 실행마다 그 자리를 다시 쓴다:
-//   config/projects/  CLI의 세션 파일 (남긴다)
+//   config/projects/  CLI의 세션 파일 (남긴다). Codex는 config/sessions/. 엔진이 바뀌면 앞 엔진의 것은 지운다 (서로 열지 못한다)
 //   meta.json         앞 실행이 남긴 CLI 세션과 잘 끝났는지 · 관리자가 멈춰 끊겼는지 { cliSession, endedOk, cut, at, tools }
 //   pushed.json       서버에 넣은 세션 파일마다 끝 바이트 { <파일 키>: n } (S1c, SessionUpload)
 //   lock              지금 쓰는 실행의 pid. 같은 세션 키의 일이 동시에 돌면 뒤의 것은 임시 자리에서 새로 시작한다
@@ -23,12 +24,16 @@ export class LineageStore {
   constructor(private readonly dir: string) {}
 
   /** 세션 키의 자리를 잡는다. 다른 실행이 쓰는 중이면 null (그 실행은 임시 자리에서 새로 시작한다) */
-  async claim(lineage: string, now = new Date()): Promise<LineagePlace | null> {
+  async claim(
+    lineage: string,
+    sessions: CliSessions = CLAUDE_SESSIONS,
+    now = new Date(),
+  ): Promise<LineagePlace | null> {
     await mkdir(this.dir, { recursive: true, mode: 0o700 });
     await this.assertMine();
     await this.sweep(now);
     const name = createHash('sha256').update(lineage).digest('hex').slice(0, 32);
-    const place = new LineagePlace(join(this.dir, name));
+    const place = new LineagePlace(join(this.dir, name), sessions);
     await mkdir(place.root, { recursive: true, mode: 0o700 });
     return (await place.lock()) ? place : null;
   }
@@ -65,7 +70,6 @@ export class LineagePlace {
   private static readonly LOCK = 'lock';
   private static readonly PUSHED = 'pushed.json';
   private static readonly CONFIG = 'config';
-  private static readonly PROJECTS = 'projects';
   /**
    * 세션 파일이 부른 도구의 이름공간 (MCP 서버 이름). 다르면 재개하지 않는다 (2026-11-28): 이름을 cairn → moida로 바꾼 뒤
    * 재개한 대화가 앞 기록대로 mcp__cairn__split를 불러 "없는 도구"로 거듭 거절돼 대표가 일을 맡기지 못했다
@@ -74,7 +78,11 @@ export class LineagePlace {
   /** CLI가 알린 세션 id의 모양 (파일 이름으로 쓴다) */
   private static readonly SESSION_ID = /^[A-Za-z0-9-]{1,120}$/;
 
-  constructor(readonly root: string) {}
+  constructor(
+    readonly root: string,
+    /** 지금 쓰는 엔진이 세션 파일을 두는 법 */
+    readonly sessions: CliSessions = CLAUDE_SESSIONS,
+  ) {}
 
   /** 비어 있으면 잡는다. 살아 있는 다른 실행이 쥐었으면 false. 끝난 프로세스의 것은 거둔다 */
   async lock(): Promise<boolean> {
@@ -123,11 +131,19 @@ export class LineagePlace {
     if (meta.endedOk !== true && !(cutOk && meta.cut === true)) return null;
     if (meta.tools !== LineagePlace.TOOLS) return null;
     if (now.getTime() - Date.parse(String(meta.at)) > LineageStore.KEEP_MS) return null;
-    const projects = join(this.root, LineagePlace.CONFIG, LineagePlace.PROJECTS);
-    const dirs = await readdir(projects).catch(() => [] as string[]);
-    return dirs.some((dir) => existsSync(join(projects, dir, `${candidate}.jsonl`)))
-      ? candidate
-      : null;
+    return (await this.sessionFiles(candidate)).length > 0 ? candidate : null;
+  }
+
+  /**
+   * 그 세션이 이 글을 아직 기억하는가 (Codex의 스킬 글: 지시문에 실으므로 이어받을 때마다 쌓이지 않게).
+   * CLI가 긴 대화를 줄인 뒤(compacted)에는 그 줄부터가 AI가 보는 것이다
+   */
+  async remembers(cliSession: string, text: string): Promise<boolean> {
+    const [main] = await this.sessionFiles(cliSession);
+    if (main === undefined || text === '') return false;
+    const session = await readFile(join(this.root, main), 'utf8').catch(() => '');
+    const at = session.lastIndexOf(JSON.stringify(text).slice(1, -1));
+    return at >= 0 && at > session.lastIndexOf('"type":"compacted"');
   }
 
   /** 이번 실행이 남긴 CLI 세션과 잘 끝났는지 (다음 실행이 재개할지 본다). 세션을 모르면 지운다 */
@@ -144,33 +160,26 @@ export class LineagePlace {
     await writeFile(path, JSON.stringify(meta), { mode: 0o600 });
   }
 
-  /** 실행 앞뒤로: 세션 파일(config/projects) · meta.json · lock만 두고 지운다 (작업 토큰 · 작업 폴더가 남지 않게) */
+  /** 실행 앞뒤로: 세션 파일(CliSessions.dir) · meta.json · lock만 두고 지운다 (작업 토큰 · 작업 폴더가 남지 않게) */
   async clear(): Promise<void> {
     const kept = [LineagePlace.CONFIG, LineagePlace.META, LineagePlace.LOCK, LineagePlace.PUSHED];
     for (const name of await readdir(this.root).catch(() => [] as string[]))
       if (!kept.includes(name)) await rm(join(this.root, name), { recursive: true, force: true });
     const config = join(this.root, LineagePlace.CONFIG);
     for (const name of await readdir(config).catch(() => [] as string[]))
-      if (name !== LineagePlace.PROJECTS)
+      if (name !== this.sessions.dir)
         await rm(join(config, name), { recursive: true, force: true });
   }
 
   /**
-   * CLI 세션 하나의 파일들 (S1c): projects/<작업 폴더>/<세션>.jsonl과 그 아래 하위 에이전트의 jsonl
-   * (<세션>/subagents/*.jsonl). 경로는 이 자리(root)에서 본 것. 세션 id 모양이 아니면 없음
+   * CLI 세션 하나의 파일들 (S1c): 본 세션과 그 아래 하위 에이전트의 jsonl. 경로는 이 자리(root)에서 본 것.
+   * 세션 id 모양이 아니거나 본 세션이 없으면 없음
    */
   async sessionFiles(cliSession: string): Promise<string[]> {
     if (!LineagePlace.SESSION_ID.test(cliSession)) return [];
-    const projects = join(LineagePlace.CONFIG, LineagePlace.PROJECTS);
-    const found: string[] = [];
-    for (const dir of await readdir(join(this.root, projects)).catch(() => [] as string[])) {
-      const main = join(projects, dir, `${cliSession}.jsonl`);
-      if (existsSync(join(this.root, main))) found.push(main);
-      const subs = join(projects, dir, cliSession, 'subagents');
-      for (const name of await readdir(join(this.root, subs)).catch(() => [] as string[]))
-        if (name.endsWith('.jsonl')) found.push(join(subs, name));
-    }
-    return found;
+    const dir = join(LineagePlace.CONFIG, this.sessions.dir);
+    const found = await this.sessions.find(join(this.root, dir), cliSession);
+    return found.map((path) => join(dir, path));
   }
 
   /** 서버에 넣은 끝 바이트 (파일 키마다). 모르면 0 */

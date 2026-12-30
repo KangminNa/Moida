@@ -234,7 +234,7 @@ export class GeminiEngine implements EngineAdapter {
   readonly ownLogin = 'GEMINI_API_KEY';
   readonly ownFile = null;
   readonly ownMethod = 'api_key';
-  readonly resumes = false;
+  readonly sessions = null;
   readonly photos = null;
   readonly signin = new TokenOnlySignin();
 

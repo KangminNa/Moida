@@ -44,6 +44,7 @@ export class CodexStream implements AiStream {
   private breachText: string | null = null;
   private thread: string | null = null;
   private modelName: string | null = null;
+  private again = false;
   private readItems: string[] = [];
   private answered = false;
 
@@ -90,9 +91,14 @@ export class CodexStream implements AiStream {
     return [];
   }
 
-  /** thread.started의 thread_id. Codex는 늘 새로 시작해(--ephemeral) 재개하지 않고 기록에만 남긴다 */
+  /** thread.started의 thread_id */
   get sessionId(): string | null {
     return this.thread;
+  }
+
+  /** 앞 세션을 이어받았는가 (CodexTalk이 적는다. 이어받지 못해 새로 시작했으면 false) */
+  get resumed(): boolean {
+    return this.again;
   }
 
   /** 한 줄을 읽는다 */
@@ -103,6 +109,7 @@ export class CodexStream implements AiStream {
       case 'thread.started':
         this.thread = event.optionalText('thread_id') ?? this.thread;
         this.modelName = event.optionalText('model') ?? this.modelName;
+        this.again = event.flag('resumed');
         return [];
       case 'item.started':
         return this.started(event.child('item'));
