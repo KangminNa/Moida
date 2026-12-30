@@ -593,7 +593,7 @@ function osPermView() {
         'div',
         { class: 'w' },
         h('div', null, 'macOS 권한'),
-        h('div', null, '목록에서 켜져 있는데도 꺼짐이면 다시 맞추기 (새 판은 다른 앱으로 보여요)'),
+        h('div', null, '켰는데도 여기서 꺼짐이면 다시 맞추기를 누르고 다시 켜 주세요'),
       ),
       h(
         'button',

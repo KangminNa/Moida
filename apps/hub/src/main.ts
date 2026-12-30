@@ -168,8 +168,7 @@ function run(preview: boolean): void {
   // 오래 도는 명령 · 되돌리기 목록 (H3b): 바뀌면 앱 화면과 서버에
   opened.show(bridge, () => link?.procsChanged());
   // macOS 권한 (H4b): 지금 모습만 알리고, 묻는 창은 앱에서 사람이 누를 때만
-  const permit =
-    desk && process.platform === 'darwin' ? new DeskPermit(desk, (p) => bridge.osPerm(p)) : null;
+  const permit = DeskPermit.here(desk, hubHome, pkg.version, (p) => bridge.osPerm(p));
   void permit?.check();
   const undos = () => void undo.list().then((items) => bridge.undos(items));
   undo.onChange(undos);
@@ -302,7 +301,7 @@ function run(preview: boolean): void {
     undo: (id) => void undo.restore(id).catch(() => undos()),
     osPermAsk: () => void permit?.ask(),
     osPermReset: () => void permit?.reset(),
-    osPermOpen: (pane) => permit?.open(pane),
+    osPermOpen: (pane) => void permit?.open(pane),
     ...tab.commands,
     claudeLogin: (value) => void setup.use(value),
     setup: models.step,
