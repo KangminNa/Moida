@@ -41,7 +41,7 @@ export function DirectSessionItem({
     <span className="work-row-top">
       <WorkDot state={directState(s.state) ?? 'ok'} />
       <b className={as === 'row' ? 'clamp-1' : undefined}>{directTitle(s)}</b>
-      {as === 'row' && <time dateTime={s.at}>{ago(s.at)}</time>}
+      {as === 'row' && <span className="work-chip">{s.hub}</span>}
     </span>
   );
   const text = (
@@ -59,6 +59,7 @@ export function DirectSessionItem({
     <button
       type="button"
       className={as === 'card' ? 'work-card' : 'work-row'}
+      data-as={as === 'row' ? 'code' : undefined}
       disabled={opening.busy !== null}
       onClick={() => void open()}
     >
@@ -66,6 +67,7 @@ export function DirectSessionItem({
       <span className={as === 'card' ? 'work-direct' : 'work-row-sub'}>
         {chip}
         {text}
+        {as === 'row' && <time dateTime={s.at}>{ago(s.at)}</time>}
       </span>
       {same && <small className="work-ask">{same}</small>}
       {note}

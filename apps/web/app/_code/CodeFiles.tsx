@@ -7,6 +7,7 @@ import { Icon } from '../_ui/Icon';
 import { Unsaved } from './CodeChanges';
 import { CodeFile } from './CodeFile';
 import type { CodePlace } from './CodePanel';
+import { CodeSide } from './CodeSide';
 import { useCodeDesk } from './use-desk';
 import { useFresh } from './use-fresh';
 
@@ -14,14 +15,14 @@ type Entry = CodeTree['entries'][number];
 const FIND_MS = 250;
 
 /** 나무의 줄들이 함께 받는 것 */
-type Tree = Pick<CodePlace, 'hubId' | 'dir' | 'file' | 'working'> & {
+type Tree = Pick<CodePlace, 'hubId' | 'dir' | 'file' | 'working' | 'listOnly'> & {
   dirty: ReadonlySet<string>;
   onPick: (path: string) => void;
 };
 
 // 파일 화면 (O3): 왼쪽 폴더 나무(연 폴더만 그때 읽는다)와 이름으로 찾기, 오른쪽 파일
 export function CodeFiles(place: CodePlace) {
-  const { hubId, dir, file, onFile, working } = place;
+  const { hubId, dir, file, onFile, working, slot, listOnly = false } = place;
   const { desk } = useCodeDesk(hubId, dir);
   const [typed, setTyped] = useState('');
   const [find, setFind] = useState('');
@@ -34,12 +35,13 @@ export function CodeFiles(place: CodePlace) {
     dir,
     file,
     working,
+    listOnly,
     dirty: new Set(Object.keys(desk.drafts)),
     onPick: onFile,
   };
 
-  return (
-    <div className="code-split" data-open={file !== null || undefined}>
+  const list = (
+    <CodeSide slot={slot}>
       <nav className="code-side" aria-label="폴더">
         <label className="code-find">
           <Icon name="search" />
@@ -53,11 +55,21 @@ export function CodeFiles(place: CodePlace) {
         </label>
         {find ? <Found {...tree} find={find} /> : <Level {...tree} path="" depth={0} />}
       </nav>
-      {file ? (
+    </CodeSide>
+  );
+
+  return (
+    <div
+      className="code-split"
+      data-open={file !== null || undefined}
+      data-apart={slot !== undefined || undefined}
+    >
+      {list}
+      {listOnly ? null : file ? (
         <CodeFile key={file} {...place} path={file} />
       ) : (
         <div className="code-main">
-          <p className="rows-empty">왼쪽에서 파일을 골라 주세요</p>
+          <p className="rows-empty">파일을 고르면 여기에 보여요</p>
         </div>
       )}
     </div>
@@ -86,7 +98,7 @@ function Found({ find, ...tree }: Tree & { find: string }) {
 /** 폴더 한 층 */
 function Level({ path, depth, ...tree }: Tree & { path: string; depth: number }) {
   const level = useCodeTree(tree.hubId, tree.dir, path);
-  useFresh(level.reload, tree.working);
+  useFresh(level.reload, tree.working, tree.listOnly);
   if (!level.data)
     return level.error ? (
       <p className="error">{level.error}</p>

@@ -10,18 +10,27 @@ import { AI_HREF, APPROVALS_HREF, HUBS_HREF } from '../menu';
 const NEAR_FULL = 90;
 /** 작업 화면의 키 */
 const KEYS: readonly (readonly [string, string])[] = [
-  ['⌘K', '세션 · 컴퓨터 고르기'],
-  ['Alt N', '새 세션'],
-  ['Alt ↑ ↓', '앞뒤 세션'],
+  ['⌘K', '작업 · 컴퓨터 고르기'],
+  ['Alt N', '새 작업'],
+  ['Alt ↑ ↓', '앞뒤 작업'],
   ['Alt B', '진행판'],
   ['⌘\\', '나란히 보기'],
   ['⌘J', '오른쪽 칸 접기'],
-  ['⌘1~5', '컴퓨터 탭'],
+  ['⌘1~5', '오른쪽 칸의 탭'],
   ['/', '명령'],
 ];
 
 // 작업 화면의 아래 상태 줄 (O1 2026-12-22): 구독 사용량(창마다) · 기다리는 승인 · 켜진 컴퓨터 · 키 목록
-export function WorkStatus({ hubs, waiting }: { hubs: readonly Hub[]; waiting: number }) {
+export function WorkStatus({
+  hubs,
+  waiting,
+  running,
+}: {
+  hubs: readonly Hub[];
+  waiting: number;
+  /** 일하는 중인 작업 수 */
+  running: number;
+}) {
   const engines = useEngines();
   const plan = usePlanWindows().filter((w) => w.percent !== null);
   const on = hubs.filter((h) => h.online).length;
@@ -44,6 +53,7 @@ export function WorkStatus({ hubs, waiting }: { hubs: readonly Hub[]; waiting: n
         );
       })}
       <span className="work-status-end">
+        {running > 0 && <span>일하는 중 {running}</span>}
         {waiting > 0 && (
           <Link className="work-ask" href={APPROVALS_HREF}>
             승인 {waiting}
@@ -69,5 +79,33 @@ export function WorkStatus({ hubs, waiting }: { hubs: readonly Hub[]; waiting: n
         </details>
       </span>
     </footer>
+  );
+}
+
+/** 폰에서 한 번에 보이는 칸 */
+export type WorkView = 'rail' | 'main' | 'pc';
+
+const VIEWS: readonly [WorkView, string][] = [
+  ['rail', '목록'],
+  ['main', '작업'],
+  ['pc', '상태'],
+];
+
+// 폰의 아래 칸 바꾸기 (상태 줄 대신)
+export function WorkSwitch({ view, onView }: { view: WorkView; onView: (view: WorkView) => void }) {
+  return (
+    <nav className="work-switch" aria-label="칸 바꾸기">
+      {VIEWS.map(([key, name]) => (
+        <button
+          key={key}
+          type="button"
+          className={view === key ? 'on' : undefined}
+          aria-current={view === key ? 'true' : undefined}
+          onClick={() => onView(key)}
+        >
+          {name}
+        </button>
+      ))}
+    </nav>
   );
 }

@@ -90,6 +90,7 @@ export function NotificationBell() {
         type="button"
         className="dock-item bell-button"
         aria-expanded={open}
+        title="알림"
         aria-label={unread > 0 ? `알림, 안 읽음 ${unread}개` : '알림'}
         onClick={() => setOpen(!open)}
       >

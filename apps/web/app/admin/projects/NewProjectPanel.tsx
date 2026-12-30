@@ -14,10 +14,13 @@ import { type NewProject, RepoProjectForm } from './RepoProjectForm';
 export function NewProjectPanel({
   onClose,
   onMade,
+  onDone,
 }: {
   onClose: () => void;
   /** 만든 뒤 목록 다시 읽기 */
   onMade: () => Promise<void>;
+  /** 만든 프로젝트로 할 일 (작업 화면은 거기서 새 작업을 연다). 없으면 그 프로젝트 화면으로 */
+  onDone?: (project: Project) => void;
 }) {
   const router = useRouter();
   const save = useAction();
@@ -51,7 +54,8 @@ export function NewProjectPanel({
       await remote.reload();
       return false;
     }
-    router.push(`${PROJECTS_HREF}/${made.data.id}`);
+    if (onDone) onDone(made.data);
+    else router.push(`${PROJECTS_HREF}/${made.data.id}`);
     return true;
   }
 

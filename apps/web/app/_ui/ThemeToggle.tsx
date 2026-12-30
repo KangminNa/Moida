@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 
-// 밝은 화면 · 어두운 화면 전환 (선 아이콘 달 · 해). 고른 값은 이 브라우저에만 남고, 고르지 않으면 기기 설정을 따른다.
+// 밝은 화면 · 어두운 화면 전환 (선 아이콘 달 · 해). 고른 값은 이 브라우저에만 남고, 고르지 않으면 콘솔은 어두운 화면(앱과 같게, layout.tsx),
+// 소개 · 로그인은 기기 설정을 따른다.
 export function ThemeToggle() {
   const [dark, setDark] = useState<boolean | null>(null);
 

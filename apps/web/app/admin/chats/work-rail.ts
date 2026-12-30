@@ -1,8 +1,8 @@
 import type { Hub } from '../../_hub/types';
 import type { ChatSummary } from '../../_task/types';
 
-/** 세션 목록을 묶는 기준: 컴퓨터 › 프로젝트 (O1 2026-12-22부터 기본) · 상태 · 사람 (O5a) */
-export type RailBy = 'state' | 'pc' | 'who';
+/** 세션 목록을 묶는 기준: 작업 (2026-12-30부터 기본, 앱과 같은 묶음, work-list.ts) · 컴퓨터 › 프로젝트 · 상태 · 사람 (O5a) */
+export type RailBy = 'work' | 'state' | 'pc' | 'who';
 
 /** 세션의 상태 (O1): 답을 기다림 · 일하는 중 · 검토할 것 · 끝남 · 실패. 색은 이 상태에만 쓴다 */
 export type WorkState = 'ask' | 'run' | 'review' | 'ok' | 'fail';

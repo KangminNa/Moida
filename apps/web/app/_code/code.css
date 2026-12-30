@@ -15,6 +15,16 @@
   grid-template-columns: 264px minmax(0, 1fr);
 }
 
+/* 대화를 보는 동안: 목록만 오른쪽 칸에 (CodePanel) */
+.code-desk[data-list-only] {
+  display: none;
+}
+
+/* 작업 화면: 목록은 오른쪽 칸(.work-slot)에 있고 여기에는 파일만 (2026-12-30) */
+.code-split[data-apart] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .code-side {
   min-height: 0;
   overflow-y: auto;
@@ -722,7 +732,7 @@
     min-height: 40px;
   }
 
-  .code-split:not([data-open]) > .code-main,
+  .code-split:not([data-open], [data-apart]) > .code-main,
   .code-split[data-open] > :is(.code-side, .code-left) {
     display: none;
   }
@@ -731,7 +741,7 @@
     background: none;
   }
 
-  .code-back {
+  .code-split:not([data-apart]) .code-back {
     display: grid;
   }
 }

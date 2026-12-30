@@ -113,28 +113,31 @@
   --float-2: 0 0 0 1px var(--line-strong);
 }
 
-/* 콘솔의 색 (O1 2026-12-22, Orca를 참고): 회색 바탕 · 얇은 선 · 촘촘한 목록. 주 동작은 무채색이고 색은 상태에만 쓴다
-   (--ask 답을 기다림 · --run 일하는 중 · --ok 끝남 · --danger 실패). 남색(--moda)은 Moda 얼굴에만.
+/* 콘솔의 색 (O1 2026-12-22, Orca를 참고. 2026-12-30부터 앱(apps/hub/app/app.css)과 같은 값): 주 동작은 무채색이고 색은 상태에만 쓴다
+   (--ask 답을 기다림 · --run 일하는 중 · --ok 끝남 · --danger 실패). 남색(--moda)은 Moda 얼굴에만. --nav는 독 · 왼쪽 목록 · 탭 줄 · 상태 줄의 바탕,
+   --nav-on은 그 위에서 고른 줄. 고르지 않으면 어두운 화면이다 (layout.tsx).
    로그인 · 소개 화면은 위의 토큰 그대로라 콘솔이 있는 화면(body:has(.console))에서만 바꾼다 */
 body:has(.console) {
   --bg: #ffffff;
-  --subtle: #f5f5f5;
-  --raised: #f0f0f0;
+  --subtle: #fafafa;
+  --raised: #f1f1f1;
   --hover: #e6e6e6;
-  --line: #e3e3e3;
-  --line-strong: #cfcfcf;
+  --line: #e5e5e5;
+  --line-strong: #d4d4d4;
   --fg: #0a0a0a;
   --muted: #525252;
-  --faint: #6b6b6b;
+  --faint: #686868;
   --accent: #171717;
   --accent-hover: #333333;
   --accent-soft: #e6e6e6;
   --accent-ink: #171717;
   --on-accent: #fafafa;
-  --canvas: #f5f5f5;
-  --ask: #c2410c;
+  --canvas: #fafafa;
+  --nav: #f5f5f5;
+  --nav-on: #e6e6e6;
+  --ask: #b84a06;
   --run: #8a6100;
-  --ok: #16803c;
+  --ok: #15803d;
   --radius: 8px;
   --radius-card: 12px;
   --radius-sheet: 0px;
@@ -146,46 +149,50 @@ body:has(.console) {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) body:has(.console) {
-    --bg: #0f0f0f;
-    --subtle: #191919;
-    --raised: #242424;
+    --bg: #0a0a0a;
+    --subtle: #171717;
+    --raised: #1f1f1f;
     --hover: #2e2e2e;
-    --line: #2a2a2a;
-    --line-strong: #474747;
+    --line: rgb(255 255 255 / 0.09);
+    --line-strong: rgb(255 255 255 / 0.16);
     --fg: #f0f0f0;
     --muted: #b4b4b4;
-    --faint: #929292;
-    --accent: #e8e8e8;
+    --faint: #979797;
+    --accent: #e5e5e5;
     --accent-hover: #ffffff;
     --accent-soft: #333333;
     --accent-ink: #f0f0f0;
     --on-accent: #171717;
-    --canvas: #191919;
-    --ask: #ff8a3d;
-    --run: #eab308;
-    --ok: #3fbf6b;
+    --canvas: #171717;
+    --nav: #2a2a2a;
+    --nav-on: #3b3b3b;
+    --ask: #fdba74;
+    --run: #d4a300;
+    --ok: #4ade80;
   }
 }
 
 :root[data-theme="dark"] body:has(.console) {
-  --bg: #0f0f0f;
-  --subtle: #191919;
-  --raised: #242424;
+  --bg: #0a0a0a;
+  --subtle: #171717;
+  --raised: #1f1f1f;
   --hover: #2e2e2e;
-  --line: #2a2a2a;
-  --line-strong: #474747;
+  --line: rgb(255 255 255 / 0.09);
+  --line-strong: rgb(255 255 255 / 0.16);
   --fg: #f0f0f0;
   --muted: #b4b4b4;
-  --faint: #929292;
-  --accent: #e8e8e8;
+  --faint: #979797;
+  --accent: #e5e5e5;
   --accent-hover: #ffffff;
   --accent-soft: #333333;
   --accent-ink: #f0f0f0;
   --on-accent: #171717;
-  --canvas: #191919;
-  --ask: #ff8a3d;
-  --run: #eab308;
-  --ok: #3fbf6b;
+  --canvas: #171717;
+  --nav: #2a2a2a;
+  --nav-on: #3b3b3b;
+  --ask: #fdba74;
+  --run: #d4a300;
+  --ok: #4ade80;
 }
 
 .console .dot.run {
@@ -339,7 +346,7 @@ a {
   padding: 8px 0;
   overflow-y: auto;
   border-right: 1px solid var(--line);
-  background: var(--subtle);
+  background: var(--nav);
   color: var(--muted);
   view-transition-name: console-dock;
 }
@@ -373,7 +380,7 @@ a {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--faint);
+  color: var(--muted);
   font-size: 0.625rem;
   font-weight: 500;
   line-height: 1;
@@ -399,7 +406,7 @@ a {
 }
 
 .dock-item[aria-current="page"] {
-  background: var(--hover);
+  background: var(--nav-on);
   color: var(--fg);
   font-weight: 700;
 }
@@ -1092,13 +1099,12 @@ html:active-view-transition-type(flip-down)::view-transition-new(console-card) {
   box-shadow: 0 12px 32px var(--shadow);
 }
 
-/* 데스크톱: 목록은 독 오른쪽 아래에 뜬다 (독은 넘치면 스크롤되므로 화면 기준으로) */
+/* 데스크톱: 목록은 독의 알림 단추 오른쪽에 뜬다 (독은 넘치면 스크롤되므로 화면 기준으로) */
 @media (min-width: 761px) {
   .dock .bell-panel {
     position: fixed;
-    top: auto;
+    top: 52px;
     right: auto;
-    bottom: 8px;
     left: 60px;
   }
 }
@@ -3664,7 +3670,12 @@ button.text-card:hover {
     min-width: 0;
   }
 
-  .dock-extra {
+  .dock-tools {
+    display: none;
+  }
+
+  /* 알림 · 설정은 위쪽 줄 오른쪽에 */
+  :is(.dock-extra, .dock > .bell) {
     position: fixed;
     top: 5px;
     right: 8px;
@@ -3674,26 +3685,30 @@ button.text-card:hover {
     border: 0;
   }
 
+  .dock > .bell {
+    right: 54px;
+  }
+
   .dock-item {
     height: 56px;
   }
 
-  .dock-extra .dock-item {
+  :is(.dock-extra, .dock > .bell) .dock-item {
     width: 44px;
     height: 44px;
     color: var(--muted);
   }
 
-  .dock-extra .dock-label {
+  :is(.dock-extra, .dock > .bell) .dock-label {
     display: none;
   }
 
-  .dock-extra .dock-item[aria-current="page"] {
+  :is(.dock-extra, .dock > .bell) .dock-item[aria-current="page"] {
     background: var(--raised);
     color: var(--fg);
   }
 
-  .dock-extra .dock-count {
+  :is(.dock-extra, .dock > .bell) .dock-count {
     top: 4px;
     right: 2px;
   }

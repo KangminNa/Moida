@@ -13,49 +13,23 @@ import { WORK_STATE, workState } from './work-rail';
 /** 참고한 세션은 몇 개까지 보이나 */
 const USED = 6;
 
-// 오른쪽 칸의 위쪽 (O1 2026-12-22): 보고 있는 세션의 상태 · 기다리는 물음 · 나눈 일 · 참고한 지난 세션.
-// 답은 가운데 대화의 카드에서 한다 (고르는 칸이 두 곳이면 어느 쪽이 보내졌는지 헷갈린다). 아래에는 그 컴퓨터(WorkComputer)
+// 오른쪽 칸의 목록 아래 (O1 2026-12-22): 사본 · 나눈 일 · 참고한 지난 세션
 export function WorkInfo({
   chat,
-  onAnswer,
   onPart,
 }: {
   chat: ChatSummary;
-  onAnswer: () => void;
   /** 나눈 일의 사본에서 바뀐 것 보기 (사본 id) */
   onPart: (copy: string) => void;
 }) {
   const team = useTeam();
   const mine = team.mine(chat.ownerId);
-  const state = workState(chat);
   const seen = useChatSessionUses(chat.id, `${chat.turns}:${chat.state}`);
   const used = new Map(
     (seen.data?.uses ?? []).filter((u) => u.via === 'read').map((u) => [u.sessionId, u.title]),
   );
   return (
     <>
-      <section className="work-info">
-        <h2>{chat.title}</h2>
-        <p className="work-info-state">
-          <WorkDot state={state} />
-          {WORK_STATE[state]}
-          {!mine && <span className="work-chip">{team.ownerOf(chat.ownerId)}</span>}
-        </p>
-        {mine && (state === 'ask' || state === 'review') && (
-          <div className="work-askbox">
-            <p>
-              {state === 'ask'
-                ? (chat.ask ??
-                  (chat.state === 'asking' ? chat.last?.text : null) ??
-                  '이어서 할 말을 기다려요')
-                : '결과를 확인해 주세요'}
-            </p>
-            <button type="button" className="cta small fit" onClick={onAnswer}>
-              {state === 'ask' ? '답하기' : '확인하기'}
-            </button>
-          </div>
-        )}
-      </section>
       {mine && <WorkCopy chat={chat} when={`${chat.turns}:${chat.state}`} />}
       {chat.kids.length > 0 && (
         <section className="work-info">
@@ -75,5 +49,32 @@ export function WorkInfo({
         </section>
       )}
     </>
+  );
+}
+
+// 오른쪽 칸의 맨 위 (O1): 내 답을 기다리는 물음. 답은 가운데 대화의 카드에서 한다 (고르는 칸이 두 곳이면 어느 쪽이 보내졌는지 헷갈린다)
+export function WorkAsk({ chat, onAnswer }: { chat: ChatSummary; onAnswer: () => void }) {
+  const { mine } = useTeam();
+  const state = workState(chat);
+  if (!mine(chat.ownerId) || (state !== 'ask' && state !== 'review')) return null;
+  return (
+    <section className="work-info">
+      <div className="work-askbox">
+        <p className="work-info-state">
+          <WorkDot state={state} />
+          {WORK_STATE[state]}
+        </p>
+        <p>
+          {state === 'ask'
+            ? (chat.ask ??
+              (chat.state === 'asking' ? chat.last?.text : null) ??
+              '이어서 할 말을 기다려요')
+            : '결과를 확인해 주세요'}
+        </p>
+        <button type="button" className="cta small fit" onClick={onAnswer}>
+          {state === 'ask' ? '답하기' : '확인하기'}
+        </button>
+      </div>
+    </section>
   );
 }
