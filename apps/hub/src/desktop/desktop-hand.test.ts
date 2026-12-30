@@ -327,7 +327,9 @@ test('type: 글 칸은 값으로 넣고, 비밀 칸은 거절, Enter는 묻는�
 
   const asked: string[] = [];
   await run('type', { text: '한 줄\n두 줄' }, ctx(true, asked));
-  assert.deepEqual(asked, ['Enter 누르기 (보내기일 수 있어요)']);
+  // 쓸 글을 모두 보인다: 사람이 무엇을 보내는지 알고 누르게
+  assert.equal(asked.length, 1);
+  assert.match(asked[0] ?? '', /^"[^"]+"에 쓰고 Enter \(보내기일 수 있어요\): 한 줄\n두 줄$/);
   assert.deepEqual(desk.did('text').at(-1), { text: '한 줄\n두 줄' });
   const before = desk.did('text').length;
   assert.equal(
@@ -419,7 +421,16 @@ test('key: 모양을 거르고 Enter · 지우기 조합은 묻는다', async ()
     );
     assert.equal(asked.length, 1, key);
   }
-  assert.equal(DeskPolicy.riskyKey('delete'), false);
+  // 무엇을 골라 두었는지 모른다: Delete는 고른 파일을, Space는 고른 단추를 다룬다
+  for (const key of ['delete', 'space']) {
+    const asked: string[] = [];
+    assert.equal(
+      code(await run('key', { key }, ctx(false, asked)).catch((e) => e)),
+      'declined',
+      key,
+    );
+    assert.equal(asked.length, 1, key);
+  }
 });
 
 test('사람이 마우스를 움직이거나 다른 창을 앞으로 가져오면 human_input', async () => {
@@ -870,7 +881,8 @@ test('배경 창 모드: Enter · 키 하나는 그 창에만 보내고 Enter는
   }
   await run('type', send, quiet);
   await run('key', { key: 'escape' }, quiet);
-  assert.deepEqual(asked, ['Enter 누르기 (보내기일 수 있어요)']);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0] ?? '', /보내기일 수 있어요\): 안녕$/);
   assert.deepEqual(desk.did('keys'), [
     { window: '11', keys: 'enter', quiet: true },
     { window: '11', keys: 'escape', quiet: true },

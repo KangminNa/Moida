@@ -186,6 +186,13 @@ const KEY = /^[A-Za-z0-9+,./;'[\]\-=`]{1,40}$/;
 const RISKY_KEY =
   /(^|\+)(enter|return)$|^(?=.*\b(ctrl|control|shift|cmd|win|meta)\+).*\+(delete|del|backspace)$|^alt\+f4$|^(cmd|meta|command)\+(shift\+|alt\+|option\+)*[qw]$|^(ctrl|control)\+(shift\+)?(w|f4)$/i;
 
+/** 누르는 자리에 따라 지우기 · 단추 누르기가 되는 키: 고른 파일의 Delete, 고른 단추의 Space */
+const BLIND_KEY = /^(delete|del|space|spacebar)$/i;
+
+/** 쓴 글을 내보내는 단추. 화면을 여는 단추로도 흔해 글을 쓴 뒤에만 묻는다 */
+const OUTGOING_NAME =
+  /^(share|reply|forward|comment|add comment|ok|done)$|^(답장|답글|댓글|전달|공유|확인|완료)(하기|달기)?$|(등록|올리기|남기기)(하기)?$/i;
+
 /** 버리기 · 제거 단추 (공통 DANGEROUS_NAME에 더해 데스크톱 앱의 닫는 창에 나오는 말, H4c) */
 const DISCARD_NAME =
   /\bdon[’']?t save\b|\bdiscard\b|\buninstall\b|\bclose without saving\b|\bempty (trash|recycle bin)\b|\breset\b|\bquit\b|저장\s*안\s*함|저장하지\s*않|버리기|제거|초기화|휴지통 비우기|끝내기/i;
@@ -233,6 +240,16 @@ export class DeskPolicy {
 
   static riskyKey(key: string): boolean {
     return RISKY_KEY.test(key);
+  }
+
+  /** 글을 치던 중이 아니면 물을 키. 무엇을 골라 두었는지 접근성으로 알 수 없다 */
+  static blindKey(key: string): boolean {
+    return BLIND_KEY.test(key);
+  }
+
+  /** 글을 쓴 뒤에 누르면 그 글이 나가는 이름 */
+  static outgoing(name: string): boolean {
+    return OUTGOING_NAME.test(name.trim());
   }
 
   /** 사람에게 물을 이름 (보내기 · 지우기 · 버리기 · 제거) */

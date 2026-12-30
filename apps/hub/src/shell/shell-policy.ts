@@ -165,4 +165,9 @@ export class ShellPolicy {
       c === '\n' || c === '\t' ? c : `\\u{${(c.codePointAt(0) ?? 0).toString(16)}}`,
     );
   }
+
+  /** AI나 다른 사람이 쓴 짧은 글을 확인 창 한 줄로: 줄을 나눠 다른 항목처럼 보이게 하지 못한다 */
+  static oneLine(text: string): string {
+    return ShellPolicy.visible(text.replace(/\s+/g, ' ').trim());
+  }
 }

@@ -104,9 +104,14 @@ export class Fence implements Fencing {
         over = true;
         manager.cleanupAfterCommand();
         release();
-        return [...place.marks()].flatMap(([path, now]) =>
+        const made = [...place.marks()].flatMap(([path, now]) =>
           now && now !== before.get(path) ? [path] : [],
         );
+        // 저장소가 다른 설정을 읽게 하는 파일은 두지 않는다: 사람이 터미널에서 친 git도 그것을 읽는다
+        const strays = new Set(place.strays());
+        for (const path of made)
+          if (strays.has(path)) rmSync(path, { force: true, recursive: true });
+        return made;
       },
     };
   }

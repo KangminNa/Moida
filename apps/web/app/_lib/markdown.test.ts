@@ -32,3 +32,16 @@ test('회원이 쓴 글(ugc)의 바깥 링크에는 nofollow ugc를 더한다 (�
   assert.match(html, /<a href="\/t\/1">안<\/a>/);
   assert.match(renderMarkdown('[밖](https://example.com)'), /rel="noopener noreferrer"/);
 });
+
+test('바깥 그림은 보는 것만으로 요청이 가지 않게 링크로, 이 사이트의 그림은 그대로', () => {
+  assert.match(
+    renderMarkdown('![영수증](https://evil.example/p?d=1)'),
+    /<a href="https:\/\/evil\.example\/p\?d=1" target="_blank" rel="noopener noreferrer">영수증<\/a>/,
+  );
+  for (const src of ['//evil.example/p', 'http:evil.example/p'])
+    assert.doesNotMatch(renderMarkdown(`![x](${src})`), /<img[^>]+evil\.example/, src);
+  assert.match(
+    renderMarkdown('![그림](/api/outputs/1)'),
+    /<img src="\/api\/outputs\/1" alt="그림">/,
+  );
+});

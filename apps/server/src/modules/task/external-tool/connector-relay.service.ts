@@ -33,7 +33,10 @@ export class ConnectorRelayService extends BaseService {
 
   async forward(actor: Actor, ask: RelayInput, gone: AbortSignal): Promise<IncomingMessage> {
     if (!(await this.tasks.isLive(actor))) throw new Unauthenticated('도는 일의 토큰이 필요해요');
-    const row = await this.tools.relayed(AgentActor.require(actor), ask.name);
+    const agent = AgentActor.require(actor);
+    // 도구를 좁힌 일(코드 칸 · 새것이 와서 시작한 차례)의 토큰에는 MCP를 주지 않았다 (ExternalToolQuery.forJob)
+    if (agent.narrowed) throw new Forbidden('tool', '이 일에서는 MCP를 쓰지 못해요');
+    const row = await this.tools.relayed(agent, ask.name);
     const closed = new Set(ToolCatalog.blocked(row.catalog));
     for (const tool of ask.calls) {
       if (closed.has(tool))

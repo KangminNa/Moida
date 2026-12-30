@@ -166,6 +166,9 @@ describe('내부 주소 판단', () => {
       'fe80::1',
       '::ffff:10.1.2.3',
       '::ffff:127.0.0.1',
+      '::7f00:1',
+      '64:ff9b:1::a00:1',
+      '2002:a00:1::',
       'not-an-ip',
     ])
       assert.equal(EgressProxy.isInternal(address), true, address);

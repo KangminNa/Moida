@@ -1205,10 +1205,10 @@ describe('코드 작업 (작업 공간)', () => {
     const seen = await spy.seen();
     const argv = seen.argv as string[];
     assert.match(argv[argv.indexOf('--tools') + 1] ?? '', /Bash/, '코드 작업에만 셸을 연다');
-    assert.match(
-      argv[argv.indexOf('--add-dir') + 1] ?? '',
-      /\/outputs$/,
-      '결과물 폴더를 열어 준다',
+    const opened = argv.filter((_, i) => argv[i - 1] === '--add-dir');
+    assert.ok(
+      opened.some((dir) => dir.endsWith('/outputs')),
+      `결과물 폴더를 열어 준다: ${opened.join()}`,
     );
     assert.match(String(seen.cwd), /\/work$/, 'AI는 저장소 사본에서 돈다');
     assert.match(String(seen.prompt), /# 고칠 수 있는 곳\n- src/);

@@ -13,6 +13,7 @@ const PRESS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'image'
 const SECRET_FILL = /^(current-password|new-password|one-time-code|cc-)/;
 const SECRET_NAME =
   /비밀번호|패스워드|인증\s*번호|보안\s*(번호|코드)|카드\s*번호|주민\s*(등록)?\s*번호|\b(password|passcode|otp|cvc|cvv|card number|security code)\b/i;
+const SEARCH_NAME = /검색|찾기|\bsearch\b/i;
 /** 이보다 작은 틀 · 칸은 보이지 않는 것 (px) */
 const TINY = 4;
 
@@ -151,6 +152,19 @@ export class SnapNodes {
       SECRET_FILL.test(this.attr(i, 'autocomplete').toLowerCase()) ||
       said.some((x) => SECRET_NAME.test(x))
     );
+  }
+
+  /** 찾는 칸인가: 한 줄이고 종류 · 역할 · 이름이 검색이다 */
+  searches(i: number, name: string): boolean {
+    if (this.kind(i) !== 'text') return false;
+    if (this.attr(i, 'type').toLowerCase() === 'search') return true;
+    if (/^searchbox$/i.test(this.attr(i, 'role'))) return true;
+    return [name, this.attr(i, 'placeholder')].some((x) => SEARCH_NAME.test(x));
+  }
+
+  button(i: number): boolean {
+    const role = this.attr(i, 'role').toLowerCase();
+    return this.tag(i) === 'BUTTON' || this.tag(i) === 'INPUT' || role === 'button';
   }
 
   /** 칸에 든 글 */

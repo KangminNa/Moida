@@ -53,10 +53,22 @@ test('버리기 · 제거 · 보내기 이름은 묻는다', () => {
     'Quit Notes',
     '보내기',
     'Delete',
+    'Invite people',
+    'Allow',
+    '초대하기',
+    '허용',
+    '발송',
   ])
     assert.equal(DeskPolicy.riskyName(name), true, name);
   for (const name of ['저장', '취소', 'Save', 'Cancel', 'Format', '서식', '닫기'])
     assert.equal(DeskPolicy.riskyName(name), false, name);
+});
+
+test('답장 · 등록 단추는 글을 쓴 뒤에만 나가는 단추로 본다', () => {
+  for (const name of ['Reply', '답장', '댓글 등록', '등록하기', '올리기', 'Share', '확인'])
+    assert.equal(DeskPolicy.outgoing(name), true, name);
+  for (const name of ['답장 3개', '등록 정보', 'Shared with me', '파일 추가', '확인되지 않은 메일'])
+    assert.equal(DeskPolicy.outgoing(name), false, name);
 });
 
 test('굴리면 값이 바뀌는 역할', () => {

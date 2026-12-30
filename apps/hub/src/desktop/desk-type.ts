@@ -35,7 +35,7 @@ export class DeskType {
     if (quiet && (node?.role !== 'textbox' || (submit && process.platform === 'darwin')))
       throw DeskQuiet.front(node ? `${node.role}에 치기 · Enter` : '대상 없이 치기');
     if (text.includes('\n') || submit) {
-      if (!(await ctx.ask('Enter 누르기 (보내기일 수 있어요)')))
+      if (!(await ctx.ask(`"${w.app}"에 쓰고 Enter (보내기일 수 있어요): ${text}`)))
         throw new HandError('declined', 'Enter를 거절했어요');
       if (node) await this.target.again(w, target, node, ctx.signal);
     }
@@ -60,7 +60,8 @@ export class DeskType {
     const key = DeskPolicy.key(args.key);
     if (!key) throw new HandError('not_found', `모르는 키예요: ${String(args.key)}`);
     if (quiet && key.includes('+')) throw DeskQuiet.front('조합 키 누르기');
-    if (DeskPolicy.riskyKey(key) && !(await ctx.ask(`${key} 키 (보내기 · 지우기일 수 있어요)`)))
+    const risky = DeskPolicy.riskyKey(key) || DeskPolicy.blindKey(key);
+    if (risky && !(await ctx.ask(`${key} 키 (보내기 · 지우기일 수 있어요)`)))
       throw new HandError('declined', `${key}를 거절했어요`);
     await this.effect.mark(w, ctx.signal, true);
     await this.keys(w, key, ctx, quiet);

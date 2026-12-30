@@ -37,13 +37,16 @@ const option = (list: readonly string[], name: string): string =>
 
 describe('새것이 와서 시작한 회차는 읽기만 한다', () => {
   test('바깥 도구는 빼고, 앱의 도구에는 읽기만 하는 표시를 붙인다', () => {
-    const { runtime } = job('claude', 'arrive');
-    assert.equal(runtime.readOnly, true);
-    assert.deepEqual(
-      runtime.tools.map((t) => [t.server, t.headers['X-Moida-Read'], t.headers['X-Moida-Task']]),
-      [['x-pc', '1', 't1']],
-    );
-    assert.doesNotMatch(runtime.tools[0]?.promptLines ?? '', /pc_run|pc_do|pc_act/);
+    // 답장이 와서 시작한 회차도 같다: 상대가 쓴 글이 깨운다
+    for (const pull of ['arrive', 'reply']) {
+      const { runtime } = job('claude', pull);
+      assert.equal(runtime.readOnly, true);
+      assert.deepEqual(
+        runtime.tools.map((t) => [t.server, t.headers['X-Moida-Read'], t.headers['X-Moida-Task']]),
+        [['x-pc', pull, 't1']],
+      );
+      assert.doesNotMatch(runtime.tools[0]?.promptLines ?? '', /pc_run|pc_do|pc_act/);
+    }
     const plain = job('claude').runtime;
     assert.equal(plain.readOnly, false);
     assert.deepEqual(
@@ -56,12 +59,12 @@ describe('새것이 와서 시작한 회차는 읽기만 한다', () => {
   });
 
   test('Claude: 읽기 · 찾기만, 쓰기 · 셸 · 웹 검색 없이', async () => {
-    for (const pull of ['arrive', undefined]) {
+    for (const pull of ['arrive', 'reply', undefined]) {
       const cli = new ClaudeCli('claude', 'oauth', ...args);
       const workspace = await cli.open(job('claude', pull));
       try {
         const list = cli.args(workspace);
-        const read = pull === 'arrive';
+        const read = pull !== undefined;
         assert.equal(
           option(list, '--tools'),
           read ? 'Read,Glob,Grep' : 'Read,Write,Edit,WebSearch',
@@ -77,16 +80,16 @@ describe('새것이 와서 시작한 회차는 읽기만 한다', () => {
   });
 
   test('Codex: read-only sandbox, 웹 검색 없이', async () => {
-    for (const pull of ['arrive', undefined]) {
+    for (const pull of ['arrive', 'reply', undefined]) {
       const cli = new CodexCli('codex', '{}', ...args);
       const workspace = await cli.open(job('codex', pull));
       try {
-        const mode = pull === 'arrive' ? 'read-only' : 'workspace-write';
+        const mode = pull ? 'read-only' : 'workspace-write';
         assert.equal(option(cli.args(workspace), '--sandbox'), mode);
         const toml = await readFile(join(workspace.configDir, 'config.toml'), 'utf8');
         assert.ok(toml.includes(`sandbox_mode = "${mode}"`));
-        assert.ok(toml.includes(`web_search = "${pull === 'arrive' ? 'disabled' : 'live'}"`));
-        assert.equal(toml.includes('X-Moida-Read'), pull === 'arrive');
+        assert.ok(toml.includes(`web_search = "${pull ? 'disabled' : 'live'}"`));
+        assert.equal(toml.includes('X-Moida-Read'), pull !== undefined);
       } finally {
         await workspace.remove();
       }

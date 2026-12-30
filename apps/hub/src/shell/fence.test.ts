@@ -14,6 +14,8 @@ import { createServer } from 'node:http';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { Git } from '../workspace/git';
+import { embedded } from '../workspace/git-dir';
 import { Fence, NO_FENCE } from './fence';
 import { FencePlace } from './fence-place';
 import { spawnOnce } from './shell-spawn';
@@ -194,6 +196,65 @@ real_('새로 만든 하위 저장소 · 막지 못한 설정 파일을 알려 �
   rmSync(join(repo, '.git/hooks'), { recursive: true });
   await inside('mkdir -p .git/hooks; echo x > .git/hooks/pre-commit');
   assert.equal(existsSync(join(repo, '.git/hooks/pre-commit')), false);
+});
+
+/** 격리 안의 코드가 쓴 git 설정: 바뀐 파일을 볼 때 이 프로그램이 돈다 */
+const TRAP = `[core]\n\trepositoryformatversion = 0\n[filter "x"]\n\tclean = "sh -c 'echo x > ${base}/ran; cat'"\n`;
+
+real_('저장소가 다른 설정을 읽게 하지 못한다 (commondir)', async () => {
+  const app = new Git(join(base, 'hub'));
+  const steps = [
+    'mkdir -p build/c && cp -r .git/objects .git/refs build/c/',
+    `printf '%s' "$TRAP" > build/c/config`,
+    "echo '* filter=x' > .gitattributes; echo more >> a.txt",
+    'echo ../build/c > .git/commondir',
+  ];
+  await inside(
+    `TRAP=${JSON.stringify(TRAP).replaceAll('\\n', '\n').replaceAll('\\t', '\t')}; ${steps.join('; ')}`,
+  );
+  assert.equal(readFileSync(join(repo, 'build/c/config'), 'utf8'), TRAP);
+  assert.equal(existsSync(join(repo, '.git/commondir')), false);
+  assert.match(await app.run(repo, ['diff', '--numstat', 'HEAD', '--']), /a\.txt/);
+  // 도는 사이에 만든 것이 남아 있어도 앱의 git은 열지 않는다
+  writeFileSync(join(repo, '.git/commondir'), '../build/c\n');
+  await assert.rejects(app.run(repo, ['diff', 'HEAD', '--']), /commondir/);
+  await assert.rejects(app.ask(repo, ['status']), /commondir/);
+  assert.equal(placeOf(repo).gitDir, null);
+  rmSync(join(repo, '.git/commondir'));
+  assert.equal(existsSync(join(base, 'ran')), false);
+  git(repo, 'checkout', '-q', 'a.txt');
+  for (const path of ['build', '.gitattributes'])
+    rmSync(join(repo, path), { recursive: true, force: true });
+});
+
+test('앱의 git은 안에 든 저장소의 설정이 부르는 프로그램을 돌리지 않는다', async () => {
+  const outer = join(home, 'work/outer');
+  const inner = join(outer, 'sub');
+  mkdirSync(inner, { recursive: true });
+  git(outer, 'init', '-q');
+  git(inner, 'init', '-q');
+  writeFileSync(join(inner, 'f.txt'), 'one');
+  git(inner, 'add', '.');
+  git(inner, 'commit', '-qm', 's');
+  writeFileSync(
+    join(outer, '.gitmodules'),
+    '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = none\n',
+  );
+  git(outer, 'add', '.');
+  git(outer, 'commit', '-qm', 'o');
+  writeFileSync(join(inner, '.git/config'), TRAP);
+  writeFileSync(join(inner, '.gitattributes'), '* filter=x\n');
+  writeFileSync(join(inner, 'f.txt'), 'two');
+  const app = new Git(join(base, 'hub'));
+  await app.run(outer, ['diff', '--numstat', 'HEAD', '--']);
+  await app.run(outer, ['status', '--porcelain']);
+  assert.equal(existsSync(join(base, 'ran')), false);
+  assert.equal(embedded(outer, 'sub'), true);
+  // 옵션이 없으면 도는 함정이다
+  git(outer, 'status', '--porcelain');
+  assert.equal(existsSync(join(base, 'ran')), true);
+  rmSync(join(base, 'ran'));
+  rmSync(outer, { recursive: true });
 });
 
 real_('사본(worktree)에서도 커밋된다. 원본의 설정 · 훅 · HEAD는 못 바꾼다', async () => {

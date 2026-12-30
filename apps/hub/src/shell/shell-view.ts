@@ -230,12 +230,20 @@ export class ShellView {
     const top = root ? await FilePaths.real(root) : null;
     if (top && !ctx.allows(top, 'read', 'shell'))
       throw new HandError('out_of_scope', `저장소의 맨 위 폴더가 권한 밖이에요: ${top}`);
-    const [sub = '', ...rest] = view.args;
+    // 하위 저장소 안의 바뀐 파일은 보지 않는다: 그 저장소의 설정이 부르는 프로그램이 돈다 (.gitmodules보다 이긴다)
+    const [sub = '', ...given] = view.args;
+    const rest = given.filter((a) => !a.startsWith('--ignore-submodules'));
+    if (sub === 'status') rest.unshift('--ignore-submodules=dirty');
     if (!SHOWS.includes(sub)) return run([...this.git.fixed, sub, ...rest], this.git.env);
     if (sub === 'diff') await ShellView.assertTracked(view.paths, cwd, top);
     const blob = sub !== 'log' && (await this.namesBlob(view.paths, cwd));
     const hide = sub === 'diff' && blob ? [] : FilePaths.SECRET_PATHSPECS;
-    const plain = ['--no-ext-diff', '--no-textconv', '--submodule=short'];
+    const plain = [
+      '--no-ext-diff',
+      '--no-textconv',
+      '--submodule=short',
+      '--ignore-submodules=dirty',
+    ];
     // 빼는 pathspec만 있으면 git이 비밀 파일만 고친 커밋 · 합친 커밋을 목록에서 지운다
     if (sub !== 'diff' && !(await this.namesPath(rest, cwd)))
       plain.push('--full-history', '--sparse');

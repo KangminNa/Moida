@@ -393,6 +393,25 @@ function header(confirm) {
   );
 }
 
+/** 방금 나타났거나 방금 다른 답을 누른 뒤의 승인 단추는 잠깐 쉰다: 두 번 누르기 하나로 보지 못한 것까지 승인하지 않게 */
+const STEADY_MS = 700;
+const seenAt = new Map();
+let answeredAt = 0;
+function answered() {
+  answeredAt = Date.now();
+}
+function steady(key, button) {
+  if (!seenAt.has(key)) seenAt.set(key, Date.now());
+  const left = STEADY_MS - (Date.now() - Math.max(seenAt.get(key), answeredAt));
+  if (left > 0) {
+    button.disabled = true;
+    setTimeout(() => {
+      button.disabled = false;
+    }, left);
+  }
+  return button;
+}
+
 function confirmView(c) {
   const total = c.seconds ?? 60;
   const r = 15;
@@ -414,6 +433,7 @@ function confirmView(c) {
   };
   state.tick();
   const answer = (ok, today) => () => {
+    answered();
     state.confirms.delete(c.id);
     send({ type: 'confirm', id: c.id, ok, today: today === true });
     render();
@@ -455,10 +475,13 @@ function confirmView(c) {
       ),
     ),
     c.today
-      ? h(
-          'button',
-          { class: 'btn soft small ask-today', type: 'button', onclick: answer(true, true) },
-          '진행하고 이 폴더에서는 오늘 묻지 않기',
+      ? steady(
+          c.id,
+          h(
+            'button',
+            { class: 'btn soft small ask-today', type: 'button', onclick: answer(true, true) },
+            '진행하고 이 폴더에서는 오늘 묻지 않기',
+          ),
         )
       : null,
     h(
@@ -469,7 +492,10 @@ function confirmView(c) {
         { class: 'btn soft', type: 'button', autofocus: true, onclick: answer(false) },
         '막기',
       ),
-      h('button', { class: 'btn accent', type: 'button', onclick: answer(true) }, '진행'),
+      steady(
+        c.id,
+        h('button', { class: 'btn accent', type: 'button', onclick: answer(true) }, '진행'),
+      ),
     ),
   ];
 }

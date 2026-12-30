@@ -239,9 +239,11 @@ export function ChatTurns({
                     )}
                     <ChatOutputs outputs={last.outputs} />
                     {/* 링크 미리보기는 그림 · 파일 아래에 (답의 글 → 결과물 → 참고한 곳) */}
-                    {last.status === 'done' && last.reply?.trim() && (
-                      <LinkCards text={last.reply} />
-                    )}
+                    {/* 남이 쓴 글이 시작한 회차는 미리 열지 않는다: 읽은 내용을 주소에 실어 보낼 수 있다 */}
+                    {last.status === 'done' &&
+                      last.pull !== 'arrive' &&
+                      last.pull !== 'reply' &&
+                      last.reply?.trim() && <LinkCards text={last.reply} />}
                   </>
                 )}
                 {onCancel && (last.status === 'queued' || last.status === 'running') && (

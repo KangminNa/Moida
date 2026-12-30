@@ -121,17 +121,19 @@ export class ShellHand implements HandDriver {
     return line.length > DESCRIBE_MAX ? `${line.slice(0, DESCRIBE_MAX - 1)}…` : line;
   }
 
-  /** 확인 창에만 보이는 전체: 자르지 않은 명령과 표준 입력 */
+  /**
+   * 확인 창에만 보이는 전체: 자르지 않은 명령과 표준 입력. 비밀값도 가리지 않는다: 이 컴퓨터를 떠나지 않는 글이고,
+   * 가리면 비밀값처럼 꾸민 자리 뒤에 명령을 숨겨 사람이 보지 못한 채 진행할 수 있다
+   */
   private detail(title: string, args: Args): ConfirmDetail {
-    const show = (text: string) => ShellPolicy.visible(this.mask.hide(text));
     const stdin = typeof args.stdin === 'string' && title === '명령 실행' ? args.stdin : '';
     // 여러 줄 코드는 줄을 나눠 보인다 (\n 표시는 남긴다: 인자 안의 줄바꿈인지 알 수 있게)
     const line = ShellPolicy.line(ShellHand.argv(args, false)).replace(
       /(?<=(?<!\\)(?:\\\\)*)\\n/g,
       '\\n\n',
     );
-    const fields = [{ label: '명령', value: show(line) }];
-    if (stdin) fields.push({ label: '입력', value: show(stdin) });
+    const fields = [{ label: '명령', value: ShellPolicy.visible(line) }];
+    if (stdin) fields.push({ label: '입력', value: ShellPolicy.visible(stdin) });
     if (args.outside === true)
       fields.push({ label: '환경 변수', value: '이 컴퓨터의 토큰 · 키도 함께 넘겨요' });
     const why = this.reasons.get(args);
@@ -237,7 +239,8 @@ export class ShellHand implements HandDriver {
     if (decision.how !== 'ask') return { decision, free: false };
     if (decision.why && !ctx.confirmed) {
       const line = `${this.describe('명령 실행', args)}\n${decision.why}`;
-      if (!(await ctx.ask(line)))
+      this.reasons.set(args, decision.why);
+      if (!(await ctx.ask(line, this.detail('명령 실행', args))))
         throw new HandError('declined', `거절했어요: ${ShellPolicy.program(argv)}`);
     }
     this.gate.allowed(decision);

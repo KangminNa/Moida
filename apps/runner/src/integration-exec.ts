@@ -27,7 +27,8 @@ export type ExecMode = { mode: 'read' | 'write'; dryRun: boolean };
  * 사이트 도구 코드 하나를 돌린다 (2026-11-16 MCP 2단계, AI 없음). 굳히기의 시험과 에이전트의 실행이 같은 길이다.
  * 규칙 검사(IntegrationRules)를 지난 코드만, 자식 프로세스에서 돌린다: 환경 변수는 비우고(러너의 토큰이 없다),
  * node의 권한 모델로 파일 읽기는 playwright-core와 일마다 만드는 빈 폴더만, 쓰기는 그 폴더만, 자식 프로세스 · worker는 막는다.
- * 네트워크는 막지 못한다: 탭의 문서 이동을 허용 출처로 묶고, 코드의 이름 규칙과 관리자 승인이 나머지를 맡는다 (OS 격리가 아니다).
+ * AI가 쓴 코드는 자식 프로세스가 아니라 브라우저의 샌드박스 탭에서 돈다 (integration-box.ts): 자식은 우리 코드뿐이라
+ * 네트워크가 열려 있어도 AI의 코드가 브라우저의 원본 연결(CDP)이나 다른 로그인에 닿지 못한다. 이름 규칙은 그 앞의 한 겹이다.
  * 시간을 넘기면 자식을 끄고 연 탭을 CDP로 닫는다
  */
 export class IntegrationExec {
@@ -154,10 +155,13 @@ export class IntegrationExec {
 
   /** 자식이 끝내지 못하고 꺼졌으면 연 탭을 닫는다 (지금 브라우저에 탭이 쌓이지 않게) */
   private async closePage(text: string): Promise<void> {
-    const line = text.split('\n').find((l) => l.startsWith(PAGE_MARK));
-    const id = line?.slice(PAGE_MARK.length).trim();
-    if (id && /^[A-Za-z0-9]{1,64}$/.test(id))
-      await fetch(`${this.cdpUrl}/json/close/${id}`).catch(() => undefined);
+    const ids = text
+      .split('\n')
+      .filter((l) => l.startsWith(PAGE_MARK))
+      .map((l) => l.slice(PAGE_MARK.length).trim());
+    for (const id of ids.slice(0, 2))
+      if (/^[A-Za-z0-9]{1,64}$/.test(id))
+        await fetch(`${this.cdpUrl}/json/close/${id}`).catch(() => undefined);
   }
 
   /** 자식이 쓴 마지막 결과 줄 */

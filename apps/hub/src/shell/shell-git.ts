@@ -1,3 +1,5 @@
+import { ObeyedPaths } from '../files/obeyed-paths';
+import { GUARD_DIRS } from './fence-place';
 import type { ShellWords } from './shell-words';
 
 // 묻지 않는 git (docs/허브.md 8f장): 이 컴퓨터의 저장소 안에서 끝나고 되돌릴 수 있는 것. 보기는 ShellView에 있다.
@@ -70,6 +72,13 @@ const CLONE: Form = {
 const HOSTS =
   /^(https:\/\/|git@)(github\.com|gitlab\.com|bitbucket\.org)[/:][\w.-]+(\/[\w.-]+)+\/?$/;
 
+/** 받아 둔 것을 도구가 그대로 따르는 폴더인가 (.claude · .husky · .git/hooks). 폴더를 적지 않으면 주소의 이름이 된다 */
+function obeyed(place: string): boolean {
+  const guards: readonly string[] = GUARD_DIRS;
+  const parts = place.split(/[/\\]/).map((part) => ObeyedPaths.plain(part));
+  return ObeyedPaths.any(place.replaceAll('\\', '/')) || parts.some((p) => guards.includes(p));
+}
+
 function fits(args: readonly string[], form: Form, words: ShellWords): boolean {
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
@@ -108,7 +117,9 @@ export function gitCommand([sub = '', ...rest]: readonly string[], words: ShellW
       return rest[0] === '--get' && rest.length === 2 && /^[\w.-]+$/.test(rest[1] as string);
     case 'clone': {
       const url = rest.find((a) => HOSTS.test(a));
-      return !!url && fits(rest.toSpliced(rest.indexOf(url), 1), CLONE, words);
+      if (!url || rest.some((a) => a !== url && obeyed(a))) return false;
+      if (obeyed(url.replace(/(\.git)?\/?$/, '').replace(/^.*[/:]/, ''))) return false;
+      return fits(rest.toSpliced(rest.indexOf(url), 1), CLONE, words);
     }
     case 'grep': {
       const flags = /^(--|-[niIlLcwEFPhHpWv]+|-[ABCm]\d+|--(cached|untracked|name-only|count))$/;

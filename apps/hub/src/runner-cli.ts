@@ -9,6 +9,9 @@ export interface FoundCli {
   pathFor(path: string | undefined): string;
 }
 
+// Windows는 이름만 주면 지금 폴더(작업 폴더의 저장소)에 든 git.exe · claude.exe를 먼저 띄운다. 지금 폴더를 보지 않게 한다 (자식도 물려받는다)
+process.env.NoDefaultCurrentDirectoryInExePath ??= '1';
+
 // 함께 실은 러너의 CLI 찾기를 빌려 쓴다: Windows의 npm은 claude.cmd · pnpm.cmd를 깔아 이름만으로는 못 띄우고,
 // 앱으로 켜면 PATH에 Homebrew 같은 폴더가 빠진다 (runner/cli-command.ts)
 // biome-ignore lint/complexity/noStaticOnlyClass: 러너의 파일을 빌리는 자리

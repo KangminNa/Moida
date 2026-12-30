@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { FilePaths } from '../files/file-paths';
 import { type Git, GitError } from './git';
+import { embedded } from './git-dir';
 import { Repo } from './repo';
 import type { WorkspaceBook, WorkspaceEntry } from './workspace-book';
 import { WorkspaceError, type WorkspaceMaker } from './workspace-maker';
@@ -136,6 +137,9 @@ export class Gather {
     if (changed.length === 0) return;
     if ((await this.unmerged(entry.path)).length > 0)
       throw new WorkspaceError(`합치다 만 것이 있어요: ${entry.branch}`);
+    const inner = changed.find((path) => embedded(entry.path, path));
+    if (inner)
+      throw new WorkspaceError(`안에 따로 든 저장소는 담지 않아요. 직접 커밋해 주세요: ${inner}`);
     const paths = changed.join('\0');
     const from = ['--pathspec-from-file=-', '--pathspec-file-nul'];
     await this.git.run(entry.path, ['--literal-pathspecs', 'add', '--all', ...from], paths);

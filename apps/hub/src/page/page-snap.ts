@@ -213,6 +213,8 @@ export class PageSnap {
       name: PageSnap.cut(name, NAME_MAX),
       text: PageSnap.cut(n.text(i), NAME_MAX),
       secret: n.secret(i, name),
+      search: n.searches(i, name),
+      button: n.button(i),
       filled: kind !== 'press' && n.typed(i) !== '',
       options: kind === 'select' ? n.options(i) : [],
       frame: n.frame,

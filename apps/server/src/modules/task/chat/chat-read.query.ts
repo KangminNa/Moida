@@ -87,7 +87,7 @@ export class ChatReadQuery extends BaseQuery {
       chatId !== null &&
       (await this.exists(chatPauses, { space_id: spaceId, chat_id: chatId, ended_at: null }));
     const over = paused || TaskStates.isFinished(row.status);
-    const arrived = TaskKinds.arrived(row.payload as Record<string, unknown> | null);
+    const arrived = TaskKinds.outside(row.payload as Record<string, unknown> | null);
     return { open, over, runsOn: row.runs_on, chatId, arrived };
   }
 

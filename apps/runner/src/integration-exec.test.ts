@@ -89,6 +89,7 @@ describe('IntegrationExec (실제 Chromium)', { skip: TestChromium.skip }, () =>
             '<button type="button" onclick="fetch(\'/ping\', { method: \'POST\' }).catch(() => {})">미리 보내기</button>',
         );
       if (req.url === '/twice') return res.end('<button>게시</button><button>게시</button>');
+      if (req.url === '/live') return res.end('<script>fetch("/api/quote?symbol=A")</script>');
       // API (B3 site.api): 쿠키가 오는지 · JSON 답 · 쿼리
       if (req.url?.startsWith('/api/quote')) {
         res.setHeader('content-type', 'application/json');
@@ -130,6 +131,102 @@ describe('IntegrationExec (실제 Chromium)', { skip: TestChromium.skip }, () =>
     assert.equal(
       (await chromium.openUrls()).some((u) => u.includes('/q/')),
       false,
+    );
+  });
+
+  test('코드는 이 컴퓨터의 Node에 닿지 못한다: 생성자를 따라가도 네트워크 · 쿠키 · 모듈이 없는 빈 탭 안이다', async () => {
+    // 규칙 검사(IntegrationRules)를 지났다고 보고 바로 돌린다: 낱말 검사가 놓쳐도 여기서 멈춰야 한다
+    const code = [
+      "await page.goto(site.origin + '/set-cookie');",
+      'const out = {};',
+      'const of = Object.getOwnPropertyDescriptor; const up = Object.getPrototypeOf(page.goto);',
+      "const make = of(up, 'const' + 'ructor').value;",
+      "out.proc = make('return typeof pro' + 'cess')();",
+      "out.mod = make('return typeof req' + 'uire')();",
+      "try { out.jar = make('return document.coo' + 'kie')(); } catch (e) { out.jar = 'no'; }",
+      "try { await make('u', 'return fet' + 'ch(u)')(input.cdp); out.cdp = 'yes'; } catch (e) { out.cdp = 'no'; }",
+      "try { await make('u', 'return fet' + 'ch(u)')(site.origin); out.net = 'yes'; } catch (e) { out.net = 'no'; }",
+      "out.opened = make('u', 'return window.open(u) === null')(site.origin);",
+      "try { await make('u', 'return imp' + 'ort(u)')('data:text/javascript,1'); out.load = 'yes'; } catch (e) { out.load = 'no'; }",
+      'return out;',
+    ].join('\n');
+    const cdp = `${chromium.endpoint.replace(/^ws/, 'http')}/json/version`;
+    const result = await exec.run(code, { cdp }, site(), 30_000, never);
+    assert.deepEqual(
+      result.ok && result.output,
+      {
+        proc: 'undefined',
+        mod: 'undefined',
+        jar: 'no',
+        cdp: 'no',
+        net: 'no',
+        opened: true,
+        load: 'no',
+      },
+      JSON.stringify(result),
+    );
+  });
+
+  test('빈 탭에서 직접 부탁해도 적어 둔 이름만 된다 (컨텍스트 · 요청 · 다운로드 · 다른 사이트의 API는 없다)', async () => {
+    const asks = [
+      { do: 'act', at: [], name: 'context', args: [] },
+      { do: 'act', at: [], name: 'screenshot', args: [{ $of: { path: '/tmp/x.png' } }] },
+      { do: 'act', at: [], name: 'constructor', args: [] },
+      { do: 'act', at: [['context', []]], name: 'click', args: [] },
+      { do: 'act', at: [['locator', ['h1']]], name: 'setInputFiles', args: ['/etc/hostname'] },
+      { do: 'act', at: [], name: 'exposeFunction', args: ['x', { $fn: '() => 1' }] },
+      { do: 'other', at: [], name: 'click', args: [] },
+      { do: 'api', path: 'https://other.example/api', options: { $of: {} } },
+    ];
+    const code = [
+      'await page.goto(site.origin);',
+      'const of = Object.getOwnPropertyDescriptor; const up = Object.getPrototypeOf(page.goto);',
+      "const make = of(up, 'const' + 'ructor').value;",
+      "const send = make('t', 'return moidaAsk(t)');",
+      'const out = [];',
+      'for (const one of input.asks) out.push(JSON.parse(await send(JSON.stringify(one))));',
+      'return { out };',
+    ].join('\n');
+    const result = await exec.run(code, { asks }, site(), 30_000, never);
+    assert.ok(result.ok, JSON.stringify(result));
+    const { out } = result.output as { out: { error?: string; value?: unknown }[] };
+    assert.deepEqual(
+      out.map((one) => one.error !== undefined || one.value === null),
+      asks.map(() => true),
+      JSON.stringify(out),
+    );
+    assert.equal(out.filter((one) => one.error).length, asks.length - 1);
+  });
+
+  test('굳힌 도구가 쓰는 page의 기능은 그대로 된다', async () => {
+    const code = [
+      "await page.goto(site.origin + '/form');",
+      "await page.getByLabel('제목').fill('안녕');",
+      'const typed = await page.getByLabel(/제목/).inputValue();',
+      "await page.goto(site.origin + '/twice');",
+      "const all = await page.locator('button').all();",
+      'const names = [];',
+      'for (const one of all) names.push(await one.textContent());',
+      "const added = await page.evaluate((x) => x.a + document.querySelectorAll('button').length, { a: 1 });",
+      "const texts = await page.$$eval('button', (els, tail) => els.map((e) => e.textContent + tail), '!');",
+      "const has = await page.locator('body').filter({ has: page.locator('button') }).count();",
+      "const both = await Promise.all([page.waitForResponse(/api.quote/), page.goto(site.origin + '/live')]);",
+      'const quote = await both[0].json();',
+      "return { typed, names, added, texts, has, symbol: quote.symbol, path: page.url().replace(site.origin, '') };",
+    ].join('\n');
+    const result = await exec.run(code, {}, site(), 30_000, never);
+    assert.deepEqual(
+      result.ok && result.output,
+      {
+        typed: '안녕',
+        names: ['게시', '게시'],
+        added: 3,
+        texts: ['게시!', '게시!'],
+        has: 1,
+        symbol: 'A',
+        path: '/live',
+      },
+      JSON.stringify(result),
     );
   });
 

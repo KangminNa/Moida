@@ -377,10 +377,30 @@ test('do: 검색의 Enter만 묻지 않고, 나머지 Enter와 지우기 키는 
     { say: '', do: [{ key: 'Delete' }] },
     DONE,
   ]);
+  s.desk.front = 'n1';
   await s.run('do', { goal: 'g' });
   assert.equal(s.asked.length, 2);
   assert.match(String(s.asked[0]), /안녕/);
   assert.match(String(s.asked[1]), /delete/);
+});
+
+test('do: 메신저에서는 검색이라고 해도 Enter를 그냥 누르지 않는다: 먼저 결과의 줄을 누르게 하고, 다시 내면 묻는다', async () => {
+  const search = { say: '', do: [{ key: 'Enter', for: 'search' }] };
+  const s = setup([{ say: '', do: [{ type: '비밀 이야기' }] }, search, search, DONE]);
+  await s.run('do', { goal: 'g', app: 'kakaotalk' });
+  assert.deepEqual(s.asked, ['Enter 누르기: 비밀 이야기 (보내기 · 지우기일 수 있어요)']);
+  assert.equal(s.desk.did('keys').filter((k) => k.keys === 'enter' && !k.dry).length, 1);
+});
+
+test('do: 글을 친 뒤 답장 · 등록 단추를 누르면 그 글을 보이고 묻는다', async () => {
+  const press = { click: [100, 50], on: '답장' };
+  const s = setup([
+    { say: '', do: [press] },
+    { say: '', do: [{ type: '네 좋아요' }, press] },
+    DONE,
+  ]);
+  await s.run('do', { goal: 'g' });
+  assert.deepEqual(s.asked, ['"답장" 누르기: 네 좋아요']);
 });
 
 test('do: 볼 수 없는 창은 사진에서 가리고, 앱 하나의 권한이면 그 창만 남긴다', async () => {

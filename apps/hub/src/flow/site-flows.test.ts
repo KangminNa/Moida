@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { BookFile } from '../book-file';
 import type { LocalScripts } from '../local/local-scripts';
-import { PcTools } from '../local/pc-tools';
+import { PcTools, type ReadTurn } from '../local/pc-tools';
 import { Permits } from '../permits';
 import { type Envelope, Protocol, type UpType } from '../protocol';
 import type { SavedApi } from '../site/site-book';
@@ -68,7 +68,7 @@ function app(file = `f${++files}.json`) {
       return w.flows.take(msg as unknown as Envelope);
     },
     of: (type: string) => w.sent.filter((m) => m.type === type).map((m) => m.data),
-    async tool(args: object, read = false) {
+    async tool(args: object, read: ReadTurn = null) {
       const tools = new PcTools({} as LocalScripts, undefined, w.flows);
       const out = await tools.call(TASK, 'pc_flow', args as Record<string, unknown>, read);
       return JSON.parse(String(out.content[0]?.text));
@@ -123,7 +123,7 @@ test('켜면 지금 있는 것은 읽은 것으로 치고, 새것이 오면 수�
   assert.deepEqual(fresh, { flowId: on.flow_id, batch: fresh.batch, count: 2, missed: false });
   assert.equal(JSON.stringify(a.sent).includes('쪽지 4'), false, '글은 서버로 가지 않는다');
   a.down('flow.turn', { flowId: fresh.flowId, batch: fresh.batch, state: 'working', taskId: TASK });
-  const read = await a.tool({ step: 'read', flow_id: on.flow_id, batch: fresh.batch }, true);
+  const read = await a.tool({ step: 'read', flow_id: on.flow_id, batch: fresh.batch }, 'arrive');
   assert.deepEqual(
     JSON.parse(read.read).map((r: { title: string }) => r.title),
     ['쪽지 4', '쪽지 5'],
@@ -218,15 +218,28 @@ test('새것이 깨운 차례에는 읽기 도구만 보이고, 다른 것은 �
   const tools = new PcTools({} as LocalScripts, {} as never, a.flows);
   assert.deepEqual(
     tools
-      .list(true)
+      .list('arrive')
       .map((x) => x.name)
       .sort(),
     ['pc_api_call', 'pc_flow', 'pc_status'],
   );
-  assert.ok(tools.list(false).length > 8);
-  for (const { name } of tools.list(false).filter((x) => !tools.list(true).includes(x)))
-    assert.match(JSON.stringify(await tools.call(TASK, name, {}, true)), /read_only/, name);
+  assert.ok(tools.list(null).length > 8);
+  for (const { name } of tools.list(null).filter((x) => !tools.list('arrive').includes(x)))
+    assert.match(JSON.stringify(await tools.call(TASK, name, {}, 'arrive')), /read_only/, name);
   for (const step of ['save', 'stop', 'other'])
-    assert.equal((await a.tool({ ...SAVE, step }, true)).code, 'read_only', step);
-  assert.deepEqual((await a.tool({ step: 'list' }, true)).flows, []);
+    assert.equal((await a.tool({ ...SAVE, step }, 'arrive')).code, 'read_only', step);
+  assert.deepEqual((await a.tool({ step: 'list' }, 'arrive')).flows, []);
+  // 읽은 글을 다른 사이트의 읽기 API에 실어 보내지 못한다: 자동화를 켜 둔 사이트만
+  const call = { site: 'https://other.test/', api: '찾기', args: { q: '읽은 글' } };
+  assert.match(JSON.stringify(await tools.call(TASK, 'pc_api_call', call, 'arrive')), /read_only/);
+});
+
+test('지켜보던 상대의 말이 깨운 차례에는 읽기 · 답 쓰기 · 그만 보기만 있다', async (t) => {
+  const a = app();
+  t.after(() => a.flows.close());
+  const tools = new PcTools({} as LocalScripts, {} as never, a.flows);
+  const left = tools.list('reply').map((x) => x.name);
+  assert.deepEqual(left.sort(), ['pc_answer', 'pc_watch_read', 'pc_watch_stop']);
+  for (const { name } of tools.list(null).filter((x) => !left.includes(x.name)))
+    assert.match(JSON.stringify(await tools.call(TASK, name, {}, 'reply')), /read_only/, name);
 });

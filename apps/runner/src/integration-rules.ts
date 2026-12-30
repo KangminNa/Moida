@@ -3,7 +3,7 @@
  * 코드는 `async ({ page, input, site }) => 답`의 본문이고, 받은 page로 그 사이트를 읽기만 해야 한다.
  * 막는 것: 모듈 · 프로세스 · 전역에 닿는 이름, 다른 탭 · 컨텍스트 · 브라우저 · 요청 API(허용 출처 밖으로 가는 길),
  * 코드를 만들어 돌리는 길(eval · Function · constructor), 비밀값처럼 생긴 글자.
- * OS 격리가 아니다: 자식 프로세스(--permission, 빈 환경) · vm의 빈 맥락 · 관리자 승인과 겹쳐 버틴다 (docs/MCP.md 6장)
+ * 격리는 이 검사가 아니라 브라우저의 샌드박스가 한다 (integration-box.ts, docs/MCP.md 6장). 여기는 틀린 코드를 일찍 돌려보내는 곳이다
  */
 export class IntegrationRules {
   static readonly CODE_MAX = 32_000;

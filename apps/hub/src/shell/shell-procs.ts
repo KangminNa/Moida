@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { HandError } from '../hands';
 import { killTree, OWN_GROUP } from '../process-tree';
 import type { SecretMask } from '../secret-mask';
+import { placed } from './shell-spawn';
 
 // 오래 도는 명령 (H3b, docs/허브.md 8i장): 개발 서버 · 빌드 감시처럼 끝나지 않는 명령을 띄워 두고 출력을 들여다본다.
 // 허브마다 셋까지, 하나에 4시간까지 돈다. 출력은 마지막 64KB만 들고 있고(위치 next로 이어 읽기), 앱이 꺼지면 모두 끈다.
@@ -86,13 +87,18 @@ export class ShellProcs {
     after: () => void = () => {},
   ): ProcInfo {
     this.assertRoom();
-    const child = spawn(argv[0] as string, argv.slice(1), {
+    const at = placed(argv);
+    if (!at) {
+      after();
+      throw new HandError('no_hand', `${argv[0]} 프로그램이 없어요`);
+    }
+    const child = spawn(at.bin, at.args, {
       cwd,
       shell: false,
       windowsHide: true,
       detached: OWN_GROUP,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1' },
+      env: { ...env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', MOIDA_BY_MODA: '1', ...at.env },
     });
     const id = `p${randomBytes(6).toString('hex')}`;
     const proc: Proc = {

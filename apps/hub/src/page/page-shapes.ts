@@ -56,6 +56,10 @@ export interface PageItem {
   readonly text: string;
   /** 비밀번호 · 카드 · 인증 번호 칸: 값을 보이지도 쓰지도 않는다 */
   readonly secret: boolean;
+  /** 찾는 칸. 여기서만 Enter를 묻지 않는다 */
+  readonly search: boolean;
+  /** 단추 (링크 · 목록의 줄이 아니다) */
+  readonly button: boolean;
   readonly filled: boolean;
   readonly options: readonly string[];
   readonly frame: string;
