@@ -23,6 +23,8 @@ const NO_HOOKS: GitPair = ['core.hooksPath', process.platform === 'win32' ? 'NUL
 
 /** 환경 변수로 준 git 설정 하나 (GIT_CONFIG_KEY_n · VALUE_n) */
 type GitPair = readonly [key: string, value: string];
+/** 안에 든 저장소까지 받지 않는다: 그 저장소의 설정이 부르는 프로그램이 돈다 */
+const NO_INNER: GitPair = ['fetch.recurseSubmodules', 'false'];
 const GIT_PAIR = /^GIT_CONFIG_(COUNT|(KEY|VALUE)_\d+)$/;
 
 const scrubber = new SecretScrubber();
@@ -56,7 +58,7 @@ export function quietEnv(argv: readonly string[], source: NodeJS.ProcessEnv): Qu
     ([key, value]) => !/extraheader|:[^/@]+@/i.test(key) && !secret(key, value),
   );
   if (kept.length < pairs.length) withheld.push('GIT_CONFIG_VALUE');
-  if (program === 'git' && own) kept.push(NO_HOOKS);
+  if (program === 'git' && own) kept.push(NO_HOOKS, NO_INNER);
   // 하나라도 비면 git이 멈춘다: 남긴 것끼리 번호를 다시 붙인다
   if (kept.length > 0) env.GIT_CONFIG_COUNT = String(kept.length);
   for (const [i, [key, value]] of kept.entries()) {

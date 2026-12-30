@@ -1,12 +1,14 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { RunnerCli } from '../runner-cli';
+import { strayCommon } from './git-dir';
 
-/** git이 실패했다. missing이면 git이 깔려 있지 않다 */
+/** git이 실패했다. fatal이면 물음의 답이 아니다: git이 깔려 있지 않거나 저장소의 모양이 위험하다 */
 export class GitError extends Error {
   constructor(
     message: string,
     readonly missing = false,
+    readonly fatal = missing,
   ) {
     super(message);
   }
@@ -16,7 +18,8 @@ export class GitError extends Error {
 // 이름이 .git이 아닌 git 폴더(bare 저장소)를 스스로 찾아 들어가지 않는다. 자격 · 편집기를 묻지 않는다.
 // 사람의 환경에 남은 GIT_* (GIT_DIR 등)는 넘기지 않는다.
 // 저장소 설정의 filter(git-lfs · git-crypt)는 끄지 않는다: 끄면 바뀐 파일이 틀리게 보이고 커밋이 깨진다.
-// 그래서 .git/config는 사람의 것으로 믿고, 파일 손이 거기에 쓰지 못하게 막는다 (files/obeyed-paths.ts)
+// 그래서 .git/config는 사람의 것으로 믿고, 파일 손이 거기에 쓰지 못하게 막는다 (files/obeyed-paths.ts).
+// 안에 든 다른 저장소의 설정은 믿지 않는다: 하위 저장소의 바뀐 파일은 보지 않고(그 안에서 git이 따로 돈다), 설정을 엉뚱한 곳에서 읽는 저장소는 거절한다
 export class Git {
   /** 큰 저장소의 사본을 만들 때까지 기다리는 시간 */
   private static readonly TIMEOUT_MS = 10 * 60_000;
@@ -43,6 +46,8 @@ export class Git {
       'log.showSignature=false',
       '-c',
       'safe.bareRepository=explicit',
+      '-c',
+      'diff.ignoreSubmodules=dirty',
       ...(windows ? ['-c', 'core.longpaths=true'] : []),
       ...(tight ? ['-c', 'format.pretty=medium'] : []),
       ...(tight ? ['', 'openpgp.', 'ssh.', 'x509.'] : []).flatMap((kind) => [
@@ -67,10 +72,14 @@ export class Git {
 
   /** 나온 것을 바이트 그대로 (파일의 내용) */
   bytes(cwd: string, args: readonly string[], input?: string): Promise<Buffer> {
+    if (strayCommon(cwd))
+      return Promise.reject(
+        new GitError('저장소의 .git에 알 수 없는 commondir 파일이 있어 열지 않았어요', false, true),
+      );
     return new Promise((resolve, reject) => {
       const child = execFile(
         this.file,
-        [...this.fixed, ...args],
+        [...this.fixed, ...Git.outer(args)],
         {
           cwd,
           encoding: 'buffer',
@@ -91,6 +100,12 @@ export class Git {
     });
   }
 
+  /** 하위 저장소의 바뀐 파일은 보지 않는다. 저장소의 설정(.gitmodules)이 이기지 못하게 옵션으로 */
+  private static outer(args: readonly string[]): readonly string[] {
+    const [sub = '', ...rest] = args;
+    return sub === 'diff' || sub === 'status' ? [sub, '--ignore-submodules=dirty', ...rest] : args;
+  }
+
   private static clean(text: string): string {
     const last = text.trim().split('\n').slice(-3).join(' ');
     return last.replace(/:\/\/[^/\s@]+@/g, '://').slice(0, 300);
@@ -101,7 +116,7 @@ export class Git {
     try {
       return (await this.run(cwd, args, input)).trimEnd();
     } catch (error) {
-      if (error instanceof GitError && !error.missing) return null;
+      if (error instanceof GitError && !error.fatal) return null;
       throw error;
     }
   }

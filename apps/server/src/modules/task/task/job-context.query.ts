@@ -82,7 +82,9 @@ export class JobContextQuery extends BaseQuery {
       );
     // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다.
     // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너(내 컴퓨터)에게만: 서버 러너 · 칸에는 패키지도 환경 변수도 가지 않는다
-    if (!mine) return view.withPrompt(prompt?.jobView() ?? null).withTools([]);
+    // 도구를 좁힌 일(코드 칸 · 남이 쓴 글이 시작한 회차)에는 MCP가 없다 (토큰도 내려보내지 않는다)
+    if (!mine || (agent && task.actorFor(agent).narrowed))
+      return view.withPrompt(prompt?.jobView() ?? null).withTools([]);
     const { extra, localMcp } = tooling;
     // 사람 컴퓨터의 앱(M2)에서 도는 일은 원격 MCP의 토큰을 받지 않는다: 서버가 이어 준다
     const relay = tooling.relay ? view.token : null;

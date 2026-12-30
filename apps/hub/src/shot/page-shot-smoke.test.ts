@@ -108,7 +108,7 @@ test('개발 서버를 켜고 두 크기로 찍어 Moda에게 준다', {
       path: '/login',
       when: 'before',
     },
-    false,
+    null,
   );
   console.log(`찍는 데 ${Date.now() - from}ms`);
   assert.equal(done.isError, undefined, JSON.stringify(done.content[0]));

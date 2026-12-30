@@ -1,6 +1,7 @@
 import { isCheckConfig } from '../workspace/check-config';
 import { CheckTree } from '../workspace/check-tree';
 import { type Git, GitError } from '../workspace/git';
+import { embedded } from '../workspace/git-dir';
 import { type RemoteAddress, RepoRemote } from '../workspace/repo-remote';
 import { CodeError } from './code-error';
 import type { CodeFiles } from './code-files';
@@ -82,6 +83,9 @@ export class CodeShip {
     const { files } = await this.repo.list(null);
     const changed = files.map((f) => f.path).filter((path) => wanted.has(path));
     if (changed.length === 0) throw new CodeError('nothing_to_commit');
+    const inner = changed.find((path) => embedded(this.files.dir, path));
+    if (inner)
+      throw new GitError(`안에 따로 든 저장소는 담지 않아요. 직접 커밋해 주세요: ${inner}`);
     // 새 파일은 git에 이름만 먼저 알린다. 커밋하지 못하면 거둔다
     const fresh = (await this.repo.fresh()).filter((path) => wanted.has(path));
     if (fresh.length > 0) await this.on(fresh, 'add', '--intent-to-add');

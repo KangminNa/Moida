@@ -257,7 +257,7 @@ impl Desk for MacDesk {
         }
         match op {
             "perm" => Ok(perm()),
-            "perm_ask" => Ok(perm_ask()),
+            "perm_ask" => Ok(perm_ask(args.get("only").and_then(Value::as_str))),
             "windows" => {
                 Ok(json!({ "windows": self.windows(args.get("app").and_then(Value::as_str)) }))
             }
@@ -385,19 +385,23 @@ fn perm() -> Value {
     }
 }
 
-/** 사람이 앱에서 "권한 켜기"를 눌렀을 때만: 시스템의 묻는 창을 띄우고 지금 모습을 돌려준다 */
-fn perm_ask() -> Value {
+/** 사람이 앱에서 "권한 켜기" · "설정 열기"를 눌렀을 때만: 시스템의 묻는 창을 띄우고 지금 모습을 돌려준다.
+ * 물어야 시스템 설정의 목록에 이 앱이 생긴다. only는 그 칸 하나(accessibility · screen)만 */
+fn perm_ask(only: Option<&str>) -> Value {
+    let wants = |pane: &str| only.is_none_or(|o| o == pane);
     unsafe {
-        let key = CFString::wrap_under_get_rule(ffi::kAXTrustedCheckOptionPrompt);
-        let options = CFDictionary::from_CFType_pairs(&[(
-            key.as_CFType(),
-            CFBoolean::true_value().as_CFType(),
-        )]);
-        ffi::AXIsProcessTrustedWithOptions(options.as_concrete_TypeRef());
-        if !ffi::CGPreflightPostEventAccess() {
-            ffi::CGRequestPostEventAccess();
+        if wants("accessibility") {
+            let key = CFString::wrap_under_get_rule(ffi::kAXTrustedCheckOptionPrompt);
+            let options = CFDictionary::from_CFType_pairs(&[(
+                key.as_CFType(),
+                CFBoolean::true_value().as_CFType(),
+            )]);
+            ffi::AXIsProcessTrustedWithOptions(options.as_concrete_TypeRef());
+            if !ffi::CGPreflightPostEventAccess() {
+                ffi::CGRequestPostEventAccess();
+            }
         }
-        if !ffi::CGPreflightScreenCaptureAccess() {
+        if wants("screen") && !ffi::CGPreflightScreenCaptureAccess() {
             ffi::CGRequestScreenCaptureAccess();
         }
     }

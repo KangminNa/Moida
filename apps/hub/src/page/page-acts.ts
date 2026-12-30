@@ -32,6 +32,8 @@ type Quad = readonly [number, number, number, number, number, number, number, nu
 export class PageActs {
   /** 마지막으로 쓴 글 (검색 Enter인지) */
   private typed = '';
+  /** 마지막으로 쓴 칸이 찾는 칸인가 */
+  private search = false;
   /** 이 페이지에서 쓴 칸과 글. 보내기 · Enter를 물을 때 사람에게 보인다 */
   private readonly written = new Map<string, string>();
   private moves = 0;
@@ -88,10 +90,17 @@ export class PageActs {
     if (item.kind === 'select')
       throw new HandError('not_found', `${PageActs.label(item)}은 choose로 고릅니다`);
     await this.site(item.url);
-    const said = [item.name, item.text, typeof at === 'string' ? at : ''];
-    const risky = said.find((n) => n && n.length <= NAME_MAX && DeskPolicy.riskyName(n));
+    const wrote = this.wrote();
+    const said = [item.name, item.text, typeof at === 'string' ? at : ''].filter(Boolean);
+    const short = (n: string) => n.length <= NAME_MAX || item.button;
+    const risky =
+      said.length === 0
+        ? '이름 없는 단추'
+        : said.find(
+            (n) => short(n) && (DeskPolicy.riskyName(n) || (!!wrote && DeskPolicy.outgoing(n))),
+          );
     if (risky) {
-      await this.ask(`"${risky}" 누르기${this.wrote()}`, risky);
+      await this.ask(`"${risky}" 누르기${wrote}`, risky);
       await this.again(item);
     }
     await this.click(item);
@@ -111,6 +120,7 @@ export class PageActs {
       await this.click(item);
       await this.type(text);
       this.typed = text;
+      this.search = item.search;
     }
     this.wrote();
     this.written.set(item.name, text);
@@ -159,7 +169,7 @@ export class PageActs {
 
   private async key(key: PageKey, why: string): Promise<void> {
     await this.site();
-    if (key === 'Enter' && !DeskTouch.searching(why, this.typed, this.app)) {
+    if (key === 'Enter' && !(this.search && DeskTouch.searching(why, this.typed, this.app))) {
       await this.ask(`Enter 키${this.wrote()}`, 'Enter');
       await this.site();
     }

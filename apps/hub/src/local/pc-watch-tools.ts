@@ -18,6 +18,13 @@ export class PcWatchTools {
     'pc_watch_stop',
   ]);
 
+  /** 상대의 새 말이 깨운 차례에 남는 도구. 답은 사람이 눌러야 나간다. 새로 지켜보기(pc_watch)는 사람이 시킨 차례에만 */
+  static readonly HEARD: ReadonlySet<string> = new Set([
+    'pc_watch_read',
+    'pc_answer',
+    'pc_watch_stop',
+  ]);
+
   constructor(private readonly watches: ReplyWatches) {}
 
   async call(taskId: string, name: string, a: Args): Promise<object> {

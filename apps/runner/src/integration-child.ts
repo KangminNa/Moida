@@ -1,3 +1,5 @@
+import { BOX_HOST, BOX_INSIDE } from './integration-box';
+
 /** 자식 프로세스의 표시: 결과 · 연 탭 (stdout의 다른 글과 섞이지 않게) */
 export const RESULT_MARK = '@@moida-site-result@@';
 export const PAGE_MARK = '@@moida-site-page@@';
@@ -10,10 +12,11 @@ export const PAGE_MARK = '@@moida-site-page@@';
  *     (그 뒤에도 허용 출처로만). 시험은 마른 실행: commit 대상이 정확히 하나 · 보임 · 누를 수 있음까지 보고 멈춘다
  * site.api(경로, { query }) (B3, 2026-11-19): 화면 대신 사이트의 API를 GET으로 부른다. 허용 출처 안 · 리다이렉트 없음 · 2MB · 15초,
  *   이 컨텍스트(유지 로그인)의 쿠키로. 답은 { status, ok, json, text }. GET만이라 읽기 · 쓰기 도구 모두 commit과 상관없다
- * 도구 코드는 vm의 빈 맥락에서 page · input · site만 받아 돈다. 끝나면 탭을 닫고 결과 한 줄을 쓴다
+ * 도구 코드는 이 프로세스가 아니라 브라우저의 샌드박스 탭(box)에서 page · input · site 껍데기만 받아 돈다 (integration-box.ts).
+ * 끝나면 두 탭을 닫고 결과 한 줄을 쓴다
  */
 export const CHILD_SOURCE = `
-const vm = require('node:vm');
+${BOX_HOST}
 const chunks = [];
 process.stdin.on('data', (c) => chunks.push(c));
 process.stdin.on('end', async () => {
@@ -23,6 +26,7 @@ process.stdin.on('end', async () => {
   const DRY = { moidaDry: true };
   let browser = null;
   let page = null;
+  let box = null;
   let called = false;
   let reached = false;
   let committed = false;
@@ -30,14 +34,20 @@ process.stdin.on('end', async () => {
     const { chromium } = require(job.playwright);
     browser = await chromium.connectOverCDP(job.cdp, { timeout: 10000 });
     const context = browser.contexts()[0] || (await browser.newContext());
+    // 상자를 먼저 연다: 나중에 연 사이트의 탭이 앞에 온다
+    box = await context.newPage();
+    const tell = async (tab) => {
+      // 연 탭의 id (시간을 넘겨 꺼질 때 부모가 닫는다). 관문으로 붙었으면 관문이 막아 못 얻는다: 그때는 부모가 관문의 탭을 닫는다
+      try {
+        const cdp = await context.newCDPSession(tab);
+        const info = await cdp.send('Target.getTargetInfo');
+        await cdp.detach();
+        process.stdout.write('\\n${PAGE_MARK}' + info.targetInfo.targetId + '\\n');
+      } catch {}
+    };
+    await tell(box);
     page = await context.newPage();
-    // 연 탭의 id (시간을 넘겨 꺼질 때 부모가 닫는다). 관문으로 붙었으면 관문이 막아 못 얻는다: 그때는 부모가 관문의 탭을 닫는다
-    try {
-      const cdp = await context.newCDPSession(page);
-      const info = await cdp.send('Target.getTargetInfo');
-      await cdp.detach();
-      process.stdout.write('\\n${PAGE_MARK}' + info.targetInfo.targetId + '\\n');
-    } catch {}
+    await tell(page);
     const allowed = new Set(job.origins);
     await page.route('**/*', (route) => {
       const r = route.request();
@@ -51,14 +61,7 @@ process.stdin.on('end', async () => {
       }
       return route.continue();
     });
-    const site = Object.freeze({
-      origin: new URL(job.startUrl).origin,
-      start_url: job.startUrl,
-      loginNeeded: (why) => {
-        const e = new Error(String(why || '로그인이 필요해요'));
-        e.moidaLogin = true;
-        throw e;
-      },
+    const site = {
       api: async (path, options) => {
         const url = new URL(String(path), new URL(job.startUrl).origin);
         if (!allowed.has(url.origin)) throw new Error('허용 출처 밖이에요: ' + url.origin);
@@ -72,7 +75,7 @@ process.stdin.on('end', async () => {
         if (/json/i.test(String(res.headers()['content-type'] || ''))) {
           try { json = JSON.parse(text); } catch { json = null; }
         }
-        return Object.freeze({ status: res.status(), ok: res.ok(), json, text: json === null ? text.slice(0, 200000) : null });
+        return { status: res.status(), ok: res.ok(), json, text: json === null ? text.slice(0, 200000) : null };
       },
       commit: async (target) => {
         if (!write) throw new Error('읽기 도구는 commit을 쓰지 않아요');
@@ -87,9 +90,34 @@ process.stdin.on('end', async () => {
         committed = true;
         await target.click();
       },
+    };
+    // 상자의 문서: 우리가 바로 내주는 빈 글. CSP의 sandbox가 출처 · 팝업 · 다른 문서로 가기를, default-src가 네트워크를 막는다.
+    // 그 뒤에 이 탭이 보내는 것은 모두 끊는다
+    const empty = 'https://box.moida.invalid/';
+    let given = false;
+    await box.route('**/*', (route) => {
+      if (given || route.request().url() !== empty) return route.abort('blockedbyclient');
+      given = true;
+      return route.fulfill({
+        contentType: 'text/html',
+        headers: { 'content-security-policy': "sandbox allow-scripts; default-src 'none'" },
+        body: '<!doctype html>',
+      });
     });
-    const run = vm.runInNewContext('(async ({ page, input, site }) => {\\n' + job.code + '\\n})', Object.create(null), { timeout: 1000 });
-    const output = await run({ page, input: job.input, site });
+    const serve = boxHost(page, site);
+    await box.exposeBinding('moidaAsk', (_, text) => serve(text));
+    await box.goto(empty);
+    const start = { origin: new URL(job.startUrl).origin, startUrl: job.startUrl, input: job.input };
+    const end = JSON.parse(await box.evaluate('(async () => { const job = ' + JSON.stringify(start) + ';\\n' + ${JSON.stringify(BOX_INSIDE)}
+      + 'try { const run = async ({ page, input, site }) => {\\n' + job.code + '\\n};'
+      + 'return JSON.stringify({ output: await run({ page: spot([]), input: job.input, site }) }); }'
+      + 'catch (e) { return JSON.stringify({ error: String((e && e.message) || e), login: !!(e && e.moidaLogin) }); } })()'));
+    if (end.error !== undefined && !(job.dryRun && reached)) {
+      const e = new Error(end.error);
+      e.moidaLogin = end.login;
+      throw e;
+    }
+    const output = end.output;
     if (job.dryRun && reached) send({ ok: true, output: {}, dry: true });
     else if (write && !committed) send({ ok: false, error: 'commit하지 않고 끝났어요', kind: 'code', committed });
     else send({ ok: true, output });
@@ -101,6 +129,7 @@ process.stdin.on('end', async () => {
     }
   } finally {
     try { if (page) await page.close(); } catch {}
+    try { if (box) await box.close(); } catch {}
     try { if (browser) await browser.close(); } catch {}
     process.exit(0);
   }

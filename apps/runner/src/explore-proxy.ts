@@ -186,8 +186,11 @@ export class ExploreProxy {
     ] as const)
       list.addSubnet(net, bits, 'ipv4');
     for (const [net, bits] of [
-      ['::', 127],
+      // IPv4를 담은 주소 (호환 · NAT64 · 6to4)로 안쪽 주소에 닿지 못하게
+      ['::', 96],
       ['64:ff9b::', 96],
+      ['64:ff9b:1::', 48],
+      ['2002::', 16],
       ['100::', 64],
       ['2001:db8::', 32],
       ['fc00::', 7],

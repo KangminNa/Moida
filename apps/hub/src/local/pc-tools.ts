@@ -25,6 +25,9 @@ const WAIT_MAX = 120;
 const BODY_MAX = 32 * 1024;
 const HANDS = ['files', 'shell', 'desktop'] as const;
 
+/** 남이 쓴 글이 깨운 차례인가: 사이트의 새것 · 지켜보던 상대의 말. 사람이 시킨 차례면 null */
+export type ReadTurn = 'arrive' | 'reply' | null;
+
 export class PcTools {
   private readonly watch: PcWatchTools | null;
   private readonly flow: PcFlowTool | null;
@@ -44,23 +47,28 @@ export class PcTools {
     this.watch = watches ? new PcWatchTools(watches) : null;
   }
 
-  /** tools/list. 손가락이 없는 컴퓨터에는 지켜보기 · 사이트 도구를 보이지 않는다. read: 새것이 깨운 차례(읽기만) */
-  list(read: boolean): readonly { name: string }[] {
+  /** tools/list. 손가락이 없는 컴퓨터에는 지켜보기 · 사이트 도구를 보이지 않는다. read: 남이 쓴 글이 깨운 차례(읽기만) */
+  list(read: ReadTurn): readonly { name: string }[] {
     return PC_TOOLS.filter(
       ({ name }) =>
         (this.watch !== null || !PcWatchTools.NAMES.has(name)) &&
         PcFlowTool.shown(name, this.flow !== null) &&
         (this.shot !== null || name !== PcShotTool.NAME) &&
         (this.ship !== null || name !== PcShipTool.NAME) &&
-        (!read || PcFlowTool.readable(name)),
+        (read !== 'arrive' || PcFlowTool.readable(name)) &&
+        (read !== 'reply' || PcWatchTools.HEARD.has(name)),
     );
   }
 
   /** tools/call 하나. 잘못된 입력 · 거절은 isError로 */
-  async call(taskId: string, name: string, args: Args, read: boolean): Promise<ToolResult> {
+  async call(taskId: string, name: string, args: Args, read: ReadTurn): Promise<ToolResult> {
     try {
-      if (read && !PcFlowTool.readable(name, args))
-        throw new LocalRefusal('read_only', '새것이 와서 시작한 차례라 읽기만 할 수 있어요');
+      if (
+        read === 'reply' ? !PcWatchTools.HEARD.has(name) : read && !PcFlowTool.readable(name, args)
+      )
+        throw new LocalRefusal('read_only', '남이 쓴 글로 시작한 차례라 읽기만 할 수 있어요');
+      if (read && API_TOOLS.has(name) && !this.flow?.covers(args.site))
+        throw new LocalRefusal('read_only', '이 차례에는 자동화를 켜 둔 사이트만 읽을 수 있어요');
       if (this.flow && name === PcFlowTool.NAME)
         return textResult(await this.flow.call(taskId, args));
       if (this.watch && PcWatchTools.NAMES.has(name))

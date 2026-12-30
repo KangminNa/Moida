@@ -140,6 +140,15 @@ describe('답장 지켜보기 (V5b)', () => {
     assert.equal(job.task.id, turn.taskId);
     const said = JSON.stringify(job);
     assert.ok(said.includes('pc_watch_read') && said.includes(`watch_id: ${watch.watchId}`));
+    // 상대가 쓴 글이 시작한 일이라 읽기만 한다: 숨은 지시를 따라도 할 수 있는 일이 없다
+    const listed = (await api.mcp(String(job.run_token), 'tools/list', {})).json() as {
+      result: { tools: { name: string }[] };
+    };
+    const names = listed.result.tools.map((t) => t.name);
+    assert.ok(names.includes('chat_read') && names.includes('session_find'));
+    for (const name of ['hub_run', 'split', 'read_url', 'request_approval', 'drive_put'])
+      assert.ok(!names.includes(name), name);
+
     const chat = ok(await api.get(`/api/chats/${chatId}`, owner));
     assert.equal(chat.turns.at(-1).pull, 'reply');
     assert.equal(chat.turns.length, 2);

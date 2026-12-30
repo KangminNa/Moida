@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, unlinkSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { moidaHome, replaceFile } from './device-access.mjs';
 
@@ -39,6 +40,8 @@ export function remoteOf(cwd) {
     try {
       return execFileSync('git', ['-C', cwd, ...args], {
         encoding: 'utf8',
+        // Windows는 지금 폴더(저장소)에 든 git.exe를 먼저 띄운다
+        cwd: homedir(),
         stdio: ['ignore', 'pipe', 'ignore'],
         timeout: GIT_MS,
       }).trim();

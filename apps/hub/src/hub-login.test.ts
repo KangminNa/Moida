@@ -17,6 +17,8 @@ let scope = 'hub sessions delegate run';
 let asked = 'hub';
 let refreshCount = 0;
 let refreshRefused = false;
+/** 가짜 서버가 알려 줄 승인 주소. 비우면 제 것 */
+let authorize = '';
 /** 새로 받는 동안 끼어들 일 */
 let refreshing: () => void = () => {};
 
@@ -33,7 +35,7 @@ before(async () => {
       return reply(200, {
         issuer: site,
         registration_endpoint: `${site}/oauth/register`,
-        authorization_endpoint: `${site}/oauth/authorize`,
+        authorization_endpoint: authorize || `${site}/oauth/authorize`,
         token_endpoint: `${site}/oauth/token`,
       });
     if (url.pathname === '/oauth/register') return reply(201, { client_id: 'client-1' });
@@ -85,6 +87,25 @@ test('로그인하면 열쇠를 0600 파일에 두고, 끝나 가면 새로 받�
   refreshRefused = true;
   await assert.rejects(login.token(Date.now() + 120 * 60_000), LoginError);
   refreshRefused = false;
+});
+
+test('서버가 웹 주소가 아닌 승인 주소를 알려 주면 열지 않는다', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'hub-login-')), 'hub.json');
+  const opened: string[] = [];
+  const login = new HubLogin(file, (url) => opened.push(url), 5000);
+  try {
+    for (const url of ['file:///C:/Windows/System32/calc.exe', 'search-ms:query=x']) {
+      authorize = url;
+      await assert.rejects(
+        login.login(site, '내 맥', () => {}),
+        /웹 주소가 아니에요/,
+        url,
+      );
+    }
+  } finally {
+    authorize = '';
+  }
+  assert.deepEqual(opened, []);
 });
 
 test('한꺼번에 물어도 새로 받기는 한 번이고, 그사이 로그아웃했으면 파일을 되살리지 않는다', async () => {

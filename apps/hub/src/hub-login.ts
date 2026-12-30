@@ -102,6 +102,9 @@ export class HubLogin {
       const verifier = randomBytes(32).toString('base64url');
       const state = randomBytes(16).toString('base64url');
       const url = new URL(endpoint('authorization_endpoint'));
+      // 운영체제에 그대로 넘기는 주소다: 웹 주소가 아니면 서버가 이 컴퓨터의 파일이나 앱을 열 수 있다
+      if (!/^https?:$/.test(url.protocol))
+        throw new LoginError('서버가 알려 준 승인 주소가 웹 주소가 아니에요');
       for (const [key, value] of Object.entries({
         response_type: 'code',
         client_id: clientId,

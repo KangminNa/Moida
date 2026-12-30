@@ -21,6 +21,7 @@ import type { SandboxRoom } from './sandbox-room';
 // Claude Code를 부르는 법. 엔진 어댑터(ClaudeEngine)는 맨 아래에 있다 (리팩토링 E2).
 //
 // 격리: 설정·홈은 빈 임시 폴더, MCP는 --strict-mcp-config로 넘긴 것만 (moida, 브라우저 작업의 playwright, 허락한 외부 도구 x-*), claude.ai 연결은 끈다.
+// 작업 폴더의 .claude 설정(훅 · 환경 변수 · 키 명령)은 받아 온 저장소가 정한 것이라 읽지 않는다 (--setting-sources user). 규칙 글(CLAUDE.md · AGENTS.md · .claude/rules)만 읽는다 (--add-dir).
 // 브라우저 작업(browse)에서만 playwright를 더한다 (BrowserMcp: 서버 브라우저에 CDP로, 사이트의 허용 출처만).
 // --bare는 쓰지 않는다: CLAUDE_CODE_OAUTH_TOKEN을 읽지 않는다.
 // 권한: 셸을 주지 않는다. 내장 도구는 파일 도구만, 쓰기는 acceptEdits라 work 폴더 안에서만, MCP는 moida만 묻지 않고 허락한다.
@@ -72,6 +73,8 @@ export class ClaudeCli implements AiTool {
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1',
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+    // --add-dir로 준 작업 폴더의 규칙 글을 읽는다
+    CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1',
   };
 
   readonly id = ClaudeCli.TOOL;
@@ -245,6 +248,8 @@ export class ClaudeCli implements AiTool {
       ...(this.keep ? [] : ['--no-session-persistence']),
       ...(this.resumeFrom === null ? [] : ['--resume', this.resumeFrom]),
       '--strict-mcp-config',
+      '--setting-sources',
+      'user',
       ...this.runtimeArgs(),
     ];
     // 연결 확인: MCP도 도구도 없이 답만 받는다. --tools는 값을 여럿 받으므로 맨 뒤에 둔다
@@ -272,6 +277,8 @@ export class ClaudeCli implements AiTool {
       ...(this.web ? [ClaudeCli.WEB_TOOL] : []),
       ...this.disallowed(),
       // 코드 러너 칸 · 사람 폴더(L1)의 결과물 폴더는 작업 폴더 밖이라 따로 열어 준다. 값을 여럿 받는 옵션이라 다음 옵션 앞에 둔다
+      '--add-dir',
+      workspace.workDir,
       ...(workspace.outputsApart ? ['--add-dir', workspace.outputsDir] : []),
       ...(workspace.inputsDir === null ? [] : ['--add-dir', workspace.inputsDir]),
       '--permission-mode',

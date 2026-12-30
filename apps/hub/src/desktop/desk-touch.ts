@@ -29,6 +29,30 @@ const LAUNCHERS = new Set([
   'dock',
 ]);
 
+/** Enter가 바로 보내기인 앱: 찾는 칸과 쓰는 칸을 화면만 보고 가르지 못한다 */
+const CHATS = new Set([
+  'kakaotalk',
+  '카카오톡',
+  'slack',
+  'discord',
+  'teams',
+  'ms-teams',
+  'microsoft teams',
+  'telegram',
+  'line',
+  'whatsapp',
+  'signal',
+  'wechat',
+  'messenger',
+  'messages',
+  '메시지',
+  'mail',
+  'outlook',
+  'olk',
+  'microsoft outlook',
+  'thunderbird',
+]);
+
 export type TouchKind = 'click' | 'double' | 'scroll';
 
 interface Touched {
@@ -197,7 +221,7 @@ export class DeskTouch {
   }
 
   /**
-   * 묻지 않고 눌러도 되는 Enter인가: 모델이 검색이라고 한 짧은 한 줄이고, 프로그램을 실행하는 자리가 아닐 때만.
+   * 묻지 않고 눌러도 되는 Enter인가: 모델이 검색이라고 한 짧은 한 줄이고, 프로그램을 실행하는 자리 · 메신저가 아닐 때만.
    * 나머지 Enter는 보내기일 수 있어 늘 묻는다 (원칙 7)
    */
   static searching(why: string, typed: string, app: string): boolean {
@@ -206,7 +230,13 @@ export class DeskTouch {
       typed.length > 0 &&
       typed.length <= NAME_MAX &&
       !typed.includes('\n') &&
-      !LAUNCHERS.has(app.toLowerCase())
+      !LAUNCHERS.has(app.toLowerCase()) &&
+      !DeskTouch.chats(app)
     );
+  }
+
+  /** 메신저 · 메일 앱인가 */
+  static chats(app: string): boolean {
+    return CHATS.has(app.trim().toLowerCase());
   }
 }

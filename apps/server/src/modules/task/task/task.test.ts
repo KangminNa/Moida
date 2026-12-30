@@ -471,6 +471,13 @@ describe('코드 일 나눠 맡기기 (코드 작업 5단계)', () => {
       NOW,
     );
 
+  test('코드 일은 코드 일로만 나눈다: 다른 종류로 나누면 하위 작업이 좁히지 않은 도구를 받는다', () => {
+    const { lead } = team();
+    for (const kind of ['general', 'browse'])
+      assert.throws(() => order(leadTask(lead), lead, lead, null, kind), /code 작업으로만/, kind);
+    assert.doesNotThrow(() => order(leadTask(lead), lead, lead, ['src/tax']));
+  });
+
   test('하위 작업은 위 작업의 저장소 · 명령을 물려받고 경로만 좁힌다', () => {
     const { lead, coder } = team();
     const parent = leadTask(lead);
@@ -491,7 +498,7 @@ describe('코드 일 나눠 맡기기 (코드 작업 5단계)', () => {
     assert.throws(() => order(parent, lead, coder, ['docs']), /고칠 수 있는 곳 밖/);
     assert.throws(() => order(parent, lead, coder, ['src/../etc']), /상대 경로/);
     assert.throws(() => order(parent, lead, coder, ['/src']), /상대 경로/);
-    assert.throws(() => order(parent, lead, coder, ['src'], 'general'), /code 일에만/);
+    assert.throws(() => order(parent, lead, coder, ['src'], 'general'), /code 작업으로만/);
     const general = leadTask(lead, 'general', {});
     assert.throws(() => order(general, lead, coder, ['src']), /코드 작업에서만/);
   });

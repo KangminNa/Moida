@@ -18,6 +18,7 @@ import { SkillLessonRepository } from '../skill-lesson/skill-lesson.repository';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { TaskEngine } from '../task/task-engine.policy';
+import { TaskKinds } from '../task/task-kinds';
 import { TaskPlan } from '../task/task-plan.policy';
 import type { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
@@ -91,6 +92,8 @@ export class ChatResultService extends BaseService {
       const open = await approvals.lockOpenCard(chat.id);
       const made = await outputs.uncardedInChat(spaceId, chat.id);
       const turn = await chats.turnState(chat);
+      // 남이 쓴 글이 시작한 회차(새것 · 상대의 말)는 다시 맡기지 않는다: 고치는 회차는 그 글을 읽은 채 모든 도구를 갖는다
+      if (TaskKinds.outside(turn.payload as Record<string, unknown> | null)) return;
       const previous = await chats.previousTurns(chat, spaceId);
       const paired = agents.find((a) => a.id === partner?.reviewerId && !a.deleted) ?? null;
       // 받을 것: 대표가 회차에 정한 값, 없으면 대화의 값 (O-3, TurnDeliver)

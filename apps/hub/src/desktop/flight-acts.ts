@@ -91,12 +91,13 @@ export class FlightActs {
 
   /** 돌려주는 것은 누른 자리의 접근성 이름 (누르기가 아니거나 이름이 없으면 빈 글자) */
   private async act(act: PilotAct): Promise<string> {
-    if (act.kind === 'click' || act.kind === 'press') this.typed = '';
-    if (act.kind === 'click') return (await this.touch(act, 'click')).name;
-    if (act.kind !== 'press') {
+    if (act.kind !== 'click' && act.kind !== 'press') {
       await this.other(act);
       return '';
     }
+    const asked = await this.outgoing(act.on);
+    this.typed = '';
+    if (act.kind !== 'press') return (await this.touch(act, 'click', asked)).name;
     const w = await this.front();
     const node = await this.p.names.find(w, act.on, act.row || null, this.ctx.signal);
     await this.p.touch.named(node.ref, act.on, w, this.ctx, await this.place.on());
@@ -126,6 +127,9 @@ export class FlightActs {
         const w = await this.front();
         await p.touch.site(w, ctx);
         if (await this.place.on()) {
+          // Windows는 뒤에 있는 창에 줄바꿈만 따로 보내지 못한다 (Enter로 받는 앱은 그 앞까지 보낸다). 앞에서 친다
+          if (/[\r\n]/.test(act.text) && process.platform === 'win32')
+            throw new HandError('needs_front', '여러 줄은 앞에서만 칠 수 있어요');
           const args = { ...FlightPlace.only(w), text: act.text };
           await p.desk.call('text', args, ctx.signal);
           this.typed += act.text;
@@ -172,15 +176,37 @@ export class FlightActs {
     }
   }
 
+  /** 글을 친 뒤 답장 · 등록 같은 단추를 누르면 그 글이 나간다. 물었으면 true */
+  private async outgoing(on: string): Promise<boolean> {
+    if (!this.typed || !DeskPolicy.outgoing(on)) return false;
+    const what = `"${on}" 누르기: ${this.typed}`;
+    if (this.approved.has(what)) return true;
+    if (!(await this.ctx.ask(what))) throw new HandError('declined', `"${on}"를 거절했어요`);
+    this.approved.add(what);
+    return true;
+  }
+
   private async key(raw: string, why: string): Promise<void> {
     const key = DeskPolicy.key(raw);
     if (!key) throw new HandError('not_found', `모르는 키예요: ${raw}`);
     const w = await this.front();
     await this.place.takes(key, w, this.typed !== '');
     const search = key === 'enter' && DeskTouch.searching(why, this.typed, w.app);
-    // 글을 치던 중이 아닌 Delete는 고른 파일 · 메일을 지운다 (무엇을 골랐는지 접근성으로 알 수 없다)
-    const wipes = /^(delete|del)$/.test(key) && !this.typed;
-    if ((wipes || (DeskPolicy.riskyKey(key) && !search)) && !this.approved.has(key)) {
+    if (
+      key === 'enter' &&
+      why === 'search' &&
+      DeskTouch.chats(w.app) &&
+      !this.unsure.has('search')
+    ) {
+      this.unsure.add('search');
+      throw new HandError(
+        'not_found',
+        '메신저 · 메일에서는 Enter가 보내기일 수 있어 누르지 않았습니다. 찾은 결과의 줄을 누르세요. 그래도 Enter가 필요하면 같은 명령을 다시 내세요',
+      );
+    }
+    // 글을 치던 중이 아니면 고른 파일을 지우거나 고른 단추를 누른다
+    const blind = DeskPolicy.blindKey(key) && !this.typed;
+    if ((blind || (DeskPolicy.riskyKey(key) && !search)) && !this.approved.has(key)) {
       const what = key === 'enter' && this.typed ? `Enter 누르기: ${this.typed}` : `${key} 키`;
       if (!(await this.ctx.ask(`${what} (보내기 · 지우기일 수 있어요)`)))
         throw new HandError('declined', `${key}를 거절했어요`);

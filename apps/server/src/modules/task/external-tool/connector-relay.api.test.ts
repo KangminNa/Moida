@@ -211,3 +211,14 @@ test('이어 주기: 토큰은 서버가 붙이고 답은 그대로 흘려 보�
   ok(await api.request('POST', `/api/chats/${chatId}/stop`, owner, { version: chat.version }));
   assert.equal((await relay(token, calls('search'))).status, 401, '멈춘 일의 토큰은 듣지 않는다');
 });
+
+test('새것 · 상대의 말이 깨운 차례의 토큰으로는 이어 주지 않는다', async () => {
+  const chat = await ask(hubToken, '새것을 읽어줘');
+  await db.sql`UPDATE task.tasks SET payload = jsonb_set(payload, '{chat,pull}', '"arrive"')
+    WHERE payload->'chat'->>'chatId' = ${chat}`;
+  const job = await leased(hubToken, chat);
+  assert.deepEqual(job.tools, []);
+  const before = got.length;
+  assert.equal((await relay(job.run_token, calls('search'))).status, 403);
+  assert.equal(got.length, before);
+});

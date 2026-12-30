@@ -275,7 +275,7 @@ export class ScriptRun {
         allows,
         site: (url) => Permits.siteIn(this.script.scope, url),
         // 보낼 글도 여기 든다: 사람이 다 보고 누르게 자르지 않는다
-        ask: (what) => ask(what),
+        ask,
         sends: this.deps.sends,
         background: this.script.background ?? 'auto',
         turn: ({ say, steps }) =>

@@ -170,7 +170,7 @@ test('pc_do: 단계는 2~8개이고 단계마다 할 일이 있어야 한다 (D1
 
 test('지켜보기 도구(V5b)는 화면을 다룰 수 있는 컴퓨터에만 있다', () => {
   const names = (watches?: ReplyWatches) =>
-    new PcTools({} as LocalScripts, watches).list(false).map((t) => t.name);
+    new PcTools({} as LocalScripts, watches).list(null).map((t) => t.name);
   assert.equal(
     names().some((n) => PcWatchTools.NAMES.has(n)),
     false,

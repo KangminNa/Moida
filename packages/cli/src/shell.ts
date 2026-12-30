@@ -18,6 +18,9 @@ export class ShellResult {
   }
 }
 
+/** Windows의 cmd는 지금 폴더(저장소)에 든 claude.cmd를 먼저 띄운다: 지금 폴더를 보지 않게 */
+const NO_CWD = { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' };
+
 // 다른 프로그램(claude, 브라우저) 실행. 테스트에서는 하위 클래스로 바꾼다.
 export class Shell {
   /** 출력을 받아 오는 실행 */
@@ -26,6 +29,7 @@ export class Shell {
       const child = spawn(command, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
         shell: process.platform === 'win32',
+        env: NO_CWD,
       });
       let stdout = '';
       let stderr = '';
@@ -42,6 +46,8 @@ export class Shell {
 
   /** 기본 브라우저로 주소를 연다. 열지 못해도 실패하지 않는다 (화면에 찍은 주소를 사람이 연다) */
   async openBrowser(url: string): Promise<void> {
+    // 웹 주소만: 그 밖의 주소는 운영체제가 파일이나 앱을 연다
+    if (!/^https?:\/\//i.test(url)) return;
     const [command, args]: [string, string[]] =
       process.platform === 'darwin'
         ? ['open', [url]]
@@ -61,7 +67,11 @@ export class Shell {
   /** 사람과 주고받는 실행 (브라우저 로그인 등): 입출력을 그대로 넘기고 끝난 코드를 돌려준다 */
   interact(command: string, args: readonly string[]): Promise<number> {
     return new Promise((done) => {
-      const child = spawn(command, args, { stdio: 'inherit', shell: process.platform === 'win32' });
+      const child = spawn(command, args, {
+        stdio: 'inherit',
+        shell: process.platform === 'win32',
+        env: NO_CWD,
+      });
       child.on('error', () => done(127));
       child.on('close', (code) => done(code ?? 1));
     });

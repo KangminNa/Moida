@@ -19,7 +19,7 @@ export class CliRuntime {
     readonly effort: string,
     /** 이 에이전트에게 허락한 외부 도구. 셸이 있는 칸의 일에는 어댑터가 붙이지 않는다 */
     readonly tools: readonly ExternalMcp[],
-    /** 새것이 와서 시작한 회차 (8p장): 파일은 읽기만, 쓰기 · 셸 · 웹 검색 · 바깥 도구 없이 */
+    /** 남이 쓴 글이 시작한 회차 (새것 8p장 · 상대의 말 5z-3장): 파일은 읽기만, 쓰기 · 셸 · 웹 검색 · 바깥 도구 없이 */
     readonly readOnly = false,
   ) {}
 
@@ -28,15 +28,16 @@ export class CliRuntime {
     agent: Json = Json.of({}),
     tools: readonly Json[] = [],
     extra: readonly ExternalMcp[] = [],
-    readOnly = false,
+    pull = '',
   ): CliRuntime {
+    const by = pull === 'arrive' || pull === 'reply' ? pull : null;
     const model = agent.text('model');
     const effort = agent.text('effort');
     return new CliRuntime(
       CliRuntime.MODEL.test(model) ? model : '',
       CliRuntime.EFFORT.test(effort) ? effort : '',
-      readOnly ? extra.map((t) => t.reading()) : [...ExternalMcp.list(tools), ...extra],
-      readOnly,
+      by ? extra.map((t) => t.reading(by)) : [...ExternalMcp.list(tools), ...extra],
+      by !== null,
     );
   }
 

@@ -110,6 +110,7 @@
 2. 작업 폴더의 site-tool/ 에 세 파일을 씁니다:
    - tool.json: {"input_schema": {…}, "output_schema": {…}}. 맨 위는 "type": "object"입니다. 쓰는 낱말은 type · properties · required · items · enum · maxLength · maxItems · description · additionalProperties(false)뿐입니다.
    - code.js: 함수의 본문만 씁니다. page(새 탭) · input(입력) · site({ origin, start_url, loginNeeded(까닭), api(경로, { query }) })를 받고 output_schema 모양의 객체를 return 합니다. 보통 await page.goto(…)로 시작합니다.
+   - page는 찾기(locator · getByRole …) · 누르기 · 쓰기 · 읽기 · 기다리기 · evaluate만 됩니다. page.on · 요소 핸들($ · $$) · 파일은 없습니다. waitForResponse에는 함수가 아니라 주소나 정규식을 줍니다.
    - 사이트의 API로 되는 일이면 화면 대신 `await site.api('/경로', { query: { … } })`를 씁니다 (GET만, 허용 출처 안, 로그인된 브라우저의 쿠키로). 답은 { status, ok, json, text }입니다. 화면을 읽는 것보다 빠르고 덜 깨집니다. API로 안 되는 것만 page로 읽습니다.
    - tests.json: [{"name": "…", "input": {…}}] 3~10개. 서로 다른 입력으로, 실제로 답이 있는 값을 고릅니다.
 3. 읽기만 합니다: 제출 · 저장 · 전송 · 삭제 버튼을 누르지 않고, 허용 출처 밖으로 가지 않습니다. 로그인 화면이면 site.loginNeeded('까닭')를 부릅니다.

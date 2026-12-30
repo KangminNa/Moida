@@ -34,7 +34,7 @@ pub fn trusted() -> Result<(), DeskError> {
     if unsafe { ffi::AXIsProcessTrusted() } == 0 {
         return Err(DeskError::new(
             "os_permission",
-            "손쉬운 사용 권한이 없어요. 허브 앱에서 권한을 켜 주세요",
+            "손쉬운 사용 권한이 없어요. Moida 앱의 설정 › 권한에서 '권한 켜기'를 눌러 주세요. 시스템 설정에 이미 켜져 있으면 옛 버전의 기록이니 그 아래 '다시 맞추기'를 눌러 주세요",
         ));
     }
     Ok(())

@@ -10,13 +10,14 @@ const digit = (value: string) => /\d/.test(value);
 
 /** `$DB_PASSWORD` · `${…}` · `<비밀번호>` · `****`처럼 값이 아니라 자리를 적은 것 */
 const placeholder = (value: string) =>
-  /^(?:[$<{%*]|:?-|x{4,}$|\.{3}|process\.env|import\.meta|os\.environ|\[(?:비밀|지움))/i.test(
+  /^(?:\$(?:[A-Z_][A-Z0-9_]*|[a-z_]+)|\$\{[^}]*\}?|\$\([^)]*\)?|<[^>]*>?|\{\{?[^}]*\}{0,2}|%\w+%|\*+|[xX]{4,}|\.{3}|-+|:-.*)[)}\]>.:/\\]*$|^(?:process\.env|import\.meta|os\.environ|\[(?:비밀|지움))/.test(
     value,
   );
 
 /** 코드의 식 (`this.makeToken(…)`, `config.key2`, 정규식). 값이 아니다 */
 const code = (value: string) =>
-  /[()[\]]/.test(value) || /^[A-Za-z_$][\w$]*(?:[.?]+[\w$]+)+$/.test(value);
+  /^(?:new\b|\/|[A-Za-z_$][\w$]*(?:[.?!]+[\w$]+)*[([])/.test(value) ||
+  /^[A-Za-z_$][\w$]*(?:[.?]+[A-Za-z_$][\w$]*)+$/.test(value);
 
 const NAMES =
   'password|passwd|pwd|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|token|credentials?';
@@ -38,18 +39,19 @@ const RULES: readonly OwnRule[] = [
   },
   { regex: /\bsk-[A-Za-z0-9_-]{20,}/dg, check: digit },
   { regex: /\bAIza[0-9A-Za-z_-]{35}/dg },
-  { regex: /\bmoida_(?:at|rt|dt|run)_[A-Za-z0-9_-]{20,}/dg },
+  { regex: /\bmoida_[a-z]{2,6}_[A-Za-z0-9_-]{20,}/dg, check: digit },
   { regex: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/dg },
   // 환경 변수: DB_PASSWORD=correcthorse. 이름이 확실해 숫자가 없어도 지운다
   {
     regex:
       /\b[A-Z][A-Z0-9_]{0,60}(?:PASSWORD|PASSWD|PWD|SECRET|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY|SECRET_KEY|CREDENTIALS?)(?:_OLD|_NEW|_\d+)?=["']?(?<value>[^\s"'`,;]{6,300})/dg,
-    check: (v) => !placeholder(v) && !code(v) && !/^\d+$/.test(v),
+    check: (v) => !placeholder(v) && !/^\d+$/.test(v),
   },
-  // 설정 · 코드: "dbPassword": "hunter22", jwt_secret: abc123def. 숫자가 섞였을 때만 (없으면 코드의 이름과 가르지 못한다)
+  // 설정 · 코드: "dbPassword": "hunter22", jwt_secret: abc123def. 숫자가 섞였을 때만 (없으면 코드의 이름과 가르지 못한다).
+  // 셸의 기본값 자리(${DB_PASSWORD:-…})는 넘어간다
   {
     regex: new RegExp(
-      `[\\w-]{0,60}?(?:${NAMES})["']?\\s{0,5}[:=]\\s{0,5}["']?(?<value>[^\\s"'\`,;]{6,300})`,
+      `[\\w-]{0,60}?(?:${NAMES})["']?\\s{0,5}[:=](?!-[^\\s}]{0,200}\\})\\s{0,5}["']?(?<value>[^\\s"'\`,;]{6,300})`,
       'dgi',
     ),
     check: (v) => digit(v) && !placeholder(v) && !code(v) && !/^\d+$/.test(v),
@@ -57,6 +59,16 @@ const RULES: readonly OwnRule[] = [
   {
     regex: /\b(?:Bearer|Basic)\s{1,3}(?<value>[A-Za-z0-9_.~+/=-]{16,})/dg,
     check: digit,
+  },
+  // 로그인 쿠키: Cookie: sid=…; theme=dark
+  {
+    regex: /\b(?:Set-)?Cookie:\s{0,3}(?<value>[^\r\n'"]{8,4000})/dgi,
+    check: (v) => v.includes('='),
+  },
+  // .netrc: machine example.com login me password hunter22
+  {
+    regex: /\blogin\s{1,5}\S{1,100}\s{1,5}password\s{1,5}(?<value>\S{3,200})/dg,
+    check: (v) => !placeholder(v),
   },
   // 주소 속 비밀번호: postgres://app:hunter22@db:5432/app
   {

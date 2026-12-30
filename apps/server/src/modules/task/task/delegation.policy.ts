@@ -169,6 +169,11 @@ export class DelegationPolicy {
     const { kind } = fields;
     const needs = TaskKinds.SCOPES[kind] ?? [];
     DelegationPolicy.assert(manager, worker, kind, TaskKinds.DELEGABLE, needs);
+    // 도구를 좁힌 일(코드 칸)은 같은 종류로만 나눈다: 다른 종류로 나누면 하위 작업이 좁히지 않은 도구를 받는다
+    if (TaskKinds.toolsOf(parent.kind) !== null && kind !== parent.kind)
+      throw new RuleViolation(`이 일은 ${parent.kind} 작업으로만 나눌 수 있어요`).because(
+        'narrowed_split',
+      );
     DelegationChain.assertNew(parent, worker.id, fields.instruction);
     // 팀원의 일(O5a)은 서버 러너가 하지 않는다: 그 컴퓨터에서 도는 종류만 나눈다
     const runsOn = TaskKinds.runsOnOf(kind, parent.runs_on);

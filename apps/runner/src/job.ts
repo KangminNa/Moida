@@ -186,7 +186,7 @@ export class Job {
         agent,
         JobRoute.from(payload)?.skipsConnectors ? [] : raw.list('tools'),
         extra,
-        payload.child('chat').text('pull') === 'arrive',
+        payload.child('chat').text('pull'),
       ),
       JobRefs.from(payload),
       JobLineage.from(raw.child('run')),

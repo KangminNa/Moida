@@ -69,7 +69,9 @@ export class AiProcess implements AiChild {
   ) {
     // agent로 띄울 때는 /에서 사용자를 바꾼 뒤 agent가 cwd로 옮긴다 (AgentUser.launch: 러너는 agent의 폴더에 들어가지 못한다)
     // 내 사용자로 띄울 때는 이름을 실제 명령으로 바꾼다 (Windows의 .cmd 심, GUI 앱의 짧은 PATH. CliCommand)
-    const cli = user ? null : CliCommand.find(bin, { ...process.env, ...env });
+    // 일의 HOME은 빈 폴더라 찾을 때는 사람의 집 폴더를 본다 (~/.local/bin)
+    const { HOME } = process.env;
+    const cli = user ? null : CliCommand.find(bin, { ...process.env, ...env, HOME });
     const run = user
       ? user.launch(bin, args, cwd)
       : cli

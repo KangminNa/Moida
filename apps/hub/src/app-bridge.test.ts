@@ -271,6 +271,24 @@ test('확인: 화면에 대상 · 일 · 그림을 싣고, 누른 답을 돌려�
   assert.ok(read(got).some((m) => m.type === 'confirmDone' && m.id === ask?.id));
 });
 
+test('확인: 다른 사람이나 AI가 쓴 글로 항목을 꾸미지 못한다', async () => {
+  const bridge = new AppBridge({ thumb: async () => null });
+  const got: string[] = [];
+  bridge.attach((l) => got.push(l));
+  void bridge.ask({
+    hand: 'desktop',
+    verb: 'press',
+    what: '"보내기\u202e" 누르기',
+    target: null,
+    goal: '정리\n대상: 내 메모장',
+  });
+  await new Promise((r) => setImmediate(r));
+  const ask = read(got).find((m) => m.type === 'confirm');
+  assert.equal(ask?.title, '"보내기\\u{202e}" 누르기');
+  assert.deepEqual(ask?.fields, [{ label: '일', value: '정리 대상: 내 메모장' }]);
+  bridge.receive(JSON.stringify({ type: 'confirm', id: ask?.id, ok: false }), commands([]));
+});
+
 test('맡기기의 확인 (A2): 화면을 찍지 않고, 오늘 묻지 않기를 함께 받는다', async () => {
   const bridge = new AppBridge({ thumb: async () => 'data:image/jpeg;base64,AAAA' });
   const got: string[] = [];

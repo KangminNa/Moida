@@ -34,6 +34,12 @@ export class PcFlowTool {
     return flows || (name !== PcFlowTool.NAME && !API_TOOLS.has(name));
   }
 
+  /** 자동화를 켜 둔 사이트인가. 새것이 깨운 차례에는 읽은 글을 다른 사이트에 실어 보내지 못하게 여기만 읽는다 */
+  covers(site: unknown): boolean {
+    const asked = SiteApis.site({ site });
+    return this.flows.views.some((flow) => flow.site === asked);
+  }
+
   async call(taskId: string, a: Args): Promise<object> {
     if (a.step === 'list') return { flows: this.flows.views };
     if (a.step === 'read') return this.read(text(a, 'flow_id', 36), text(a, 'batch', 36));

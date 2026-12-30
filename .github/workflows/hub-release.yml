@@ -70,7 +70,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: 판을 태그에 맞추기
         if: needs.release.outputs.tag != ''
         env:
@@ -80,15 +80,15 @@ jobs:
           node -e "const f='apps/hub/package.json',p=require('./'+f);p.version=process.argv[1];require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\\n')" "$v"
           node -e "const f='apps/hub/tauri/Cargo.toml',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/^version = \".*\"/m,'version = \"'+process.argv[1]+'\"'))" "$v"
           echo "판 $v"
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 24
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ matrix.target }}
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: |
             apps/hub/tauri -> target
@@ -126,7 +126,7 @@ jobs:
             node -e "const f='apps/hub/tauri/tauri.conf.json',c=require('./'+f);c.bundle.macOS.hardenedRuntime=false;require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
             echo "서명 값 없음: 임시 서명만 한다"
           fi
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -147,7 +147,7 @@ jobs:
           if [ "${{ matrix.target }}" = aarch64-apple-darwin ]; then "$app/Contents/MacOS/moida-hub-node" -e 'console.log("Node", process.version)'; fi
       - name: 설치 파일 남기기 (태그 없이 돌릴 때)
         if: needs.release.outputs.tag == ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: moida-hub-${{ matrix.target }}
           path: |

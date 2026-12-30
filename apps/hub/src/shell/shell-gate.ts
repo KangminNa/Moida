@@ -6,6 +6,7 @@ import { FencePlace } from './fence-place';
 import { devCommand } from './shell-dev';
 import { devFetches } from './shell-fetch';
 import { ShellPolicy } from './shell-policy';
+import { ShellReach } from './shell-reach';
 import { gitWords, ShellSafe } from './shell-safe';
 import { ShellView } from './shell-view';
 import { ShellWords } from './shell-words';
@@ -47,7 +48,7 @@ const GIT_READS = new Set(
 const NET = '인터넷이 필요해 격리 밖에서 돌아요';
 /** 저장소의 git 설정에 적히면 받아 올 때 다른 프로그램이나 다른 곳으로 이어질 수 있는 것 */
 const CALLS =
-  /^\s*(\[\s*(include|includeif|credential|url)\b|(sshcommand|uploadpack|gitproxy|proxy|fsmonitor|hookspath|askpass|pager|helper|vcs)\b)|\bext::/im;
+  /(^|\])\s*(\[\s*(include|includeif|credential|url)\b|(sshcommand|uploadpack|gitproxy|proxy|fsmonitor|hookspath|askpass|pager|helper|vcs|alternaterefscommand)\b)|\bext::/im;
 
 export class ShellGate {
   /** 사람이 밖에서 돌리기를 허락했다 (outside) */
@@ -68,13 +69,16 @@ export class ShellGate {
     at: Where,
   ): Promise<Decision> {
     if (ShellSafe.asks(argv, cwd)) return ask(null);
+    if (ShellReach.leaves(argv, cwd, at))
+      return ask('권한을 준 폴더 밖의 파일이나 비밀 파일을 읽어요');
     const program = ShellPolicy.program(argv);
     const args = argv.slice(1);
     if (program === 'git' && args[0] !== '--version') return this.git(argv, cwd, at);
     if (ShellView.of(argv) !== null || !devCommand(program, args, new ShellWords(cwd)))
       return PLAIN;
     const fetches = devFetches(program, args);
-    if (fetches === 'local') return PLAIN;
+    // 저장소 안의 프로그램은 이름이 무엇이든 격리 안에서만
+    if (fetches === 'local' && !/[/\\]/.test(argv[0] ?? '')) return PLAIN;
     if (fetches === 'net') return ask(NET);
     return this.fenced(ShellGate.place(cwd, at), verb, at);
   }
@@ -104,6 +108,7 @@ export class ShellGate {
       const words = dir === null ? given : given.toSpliced(given.indexOf('-C'), 2);
       return { how: 'fence', place, why: null, once: null, argv: ['git', ...words], cwd: where };
     }
+    if (on && place?.odd) return ask('저장소의 git 폴더 모양이 달라 격리할 수 없어요');
     // 보기는 격리가 없어도 전처럼 (묻는 일이 되지 않게)
     if (GIT_READS.has(sub)) return PLAIN;
     if (on && closed) return ask('저장소의 git 폴더를 열 수 없어 격리 밖에서 돌아요');

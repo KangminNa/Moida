@@ -24,7 +24,8 @@ const READS: Readonly<Record<string, RegExp>> = {
   sort: /^(-[nrufhVbdgM]+|-[kt].*)$/,
   cut: /^(-[dfbcs].*|--(complement|only-delimited))$/,
   tr: /^-[cdsC]+$/,
-  diff: /^(-[urNqbBwiy]+|-U\d+|--(brief|unified|side-by-side|color))$/,
+  // -r은 안의 링크를 따라간다
+  diff: /^(-[uNqbBwiy]+|-U\d+|--(brief|unified|side-by-side|color))$/,
   cmp: /^-[bls]+$/,
   realpath: /^$/,
   md5sum: /^-c$/,
@@ -35,12 +36,15 @@ const READS: Readonly<Record<string, RegExp>> = {
 };
 /** 첫 말이 찾을 글인 것 */
 const GREP =
-  /^(-[A-DF-Zabchilnoqrsvwxyz]*[EFGP]?[A-Za-z]*\d*|--(include|exclude|exclude-dir|color|colour|max-count|context|after-context|before-context)=[^/]*|--(line-number|ignore-case|only-matching|count|recursive|invert-match|word-regexp|files-with-matches|no-filename|color))$/;
+  /^(?!-[A-Za-z]*R)(-[A-DF-Zabchilnoqrsvwxyz]*[EFGP]?[A-Za-z]*\d*|--(include|exclude|exclude-dir|color|colour|max-count|context|after-context|before-context)=[^/]*|--(line-number|ignore-case|only-matching|count|recursive|invert-match|word-regexp|files-with-matches|no-filename|color))$/;
 const FIND_FLAG = /^(-(print|print0|prune|empty|not|o|or|a|and|false|true|depth)|!|\(|\)|,)$/;
 const FIND_VALUE = /^-(name|iname|type|path|ipath|maxdepth|mindepth|size|mtime|mmin|regex|perm)$/;
 /** sed -n: 줄 번호 · 무늬로 고른 곳을 보이기만 */
 const SED_PRINT = /^(\d+|\$|\/([^/\\\n]|\\.)+\/)(,(\d+|\$|\/([^/\\\n]|\\.)+\/))?p$/;
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?].*)?$/;
+/** curl이 보일 것: 글과 %{이름}만. @파일은 읽고 %output{파일}은 쓴다 */
+const WRITE_OUT = /^(?!@)([^%]|%\{\w+\})*$/;
+const REPO_FLAG = /^(-R|--repo)$/;
 const GH: Readonly<Record<string, readonly string[]>> = {
   pr: ['view', 'list', 'diff', 'checks', 'status'],
   issue: ['view', 'list', 'status'],
@@ -81,6 +85,8 @@ export class ShellSafe {
       return false;
     const program = ShellPolicy.program(argv);
     const args = argv.slice(1);
+    // 저장소 안의 파일은 이름이 echo여도 echo가 아니다: 격리해서 돌릴 빌드 도구로만 본다
+    if (/[/\\]/.test(first)) return devCommand(program, args, words);
     if (PLAIN.has(program)) return true;
     const flags = Object.hasOwn(READS, program) ? READS[program] : undefined;
     if (flags) return words.only(args, flags);
@@ -94,7 +100,10 @@ export class ShellSafe {
       case 'uniq':
         return args.filter((a) => !a.startsWith('-')).length < 2 && words.only(args, /^-[cdiu]+$/);
       case 'jq':
-        return !args.some((a) => /\benv\b/i.test(a)) && words.only(args, /^-[rcnesSaj]+$/, true);
+        return (
+          !args.some((a) => /\b(env|import|include|modulemeta)\b/i.test(a)) &&
+          words.only(args, /^-[rcnesSaj]+$/, true)
+        );
       case 'sed':
         return args[0] === '-n' && SED_PRINT.test(args[1] ?? '') && words.only(args.slice(2), /^$/);
       case 'find':
@@ -115,7 +124,7 @@ export class ShellSafe {
       case 'curl':
         return ShellSafe.curl(args);
       case 'gh':
-        return (GH[args[0] ?? ''] ?? []).includes(args[1] ?? '');
+        return (GH[args[0] ?? ''] ?? []).includes(args[1] ?? '') && ShellSafe.gh(args.slice(2));
       default:
         return devCommand(program, args, words);
     }
@@ -138,12 +147,23 @@ export class ShellSafe {
     return true;
   }
 
+  /** 다른 서버에는 이 컴퓨터의 토큰이 갈 수 있다. --jq는 환경 변수를 보일 수 있다 */
+  private static gh(args: readonly string[]): boolean {
+    return args.every((a, i) => {
+      const repo =
+        /^(?:-R=?|--repo=)(.+)$/s.exec(a)?.[1] ?? (REPO_FLAG.test(args[i - 1] ?? '') && a);
+      if (repo && !/^(github\.com\/)?[\w.-]+\/[\w.-]+$/.test(repo)) return false;
+      return !/\benv\b|^--hostname/i.test(a) && !/:\/\/(?!github\.com\/)/.test(a);
+    });
+  }
+
   /** 이 컴퓨터에 띄운 서버를 보는 것만. 바깥 주소에는 읽은 것을 실어 보낼 수 있다 */
   private static curl(args: readonly string[]): boolean {
     let urls = 0;
     for (let i = 0; i < args.length; i++) {
       const a = args[i] as string;
-      if (/^(-m|--max-time|-w|--write-out)$/.test(a)) i += 1;
+      if (/^(-m|--max-time)$/.test(a)) i += 1;
+      else if (/^(-w|--write-out)$/.test(a) && WRITE_OUT.test(args[i + 1] ?? '@')) i += 1;
       else if (a === '-o' && args[i + 1] === '/dev/null') i += 1;
       else if (/^-[sSfivI]+$/.test(a)) continue;
       else if (LOCAL.test(a)) urls += 1;

@@ -85,7 +85,12 @@ export class JobWorkspace {
 
   get workDir(): string {
     if (this.room) return this.room.workDir;
-    return this.folder ?? join(this.root, 'work');
+    return this.folder ?? this.ownDir;
+  }
+
+  /** 러너가 만든 자리의 폴더. 사람 폴더에서 일해도 여기에는 그 저장소의 설정이 없다 */
+  get ownDir(): string {
+    return join(this.root, 'work');
   }
 
   /**

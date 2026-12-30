@@ -64,7 +64,7 @@ export interface VerbContext {
    */
   site(url: string | null): boolean;
   /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
-  ask(summary: string): Promise<boolean>;
+  ask(summary: string, detail?: ConfirmDetail): Promise<boolean>;
   /** 사람이 이미 이 글을 이 상대에게 보내라고 눌렀나 (지켜보는 대화의 답, V5b). 앱 안에서만 준다 */
   sends?(to: string, text: string): boolean;
   /** 화면을 보는 모델이 한 턴 생각했다 (desktop.do, V1): 지금 무엇을 왜 하는지 한 줄. 앱의 작업 중 표시와 서버의 사건으로 */
@@ -184,7 +184,7 @@ export const DANGEROUS =
 
 /** 화면의 단추 · 링크 이름의 바닥 (영어는 단어, 한국어는 들어 있으면). 손이 실행 중에 보고 ctx.ask로 묻는다 */
 export const DANGEROUS_NAME =
-  /\b(send|delete|remove|pay|purchase|buy|submit|transfer|erase|order|checkout|unsubscribe|merge|publish|deploy|approve|release)\b|^post$|보내기|전송|삭제|지우기|결제|구매|주문|제출|송금|이체|탈퇴|승인|병합|머지|배포|발행|게시(?![판글물])/i;
+  /\b(send|delete|remove|pay|purchase|buy|submit|transfer|erase|order|checkout|unsubscribe|merge|publish|deploy|approve|release|invite|grant access)\b|^allow\b|^post$|보내기|전송|삭제|지우기|결제|구매|주문|제출|송금|이체|탈퇴|승인|병합|머지|배포|발행|발송|초대|허용|게시(?![판글물])/i;
 
 export class Hands {
   private readonly drivers = new Map<Hand, HandDriver>();

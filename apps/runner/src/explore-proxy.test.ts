@@ -79,6 +79,9 @@ describe('빈 컨텍스트 프록시', () => {
       'fd00::1',
       'fe80::1',
       '::ffff:127.0.0.1',
+      '::7f00:1',
+      '64:ff9b:1::a00:1',
+      '2002:a00:1::',
     ])
       assert.equal(ExploreProxy.internal(ip), true, ip);
     for (const ip of ['8.8.8.8', '1.1.1.1', '2001:4860:4860::8888'])

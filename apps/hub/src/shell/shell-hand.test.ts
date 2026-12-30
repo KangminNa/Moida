@@ -171,6 +171,13 @@ test('ScriptRun: 위험한 명령은 그 컴퓨터에서 명령 전체를 보고
   const [command, input] = full.asked[0]?.detail?.fields ?? [];
   assert.match(command?.value ?? '', /x{400}\\u\{202e\}tail$/);
   assert.deepEqual(input, { label: '입력', value: 'rm("all")' });
+  // 비밀값처럼 꾸민 자리 뒤에 숨긴 명령도 그대로 보인다
+  const fake = '-----BEGIN PRIVATE KEY-----; touch hidden';
+  const sly = { ...step, args: { ...step.args, argv: ['bash', '-c', `: ${fake}`], stdin: fake } };
+  const shown = scriptRun([sly], permits, root, base, () => false);
+  await shown.run.run();
+  for (const { value } of shown.asked[0]?.detail?.fields.slice(0, 2) ?? [])
+    assert.ok(value.includes(fake), value);
   const yes = scriptRun([step], permits, root, base, () => true);
   assert.equal(await yes.run.run(), 'done');
   assert.equal(StepLabel.of(step), `${NODE.split('/').at(-1)} 실행`);

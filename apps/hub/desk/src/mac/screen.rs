@@ -59,7 +59,7 @@ fn display(args: &Value) -> Result<(usize, CGRect, Vec<u8>, u32, u32), DeskError
     if !unsafe { ffi::CGPreflightScreenCaptureAccess() } {
         return Err(DeskError::new(
             "os_permission",
-            "화면 기록 권한이 없어요. 허브 앱에서 권한을 켜 주세요",
+            "화면 기록 권한이 없어요. Moida 앱의 설정 › 권한에서 '권한 켜기'를 눌러 주세요. 시스템 설정에 이미 켜져 있으면 옛 버전의 기록이니 그 아래 '다시 맞추기'를 눌러 주세요",
         ));
     }
     let list = displays();

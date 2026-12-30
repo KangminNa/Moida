@@ -12,7 +12,7 @@ import { unified } from 'unified';
 //   ::: center … :::   가운데 정렬 블록
 //   > [!quote]         큰 인용 (옵시디언 callout과 같은 모양)
 //   그 밖은 일반 md + GFM(표·취소선·체크 목록). 한글 옆 굵게·기울임("**중요.**이다")도 먹게 cjk-friendly. 문단 안의 줄바꿈(엔터 한 번)도 줄을 바꾼다 (블로그 글쓰기 습관)
-//   사진은 일반 md: ![설명](주소). 거르기가 http·https와 이 사이트 안의 주소만 남긴다 (javascript:·data: 는 지운다)
+//   사진은 일반 md: ![설명](주소). 이 사이트 안의 주소만 그림으로 그리고 바깥 주소는 링크로 바꾼다 (localImages). javascript:·data: 는 지운다
 // 갤러리(::: gallery)·영상(::youtube{…})·링크 카드(::link{…})는 뒤 단계에서 더한다.
 // 본문에 쓴 HTML은 그리지 않고(remark-rehype 기본), 결과도 한 번 더 거른다(rehype-sanitize).
 // 바깥 주소(http · https) 링크는 거른 뒤에 새 탭 · rel="noopener noreferrer"를 붙인다 (웹 UX U3). 사이트 안 주소는 같은 탭.
@@ -83,6 +83,7 @@ function moidaBlocks() {
 /** HTML 나무의 마디 (rehype가 만드는 모양 중 여기서 보는 것만) */
 type HtmlNode = {
   type: string;
+  value?: string;
   tagName?: string;
   properties?: Record<string, unknown>;
   children?: HtmlNode[];
@@ -106,6 +107,38 @@ function externalLinks(ugc: boolean) {
   };
 }
 
+/** 어느 사이트와도 겹치지 않는 자리: 여기에 붙여 읽어도 그대로면 이 사이트 안의 주소다 (`//호스트` · `/\\호스트`는 바깥) */
+const HERE = 'https://here.invalid';
+
+function isHere(src: string): boolean {
+  try {
+    return new URL(src, HERE).origin === HERE;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 바깥 그림은 누르면 열리는 링크로. 그대로 그리면 글을 보는 것만으로 그 주소에 요청이 간다:
+ * AI가 웹 페이지의 지시에 속아 읽은 내용을 그림 주소에 붙이면 누르지 않아도 새어 나간다
+ */
+function localImages() {
+  const walk = (node: HtmlNode): void => {
+    const src = node.tagName === 'img' ? node.properties?.src : undefined;
+    if (typeof src === 'string' && !isHere(src)) {
+      const alt = node.properties?.alt;
+      const value = typeof alt === 'string' && alt.trim() ? alt : src;
+      node.tagName = 'a';
+      node.properties = { href: src };
+      node.children = [{ type: 'text', value }];
+    }
+    node.children?.forEach(walk);
+  };
+  return (tree: HtmlNode) => {
+    walk(tree);
+  };
+}
+
 /** 기본 거르기 + Moida 블록의 class 두 개만 더 허락 */
 const schema: typeof defaultSchema = {
   ...defaultSchema,
@@ -125,6 +158,7 @@ const processorOf = (ugc: boolean) =>
     .use(moidaBlocks)
     .use(remarkRehype)
     .use(rehypeSanitize, schema)
+    .use(localImages)
     .use(externalLinks(ugc))
     .use(rehypeStringify);
 

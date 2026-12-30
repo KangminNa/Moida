@@ -55,6 +55,7 @@ export interface Ready {
 
 /** 페이지 안에서 채울 자리 표시. 실제 값은 이 앱이 보지 않는다 */
 export const HOLE = (i: number) => `__moida_${i}__`;
+const HOLED = /__moida_/;
 
 export function inputsOf(plan: ApiPlan): { name: string; type: string; usual?: Json }[] {
   return plan.slots.flatMap(({ fill }) => {
@@ -134,6 +135,8 @@ function worth(
   }
   if ((typeof v !== 'string' && typeof v !== 'number') || String(v).length > 500)
     throw new InputWrong(`${how.name}: 500자까지의 글이어야 해요`);
+  // 넣은 글이 자리 표시면 페이지의 토큰이 그 자리에 채워져 엉뚱한 칸으로 나간다
+  if (HOLED.test(String(v))) throw new InputWrong(`${how.name}: 쓸 수 없는 글이에요`);
   return String(v);
 }
 

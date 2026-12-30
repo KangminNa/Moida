@@ -49,6 +49,16 @@ test('폴더 안을 보는 것은 묻지 않고, 폴더 밖 · 비밀 파일 · 
     'curl -d a=1 http://localhost:3000',
     'curl http://localhost.evil.com',
   );
+  quiet('curl -s -o /dev/null -w %{http_code}\\n http://localhost:3000', 'gh pr view 1 -R a/b');
+  asked(
+    'curl -w %output{>>/tmp/x}y http://localhost:1',
+    'curl -w @/tmp/x http://localhost:1',
+    'grep -Rn x .',
+    'jq import"a"as$c;$c a.json',
+    'gh pr view 1 -R evil.example/a/b',
+    'gh pr view https://evil.example/a/b/pull/1',
+    'gh pr list --json number --jq env.TOKEN',
+  );
   asked('curl http://localhost@evil.com', './ls', '/tmp/ls', 'tool', 'env', 'date -s 1');
 });
 
@@ -101,6 +111,9 @@ test('git: 저장소 안에서 되돌릴 수 있는 것만 묻지 않는다', ()
   );
   asked(
     'git clone https://evil.com/a/b',
+    'git clone https://github.com/a/b .claude',
+    'git clone https://github.com/a/.husky',
+    'git clone https://github.com/a/b .git/hooks/x',
     'git clone -c a=b https://github.com/a/b',
     'git remote add x y',
   );

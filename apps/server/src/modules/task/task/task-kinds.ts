@@ -109,7 +109,21 @@ export class TaskKinds {
    * 앞 회차 읽기 · 진행 적기 · 할 일 카드 만들기만 준다: 나누기 · 승인 요청 · 스케줄 · 컴퓨터 · 바깥 도구가 없다
    */
   static arrived(payload: Readonly<Record<string, unknown>> | null): boolean {
-    return (payload?.chat as { pull?: unknown } | undefined)?.pull === 'arrive';
+    return TaskKinds.pull(payload) === 'arrive';
+  }
+
+  /** 지켜보던 대화창에 상대의 새 말이 와서 시작한 회차 (docs/허브.md 5z-3장). 상대의 말도 남이 쓴 글이라 읽기와 답하기만 준다 */
+  static heard(payload: Readonly<Record<string, unknown>> | null): boolean {
+    return TaskKinds.pull(payload) === 'reply';
+  }
+
+  /** 사람이 아니라 남이 쓴 글이 시작한 회차인가. 숨은 지시를 따라도 바꿀 수 있는 것이 없게 도구 · MCP · 고치는 회차를 주지 않는다 */
+  static outside(payload: Readonly<Record<string, unknown>> | null): boolean {
+    return TaskKinds.arrived(payload) || TaskKinds.heard(payload);
+  }
+
+  private static pull(payload: Readonly<Record<string, unknown>> | null): unknown {
+    return (payload?.chat as { pull?: unknown } | undefined)?.pull;
   }
 
   private static readonly ARRIVED_TOOLS: ReadonlySet<string> = new Set([
@@ -118,12 +132,26 @@ export class TaskKinds {
     'todo_offer',
   ]);
 
+  private static readonly HEARD_TOOLS: ReadonlySet<string> = new Set([
+    'chat_read',
+    'note_progress',
+    'session_cards',
+    'session_plan',
+    'session_find',
+    'session_outline',
+    'session_read',
+  ]);
+
   /** 작업 토큰에 봉인할 것: 볼 도구(없으면 null = 모두) · 더할 읽기 허락 */
   static tokenOf(
     kind: string,
     payload: Readonly<Record<string, unknown>>,
   ): [ReadonlySet<string> | null, string[]] {
-    const tools = TaskKinds.arrived(payload) ? TaskKinds.ARRIVED_TOOLS : TaskKinds.toolsOf(kind);
+    const tools = TaskKinds.arrived(payload)
+      ? TaskKinds.ARRIVED_TOOLS
+      : TaskKinds.heard(payload)
+        ? TaskKinds.HEARD_TOOLS
+        : TaskKinds.toolsOf(kind);
     return [tools, TaskKinds.readsOf(kind, payload)];
   }
 
@@ -147,7 +175,7 @@ export class TaskKinds {
     agent: A | null,
     payload: Readonly<Record<string, unknown>> | null = null,
   ): JobAgent | null {
-    const whole = TaskKinds.maySplit(kind) && depth === 0 && !TaskKinds.arrived(payload);
+    const whole = TaskKinds.maySplit(kind) && depth === 0 && !TaskKinds.outside(payload);
     if (!agent?.lead || whole) return agent;
     const { id, name, role, tool, model, effort } = agent;
     return { id, name, role, tool, model, effort, lead: false };
