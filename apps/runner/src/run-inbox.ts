@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AiProcess } from './ai-process';
+import type { AiChild } from './ai-process';
 import type { AiStream } from './ai-tool';
 
 /** 일하는 중에 온 말 하나 (report_progress의 답 say). n은 서버가 매긴 번호 */
@@ -27,7 +27,7 @@ export class RunInbox {
   private readonly given = new Map<string, number>();
   /** 읽었지만 아직 서버에 알리지 않은 번호 */
   private read: number[] = [];
-  private child: AiProcess | null = null;
+  private child: AiChild | null = null;
   private patience: NodeJS.Timeout | null = null;
 
   /** 그 말을 AI에게 줄 글로 (틀 chat-say) */
@@ -48,7 +48,7 @@ export class RunInbox {
   }
 
   /** 띄운 CLI. 띄우기 전(사진 받기 · 검사)에 온 말도 이때 준다 */
-  attach(child: AiProcess, wrap: (text: string) => string): void {
+  attach(child: AiChild, wrap: (text: string) => string): void {
     if (!child.open) return;
     this.child = child;
     this.wrap = wrap;

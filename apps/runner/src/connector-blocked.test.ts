@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ClaudeCli } from './claude-cli';
-import { CodexCli } from './codex-cli';
+import { CodexConfig } from './codex-config';
 import { ExternalMcp } from './external-mcp';
 import { GeminiCli } from './gemini-cli';
 import { Job } from './job';
@@ -77,7 +77,7 @@ describe('엔진마다 끄기', () => {
   });
 
   test('Codex: 그 서버의 disabled_tools', () => {
-    const toml = CodexCli.configToml('http://s/mcp', null, false, undefined, tools);
+    const toml = CodexConfig.toml('http://s/mcp', null, false, undefined, tools);
     assert.match(toml, /\[mcp_servers\.x-cal\]\n[^[]*disabled_tools = \["delete_event"\]/);
   });
 
@@ -90,7 +90,7 @@ describe('엔진마다 끄기', () => {
 
   test('막을 도구가 없으면 설정을 더하지 않는다', () => {
     const plain = ExternalMcp.list([Json.of({ ...CAL, blocked: [] })]);
-    const toml = CodexCli.configToml('http://s/mcp', null, false, undefined, plain);
+    const toml = CodexConfig.toml('http://s/mcp', null, false, undefined, plain);
     assert.equal(toml.includes('disabled_tools'), false);
     const settings = GeminiCli.settings('http://s/mcp', null, false, plain) as {
       mcpServers: Record<string, object>;

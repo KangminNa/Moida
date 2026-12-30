@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ClaudeCli } from './claude-cli';
-import { CodexCli } from './codex-cli';
+import { CodexConfig } from './codex-config';
 import { DevtoolsMcp } from './devtools-mcp';
 import type { Job } from './job';
 
@@ -28,11 +28,11 @@ describe('DevtoolsMcp', () => {
     const on = DevtoolsMcp.for(job(true), ENV);
     const claude = JSON.parse(ClaudeCli.mcpConfig('http://s/mcp', 'tok', null, [], on));
     assert.deepEqual(claude.mcpServers.devtools.args, on?.args);
-    const toml = CodexCli.configToml('http://s/mcp', null, true, undefined, [], on);
+    const toml = CodexConfig.toml('http://s/mcp', null, true, undefined, [], on);
     assert.match(
       toml,
       /\[mcp_servers\.devtools\]\ncommand = .+\nargs = \[".+index\.js", "--headless", "--isolated"\]/,
     );
-    assert.doesNotMatch(CodexCli.configToml('http://s/mcp', null, true), /devtools/);
+    assert.doesNotMatch(CodexConfig.toml('http://s/mcp', null, true), /devtools/);
   });
 });

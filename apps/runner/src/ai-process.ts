@@ -24,17 +24,31 @@ export class ChildExit {
   }
 }
 
+/** 띄운 AI CLI에 하는 일 (JobRun · RunInbox가 쓴다) */
+export interface AiChild {
+  /** 끝나고 출력을 다 읽은 뒤 풀린다 */
+  readonly exited: Promise<ChildExit>;
+  /** 도중에 온 말을 받는가 */
+  readonly open: boolean;
+  /** 표준 오류의 끝부분 */
+  readonly stderrTail: string;
+  /** 사람의 말 하나. uuid는 AI가 읽을 때 AiStream.takeRead로 되돌아온다 */
+  say(text: string, uuid: string): void;
+  /** 더 줄 말이 없다: 하던 차례를 끝내면 CLI가 끝난다 */
+  endInput(): void;
+  kill(): Promise<void>;
+}
+
 // AI CLI 프로세스 하나. 터미널의 Ctrl-C가 곧바로 닿지 않고 손자까지 함께 끝낼 수 있게 자기 프로세스 그룹에서 띄운다.
 // open이면 표준 입력을 열어 둔다 (이어서 말하기, 2026-12-29): 지시도 뒤에 온 말도 stream-json 한 줄씩. endInput으로 닫아야 CLI가 끝난다.
 // 지시는 표준 입력으로 준다: 인자로 주면 '-'로 시작하는 글이 옵션으로 읽힐 수 있고 ps에 보인다.
-export class AiProcess {
+export class AiProcess implements AiChild {
   private static readonly KILL_GRACE_MS = 3_000;
   /** 끝난 뒤 손자가 출력을 쥐고 있어도 이만큼만 기다린다 */
   private static readonly DRAIN_MS = 2_000;
   private static readonly STDERR_MAX = 2_000;
   private static readonly WINDOWS = process.platform === 'win32';
 
-  /** 끝나고 출력을 다 읽은 뒤 풀린다 */
   readonly exited: Promise<ChildExit>;
   private stderr = '';
   private readonly pid: number | undefined;
@@ -45,7 +59,8 @@ export class AiProcess {
     args: readonly string[],
     cwd: string,
     env: Readonly<Record<string, string>>,
-    prompt: string,
+    /** 표준 입력으로 줄 지시. null이면 입력을 열어 두고 부르는 쪽이 write로 쓴다 (CodexTalk) */
+    prompt: string | null,
     onLine: (line: string) => void,
     /** 코드 러너 칸이면 AI를 돌릴 사용자 (agent). 아니면 러너와 같은 사용자 */
     user: AgentUser | null = null,
@@ -71,7 +86,8 @@ export class AiProcess {
     this.pid = child.pid;
     child.stdin.on('error', () => {});
     this.input = child.stdin;
-    if (listening) this.say(prompt, randomUUID());
+    if (prompt === null) this.listening = true;
+    else if (listening) this.say(prompt, randomUUID());
     else this.input.end(AiMask.hide(prompt));
     createInterface({ input: child.stdout, crlfDelay: Number.POSITIVE_INFINITY }).on(
       'line',
@@ -99,16 +115,18 @@ export class AiProcess {
     });
   }
 
-  /** 도중에 온 말을 받는가 */
   get open(): boolean {
     return this.listening;
   }
 
   /** 사람의 말 한 줄 (stream-json). uuid는 CLI가 읽을 때 되돌려 알린다 */
   say(text: string, uuid: string): void {
-    if (!this.listening) return;
-    const message = { role: 'user', content: AiMask.hide(text) };
-    this.input.write(`${JSON.stringify({ type: 'user', uuid, message })}\n`);
+    this.write({ type: 'user', uuid, message: { role: 'user', content: AiMask.hide(text) } });
+  }
+
+  /** 열어 둔 입력에 JSON 한 줄 */
+  write(line: object): void {
+    if (this.listening) this.input.write(`${JSON.stringify(line)}\n`);
   }
 
   /** 입력을 닫는다: 하던 차례를 끝내면 CLI가 끝난다 */
@@ -117,7 +135,6 @@ export class AiProcess {
     this.listening = false;
   }
 
-  /** 표준 오류의 끝부분 */
   get stderrTail(): string {
     return this.stderr.trim();
   }

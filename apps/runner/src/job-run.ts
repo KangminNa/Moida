@@ -1,5 +1,5 @@
 import type { AiLogin } from './ai-login';
-import { type AiProcess, ChildExit } from './ai-process';
+import { type AiChild, ChildExit } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { Backoff, pause } from './backoff';
 import { CredentialWriteBack } from './credential-write-back';
@@ -350,7 +350,7 @@ export class JobRun {
     }
   }
 
-  private fromExit(exit: ChildExit, stream: AiStream, child: AiProcess): RunEnding {
+  private fromExit(exit: ChildExit, stream: AiStream, child: AiChild): RunEnding {
     if (exit.code === 0 && stream.failure === null)
       return RunEnding.submit('끝났어요', RunResult.from(stream, this.redactor));
     const how = exit.signal ? `신호 ${exit.signal}` : `코드 ${exit.code}`;

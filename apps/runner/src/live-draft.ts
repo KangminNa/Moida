@@ -17,7 +17,8 @@ export type LiveSend = (snapshot: LiveSnapshot) => Promise<boolean>;
 // 실시간 보기 (2026-12-10, 사용자 "생각하는 거 작업하는 거 보게"): AI CLI의 출력에서 쓰는 중인 답 · 생각 · 하는 일을 모아
 // run_live로 보낸다. 실행 기록(report_progress)과 따로 간다: 기록은 남는 것이고 이것은 지나가는 모습이다.
 //   답 · 생각: Claude의 조각 줄(--include-partial-messages의 stream_event). 새 메시지가 글을 쓰기 시작하면 앞 글을 비운다
-//   하는 일: 엔진과 상관없이 실행 기록(RunEvent)의 읽기 · 쓰기 한 줄 (Codex · Gemini는 이것만 보인다)
+//        Codex는 도중에 말을 받는 방식(CodexTalk)일 때 답의 조각이 온다. 생각은 하는 중이라고만
+//   하는 일: 엔진과 상관없이 실행 기록(RunEvent)의 읽기 · 쓰기 한 줄 (Gemini는 이것만 보인다)
 // 바뀐 것이 있을 때만, EVERY_MS에 한 번 넘지 않게, 한 번에 하나만 보낸다. 보내지 못해도 일은 그대로 간다 (FAILURES번이면 그만).
 // 보내기 전에 토큰을 지우고(Redactor), 길면 뒤쪽을 남긴다.
 export class LiveDraft {
@@ -81,10 +82,25 @@ export class LiveDraft {
     };
   }
 
-  /** Claude의 조각 줄. 하위 에이전트의 줄(parent_tool_use_id)은 넘어간다 */
   private partial(line: string): void {
     const json = Json.parse(line);
-    if (json === null || json.text('type') !== 'stream_event') return;
+    if (json === null) return;
+    const type = json.text('type');
+    if (type === 'stream_event') this.claude(json);
+    else if (type === 'item.started') this.codexItem(json.child('item').text('type'));
+    else if (type === 'agent_message.delta') this.text += json.text('delta');
+  }
+
+  /** Codex는 답 하나가 항목 하나다. 쓰던 답을 멈추고 다시 쓰면 새 항목이 온다 */
+  private codexItem(type: string): void {
+    if (type === 'agent_message') {
+      this.text = '';
+      this.doing = LiveDraft.WRITING;
+    } else if (type === 'reasoning') this.doing = LiveDraft.THINKING;
+  }
+
+  /** Claude의 조각 줄. 하위 에이전트의 줄(parent_tool_use_id)은 넘어간다 */
+  private claude(json: Json): void {
     if (json.optionalText('parent_tool_use_id') !== null) return;
     const event = json.child('event');
     switch (event.text('type')) {

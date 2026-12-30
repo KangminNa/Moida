@@ -1,12 +1,13 @@
 import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { AiProcess } from './ai-process';
+import { join, resolve } from 'node:path';
+import { type AiChild, AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
 import { CliCommand } from './cli-command';
-import { CliRuntime } from './cli-runtime';
+import { CodexConfig } from './codex-config';
 import { CodexSignin } from './codex-signin';
 import { CodexStream } from './codex-stream';
+import { CodexTalk } from './codex-talk';
 import { DevtoolsMcp } from './devtools-mcp';
 import type { EngineAdapter } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
@@ -17,21 +18,24 @@ import type { RunnerConfig } from './runner-config';
 import type { SandboxRoom } from './sandbox-room';
 
 // Codex CLI를 부르는 법: 공식 `codex exec --json`을 ChatGPT 구독 로그인(auth.json)으로 그대로 띄운다.
+// 대화의 회차(도중에 온 말을 듣는 실행)는 같은 설정으로 공식 `codex app-server`를 띄운다 (CodexTalk, 2026-12-30).
 //
 // 격리: CODEX_HOME은 작업마다 새 설정 폴더(config/)라 사용자의 설정 · MCP · 규칙 · 기록을 물려받지 않는다.
 // 권한: 셸을 끈다 (features.shell_tool · unified_exec). 남는 것은 작업 폴더 안 파일 고치기(apply_patch)와 moida MCP뿐이다.
 //       sandbox는 workspace-write(작업 폴더만 쓰기, 네트워크 없음)로 둔다: 셸이 다시 열려도 두 번째 벽이 되게.
 //       읽기는 sandbox가 막지 않아서(실험으로 확인) 셸을 끄는 것이 첫 벽이다.
+//       작업 폴더는 믿지 않는 폴더로 적는다: 폴더 안의 .codex 설정 · 훅을 읽지 않게 (2026-12-30).
 //       --strict-config: 설정 이름이 바뀐 버전이면 셸이 조용히 열리지 않고 시작부터 실패한다.
 // 스킬: 셸이 없어 SKILL.md를 스스로 읽지 못하므로 지시문에 넣는다.
 // MCP: moida (브라우저 작업이면 playwright, 허락한 외부 도구 x-*). 작업 토큰 · 외부 도구의 머리글 값은 환경 변수로만 넘기고
 //      (bearer_token_env_var · env_http_headers), 셸 명령에는 기본만 넘긴다(shell_environment_policy).
+//      Moida가 아닌 서버에는 default_tools_approval_mode = "approve": 붙일지와 끌 도구는 이미 관리자와 서버가 정했고,
+//      적지 않으면 approval_policy never에서 Codex가 읽기 표시 없는 도구를 모두 거절한다 (2026-12-30에 잼).
 //      env_http_headers는 Codex 설정 문서의 이름이다. 버전이 바뀌어 모르는 이름이 되면 --strict-config가 시작부터 막는다 (토큰 없이 조용히 붙지 않는다).
 // 자격: auth.json은 쓸 때 갱신 토큰이 바뀐다. 끝난 뒤 바뀌었으면 서버에 되돌려 쓴다 (changedCredential → ai_login_refresh).
 // 설정 값은 Codex 0.164.0의 --strict-config로 이름을 확인했다.
 export class CodexCli implements AiTool {
   static readonly TOOL = 'codex';
-  private static readonly TOKEN_ENV = 'MOIDA_RUN_TOKEN';
   /** 사용자 환경에서 넘기는 것. 나머지(기기 토큰, 다른 API 키 포함)는 Codex에게 가지 않는다 */
   private static readonly PASSED_ENV = [
     'PATH',
@@ -79,127 +83,12 @@ export class CodexCli implements AiTool {
   private devtools: DevtoolsMcp | null = null;
   /** 셸을 여는가: 코드 러너 칸의 자리에서 하는 일(코드)만 */
   private shell = false;
+  /** 도중에 온 말을 듣는 실행인가 (JobLineage.hears) */
+  private hears = false;
   /** 새것이 와서 시작한 회차 (8p장): 쓰는 곳 없이 */
   private readOnly = false;
   /** 이 일에 붙인 외부 도구 (2차 7단계). MCP가 붙는 일이고 셸이 없을 때만 */
   private tools: readonly ExternalMcp[] = [];
-  /** model_reasoning_effort가 받는 값. 모르는 값은 쓰지 않고 CLI의 기본으로 (서버 AgentRuntime과 같다) */
-  static readonly EFFORTS: readonly string[] = ['low', 'medium', 'high'];
-
-  /**
-   * CODEX_HOME/config.toml. 이 코드의 고정된 값과 서버 주소뿐이다. mcpUrl이 없으면 MCP 없이 (연결 확인).
-   * 브라우저 작업이면 playwright를 더한다 (셸은 그대로 꺼져 있다)
-   */
-  static configToml(
-    mcpUrl: string | null,
-    browser: BrowserMcp | null = null,
-    shell = false,
-    runtime: CliRuntime = CliRuntime.NONE,
-    tools: readonly ExternalMcp[] = [],
-    devtools: DevtoolsMcp | null = null,
-  ): string {
-    // 셸을 연 칸의 일: Codex의 sandbox는 끄고 칸이 벽이다 (Claude Code와 같은 조건. Docker 안에서 Codex sandbox가 도는지도 불확실).
-    // 셸 명령은 Codex가 받은 환경(프록시 · 칸의 홈)을 그대로 쓴다
-    const sandbox = shell
-      ? ['sandbox_mode = "danger-full-access"']
-      : [`sandbox_mode = "${runtime.readOnly ? 'read-only' : 'workspace-write'}"`];
-    // 러너가 작업마다 만드는 설정이고 작업이 끝나면 지운다 (파일 안에는 주석을 쓰지 않는다: 러너 코드에 # 글을 두지 않는 규칙)
-    // 모델 · 생각 강도는 표([...])보다 앞의 맨 위 칸이다. 비었으면 CLI의 기본 (2차 7단계)
-    const tuning = [
-      ...(runtime.model === '' ? [] : [`model = ${JSON.stringify(runtime.model)}`]),
-      ...(CodexCli.EFFORTS.includes(runtime.effort)
-        ? [`model_reasoning_effort = ${JSON.stringify(runtime.effort)}`]
-        : []),
-    ];
-    // 웹 검색은 CLI 내장 검색 (구독 안에서, 2026-12-05). 연결 확인(MCP 없음) · 로그인된 사이트 일(D5)은 끈다
-    const search = mcpUrl !== null && !browser?.loggedIn && !runtime.readOnly;
-    const lines = [
-      'cli_auth_credentials_store = "file"',
-      'approval_policy = "never"',
-      ...tuning,
-      ...sandbox,
-      `web_search = "${search ? 'live' : 'disabled'}"`,
-      ...(shell ? [] : ['', '[sandbox_workspace_write]', 'network_access = false']),
-      '',
-      '[shell_environment_policy]',
-      `inherit = "${shell ? 'all' : 'core'}"`,
-      '',
-      '[features]',
-      `shell_tool = ${shell}`,
-      'unified_exec = false',
-      'view_image = false',
-    ];
-    if (mcpUrl !== null)
-      lines.push(
-        '',
-        `[mcp_servers.${CodexStream.SERVER}]`,
-        `url = ${JSON.stringify(mcpUrl)}`,
-        `bearer_token_env_var = "${CodexCli.TOKEN_ENV}"`,
-        // 로그인된 사이트 일은 바깥 주소를 여는 Moida 도구를 끈다 (D5). 내장 웹 검색은 늘 꺼져 있다
-        ...(browser?.loggedIn
-          ? [`disabled_tools = ${CodexCli.list(BrowserMcp.CLOSED_MOIDA_TOOLS)}`]
-          : []),
-      );
-    if (mcpUrl !== null && browser)
-      lines.push(
-        '',
-        `[mcp_servers.${BrowserMcp.SERVER}]`,
-        `command = ${JSON.stringify(browser.command)}`,
-        `args = [${browser.args.map((a) => JSON.stringify(a)).join(', ')}]`,
-      );
-    if (mcpUrl !== null && devtools)
-      lines.push(
-        '',
-        `[mcp_servers.${DevtoolsMcp.SERVER}]`,
-        `command = ${JSON.stringify(devtools.command)}`,
-        `args = [${devtools.args.map((a) => JSON.stringify(a)).join(', ')}]`,
-        ...(devtools.blocked.length > 0
-          ? [`disabled_tools = ${CodexCli.list(devtools.blocked)}`]
-          : []),
-      );
-    if (mcpUrl !== null)
-      tools.forEach((tool, i) => {
-        const headers = Object.keys(tool.headers).map(
-          (name, j) => `${JSON.stringify(name)} = ${JSON.stringify(CodexCli.toolEnv(i, j))}`,
-        );
-        if (tool.local) {
-          // 로컬(npm) 커넥터: 환경 변수 값은 설정 파일에 남기지 않고 이름만 넘긴다 (env_vars, 값은 Codex의 환경으로)
-          const { command, argv, env } = tool.local;
-          lines.push('', `[mcp_servers.${tool.server}]`, `command = ${JSON.stringify(command)}`);
-          lines.push(`args = ${CodexCli.list(argv)}`);
-          if (Object.keys(env).length > 0)
-            lines.push(`env_vars = ${CodexCli.list(Object.keys(env))}`);
-          if (tool.blocked.length > 0)
-            lines.push(`disabled_tools = ${CodexCli.list(tool.blocked)}`);
-          return;
-        }
-        lines.push('', `[mcp_servers.${tool.server}]`, `url = ${JSON.stringify(tool.url)}`);
-        if (headers.length > 0) lines.push(`env_http_headers = { ${headers.join(', ')} }`);
-        // 지우는 도구는 끈다 (원칙 7, Codex의 서버마다 disabled_tools)
-        if (tool.blocked.length > 0) lines.push(`disabled_tools = ${CodexCli.list(tool.blocked)}`);
-      });
-    return `${lines.join('\n')}\n`;
-  }
-
-  /** TOML의 글자 목록 */
-  private static list(names: readonly string[]): string {
-    return `[${names.map((t) => JSON.stringify(t)).join(', ')}]`;
-  }
-
-  /** 외부 도구 i의 머리글 j를 넘기는 환경 변수 이름 (설정 파일에는 이름만, 값은 환경으로) */
-  private static toolEnv(i: number, j: number): string {
-    return `MOIDA_TOOL_${i}_${j}`;
-  }
-
-  /** 외부 도구의 머리글 값들 (환경 변수 이름 → 값) */
-  private static toolValues(tools: readonly ExternalMcp[]): Record<string, string> {
-    return Object.fromEntries(
-      tools.flatMap((tool, i) => [
-        ...Object.values(tool.headers).map((value, j) => [CodexCli.toolEnv(i, j), value]),
-        ...Object.entries(tool.local?.env ?? {}),
-      ]),
-    );
-  }
 
   async open(job: Job, room: SandboxRoom | null = null): Promise<JobWorkspace> {
     // 세션은 늘 새로 (--ephemeral, 재개하지 않는다)
@@ -208,18 +97,35 @@ export class CodexCli implements AiTool {
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.devtools = mcp === null ? null : DevtoolsMcp.for(job);
     this.readOnly = job.runtime.readOnly;
+    this.hears = job.lineage?.hears ?? false;
     this.shell = !this.readOnly && job.sandboxed && room !== null && mcp !== null;
     // 로그인된 사이트 일은 바깥 MCP 도구를 붙이지 않는다 (D5)
     this.tools = mcp === null || job.sandboxed || this.browser?.loggedIn ? [] : job.runtime.tools;
     await writeFile(
       join(workspace.configDir, 'config.toml'),
-      CodexCli.configToml(mcp, this.browser, this.shell, job.runtime, this.tools, this.devtools),
-      {
-        mode: 0o600,
-      },
+      CodexConfig.toml(
+        mcp,
+        this.browser,
+        this.shell,
+        job.runtime,
+        this.tools,
+        this.devtools,
+        await CodexConfig.foldersOf(workspace.workDir),
+      ),
+      { mode: 0o600 },
     );
     await writeFile(join(workspace.configDir, 'auth.json'), this.authJson, { mode: 0o600 });
     return workspace;
+  }
+
+  /** 도중에 말을 받는 방식의 인자. sandbox · 승인은 config.toml에서 읽는다 */
+  talkArgs(workspace: JobWorkspace): readonly string[] {
+    const roots = `sandbox_workspace_write.writable_roots=${CodexConfig.list([workspace.outputsDir])}`;
+    return [
+      'app-server',
+      '--strict-config',
+      ...(workspace.inFolder && !this.readOnly ? ['-c', roots] : []),
+    ];
   }
 
   /** photos: 지시에 붙일 사진 (작업 폴더 안의 경로, 대화에 사진 넣기 ②-b) */
@@ -257,8 +163,8 @@ export class CodexCli implements AiTool {
       HOME: workspace.homeDir,
       ...(workspace.tmpDir === null ? {} : { TMPDIR: workspace.tmpDir }),
       CODEX_HOME: workspace.configDir,
-      ...(job.runToken === null ? {} : { [CodexCli.TOKEN_ENV]: job.runToken }),
-      ...CodexCli.toolValues(this.tools),
+      ...(job.runToken === null ? {} : { [CodexConfig.TOKEN_ENV]: job.runToken }),
+      ...CodexConfig.toolValues(this.tools),
     };
   }
 
@@ -267,20 +173,27 @@ export class CodexCli implements AiTool {
     workspace: JobWorkspace,
     prompts: PromptPack,
     onLine: (line: string) => void,
-  ): AiProcess {
+  ): AiChild {
     // 서버가 실어 보낸 판이 먼저, 옛 서버면 디스크의 skills/
     const skill =
       job.skillPackage?.skillMd ??
       (job.skill === null ? null : JobWorkspace.skillText(job.skill, this.skillsDir));
-    return new AiProcess(
-      this.bin,
-      this.args(workspace, job.refs.attachedPhotos),
-      workspace.workDir,
-      this.env(job, workspace, process.env),
-      job.prompt(prompts, false, skill, workspace.outputsDir),
-      onLine,
-      workspace.user,
-    );
+    const prompt = job.prompt(prompts, false, skill, workspace.outputsDir);
+    const photos = job.refs.attachedPhotos;
+    const env = this.env(job, workspace, process.env);
+    const { workDir: cwd, user } = workspace;
+    const run = (args: readonly string[], said: string | null, hear: (line: string) => void) =>
+      new AiProcess(this.bin, args, cwd, env, said, hear, user);
+    const exec = () => run(this.args(workspace, photos), prompt, onLine);
+    if (!this.hears) return exec();
+    const opening = {
+      prompt,
+      photos: photos.map((file) => resolve(cwd, file)),
+      cwd,
+      talk: (hear: (line: string) => void) => run(this.talkArgs(workspace), null, hear),
+      exec,
+    };
+    return new CodexTalk(opening, onLine);
   }
 
   stream(): AiStream {
@@ -321,12 +234,14 @@ export class CodexCli implements AiTool {
 /** 엔진 codex (engines.json). 실행은 CodexCli, 웹 로그인은 CodexSignin. 로그인은 서버나 이 컴퓨터의 파일에서 받는다 (auth.json은 쓸 때 바뀐다) */
 export class CodexEngine implements EngineAdapter {
   readonly name = CodexCli.TOOL;
-  readonly efforts = CodexCli.EFFORTS;
+  readonly efforts = CodexConfig.EFFORTS;
   readonly bin = { env: 'MOIDA_RUNNER_CODEX_CLI', fallback: 'codex' };
   readonly ownLogin = null;
   readonly ownFile = 'MOIDA_CODEX_AUTH_FILE';
   readonly ownMethod = 'subscription';
   readonly resumes = false;
+  /** 재 본 가장 옛 버전 (서버 이미지의 버전) */
+  readonly hearsFrom = [0, 164, 0];
   /** 받은 사진을 codex exec --image로 지시에 붙인다 (셸이 없어 파일을 그림으로 읽는 길이 없다) */
   readonly photos = 'attach';
   readonly signin = new CodexSignin();
