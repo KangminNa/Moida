@@ -1,4 +1,4 @@
-// 지난 세션 붙이기 (F1, docs/세션.md 11장). core의 share{on, tools, past, waiting, error, last, book}.
+// 지난 세션 붙이기 (F1, docs/세션.md 11장). core의 share{on, tools, missing, past, waiting, error, last, book}.
 // 켜면 Claude Code · Codex의 첫 질문에 이어지는 지난 세션을 붙인다. 켜기 앞에 무엇이 어디로 가는지 먼저 보인다. app.js보다 먼저 읽힌다
 const SHARE_TOOLS = [
   ['claude_code', 'Claude Code'],
@@ -219,6 +219,17 @@ function shareView() {
           ),
         ),
       ],
+    s.missing?.length > 0 &&
+      shareRow(
+        `${SHARE_TOOLS.filter(([tool]) => s.missing.includes(tool))
+          .map(([, label]) => label)
+          .join(' · ')}는 켜지 않았어요`,
+        h(
+          'div',
+          { class: 'long' },
+          '이 컴퓨터에서 쓴 적이 없어요. 한 번 로그인한 뒤 다시 골라 주세요.',
+        ),
+      ),
     s.on &&
       shareRow(
         '붙일 도구',

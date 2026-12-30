@@ -13,6 +13,8 @@ import type { ToolMcp } from './tool-mcp';
 export interface ShareView {
   readonly on: boolean;
   readonly tools: readonly Tool[];
+  /** 켜려고 했지만 이 컴퓨터에서 쓴 적이 없는 도구 */
+  readonly missing: readonly Tool[];
   /** 지난 세션 찾기 MCP가 들어 있는 도구 (F2) */
   readonly past: readonly Tool[];
   /** 브라우저의 승인을 기다리는 중 */
@@ -29,6 +31,8 @@ export interface ShareParts {
   readonly login: Pick<HubLogin, 'login' | 'read' | 'token' | 'forget'>;
   readonly hooks: readonly Pick<ToolHook, 'tool' | 'has' | 'install' | 'remove'>[];
   readonly mcps: readonly Pick<ToolMcp, 'tool' | 'has' | 'install' | 'remove'>[];
+  /** 이 컴퓨터에서 쓴 적이 있는 도구인가 */
+  readonly used: (tool: Tool) => boolean;
   /** 훅 · MCP가 부르는 실행 파일 */
   readonly files: readonly Pick<HookFiles, 'write' | 'remove'>[];
   readonly window: Pick<ShareWindow, 'open' | 'close'>;
@@ -46,6 +50,7 @@ export interface ShareParts {
 export class SessionShare {
   static readonly TOOLS: readonly Tool[] = ['claude_code', 'codex'];
   private tools: readonly Tool[];
+  private missing: readonly Tool[] = [];
   private site: string | null = null;
   private device = '';
   private waiting = false;
@@ -100,6 +105,7 @@ export class SessionShare {
     }
     const before = this.tools;
     this.apply(tools);
+    this.missing = tools.filter((t) => !this.parts.used(t));
     this.changed();
     this.reload();
     await this.tune(this.tools.filter((t) => !before.includes(t)));
@@ -182,6 +188,7 @@ export class SessionShare {
     return {
       on: this.tools.length > 0,
       tools: this.tools,
+      missing: this.missing,
       past: this.parts.mcps.filter((m) => this.has(m.tool) && m.has()).map((m) => m.tool),
       waiting: this.waiting,
       error: this.error,
@@ -195,8 +202,9 @@ export class SessionShare {
     return this.site !== null && this.parts.login.read()?.site === new URL(this.site).origin;
   }
 
-  /** 고른 도구에는 훅을 넣고 나머지에서는 뺀다. 하나가 실패해도 나머지는 하고, 된 것만 켠 것으로 적는다 */
-  private apply(want: readonly Tool[]): void {
+  /** 고른 도구에는 훅을 넣고 나머지와 쓴 적이 없는 도구에서는 뺀다. 하나가 실패해도 나머지는 하고, 된 것만 켠 것으로 적는다 */
+  private apply(picked: readonly Tool[]): void {
+    const want = picked.filter((t) => this.parts.used(t));
     const { hooks, files, window } = this.parts;
     const on: Tool[] = [];
     const attempt = (work: () => void): boolean => {

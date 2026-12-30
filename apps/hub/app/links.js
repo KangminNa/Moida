@@ -12,12 +12,16 @@ function toolChips() {
     { class: 'tools' },
     HANDOFF_TOOLS.map(([tool, name]) => {
       const on = shared.includes(tool) || called.includes(tool);
+      const why = [
+        shared.includes(tool) && '지난 세션을 붙여요',
+        called.includes(tool) && 'Moda를 부를 수 있어요',
+      ].filter(Boolean);
       return h(
         'button',
         {
           type: 'button',
           class: on ? null : 'off',
-          title: on ? 'Moda와 연결됨' : '연결하기',
+          title: on ? why.join(' · ') : '연결하기',
           onclick: () => settingsOpen('연결'),
         },
         name,
