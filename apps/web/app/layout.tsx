@@ -24,7 +24,7 @@ export async function generateMetadata() {
 
 // 고른 테마 · 글자 크기를 첫 그림 전에 적용한다 (고르지 않았으면 기기 설정 · 보통)
 const THEME_SCRIPT =
-  "try{var d=document.documentElement,t=localStorage.getItem('moida-theme'),x=localStorage.getItem('moida-text');if(t==='light'||t==='dark')d.dataset.theme=t;if(x==='small'||x==='large')d.dataset.text=x}catch(e){}";
+  "try{var d=document.documentElement,t=localStorage.getItem('moida-theme'),x=localStorage.getItem('moida-text');if(t==='light'||t==='dark')d.dataset.theme=t;else if(/^\\/admin(\\/|$)/.test(location.pathname))d.dataset.theme='dark';if(x==='small'||x==='large')d.dataset.text=x}catch(e){}";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

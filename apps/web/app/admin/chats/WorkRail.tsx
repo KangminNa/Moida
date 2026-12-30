@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { useTeam } from '../../_account/team';
 import { useDirectSessions } from '../../_hub/live';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
+import { HOME_HREF } from '../menu';
 import { DirectSessionItem } from './DirectSessionItem';
 import { directShown, withDirect } from './direct-rail';
+import { WorkList } from './WorkList';
 import { WorkRow } from './WorkRow';
 import {
   computerName,
@@ -17,8 +19,8 @@ import {
   type WorkPlace,
 } from './work-rail';
 
-// 작업 화면의 왼쪽 세션 목록 (C2 2026-12-18, O1 2026-12-22): 찾기 · 새 세션 아래에 컴퓨터 › 프로젝트 › 세션.
-// 상태로 묶을 수도 있다. 끝난 세션은 묶음마다 몇 개만 펴 두고 나머지는 "더 보기".
+// 작업 화면의 왼쪽 목록 (C2 2026-12-18, O1 2026-12-22): 이름 줄 · 찾기 아래에 작업들. 기본은 앱과 같은 묶음(WorkList, 2026-12-30)이고
+// 컴퓨터 › 프로젝트 · 상태 · 사람으로 바꿔 묶을 수도 있다. 끝난 세션은 묶음마다 몇 개만 펴 두고 나머지는 "더 보기".
 // 컴퓨터로 묶으면 사람이 터미널에서 직접 연 세션(허브.md 5p-4)도 그 컴퓨터 아래에 둔다.
 // 그 컴퓨터가 확인을 기다리면 컴퓨터 줄에 적는다 (확인은 그 컴퓨터 앞의 사람만 푼다)
 export function WorkRail({
@@ -31,6 +33,8 @@ export function WorkRail({
   onBy,
   onPick,
   onNew,
+  onAddProject,
+  onFold,
   first = null,
 }: {
   chats: readonly ChatSummary[] | null;
@@ -42,7 +46,10 @@ export function WorkRail({
   by: RailBy;
   onBy: (by: RailBy) => void;
   onPick: (id: string) => void;
-  onNew: () => void;
+  onNew: ComponentProps<typeof WorkList>['onNew'];
+  onAddProject: (() => void) | null;
+  /** 왼쪽 목록 접기 */
+  onFold: () => void;
   /** 컴퓨터로 묶을 때 맨 위의 허브 (?pc=) */
   first?: string | null;
 }) {
@@ -52,11 +59,11 @@ export function WorkRail({
   const team = useTeam();
   const seen = directShown(useDirectSessions().data?.sessions ?? [], find);
   const direct = by === 'pc' ? seen : [];
-  const groups = withDirect(
-    railGroups(railFind(chats ?? [], find), by, hubs, projects, first, team.people),
-    direct,
-    first,
-  );
+  const found = railFind(chats ?? [], find);
+  const groups =
+    by === 'work'
+      ? []
+      : withDirect(railGroups(found, by, hubs, projects, first, team.people), direct, first);
   const hubOwner = (id: string) => {
     const hub = hubs.find((h) => h.id === id);
     return hub ? team.ownerOf(hub.ownerId) : null;
@@ -64,26 +71,16 @@ export function WorkRail({
   const confirming = (id: string) =>
     (hubs.find((h) => h.id === id)?.now?.waiting as { for?: unknown } | null)?.for === 'confirm';
   return (
-    <nav className="work-rail" aria-label="세션">
-      <div className="work-find">
-        <Icon name="search" />
-        <input
-          type="search"
-          aria-label="세션 찾기"
-          placeholder="세션 찾기"
-          value={find}
-          onChange={(e) => setFind(e.target.value)}
-        />
-        <kbd>⌘K</kbd>
-      </div>
-      <div className="work-rail-head">
-        <h2>세션</h2>
+    <nav className="work-rail" aria-label="작업 목록">
+      <div className="work-brand">
+        <a href={HOME_HREF}>Moida</a>
         <select
           className="work-by"
           aria-label="묶는 기준"
           value={by}
           onChange={(e) => onBy(e.target.value as RailBy)}
         >
+          <option value="work">작업별</option>
           <option value="pc">컴퓨터별</option>
           <option value="state">상태별</option>
           {team.many && <option value="who">사람별</option>}
@@ -91,17 +88,42 @@ export function WorkRail({
         <button
           type="button"
           className="icon-button"
-          aria-label="새 세션"
-          title="새 세션 · Alt N"
-          onClick={onNew}
+          aria-label="왼쪽 목록 접기"
+          title="왼쪽 목록 접기"
+          onClick={onFold}
         >
-          <Icon name="plus" />
+          <Icon name="panel" />
         </button>
       </div>
+      <div className="work-find">
+        <Icon name="search" />
+        <input
+          type="search"
+          aria-label="작업 찾기"
+          placeholder="작업 찾기"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+        />
+      </div>
       {chats === null && <p className="label-mono loading">불러오는 중…</p>}
-      {chats?.length === 0 && groups.length === 0 && <p className="rows-empty">아직 세션 없음</p>}
-      {chats && chats.length > 0 && groups.length === 0 && (
-        <p className="rows-empty">맞는 세션 없음</p>
+      {chats && by === 'work' && (
+        <WorkList
+          chats={found}
+          direct={seen}
+          hubs={hubs}
+          projects={projects}
+          finding={find.trim() !== ''}
+          at={at}
+          open={open}
+          onPick={onPick}
+          onNew={onNew}
+          onAddProject={onAddProject}
+        />
+      )}
+      {chats && by !== 'work' && groups.length === 0 && (
+        <p className="rows-empty">
+          {chats.length > 0 ? '찾는 작업이 없어요' : '아직 작업이 없어요'}
+        </p>
       )}
       {groups.map((g) => (
         <section key={g.key} className="work-group">
@@ -140,6 +162,7 @@ export function WorkRail({
                     <li key={c.id}>
                       <WorkRow
                         chat={c}
+                        as={c.workDir || c.projectId ? 'code' : c.targetHubId ? 'desk' : 'talk'}
                         place={by === 'pc' ? null : computerName(c.targetHubId, hubs)}
                         owner={by === 'who' ? null : team.ownerOf(c.ownerId)}
                         on={c.id === at}
@@ -155,7 +178,7 @@ export function WorkRail({
                     className="work-more"
                     onClick={() => setMore((m) => [...m, key])}
                   >
-                    끝난 세션 {hidden}개 더 보기
+                    지난 일 {hidden}개 더 보기
                   </button>
                 )}
               </div>

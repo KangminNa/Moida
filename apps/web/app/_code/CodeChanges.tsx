@@ -10,6 +10,7 @@ import { CodeFile } from './CodeFile';
 import type { CodePlace } from './CodePanel';
 import { CodeReviews, REVIEWS } from './CodeReviews';
 import { CodeShip } from './CodeShip';
+import { CodeSide } from './CodeSide';
 import { putDraft } from './code-notes';
 import { useCodeDesk } from './use-desk';
 import { useFresh } from './use-fresh';
@@ -33,7 +34,7 @@ export function CodeChanges({
   chat: { id: string; version: number };
   onSent: () => void;
 }) {
-  const { hubId, dir, file, onFile, working } = place;
+  const { hubId, dir, file, onFile, working, slot, listOnly = false } = place;
   const [all, setAll] = useState(base !== null);
   const since = all ? base : null;
   const changes = useCodeChanges(hubId, dir, since);
@@ -44,11 +45,12 @@ export function CodeChanges({
   const ship = useCodeShip(hubId, dir);
   const pull = useBranchPull(ship.data);
   const reload = () => Promise.all([changes.reload(), left.reload(), ship.reload()]);
-  useFresh(reload, working);
+  useFresh(reload, working, listOnly);
 
   const found = changes.data;
   // 고르지 않았으면 첫 파일을 보인다 (좁은 화면에서는 목록만)
-  const shown = file ?? found?.files.find((f) => !f.secret)?.path ?? null;
+  const first = listOnly ? null : (found?.files.find((f) => !f.secret)?.path ?? null);
+  const shown = file ?? first;
   const picked = found?.files.find((f) => f.path === shown);
 
   function discard(files: readonly CodeChange[]) {
@@ -78,8 +80,8 @@ export function CodeChanges({
       ? '되돌리는 중'
       : undefined;
 
-  return (
-    <div className="code-split" data-open={file !== null || undefined}>
+  const list = (
+    <CodeSide slot={slot}>
       <div className="code-left">
         <nav className="code-side" aria-label="바뀐 파일">
           {base && (
@@ -141,7 +143,17 @@ export function CodeChanges({
           />
         )}
       </div>
-      {shown === REVIEWS ? (
+    </CodeSide>
+  );
+
+  return (
+    <div
+      className="code-split"
+      data-open={file !== null || undefined}
+      data-apart={slot !== undefined || undefined}
+    >
+      {list}
+      {listOnly ? null : shown === REVIEWS ? (
         <CodeReviews found={pull} onFile={onFile} />
       ) : shown ? (
         <CodeFile
@@ -166,7 +178,9 @@ export function CodeChanges({
           }
         />
       ) : (
-        <div className="code-main" />
+        <div className="code-main">
+          {slot !== undefined && <p className="rows-empty">바뀐 파일을 고르면 여기에 보여요</p>}
+        </div>
       )}
     </div>
   );

@@ -1,7 +1,8 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
-// 독(DOCK)이 보는 화면들이고, Moda와의 대화가 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.10. K1(2026-12-06)에는 프로젝트).
+// 독(DOCK)이 보는 화면들이고, 작업 화면(Moda와의 대화)이 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.10. K1(2026-12-06)에는 프로젝트).
 // 독은 창 왼쪽의 세로 막대다 (B2 2026-12-05에는 아래 가운데에 떠 있었고, 2026-12-18 작업 화면 다시 그리기에 옮겼다. 폰은 아래 막대).
-// 독은 대화 · 프로젝트 · 승인 · 파일 · 브라우저 · 컴퓨터(H1d 2026-12-17), 끝에 알림 · 설정. 보관함은 설정 나무에 있다.
+// 독은 앱의 왼쪽 막대와 같은 차례다 (2026-12-30): 작업 · 알림 · 진행판 · 연결 · 승인 · 파일 · 브라우저 · 컴퓨터, 끝에 설정. 알림 · 진행판 · 연결은 ConsoleDock이 끼운다.
+// 프로젝트는 작업 화면의 왼쪽 목록에 있어 칸을 따로 두지 않는다. 보관함은 설정 나무에 있다.
 // 작업장 · Penpot · 캘린더 · 웹에서 찾기는 2026-12-16에 지웠다 (R1~R4).
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다 (2026-11-15 화면 정리). 콘솔 U1(2026-12-06)부터 다섯 묶음의 나무(SETTINGS_TREE)다.
@@ -28,8 +29,10 @@ export const BROWSER_HREF = '/admin/browser';
 export const DRIVE_HREF = '/admin/drive';
 /** 독의 브라우저 칸을 그리게 하는 패키지 */
 export const BROWSER_PLUGIN = 'browser-tabs';
-/** 프로젝트 화면에 속한 주소: 목록 · 프로젝트 하나 */
-const PROJECT_PAGES = [{ href: PROJECTS_HREF, name: '프로젝트' }];
+/** 진행판: 작업 화면의 가운데 (work-tabs.ts) */
+export const BOARD_HREF = `${HOME_HREF}?view=board`;
+/** 연결한 MCP · API · 만든 도구. 설정 나무의 화면이고 독에서도 바로 간다 */
+export const TOOLS_HREF = '/admin/external-tools';
 /** 보관함 (2차 5단계): 결과물 · 스크랩을 한 목록으로. U4부터 설정 나무의 묶음 */
 export const LIBRARY_HREF = '/admin/library';
 /** 팀원 (O5a): 초대 · 내보내기 */
@@ -65,24 +68,16 @@ export const DOCK: readonly {
   {
     key: 'chat',
     href: HOME_HREF,
-    name: '대화',
-    icon: 'chat',
+    name: '작업',
+    icon: 'stack',
     side: false,
     tabs: [],
     pages: [
-      { href: HOME_HREF, name: '대화' },
+      { href: HOME_HREF, name: '작업' },
       { href: CHAT_HREF, name: '새 대화' },
       { href: CHATS_HREF, name: '대화 목록' },
+      { href: PROJECTS_HREF, name: '프로젝트' },
     ],
-  },
-  {
-    key: 'projects',
-    href: PROJECTS_HREF,
-    name: '프로젝트',
-    icon: 'store',
-    side: false,
-    tabs: [],
-    pages: PROJECT_PAGES,
   },
   {
     key: 'approvals',
@@ -177,7 +172,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
         icon: 'key',
         hint: 'Claude Codex Gemini 구독 API 키',
       },
-      { href: '/admin/external-tools', name: 'MCP', icon: 'plug', hint: 'MCP API 만든 도구' },
+      { href: TOOLS_HREF, name: 'MCP', icon: 'plug', hint: 'MCP API 만든 도구' },
     ],
   },
   { label: PACKAGE_GROUP, items: [] },
