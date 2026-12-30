@@ -25,6 +25,7 @@ import { GhCli } from './gh-cli';
 import { GhLogin } from './gh-login';
 import { RepoClone } from './repo-clone';
 import { ReposHere } from './repos-here';
+import { type WebAddView, WebConsent } from './web-consent';
 
 // 프로젝트 추가: 테스트용 gh(실제 gh 2.108의 화면을 그대로 낸다)와 이 컴퓨터의 저장소로 로그인 · 목록 · 받기를 본다
 
@@ -45,6 +46,7 @@ interface Over {
   readonly grants?: boolean;
   readonly installed?: boolean;
   readonly pick?: string | null;
+  readonly waitMs?: number;
 }
 
 function make(t: TestContext, over: Over = {}) {
@@ -94,7 +96,17 @@ function make(t: TestContext, over: Over = {}) {
   const status = () => ({ connected: true, grants }) as unknown as HubStatus;
   const clone = new RepoClone(safe, gh, 'file:http');
   let source = pathToFileURL(from).href;
+  const asks: WebAddView[] = [];
+  let calls = 0;
+  const consent = new WebConsent(join(hub, 'hub-web-add.json'), {
+    show: (v) => asks.push(v),
+    call: () => {
+      calls += 1;
+    },
+    waitMs: over.waitMs,
+  });
   const add = new AddProject({
+    consent,
     gh,
     login: new GhLogin(gh, 10_000),
     clone: { run: (r, to, on, stop) => clone.run({ ...r, url: source }, to, on, stop) },
@@ -128,6 +140,11 @@ function make(t: TestContext, over: Over = {}) {
     get: (name = 'my-team/shop-web', as: string | null = null) =>
       add.press({ do: 'get', repo: name, as }),
     now: () => add.view(),
+    /** 웹에서 누른 것 */
+    web: (repo = 'my-team/shop-web', as: string | null = null) =>
+      add.press({ do: 'get', repo, as }, true),
+    webAsk: () => asks.at(-1) as WebAddView,
+    windows: () => calls,
   };
 }
 
@@ -276,4 +293,79 @@ test('화면이 말한 폴더는 앱이 찾아 둔 것만 연다. 고른 폴더�
   await n.add.press({ do: 'folder' });
   assert.deepEqual([n.now().get?.step, n.now().get?.name], ['done', 'from']);
   assert.deepEqual([n.grants()[0], n.asked], [['files', m.from], []]);
+});
+
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(ok());
+};
+
+test('웹에서 고른 저장소: 처음 한 번 이 컴퓨터에서 허용해야 받고, 다음부터 묻지 않는다', async (t) => {
+  const m = make(t);
+  const going = m.web();
+  await until(() => m.webAsk().ask !== null);
+  assert.deepEqual(m.webAsk().ask, {
+    kind: 'get',
+    name: 'my-team/shop-web',
+    to: '~/code/shop-web',
+  });
+  assert.deepEqual([m.now().get?.step, m.windows()], ['ask', 1]);
+  // 허용하기 전에는 폴더도 권한도 없다
+  assert.deepEqual([existsSync(m.code), m.grants(), m.asked], [false, [], []]);
+  await m.add.press({ do: 'answer', ok: true });
+  await going;
+  assert.deepEqual([m.now().get?.step, m.webAsk()], ['done', { on: true, ask: null }]);
+  await m.add.press({ do: 'clear' });
+  await m.web('my-team/shop-web', 'again');
+  assert.deepEqual([m.now().get?.folder, m.windows()], [join(m.code, 'again'), 1]);
+  // 끄면 다시 묻는다
+  await m.add.press({ do: 'clear' });
+  await m.add.press({ do: 'askAgain' });
+  const third = m.web('my-team/shop-web', 'third');
+  await until(() => m.webAsk().ask !== null);
+  await m.add.press({ do: 'cancel' });
+  await third;
+  assert.deepEqual([m.now().get, m.webAsk()], [null, { on: false, ask: null }]);
+  assert.ok(!existsSync(join(m.code, 'third')));
+});
+
+test('웹에서 고른 저장소: 거절하거나 답이 없으면 받지 않고, 다음에 다시 묻는다', async (t) => {
+  const m = make(t, { waitMs: 60 });
+  await m.web();
+  assert.match(m.now().get?.error ?? '', /허용하지 않아 멈췄어요/);
+  const going = m.web();
+  await until(() => m.webAsk().ask !== null);
+  await m.add.press({ do: 'answer', ok: false });
+  await going;
+  assert.match(m.now().get?.error ?? '', /거절했어요/);
+  assert.deepEqual([existsSync(m.code), m.grants(), m.webAsk().on], [false, [], false]);
+  // 앱에서 직접 고르면 묻지 않는다
+  await m.get();
+  assert.deepEqual([m.now().get?.step, m.windows()], ['done', 2]);
+});
+
+test('웹에서 여는 폴더: 아직 허용하지 않은 폴더면 새로 받기를 허용했어도 그때마다 묻는다', async (t) => {
+  const m = make(t);
+  const mine = join(m.code, 'shop-web');
+  mkdirSync(m.code);
+  git(m.dir, 'clone', '-q', m.from, mine);
+  git(mine, 'remote', 'set-url', 'origin', 'https://github.com/my-team/shop-web.git');
+  await m.add.press({ do: 'look' });
+  const first = m.web('me/notes');
+  await until(() => m.webAsk().ask !== null);
+  await m.add.press({ do: 'answer', ok: true });
+  await first;
+  await m.add.press({ do: 'clear' });
+  const before = m.grants().length;
+  const going = m.add.press({ do: 'open', folder: mine }, true);
+  await until(() => m.webAsk().ask !== null);
+  assert.deepEqual(m.webAsk().ask, { kind: 'open', name: 'shop-web', to: mine });
+  assert.equal(m.grants().length, before);
+  await m.add.press({ do: 'answer', ok: true });
+  await going;
+  assert.deepEqual([m.now().get?.step, m.grants().length], ['done', before + 2]);
+  // 이미 허용한 폴더는 바로
+  await m.add.press({ do: 'clear' });
+  await m.add.press({ do: 'open', folder: mine }, true);
+  assert.equal(m.now().get?.step, 'done');
 });

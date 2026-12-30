@@ -15,6 +15,7 @@ import type {
 import type { HubListView, HubView } from '../../../server/src/modules/hub/computer/hub.view';
 import type { HubDirectView } from '../../../server/src/modules/hub/direct/hub-direct.view';
 import type { SiteFlowListView } from '../../../server/src/modules/hub/flow/site-flow.view';
+import type { HubGithubView } from '../../../server/src/modules/hub/github/hub-github.view';
 import type {
   AppFeatureListView,
   AppFeatureRevisionsView,
@@ -69,6 +70,9 @@ export type AppNoteList = ReturnType<AppNoteListView['toJSON']>;
 export type AppNote = AppNoteList['notes'][number];
 export type AppNoteRevisions = ReturnType<AppNoteRevisionsView['toJSON']>;
 export type HubSessions = ReturnType<HubSessionsView['toJSON']>;
+/** 그 컴퓨터로 저장소 받기의 지금 (docs/허브.md 5d-8) */
+export type HubGithub = ReturnType<HubGithubView['toJSON']>;
+export type HubGithubState = NonNullable<HubGithub['state']>;
 export type DirectSessionList = ReturnType<HubDirectView['toJSON']>;
 export type DirectSession = DirectSessionList['sessions'][number];
 /** 같은 파일을 고치는 다른 세션 (허브.md 5p-6) */

@@ -286,6 +286,96 @@
         }
       }
     },
+    "github.state": {
+      "$comment": "웹의 프로젝트 추가 창에 보일 앱의 지금 (docs/허브.md 5d-8). 서버가 github.press를 보낸 연결에만 온다. 로그인 코드는 한 번 쓰고 끝나는 것이고 토큰은 싣지 않는다",
+      "type": "object",
+      "required": ["account", "repos", "loading", "more", "error", "home", "get"],
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "object",
+          "required": ["state", "code", "error"],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": ["checking", "out", "installing", "waiting", "in"]
+            },
+            "code": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 40 }] },
+            "error": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 500 }] }
+          }
+        },
+        "repos": {
+          "$comment": "null이면 앞에 보낸 목록 그대로",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "maxItems": 300,
+              "items": {
+                "type": "object",
+                "required": ["name", "closed", "about", "at", "here"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string", "maxLength": 140 },
+                  "closed": { "type": "boolean" },
+                  "about": { "type": "string", "maxLength": 100 },
+                  "at": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 40 }] },
+                  "here": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 1000 }] }
+                }
+              }
+            }
+          ]
+        },
+        "loading": { "type": "boolean" },
+        "more": { "type": "boolean" },
+        "error": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 500 }] },
+        "home": { "type": "string", "maxLength": 1000 },
+        "get": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": [
+                "name",
+                "to",
+                "own",
+                "step",
+                "percent",
+                "error",
+                "free",
+                "folder",
+                "projectId",
+                "note"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string", "maxLength": 200 },
+                "to": { "type": "string", "maxLength": 1200 },
+                "own": { "type": "boolean" },
+                "step": {
+                  "type": "string",
+                  "enum": ["ask", "check", "receive", "allow", "register", "done", "failed"]
+                },
+                "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+                "error": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 500 }] },
+                "free": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 200 }] },
+                "folder": {
+                  "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 1000 }]
+                },
+                "projectId": {
+                  "oneOf": [
+                    { "type": "null" },
+                    { "type": "string", "format": "uuid", "maxLength": 36 }
+                  ]
+                },
+                "note": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 500 }] }
+              }
+            }
+          ]
+        }
+      }
+    },
     "direct.state": {
       "$comment": "사람이 직접 연 Claude Code · Codex 세션의 지금 목록 전체 (docs/허브.md 5p-4). 폴더는 이름만, 고친 파일은 저장소 안의 경로만 (5p-6): 컴퓨터의 전체 경로와 말 · 명령 · 고친 내용은 싣지 않는다",
       "type": "object",
@@ -1121,6 +1211,22 @@
     }
   },
   "down": {
+    "github.press": {
+      "$comment": "웹의 프로젝트 추가 창에서 누른 것 (docs/허브.md 5d-8). 모르는 옛 앱은 버린다: 서버는 github.state가 오지 않는 것으로 안다",
+      "type": "object",
+      "required": ["do"],
+      "additionalProperties": false,
+      "properties": {
+        "do": {
+          "type": "string",
+          "enum": ["look", "login", "cancelLogin", "cancel", "clear", "get", "url", "open"]
+        },
+        "repo": { "type": "string", "maxLength": 140 },
+        "url": { "type": "string", "maxLength": 500 },
+        "folder": { "type": "string", "maxLength": 1000 },
+        "as": { "type": "string", "maxLength": 140 }
+      }
+    },
     "direct.overlap": {
       "$comment": "이 컴퓨터의 세션과 같은 파일을 고친 다른 세션의 지금 목록 전체 (docs/허브.md 5p-6). direct.state에 works를 보낸 앱에만 간다",
       "type": "object",
@@ -2458,6 +2564,94 @@
     }
   },
   "examples": [
+    {
+      "dir": "down",
+      "message": {
+        "type": "github.press",
+        "id": "0193e000-0000-7000-8000-000000000130",
+        "ts": "2026-12-30T09:00:00.000Z",
+        "data": { "do": "look" }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "github.press",
+        "id": "0193e000-0000-7000-8000-000000000131",
+        "ts": "2026-12-30T09:00:00.000Z",
+        "data": { "do": "get", "repo": "my-team/shop-web", "as": "shop-web-2" }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "github.state",
+        "id": "0193e000-0000-7000-8000-000000000132",
+        "ts": "2026-12-30T09:00:00.000Z",
+        "data": {
+          "account": { "state": "waiting", "code": "7F3K-92QD", "error": null },
+          "repos": [],
+          "loading": false,
+          "more": false,
+          "error": null,
+          "home": "~/code",
+          "get": null
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "github.state",
+        "id": "0193e000-0000-7000-8000-000000000133",
+        "ts": "2026-12-30T09:00:00.000Z",
+        "data": {
+          "account": { "state": "in", "code": null, "error": null },
+          "repos": [
+            {
+              "name": "my-team/shop-web",
+              "closed": true,
+              "about": "쇼핑몰 화면",
+              "at": "2026-12-30T07:00:00Z",
+              "here": null
+            }
+          ],
+          "loading": false,
+          "more": false,
+          "error": null,
+          "home": "~/code",
+          "get": null
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "github.state",
+        "id": "0193e000-0000-7000-8000-000000000134",
+        "ts": "2026-12-30T09:00:00.000Z",
+        "data": {
+          "account": { "state": "in", "code": null, "error": null },
+          "repos": null,
+          "loading": false,
+          "more": false,
+          "error": null,
+          "home": "~/code",
+          "get": {
+            "name": "my-team/shop-web",
+            "to": "~/code/shop-web",
+            "own": false,
+            "step": "receive",
+            "percent": 64,
+            "error": null,
+            "free": null,
+            "folder": null,
+            "projectId": null,
+            "note": null
+          }
+        }
+      }
+    },
     {
       "dir": "up",
       "message": {
@@ -3931,6 +4125,64 @@
     }
   ],
   "invalid": [
+    {
+      "dir": "down",
+      "why": "운영체제의 창은 웹에서 띄우지 않는다",
+      "message": {
+        "type": "github.press",
+        "id": "0193e000-0000-7000-8000-000000000135",
+        "ts": "2026-12-30T09:00:00.000Z",
+        "data": { "do": "folder" }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "토큰은 싣지 않는다",
+      "message": {
+        "type": "github.state",
+        "id": "0193e000-0000-7000-8000-000000000136",
+        "ts": "2026-12-30T09:00:00.000Z",
+        "data": {
+          "account": { "state": "in", "code": null, "error": null },
+          "repos": null,
+          "loading": false,
+          "more": false,
+          "error": null,
+          "home": "~/code",
+          "get": null,
+          "token": "x"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "모르는 단계",
+      "message": {
+        "type": "github.state",
+        "id": "0193e000-0000-7000-8000-000000000137",
+        "ts": "2026-12-30T09:00:00.000Z",
+        "data": {
+          "account": { "state": "in", "code": null, "error": null },
+          "repos": null,
+          "loading": false,
+          "more": false,
+          "error": null,
+          "home": "~/code",
+          "get": {
+            "name": "my-team/shop-web",
+            "to": "~/code/shop-web",
+            "own": false,
+            "step": "later",
+            "percent": 64,
+            "error": null,
+            "free": null,
+            "folder": null,
+            "projectId": null,
+            "note": null
+          }
+        }
+      }
+    },
     {
       "dir": "up",
       "why": "고친 내용은 싣지 않는다",

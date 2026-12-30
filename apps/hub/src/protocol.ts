@@ -35,7 +35,8 @@ export type DownType =
   | 'watch.off'
   | 'flow.turn'
   | 'flow.set'
-  | 'direct.overlap';
+  | 'direct.overlap'
+  | 'github.press';
 /** 허브 → 서버 메시지 종류 */
 export type UpType =
   | 'hello'
@@ -60,7 +61,8 @@ export type UpType =
   | 'site.api'
   | 'site.api.off'
   | 'flow.state'
-  | 'flow.new';
+  | 'flow.new'
+  | 'github.state';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;

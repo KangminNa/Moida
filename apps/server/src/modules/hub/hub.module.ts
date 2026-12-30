@@ -36,6 +36,10 @@ import { FlowSwitchedHandler } from './flow/flow-switched.handler';
 import { SiteFlowController } from './flow/site-flow.api';
 import { SiteFlowQuery } from './flow/site-flow.query';
 import { SiteFlowService } from './flow/site-flow.service';
+import { GithubBoard } from './github/github-board';
+import { HubGithubController } from './github/hub-github.api';
+import { HubGithubQuery } from './github/hub-github.query';
+import { HubGithubService } from './github/hub-github.service';
 import { HubGrantController } from './grant/hub-grant.api';
 import { HubGrantService } from './grant/hub-grant.service';
 import events from './hub.events.json';
@@ -99,6 +103,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     CommandController,
     HubSessionsController,
     HubDirectController,
+    HubGithubController,
     WorkspaceController,
     CodeController,
     CheckController,
@@ -118,6 +123,9 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     HubSessionsQuery,
     HubDirectService,
     HubDirectQuery,
+    GithubBoard,
+    HubGithubService,
+    HubGithubQuery,
     HubNotices,
     HubQuery,
     HubService,
@@ -191,6 +199,7 @@ export class HubModule implements OnModuleInit {
     private readonly commands: CommandQuery,
     private readonly sessions: HubSessionsService,
     private readonly direct: HubDirectService,
+    private readonly github: HubGithubService,
     private readonly workspaces: WorkspaceService,
     private readonly copies: WorkspaceQuery,
     private readonly copyAsked: WorkspaceHandler,
@@ -268,6 +277,7 @@ export class HubModule implements OnModuleInit {
       commands: this.commands,
       sessions: this.sessions,
       direct: this.direct,
+      github: this.github,
       workspaces: this.workspaces,
       notes: this.notes,
       noteQuery: this.noteQuery,

@@ -121,6 +121,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/hubs/:id/file': 400,
   'GET /api/hubs/:id/folders': 403,
   'GET /api/hubs/:id/repo': 400,
+  'GET /api/hubs/:id/repos': 403,
   'GET /api/hubs/:id/scripts': 403,
   'GET /api/hubs/:id/sessions': 403,
   'GET /api/hubs/:id/ship': 400,

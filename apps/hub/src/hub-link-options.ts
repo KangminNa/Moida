@@ -1,4 +1,5 @@
 import type { DirectReport } from './direct/direct-report';
+import type { WebAdd } from './github/web-add';
 import type { Confirm, Hands } from './hands';
 import type { HubBooks } from './hub-books';
 import type { HubStatus } from './hub-status';
@@ -62,6 +63,8 @@ export interface HubLinkOptions {
   readonly overlaps?: Pick<OverlapDesk, 'take' | 'clear'>;
   /** 저장소의 사본 (O2, docs/허브.md 5n) */
   readonly workspaces?: Pick<Workspaces, 'copies' | 'take'>;
+  /** 웹의 프로젝트 추가 창에서 누른 것 (5d-8) */
+  readonly github?: Pick<WebAdd, 'take'>;
   /** 답장을 기다리는 대화창 (V5b) */
   readonly watches?: Pick<ReplyWatches, 'hello' | 'take'>;
 }

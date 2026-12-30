@@ -8,6 +8,7 @@ import { CodeStateInput } from '../code/code.input';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import { HubDirectInput } from '../direct/hub-direct.input';
 import { FlowNewInput, FlowStateInput } from '../flow/site-flow.input';
+import { HubGithubStateInput } from '../github/hub-github.input';
 import { GrantAnswerInput, GrantIdInput, GrantInput } from '../grant/hub-grant.input';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import { AppTrailInput } from '../note/app-note.input';
@@ -49,6 +50,7 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'script.local') ScriptLocalInput.from(msg.data);
   if (msg.type === 'sessions.state') HubSessionsStateInput.from(msg.data);
   if (msg.type === 'direct.state') HubDirectInput.from(msg.data);
+  if (msg.type === 'github.state') HubGithubStateInput.from(msg.data);
   if (msg.type === 'repo.state') RepoStateInput.from(msg.data);
   if (msg.type === 'app.trail') AppTrailInput.from(msg.data);
   if (msg.type === 'code.state') CodeStateInput.from(msg.data);

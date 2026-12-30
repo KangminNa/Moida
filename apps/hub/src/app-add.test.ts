@@ -29,7 +29,7 @@ const VIEW: GithubView = {
 };
 const GET: GetView = {
   ...{ name: 'my-team/shop-web', to: '~/code/shop-web', own: false, step: 'check', percent: 0 },
-  ...{ error: null, free: null, folder: null, note: null },
+  ...{ error: null, free: null, folder: null, projectId: null, note: null },
 };
 
 test('프로젝트 추가: 로그인하고 골라 받으면 그 폴더에서 새 작업이 열린다', {
@@ -168,6 +168,28 @@ test('프로젝트 추가: 로그인하고 골라 받으면 그 폴더에서 새
   await sent({ do: 'look' });
   await page.keyboard.press('Escape');
   await box.waitFor({ state: 'detached' });
+
+  // 웹에서 고른 저장소: 창을 열지 않아도 물음이 뜨고, 허용하면 권한 화면에서 끌 수 있다
+  const ask = { kind: 'get' as const, name: 'my-team/shop-web', to: '~/code/shop-web' };
+  bridge.tell('webAdd', { on: false, ask });
+  show({ ...signed, get: { ...GET, step: 'ask' } });
+  await page.getByText('웹에서 고른 저장소를 이 컴퓨터로 받을까요?').waitFor();
+  await shot('10-ask');
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: '허용', exact: true }).click();
+  await sent({ do: 'answer', ok: true });
+  bridge.tell('webAdd', { on: true, ask: null });
+  show(signed);
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  const off = page.getByRole('switch', { name: '웹에서 고른 저장소 받기 끄기' });
+  await off.scrollIntoViewIfNeeded();
+  await shot('11-allowed');
+  await off.click();
+  await sent({ do: 'askAgain' });
+  bridge.tell('webAdd', { on: false, ask: null });
+  await off.waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+
   if (process.env.OUT) {
     await page.setViewportSize({ width: 420, height: 640 });
     await page.evaluate('addOpen()');

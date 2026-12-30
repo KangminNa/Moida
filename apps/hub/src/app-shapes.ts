@@ -9,6 +9,7 @@ import type { SeatView } from './desktop/open-seat';
 import type { SheetsView } from './desktop/open-sheets';
 import type { DirectView } from './direct/open-direct';
 import type { GithubView } from './github/add-project';
+import type { WebAddView } from './github/web-consent';
 import type { HandoffView } from './handoff/handoff';
 import type { OverlapView } from './overlap/overlap-desk';
 import type { PageScreen } from './page/open-page';
@@ -55,6 +56,8 @@ export interface Told {
   works: WorksView;
   /** 프로젝트 추가 창 (5d-7) */
   github: GithubView;
+  /** 웹에서 고른 저장소를 받아도 되는지 (5d-8) */
+  webAdd: WebAddView;
   todos: TodosView;
   handoff: HandoffView;
   mask: MaskView;

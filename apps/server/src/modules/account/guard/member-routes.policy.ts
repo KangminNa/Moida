@@ -79,6 +79,9 @@ export class MemberRoutes {
     'POST /api/hubs/:id/sessions/import',
     'GET /api/hubs/:id/folders',
     'GET /api/hubs/:id/repo',
+    // 자기 컴퓨터로 저장소 받기 (허브.md 5d-8)
+    'GET /api/hubs/:id/repos',
+    'POST /api/hubs/:id/repos',
     'GET /api/hubs/:id/workspaces',
     'GET /api/workspaces/:id',
     'GET /api/workspaces/:id/check',

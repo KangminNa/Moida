@@ -221,6 +221,7 @@ function run(preview: boolean): void {
       books,
       workspaces,
       watches: watch.watches,
+      github: models.github,
       preview: previewMode,
       direct: tools.direct,
       overlaps: tools.overlap.desk,

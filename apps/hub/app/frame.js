@@ -2,6 +2,7 @@
 /** 사람을 기다리는 것의 수 */
 const frameWaits = () =>
   state.waits.length +
+  (state.webAdd?.ask ? 1 : 0) +
   state.asks.length +
   state.watches.filter((w) => w.draft).length +
   jobAll().filter(jobWaits).length;
