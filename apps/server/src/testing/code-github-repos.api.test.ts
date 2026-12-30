@@ -236,6 +236,20 @@ describe('code-github: 대화에서 저장소 잇기 · 만들기 (2026-12-07)',
     assert.equal(card.repoUrl, `https://github.com/owner1/${name}`);
     assert.ok(await repoOf(projectId));
 
+    // 이미 만든 요청을 다시 올리면 새로 만들지 않고 됐다고 답한다 (2026-12-31)
+    const count = forge.created.length;
+    const resent = await modaTurn(projectId);
+    const redo = await tool(resent.token, 'code_repo_create', {
+      request_id: randomUUID(),
+      ask_id: asked.body.ask_id,
+      version: asked.body.version,
+    });
+    await drain();
+    await runCreates();
+    const done = ok(await api.get(`/api/approvals/${redo.body.approval_id}`, owner));
+    assert.deepEqual([done.outcome, done.outcomeError], ['done', null]);
+    assert.equal(forge.created.length, count);
+
     const next = await modaTurn(projectId);
     const twice = await tool(next.token, 'repo_create', {
       request_id: randomUUID(),

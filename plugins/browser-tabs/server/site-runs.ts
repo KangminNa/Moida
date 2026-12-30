@@ -97,7 +97,8 @@ export class SiteRun extends Command<RunInput> {
   async run(work: Work, actor: Actor, input: RunInput): Promise<RunView> {
     const space = actor.requireSpace();
     const agent = actor.id ?? '';
-    const requestId = `${agent}:${input.requestId}`;
+    // request_id는 AI가 짓는다: 에이전트로 세면 다른 대화의 실행이 돌아온다
+    const requestId = `${actor.runTask() ?? agent}:${input.requestId}`;
     const asked = await work.row(runs, { space_id: space, request_id: requestId });
     if (asked) return new RunView(asked, approvalOf(asked));
     const row = await work.row(integrations, { space_id: space, name: input.name });

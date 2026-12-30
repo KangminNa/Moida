@@ -1,7 +1,6 @@
 import {
   BaseEntity,
   type Blob,
-  Conflict,
   NotFound,
   RuleViolation,
   TableEntity,
@@ -104,12 +103,6 @@ export class HubTransfer extends TableEntity<TransferRow, TransferNew> {
   assertLive(now: Date): void {
     if (this.row.expires_at.getTime() <= now.getTime())
       throw new NotFound('7일이 지난 파일이에요. 다시 옮겨 주세요').because('expired');
-  }
-
-  /** 같은 요청 id로 다시 고른 것: 같은 파일이어야 한다 (다르면 409) */
-  assertResent(hash: string): void {
-    if (this.row.blob_hash !== hash)
-      throw new Conflict('같은 request_id로 다른 파일을 골랐어요').because('request_reused');
   }
 
   /** 파일 메뉴에 남길 이름 (주지 않으면 올린 이름) 과 내용 */

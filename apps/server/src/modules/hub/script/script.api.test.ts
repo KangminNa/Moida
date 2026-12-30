@@ -174,6 +174,14 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     const again = await run({ script: plan(), request_id: requestId });
     assert.equal(again.body.id, first.body.id);
     await hub.next('script');
+    const other = await run({
+      script: { ...plan(), goal: '다른 목표' },
+      request_id: requestId,
+      dry_run: true,
+    });
+    assert.notEqual(other.body.id, first.body.id, '내용이 다르면 옛 스크립트를 돌려주지 않는다');
+    await hub.next('script');
+    hub.send('event', { scriptId: other.body.id, kind: 'script.end', data: { status: 'done' } });
     hub.send('event', {
       scriptId: first.body.id,
       kind: 'step.start',

@@ -18,6 +18,7 @@ import {
   NotFound,
   type Sql,
 } from '../../platform';
+import { AskedOnce } from '../asked-once.policy';
 import { Hub } from '../computer/hub';
 import { HubQuery } from '../computer/hub.query';
 import { HubTransfer } from './hub-transfer';
@@ -83,7 +84,7 @@ export class HubTransferService extends EntityService<HubTransfer> {
     return this.transfers.one(actor, id);
   }
 
-  /** MCP hub_file_offer: 파일 메뉴의 파일(버전)을 허브로 내려보낼 준비. 같은 request_id는 처음 것 */
+  /** MCP hub_file_offer: 파일 메뉴의 파일(버전)을 허브로 내려보낼 준비. 같은 일에서 같은 파일을 같은 request_id로 다시 부르면 처음 것 (AskedOnce) */
   async offer(actor: Actor, req: HubFileOfferInput): Promise<HubTransferView> {
     const spaceId = AgentActor.require(actor).spaceId;
     await this.hubs.one(actor, req.hubId);
@@ -93,21 +94,12 @@ export class HubTransferService extends EntityService<HubTransfer> {
         ? await this.blobs.save(Buffer.from(source.body ?? '', 'utf8'), source.mime)
         : await this.found(source.hash);
     HubTransfer.assertSize(blob.size);
+    const key = AskedOnce.key(actor.runTask(), req.requestId, [source.name, blob.hash]);
     const id = await this.transaction(async (tx) => {
       const repo = this.store(tx);
-      const sent = await repo.sent(req.hubId, req.requestId);
-      if (sent) {
-        sent.assertResent(blob.hash);
-        return sent.id;
-      }
-      const transfer = HubTransfer.down(
-        spaceId,
-        req.hubId,
-        req.requestId,
-        source.name,
-        blob,
-        new Date(),
-      );
+      const sent = await repo.sent(req.hubId, key);
+      if (sent) return sent.id;
+      const transfer = HubTransfer.down(spaceId, req.hubId, key, source.name, blob, new Date());
       await repo.save(transfer);
       return transfer.id;
     });

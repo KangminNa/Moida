@@ -10,6 +10,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { registerRepo } from './github-repos';
+import { onceKey } from './once-key';
 import { RepoAskedView, RepoAskView, RepoCreatesView } from './repo-ask-views';
 import { repoAsks, repos } from './schema';
 import type { RepoAskRow } from './tables';
@@ -63,7 +64,9 @@ export class RepoCreate extends Command<CreateInput> {
     const space = actor.requireSpace();
     const askedBy = actor.id;
     if (!askedBy) throw new RuleViolation('에이전트의 일에서만 요청해요');
-    const once = { space_id: space, asked_by: askedBy, request_id: input.requestId };
+    const { requestId, ...what } = input;
+    const key = onceKey(actor, requestId, [what]);
+    const once = { space_id: space, asked_by: askedBy, request_id: key };
     const before = await work.row(repoAsks, once);
     if (before) return new RepoAskedView(before);
     if (!NAME.test(input.name) || /^\.+$/.test(input.name))
@@ -138,17 +141,24 @@ export class RepoAskGranted extends RepoAskDecision {
     if (!ACTIONS.includes(input.action) || !input.targetId) return new ConfirmedView(false);
     const ask = await work.row(repoAsks, { id: input.targetId, space_id: input.spaceId });
     if (ask?.approval_id === input.approvalId) return new ConfirmedView(true);
+    // 이미 한 요청을 다시 올렸다: 한 일은 그대로 두고 됐다고 알린다
+    if (ask?.status === 'done') {
+      work.record(result(input.spaceId, input.approvalId, null));
+      return new ConfirmedView(true);
+    }
+    if (ask?.status === 'started') {
+      work.record(result(input.spaceId, input.approvalId, '저장소를 만드는 중이에요'));
+      return new ConfirmedView(true);
+    }
     const problem = !ask
       ? '승인 요청의 저장소 요청을 찾을 수 없어요'
       : ask.version !== input.targetVersion
         ? '승인한 뒤 요청이 바뀌었어요'
-        : ask.status !== 'asked'
-          ? '이미 했거나 닫은 요청이에요'
-          : (input.action === LINK) !== (ask.kind === 'link')
-            ? '요청의 종류와 승인이 맞지 않아요'
-            : ask.kind === 'create' && (input.action === CREATE) !== ask.private
-              ? '공개 저장소는 code_repo_create_public으로 만들어요'
-              : null;
+        : (input.action === LINK) !== (ask.kind === 'link')
+          ? '요청의 종류와 승인이 맞지 않아요'
+          : ask.kind === 'create' && (input.action === CREATE) !== ask.private
+            ? '공개 저장소는 code_repo_create_public으로 만들어요'
+            : null;
     if (!ask || problem) {
       if (ask)
         await work.updateRows(
@@ -162,7 +172,13 @@ export class RepoAskGranted extends RepoAskDecision {
     if (ask.kind === 'create') {
       await work.updateRows(
         repoAsks,
-        { status: 'started', approval_id: input.approvalId, updated_at: Rule.now },
+        {
+          status: 'started',
+          approval_id: input.approvalId,
+          error: null,
+          claimed_at: null,
+          updated_at: Rule.now,
+        },
         { id: ask.id },
       );
       return new ConfirmedView(true);
@@ -170,7 +186,7 @@ export class RepoAskGranted extends RepoAskDecision {
     await work.linkProjectRepo(input.spaceId, ask.project_id, ask.repo_id as string, true);
     await work.updateRows(
       repoAsks,
-      { status: 'done', approval_id: input.approvalId, updated_at: Rule.now },
+      { status: 'done', approval_id: input.approvalId, error: null, updated_at: Rule.now },
       { id: ask.id },
     );
     work.record(result(input.spaceId, input.approvalId, null));

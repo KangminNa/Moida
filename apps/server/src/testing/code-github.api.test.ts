@@ -897,6 +897,62 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     assert.equal(withdrawn.status, 'cancelled', '앞 머지 승인은 거둔다');
   });
 
+  /** 이 저장소에 열린 코드 작업 (승인 요청 하나에 하나씩) */
+  async function opened(repo: Json): Promise<Json[]> {
+    const { tasks } = ok(await api.get('/api/tasks', owner)) as { tasks: Json[] };
+    return tasks.filter((t) => t.kind === 'code' && String(t.title).startsWith(`${repo.name}:`));
+  }
+
+  test('AI가 전에 쓴 request_id를 다른 일에서 또 써도 옛 요청이 돌아오지 않는다. 같은 일의 재전송만 처음 요청 (2026-12-31)', async () => {
+    const repo = await newRepo();
+    const args = { request_id: 'fix-1', repo_id: repo.id, paths: ['src/a'], instruction: '고쳐요' };
+    const before = await partnerToken();
+    const first = await tool(before.token, 'code_ask_task', args);
+    const resent = await tool(before.token, 'code_ask_task', args);
+    assert.equal(resent.body.ask_id, first.body.ask_id, '재전송은 처음 요청');
+    const other = await tool(before.token, 'code_ask_task', { ...args, instruction: '다른 일' });
+    assert.notEqual(other.body.ask_id, first.body.ask_id, '지시가 다르면 다른 요청');
+    const start = async (token: string, ask: Json) => {
+      const approval = await tool(token, 'code_task_start', {
+        request_id: 'start-1',
+        ask_id: ask.ask_id,
+        version: ask.version,
+      });
+      assert.equal(approval.ok, true, JSON.stringify(approval.body));
+      await decide(String(approval.body.approval_id), 'approve');
+      return ok(await api.get(`/api/approvals/${approval.body.approval_id}`, owner));
+    };
+    assert.equal((await start(before.token, first.body)).outcome, 'done');
+
+    const after = await partnerToken();
+    const next = await tool(after.token, 'code_ask_task', args);
+    assert.notEqual(next.body.ask_id, first.body.ask_id, '다른 일이면 새 요청');
+    assert.equal(next.body.status, 'asked');
+    assert.equal((await start(after.token, next.body)).outcome, 'done');
+    assert.equal((await opened(repo)).length, 2);
+  });
+
+  test('이미 연 요청의 ask_id를 다시 올려도 실패로 끝나지 않고 같은 지시로 새 작업을 연다 (2026-12-31)', async () => {
+    const repo = await newRepo();
+    const before = await partnerToken();
+    const { askId, approvalId } = await ask(before.token, repo);
+    await decide(approvalId, 'approve');
+    const [old] = await opened(repo);
+    const after = await partnerToken();
+    const again = await tool(after.token, 'code_task_start', {
+      request_id: randomUUID(),
+      ask_id: askId,
+      version: 1,
+    });
+    await decide(String(again.body.approval_id), 'approve');
+    const result = ok(await api.get(`/api/approvals/${again.body.approval_id}`, owner));
+    assert.deepEqual([result.outcome, result.outcomeError], ['done', null]);
+    const tasks = await opened(repo);
+    assert.equal(tasks.length, 2, '승인마다 작업 하나');
+    assert.equal(tasks.find((t) => t.id !== old?.id)?.parentId, after.taskId);
+    assert.equal(ok(await api.get(`/api/tasks/${after.taskId}`, owner)).waitReason, 'subtasks');
+  });
+
   test('반려하면 요청이 닫히고 코드 작업은 열리지 않는다', async () => {
     const repo = await newRepo();
     const { token } = await partnerToken();

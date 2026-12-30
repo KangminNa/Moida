@@ -8,6 +8,7 @@ import {
   RuleViolation,
   type Sql,
 } from '../../platform';
+import { AskedOnce } from '../asked-once.policy';
 import type { CommandRunInput } from '../command/command.input';
 import { CommandQuery } from '../command/command.query';
 import { CommandTemplate } from '../command/command-template.policy';
@@ -60,7 +61,7 @@ export class ScriptService extends EntityService<Script> {
   }
 
   /**
-   * 허브에 맡긴다. 같은 허브 · 같은 request_id면 처음 만든 스크립트 (표의 unique). 서버가 먼저 거르고(ScriptGate: permission · offline ·
+   * 허브에 맡긴다. 같은 일에서 같은 내용을 같은 request_id로 다시 보내면 처음 만든 스크립트 (AskedOnce, 표의 unique). 서버가 먼저 거르고(ScriptGate: permission · offline ·
    * paused · l2_unavailable, 422의 reason) 보낸 뒤, 물음 · 끝 · wait_seconds까지 기다려 지금 모습을 돌려준다
    */
   async run(actor: Actor, req: HubRunInput): Promise<ScriptView> {
@@ -102,9 +103,11 @@ export class ScriptService extends EntityService<Script> {
     const gate = await this.hubs.runGate(actor, hubId);
     ScriptGate.assertAimed(gate, chat);
     const guest = gate.shares === null ? null : { personId: actor.ownerId };
+    const asked = plan.toJSON();
+    const key = AskedOnce.key(taskId, requestId, [asked, dryRun]);
     const script = await this.transaction(async (tx) => {
       const scripts = this.store(tx);
-      const before = await scripts.findRequest(hubId, requestId);
+      const before = await scripts.findRequest(hubId, key);
       if (before) return before;
       const open = dryRun ? 0 : await scripts.busyOf(hubId);
       const mine = guest && !dryRun ? await scripts.guestOf(hubId, guest.personId) : 0;
@@ -122,9 +125,9 @@ export class ScriptService extends EntityService<Script> {
         spaceId,
         hubId,
         taskId,
-        requestId,
+        key,
         plan.goal,
-        plan.toJSON(),
+        asked,
         dryRun,
         new Date(),
         command,

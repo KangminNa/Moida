@@ -6037,6 +6037,8 @@ label.ghost.disabled {
 }
 
 .chat-plan summary {
+  display: flex;
+  align-items: center;
   list-style: none;
   cursor: pointer;
   width: fit-content;
