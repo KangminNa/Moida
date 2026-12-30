@@ -76,9 +76,29 @@ const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 const quotedWin = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
 /** 이어서 한 대화를 그 컴퓨터의 터미널에서 다시 잇는 명령. 러너의 세션 자리(apps/runner runner-config.ts)와 같아야 한다 */
-export function terminalCommand({ path, file }: NonNullable<TakeLinks['back']>): string {
+export function terminalCommand({ path, tool, file }: NonNullable<TakeLinks['back']>): string {
   // 드라이브 글자로 시작하면 Windows (PowerShell)
-  if (/^[A-Za-z]:[\\/]/.test(path))
+  const windows = /^[A-Za-z]:[\\/]/.test(path);
+  if (tool === 'codex') return windows ? codexWin(path, file) : codexCommand(path, file);
+  if (windows)
     return `cd ${quotedWin(path)}; claude --resume "$env:TEMP\\moida-runner-lineages--1\\${file.replaceAll('/', '\\')}" --fork-session`;
   return `cd ${quoted(path)} && claude --resume "\${TMPDIR:-/tmp}/moida-runner-lineages-$(id -u)/"${quoted(file)} --fork-session`;
+}
+
+// Codex는 파일의 자리로 열지 못한다: 자기 세션 폴더로 옮겨 번호로 가른다. sessions/moida에 둔 것은 앱이 다시 모으지 않는다
+// (packages/transcript session-files.ts). -a: Moida에서 쓴 승인 방식(묻지 않고 거절)이 따라오지 않게 (0.180.0에서 잼)
+const codexFork = (file: string) => `codex fork ${rolloutId(file)} -a on-request`;
+const rolloutId = (file: string) => file.match(/([0-9a-f-]{36})\.jsonl$/)?.[1] ?? '';
+
+function codexCommand(path: string, file: string): string {
+  const to = '"${CODEX_HOME:-$HOME/.codex}/sessions/moida"';
+  const from = `"\${TMPDIR:-/tmp}/moida-runner-lineages-$(id -u)/"${quoted(file)}`;
+  return `cd ${quoted(path)} && mkdir -p ${to} && cp ${from} ${to} && ${codexFork(file)}`;
+}
+
+function codexWin(path: string, file: string): string {
+  const home = '$(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\\.codex" })';
+  const from = `"$env:TEMP\\moida-runner-lineages--1\\${file.replaceAll('/', '\\')}"`;
+  const make = `$to = "${home}\\sessions\\moida"; New-Item -ItemType Directory -Force $to | Out-Null`;
+  return `cd ${quotedWin(path)}; ${make}; Copy-Item ${from} $to; ${codexFork(file)}`;
 }

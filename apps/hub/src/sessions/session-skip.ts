@@ -1,16 +1,8 @@
-import {
-  closeSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readSync,
-  renameSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
-import { zstdDecompressSync } from 'node:zlib';
 import type { SessionFile } from '@moida/transcript';
+import { SessionHead } from './session-head';
 
 /** 이 컴퓨터의 세션이 있는 폴더 하나 (고르는 목록) */
 export interface SeenFolder {
@@ -31,10 +23,6 @@ export interface SkipView {
 export class SessionSkip {
   static readonly MAX = 50;
   static readonly SEEN_MAX = 40;
-  /** cwd를 찾을 만큼만 읽는다. Claude Code는 첫 줄들이 길 수 있다 (파일 되돌리기 기록) */
-  private static readonly HEAD = 4 * 1024 * 1024;
-  private static readonly CHUNK = 64 * 1024;
-  private static readonly ZST_MAX = 64 * 1024 * 1024;
   private folders: readonly string[];
   private seen: readonly SeenFolder[] | null = null;
   private changed: () => void = () => {};
@@ -107,47 +95,12 @@ export class SessionSkip {
   cwdOf(file: SessionFile): string | null {
     const known = this.known.get(file.path);
     if (known !== undefined) return known;
-    const cwd = SessionSkip.headCwd(file.path);
+    const cwd = SessionHead.find(file.path, SessionSkip.cwdIn);
     if (cwd) this.known.set(file.path, cwd);
     return cwd;
   }
 
-  /** 파일 앞에서 처음 나오는 cwd (Claude Code는 줄의 cwd, Codex는 session_meta · turn_context의 payload.cwd) */
-  private static headCwd(path: string): string | null {
-    try {
-      if (path.endsWith('.zst')) {
-        const all = zstdDecompressSync(readFileSync(path), {
-          maxOutputLength: SessionSkip.ZST_MAX,
-        });
-        return SessionSkip.cwdIn(all.toString('utf8').split('\n'));
-      }
-      const fd = openSync(path, 'r');
-      try {
-        const chunk = Buffer.alloc(SessionSkip.CHUNK);
-        const parts: Buffer[] = [];
-        for (let at = 0; at < SessionSkip.HEAD; ) {
-          const n = readSync(fd, chunk, 0, chunk.length, at);
-          if (n === 0) return SessionSkip.cwdIn(Buffer.concat(parts).toString('utf8').split('\n'));
-          at += n;
-          const end = chunk.subarray(0, n).lastIndexOf(10);
-          if (end < 0) {
-            parts.push(Buffer.from(chunk.subarray(0, n)));
-            continue;
-          }
-          const text = Buffer.concat([...parts, chunk.subarray(0, end)]).toString('utf8');
-          const cwd = SessionSkip.cwdIn(text.split('\n'));
-          if (cwd) return cwd;
-          parts.splice(0, parts.length, Buffer.from(chunk.subarray(end + 1, n)));
-        }
-        return null;
-      } finally {
-        closeSync(fd);
-      }
-    } catch {
-      return null;
-    }
-  }
-
+  /** 처음 나오는 cwd (Claude Code는 줄의 cwd, Codex는 session_meta · turn_context의 payload.cwd) */
   private static cwdIn(lines: readonly string[]): string | null {
     for (const line of lines) {
       if (!line.includes('"cwd"')) continue;

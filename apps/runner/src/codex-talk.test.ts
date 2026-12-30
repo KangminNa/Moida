@@ -53,6 +53,10 @@ else {
     if (method === 'initialize') return ok({});
     if (method === 'model/list')
       return ok({ data: [{ model: 'gpt-x', isDefault: false, defaultReasoningEffort: 'high' }, { model: 'gpt-d', isDefault: true, defaultReasoningEffort: 'low' }] });
+    if (method === 'thread/fork')
+      return params.threadId === 'gone'
+        ? out({ id, error: { code: -32600, message: 'no rollout found' } })
+        : ((base = 7), ok({ thread: { id: 'forked' }, model: params.model }));
     if (method === 'thread/resume') {
       if (params.threadId === 'gone') return out({ id, error: { code: -32600, message: 'no rollout found' } });
       base = 7;
@@ -132,8 +136,17 @@ const notes = async () =>
     .filter(Boolean)
     .map((line) => JSON.parse(line) as Note);
 
-/** 듣는 대화 회차 하나를 띄운다. from: 세션 키의 자리에서 이어받을 세션 (빈 글이면 자리만, null이면 자리도 없이) */
-async function started(instruction: string, hears = true, from: string | null = null, agent = {}) {
+/**
+ * 듣는 대화 회차 하나를 띄운다. from: 세션 키의 자리에서 이어받을 세션 (빈 글이면 자리만, null이면 자리도 없이).
+ * fork: 갈라 열 터미널의 세션
+ */
+async function started(
+  instruction: string,
+  hears = true,
+  from: string | null = null,
+  agent = {},
+  fork: string | null = null,
+) {
   const job = Job.from(
     Json.of({
       task: {
@@ -145,13 +158,16 @@ async function started(instruction: string, hears = true, from: string | null = 
       instruction,
       agent: { name: 'Moda', role: '', tool: 'codex', ...agent },
       run_token: 'moida_run_x',
-      run: { lineage: 'chat-c', keep: true, hears },
+      run: { lineage: 'chat-c', keep: true, hears, fork: fork && { cli_session: fork } },
     }),
   );
   const cli = new CodexCli(join(dir, 'codex'), '{}', 'http://127.0.0.1:1/mcp', dir);
   const place = from === null ? null : new LineagePlace(join(dir, 'place'), CODEX_SESSIONS);
   if (place) await mkdir(place.root, { recursive: true });
-  const ready = job.withLineage(job.lineage?.started(from || null) ?? null);
+  const start = fork
+    ? job.lineage?.started(null, '/me/rollout.jsonl')
+    : job.lineage?.started(from || null);
+  const ready = job.withLineage(start ?? null);
   const workspace = await cli.open(ready, null, place);
   const stream = cli.stream();
   const inbox = new RunInbox();
@@ -274,6 +290,33 @@ describe('일하는 도중에 말을 받는 Codex', () => {
     const { params } = (await notes()).find((n) => n.method === 'thread/resume') ?? {};
     assert.equal(params?.model, 'gpt-x');
     assert.deepEqual(params?.config, { model_reasoning_effort: 'medium' });
+  });
+
+  test('터미널의 세션은 갈라 연다: 새 번호로 남기고, 묻지 않는 방식과 이번 값을 알려 준다', async () => {
+    const run = await started('바로', true, '', {}, 'own-1');
+    assert.equal((await run.end()).code, 0);
+    assert.equal(run.stream.sessionId, 'forked');
+    assert.equal(run.stream.resumed, true);
+    assert.equal(run.stream.usage.input, 60, '터미널에서 쓴 토큰은 세지 않는다');
+    const all = await notes();
+    const { params } = all.find((n) => n.method === 'thread/fork') ?? {};
+    assert.equal(params?.threadId, 'own-1');
+    assert.equal(params?.approvalPolicy, 'never', '원본은 물어보는 방식일 수 있다');
+    assert.equal(params?.sandbox, 'workspace-write');
+    assert.equal(params?.model, 'gpt-d');
+    const text = all.find((n) => n.method === 'turn/start')?.params?.input?.[0]?.text ?? '';
+    assert.match(text, /^# 터미널에서 하던 일을 이어서/);
+    assert.doesNotMatch(text, /앞 질문/);
+  });
+
+  test('갈라 열지 못하면 앞 대화를 글로 실어 새로 시작한다', async () => {
+    const run = await started('바로', true, '', {}, 'gone');
+    assert.equal((await run.end()).code, 0);
+    assert.equal(run.stream.sessionId, 'th');
+    assert.equal(run.stream.resumed, false);
+    const all = await notes();
+    const text = all.find((n) => n.method === 'turn/start')?.params?.input?.[0]?.text ?? '';
+    assert.match(text, /앞 질문/);
   });
 
   test('이어받지 못하면 앞 대화를 글로 실어 새로 시작하고, 이어받았다고 하지 않는다', async () => {

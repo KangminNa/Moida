@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   type Actor,
+  BaseEntity,
   BaseQuery,
   NotFound,
   type PastOrigin,
@@ -74,25 +75,28 @@ export class SessionPastQuery extends BaseQuery {
       : null;
   }
 
-  async keptBy(spaceId: string, chatId: string): Promise<{ file: string; at: Date | null } | null> {
-    const [row] = await this.sql<Pick<SessionRow, 'file_key' | 'last_at'>[]>`
-      SELECT file_key, last_at FROM session.sessions
+  async keptBy(
+    spaceId: string,
+    chatId: string,
+  ): Promise<{ tool: string; file: string; at: Date | null } | null> {
+    const [row] = await this.sql<Pick<SessionRow, 'tool' | 'file_key' | 'last_at'>[]>`
+      SELECT tool, file_key, last_at FROM session.sessions
        WHERE space_id = ${spaceId} AND chat_id = ${chatId} AND origin = 'moda'
-         AND tool = 'claude_code' AND parent_kind IS DISTINCT FROM 'subagent'
+         AND parent_kind IS DISTINCT FROM 'subagent'
        ORDER BY last_at DESC NULLS LAST, id DESC LIMIT 1`;
-    return row ? { file: row.file_key, at: row.last_at } : null;
+    return row ? { tool: row.tool, file: row.file_key, at: row.last_at } : null;
   }
 
   async turns(id: string, to: number, count: number, cut: number): Promise<PastTurn[]> {
     if (count <= 0) return [];
     const rows = await this.sql<
-      (Pick<TurnRow, 'n' | 'ask'> & {
+      (Pick<TurnRow, 'id' | 'n' | 'ask'> & {
         at: Date | null;
         said: string | null;
         answer: string | null;
       })[]
     >`
-      SELECT t.n, t.ask, coalesce(t.start_at, t.end_at) AS at, said.text AS said, last.text AS answer
+      SELECT t.id, t.n, t.ask, coalesce(t.start_at, t.end_at) AS at, said.text AS said, last.text AS answer
         FROM session.turns t
         LEFT JOIN LATERAL (SELECT left(l.text, ${cut}) AS text FROM session.lines l
           WHERE l.session_id = t.session_id AND l.seq BETWEEN t.seq_from AND t.seq_to
@@ -105,6 +109,7 @@ export class SessionPastQuery extends BaseQuery {
     return rows.map((r) => ({
       n: r.n,
       at: r.at,
+      heardAt: BaseEntity.bornAt(r.id),
       ask: r.said ?? r.ask ?? '',
       answer: r.answer ?? '',
     }));

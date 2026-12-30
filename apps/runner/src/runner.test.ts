@@ -518,9 +518,9 @@ process.stdin.on('data', (d) => (text += d)).on('end', () => {
         config.inApp(
           () => true,
           () => {},
-          async (session) => {
-            asked.push(session);
-            return path;
+          async (session, tool) => {
+            asked.push(`${tool} ${session}`);
+            return path === null ? [] : [path];
           },
         ),
       );
@@ -543,7 +543,7 @@ process.stdin.on('data', (d) => (text += d)).on('end', () => {
       return join(dir, 's-1.jsonl');
     });
     assert.deepEqual(got.forks, ['claude']);
-    assert.deepEqual(got.asked, ['s-1']);
+    assert.deepEqual(got.asked, ['claude_code s-1']);
     assert.equal(got.sent?.status, 'done', String(got.sent?.error));
     assert.deepEqual(
       got.runs.map((r) => r.from),

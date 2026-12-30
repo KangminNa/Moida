@@ -151,17 +151,23 @@ test('러너가 물은 터미널 세션의 파일을 같은 번호의 줄로 답
     () => child as unknown as ReturnType<RunnerSpawn>,
     '/app/node',
   );
-  runner.useForks((session) => (session === 's-1' ? '/home/me/s-1.jsonl' : null));
+  runner.useForks((session, tool) => (session === 's-1' ? [`/home/me/${tool}.jsonl`] : []));
   runner.start();
-  child.stdout.write('fork {"id":"a","session":"s-1"}\nfork {"id":"b","session":"s-2"}\nfork x\n');
+  const ask = (id: string, session: string, tool: string) =>
+    child.stdout.write(`fork ${JSON.stringify({ id, session, tool })}\n`);
+  ask('a', 's-1', 'codex');
+  ask('b', 's-2', 'claude_code');
+  ask('c', 's-1', 'other');
+  child.stdout.write('fork x\n');
   await tick();
   const lines = child.written
     .join('')
     .split('\n')
     .filter((l) => l.startsWith('fork '));
   assert.deepEqual(lines, [
-    'fork {"id":"a","path":"/home/me/s-1.jsonl"}',
-    'fork {"id":"b","path":null}',
+    'fork {"id":"a","paths":["/home/me/codex.jsonl"]}',
+    'fork {"id":"b","paths":[]}',
+    'fork {"id":"c","paths":[]}',
   ]);
   assert.deepEqual(logs, []);
   runner.stop();

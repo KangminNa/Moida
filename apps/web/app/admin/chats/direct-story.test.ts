@@ -47,12 +47,29 @@ test('폴더 권한: 허락한 폴더와 그 아래만. 이름이 앞부분만 �
 });
 
 test('터미널 명령: 폴더 이름에 빈칸 · 따옴표가 있어도 한 덩어리', () => {
+  const back = { hubId: 'h', tool: 'claude_code' };
   assert.equal(
-    terminalCommand({ hubId: 'h', path: "/w/it's a $(shop)", file: '0a/config/s.jsonl' }),
+    terminalCommand({ ...back, path: "/w/it's a $(shop)", file: '0a/config/s.jsonl' }),
     `cd '/w/it'\\''s a $(shop)' && claude --resume "\${TMPDIR:-/tmp}/moida-runner-lineages-$(id -u)/"'0a/config/s.jsonl' --fork-session`,
   );
   assert.equal(
-    terminalCommand({ hubId: 'h', path: 'C:\\w\\shop', file: '0a/config/s.jsonl' }),
+    terminalCommand({ ...back, path: 'C:\\w\\shop', file: '0a/config/s.jsonl' }),
     `cd 'C:\\w\\shop'; claude --resume "$env:TEMP\\moida-runner-lineages--1\\0a\\config\\s.jsonl" --fork-session`,
+  );
+});
+
+test('Codex는 자기 세션 폴더의 따로 둔 자리로 옮겨 번호로 가른다', () => {
+  const id = '01a2c76e-bb75-7502-af85-321032665a86';
+  const file = `0a/config/sessions/2026/12/30/rollout-2026-12-30T14-50-53-${id}.jsonl`;
+  const back = { hubId: 'h', tool: 'codex', file };
+  const to = '"${CODEX_HOME:-$HOME/.codex}/sessions/moida"';
+  assert.equal(
+    terminalCommand({ ...back, path: "/w/it's" }),
+    `cd '/w/it'\\''s' && mkdir -p ${to} && cp "\${TMPDIR:-/tmp}/moida-runner-lineages-$(id -u)/"'${file}' ${to} && codex fork ${id} -a on-request`,
+  );
+  const win = terminalCommand({ ...back, path: 'C:\\w\\shop' });
+  assert.match(win, /^cd 'C:\\w\\shop'; \$to = "\$\(if /);
+  assert.ok(
+    win.includes(`moida-runner-lineages--1\\${file.replaceAll('/', '\\')}" $to; codex fork ${id}`),
   );
 });

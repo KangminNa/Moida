@@ -21,6 +21,11 @@ export interface SessionFile {
 // 같은 Codex 파일이 sessions와 archived_sessions에 둘 다 있으면 sessions 쪽, 압축본과 둘 다 있으면 압축 안 한 쪽 (ccusage와 같은 판단)
 export class SessionFiles {
   static readonly LABEL: Record<Tool, string> = { claude_code: 'Claude Code', codex: 'Codex' };
+  /**
+   * Moida에서 이어서 한 Codex 세션을 터미널로 가져올 때 두는 폴더 (sessions/moida, 웹 direct-story의 "터미널 명령 복사").
+   * 러너가 이미 올린 세션이라 다시 모으지 않는다
+   */
+  private static readonly RETURNED = /^moida[\\/]/;
 
   constructor(
     private readonly env: NodeJS.ProcessEnv = process.env,
@@ -30,7 +35,9 @@ export class SessionFiles {
   find(tool?: Tool, since?: Date): SessionFile[] {
     const files = [
       ...(tool === 'codex' ? [] : this.claude()),
-      ...(tool === 'claude_code' ? [] : this.codex()),
+      ...(tool === 'claude_code'
+        ? []
+        : this.rollouts().filter((f) => !SessionFiles.RETURNED.test(f.key))),
     ];
     // mtime만 믿지 않는다: 하루 여유를 둔다 (복원한 파일은 mtime이 옛날일 수 있다)
     const floor = since ? since.getTime() - 86_400_000 : null;
@@ -94,7 +101,8 @@ export class SessionFiles {
     return out;
   }
 
-  private codex(): SessionFile[] {
+  /** Codex의 세션 파일 모두. Moida에서 가져온 것도 */
+  rollouts(): SessionFile[] {
     const roots = this.roots('CODEX_HOME', [join(this.home, '.codex')]);
     const byKey = new Map<string, { rank: number; file: SessionFile }>();
     for (const root of roots)

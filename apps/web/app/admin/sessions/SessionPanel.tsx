@@ -44,7 +44,7 @@ export function SessionPanel({ id, at = null }: { id: string; at?: number | null
       </header>
       <SessionCard session={head} subs={outline.data.children} />
       <TakeLines from={{ sessionId: id }} />
-      {!owner && head.tool === 'claude_code' && resumable && (
+      {!owner && resumable && (
         <Link className="ghost small fit" href={`/admin?session=${id}`}>
           이어서 하기
         </Link>

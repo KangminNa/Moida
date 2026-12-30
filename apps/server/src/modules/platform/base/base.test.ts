@@ -157,6 +157,7 @@ describe('BaseEntity', () => {
     const b = Sample.open().id;
     assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     assert.ok(a.slice(0, 13) <= b.slice(0, 13));
+    assert.ok(Math.abs(BaseEntity.bornAt(b).getTime() - Date.now()) < 1000);
   });
 });
 

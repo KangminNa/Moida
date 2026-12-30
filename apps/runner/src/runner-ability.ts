@@ -74,7 +74,7 @@ export class RunnerAbility {
         .map((engine) => engine.name),
       clis
         .filter((engine) => EngineAdapters.forks(engine, versions.get(engine.name) ?? null))
-        .filter(() => config.forkFile !== null)
+        .filter(() => config.forkFiles !== null)
         .map((engine) => engine.name),
     );
   }

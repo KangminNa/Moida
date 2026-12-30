@@ -45,7 +45,7 @@ export function openTools(
   // 두 스위치가 도구의 설정 파일을 함께 고치지 않게 명령을 차례로 돌린다
   const skips = (cwd: string | null) => needs.skip.covers(cwd);
   const forks = new ForkFiles(needs.skip);
-  moda.useForks((session) => forks.find(session));
+  moda.useForks((session, tool) => forks.find(session, tool));
   const run = ToolMcp.inTurn(ToolMcp.cli());
   const share = moda.files
     ? openShare(

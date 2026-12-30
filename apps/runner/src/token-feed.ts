@@ -9,7 +9,7 @@ import { ExternalMcp } from './external-mcp';
 // 토큰을 파일 · 환경 변수에 남기지 않는다 (환경 변수는 자식 AI CLI에 물려진다).
 // 앱의 로컬 MCP(M3, docs/허브.md 5j)도 같은 길로: "local <주소> <비밀>" 줄. 앱이 켤 때마다 새 포트 · 비밀이다
 // 작업 폴더(L1, docs/허브.md 5k)의 권한도: "folders <JSON 글자 목록>" 줄. 파일 쓰기 권한의 폴더들이고 바뀔 때마다 다시 온다
-// 터미널에서 연 세션의 파일(이어서 하기, docs/허브.md 5p-7)은 러너가 "fork <JSON { id, session }>" 줄로 묻고 같은 머리의 줄 { id, path }로 듣는다
+// 터미널에서 연 세션의 파일(이어서 하기, docs/허브.md 5p-7)은 러너가 "fork <JSON { id, session, tool }>" 줄로 묻고 같은 머리의 줄 { id, paths }로 듣는다
 // 지난 세션 붙이기(F1, docs/세션.md 11장)의 부탁도: "context <JSON>" 줄. onContext로 듣는다
 export class TokenFeed {
   private value = '';
@@ -19,7 +19,7 @@ export class TokenFeed {
   /** 듣기 전에 온 부탁 (러너가 막 뜨는 동안) */
   private early: string[] = [];
   /** 답을 기다리는 터미널 세션의 자리 */
-  private readonly forks = new Map<string, (path: string | null) => void>();
+  private readonly forks = new Map<string, (paths: readonly string[]) => void>();
   private static readonly FORK_MS = 10_000;
 
   private constructor() {}
@@ -59,25 +59,30 @@ export class TokenFeed {
     else if (this.early.length < 8) this.early.push(body);
   }
 
-  /** 그 번호의 터미널 세션 파일을 앱에 묻는다. 답이 없으면 null */
-  forkFile(session: string, write: (line: string) => void): Promise<string | null> {
+  /** 그 번호의 터미널 세션 파일들을 앱에 묻는다 (본 세션이 먼저). 답이 없으면 빈 목록 */
+  forkFiles(
+    session: string,
+    tool: string,
+    write: (line: string) => void,
+  ): Promise<readonly string[]> {
     const id = randomUUID();
     return new Promise((resolve) => {
-      const done = (path: string | null) => {
+      const done = (paths: readonly string[]) => {
         clearTimeout(timer);
         this.forks.delete(id);
-        resolve(path);
+        resolve(paths);
       };
-      const timer = setTimeout(() => done(null), TokenFeed.FORK_MS);
+      const timer = setTimeout(() => done([]), TokenFeed.FORK_MS);
       this.forks.set(id, done);
-      write(`fork ${JSON.stringify({ id, session })}\n`);
+      write(`fork ${JSON.stringify({ id, session, tool })}\n`);
     });
   }
 
   private forked(body: string): void {
     try {
-      const { id, path } = JSON.parse(body) as { id?: unknown; path?: unknown };
-      this.forks.get(String(id))?.(typeof path === 'string' && path ? path : null);
+      const { id, paths } = JSON.parse(body) as { id?: unknown; paths?: unknown };
+      const told = Array.isArray(paths) ? paths : [];
+      this.forks.get(String(id))?.(told.filter((p) => typeof p === 'string' && p !== ''));
     } catch {}
   }
 

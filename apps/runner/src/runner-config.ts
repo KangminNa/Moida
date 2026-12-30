@@ -8,7 +8,7 @@ import { type EngineAdapter, EngineAdapters } from './engine-adapter';
 import type { Job } from './job';
 import { OverlapNote } from './overlap-note';
 import { OwnLoginFile } from './own-login-file';
-import type { ForkFile } from './run-recorder';
+import type { ForkFiles } from './run-recorder';
 
 /** 설정이 빠졌거나 틀림. 시작하지 않고 이 문구만 보여 준다 */
 export class ConfigProblem extends Error {}
@@ -91,16 +91,16 @@ export class RunnerConfig {
     /** 앱이 대화마다 AI에게 알릴 글을 두는 폴더 (MOIDA_RUNNER_NOTES_DIR, Moida 앱 안의 러너만. OverlapNote) */
     readonly notesDir: string | null = null,
     /** 사람이 터미널에서 연 세션의 파일을 앱에 묻는 길 (Moida 앱 안의 러너만. 허브.md 5p-7) */
-    readonly forkFile: ForkFile | null = null,
+    readonly forkFiles: ForkFiles | null = null,
   ) {}
 
   /** 앱 안의 러너: 작업 폴더 권한 · 터미널 세션의 파일을 묻는 곳과 앱에 알리는 길을 붙인다 */
   inApp(
     folderOk: (path: string) => boolean,
     tellApp: AppLiveWrite,
-    forkFile: ForkFile | null = null,
+    forkFiles: ForkFiles | null = null,
   ): RunnerConfig {
-    const own = { folderOk, tellApp, forkFile };
+    const own = { folderOk, tellApp, forkFiles };
     return Object.assign(Object.create(RunnerConfig.prototype) as RunnerConfig, this, own);
   }
 
@@ -167,7 +167,7 @@ export class RunnerConfig {
       this.tellApp,
       this.ownFiles,
       this.notesDir,
-      this.forkFile,
+      this.forkFiles,
     );
   }
 

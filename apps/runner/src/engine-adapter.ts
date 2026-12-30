@@ -58,7 +58,7 @@ export interface EngineAdapter {
   readonly sessions: CliSessions | null;
   /** 일하는 도중에 온 말을 듣는 가장 옛 CLI 버전 (이어서 말하기, 2026-12-29). 없으면 듣지 못하는 엔진 */
   readonly hearsFrom?: readonly number[];
-  /** 터미널에서 연 세션을 파일로 갈라 여는 가장 옛 CLI 버전 (허브.md 5p-7). 없으면 열지 못하는 엔진 */
+  /** 터미널에서 연 세션을 갈라 여는 가장 옛 CLI 버전 (허브.md 5p-7). 없으면 열지 못하는 엔진 */
   readonly forksFrom?: readonly number[];
   /**
    * 대화에 넣은 사진을 보는 법 (대화에 사진 넣기 ②-b): read 받은 파일을 읽는다 · attach 지시에 붙인다.

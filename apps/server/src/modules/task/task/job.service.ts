@@ -163,8 +163,7 @@ export class JobService extends BaseService {
   ): Promise<readonly JobView[]> {
     const { space_id: spaceId, device_id: runnerId, sandbox } = runner;
     const now = new Date();
-    const continues = req.forks.includes(ChatForkQuery.ENGINE);
-    const talking = continues ? await this.forks.waiting(spaceId, runner.hub_id) : [];
+    const talking = await this.forks.waiting(spaceId, runner.hub_id, req.forks);
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const agents = new AgentRepository(tx);
@@ -244,7 +243,12 @@ export class JobService extends BaseService {
           : ready.find((a) => a.lead && task.doableWith(a.scopes));
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
-        if (agent) task.declare((p) => TaskEngine.seat(p, agent, seat));
+        // 터미널의 세션에서 이은 대화는 그 세션의 AI가 한다 (5p-7). 이 컴퓨터가 그 AI로 열 수 없으면 원래 AI로
+        const from = agent && (await this.forks.sourceOf(spaceId, task.id, hubId));
+        const opens = from && req.forks.includes(from.engine) && engines?.includes(from.engine);
+        const kin = opens ? from : null;
+        if (agent)
+          task.declare((p) => TaskEngine.seat(p, agent, (own) => kin?.engine ?? seat(own)));
         const engine = agent ? task.toolFor(agent.tool) : null;
         if (engine !== null && workTools !== null && !workTools.includes(engine)) continue;
         if (engine !== null && !LeasePolicy.canStart(engine, busy)) continue;
@@ -276,10 +280,7 @@ export class JobService extends BaseService {
           tooling,
         );
         const before = await new TaskRunRepository(tx).before(task.addedRun);
-        const fork =
-          continues && engine === ChatForkQuery.ENGINE
-            ? await this.forks.sourceOf(spaceId, task.id, hubId)
-            : null;
+        const fork = kin?.first && engine === kin.engine ? kin.session : null;
         jobs.push(view.withRun(task.addedRun?.id ?? null, record.jobView(before, fork)));
       }
       return jobs;
