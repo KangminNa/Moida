@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import type { Tool } from '@moida/transcript';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
 
 /** 러너를 띄우는 길 (시험이 바꿔 끼운다) */
@@ -11,6 +12,9 @@ export type RunnerSpawn = (
   args: readonly string[],
   env: NodeJS.ProcessEnv,
 ) => Pick<ChildProcess, 'stdin' | 'stdout' | 'stderr' | 'on' | 'kill'>;
+
+/** 터미널에서 연 세션의 번호로 그 파일들 (5p-7, ForkFiles) */
+export type FindFork = (session: string, tool: Tool) => readonly string[];
 
 /** 앱에 함께 실은 러너의 자리 (build-core가 dist/runner · dist/skills로 싣는다) */
 export interface RunnerFiles {
@@ -42,7 +46,7 @@ export class ModaRunner {
   private readonly asks = new Map<string, (answer: RunnerAnswer) => void>();
   private static readonly FAILED: RunnerAnswer = { state: 'failed', text: '' };
   /** 터미널에서 연 세션의 파일을 찾는 길 (이어서 하기, 5p-7) */
-  private forkFile: (session: string) => string | null = () => null;
+  private forkFiles: FindFork = () => [];
 
   constructor(
     private readonly files: RunnerFiles | null,
@@ -80,16 +84,17 @@ export class ModaRunner {
   }
 
   /** 터미널에서 연 세션의 파일을 찾아 줄 곳을 알린다 (5p-7, ForkFiles) */
-  useForks(find: (session: string) => string | null): void {
-    this.forkFile = find;
+  useForks(find: FindFork): void {
+    this.forkFiles = find;
   }
 
   /** 러너가 물은 세션의 파일을 같은 모양의 줄로 답한다 */
   private answerFork(body: string): void {
     try {
-      const { id, session } = JSON.parse(body) as { id?: unknown; session?: unknown };
-      const path = typeof session === 'string' ? this.forkFile(session) : null;
-      this.child?.stdin?.write(`fork ${JSON.stringify({ id, path })}\n`);
+      const { id, session, tool } = JSON.parse(body) as Record<string, unknown>;
+      const known = tool === 'claude_code' || tool === 'codex';
+      const paths = typeof session === 'string' && known ? this.forkFiles(session, tool) : [];
+      this.child?.stdin?.write(`fork ${JSON.stringify({ id, paths })}\n`);
     } catch {}
   }
 

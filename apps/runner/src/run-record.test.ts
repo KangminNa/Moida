@@ -22,6 +22,7 @@ import { CodexStream } from './codex-stream';
 import { Job } from './job';
 import { Json } from './json';
 import { LineagePlace, LineageStore } from './lineage-store';
+import { RunRecorder } from './run-recorder';
 import { REPO_PROMPTS } from './testing/repo-prompts';
 
 // CLI 세션 재개 (세션 키마다, 기획서 결정 2026-11-17). 서버에 실행 기록 · 인수인계 메모를 남기지 않는다 (2026-12-09)
@@ -262,6 +263,53 @@ describe('재개 (지시문 · CLI 인자)', () => {
     await workspace.remove();
     assert.deepEqual(readdirSync(join(place.root, 'config')), ['sessions']);
     assert.ok(existsSync(file));
+  });
+
+  test('Codex: 터미널 세션과 그 앞 세션의 사본을 자리에 두고 연다. 가른 세션만 서버에 올릴 파일이다', async () => {
+    const home = join(dir, 'me');
+    mkdirSync(home, { recursive: true });
+    const [last, first] = ['rollout-b-own-2.jsonl', 'rollout-a-own-1.jsonl.zst'].map((name) => {
+      writeFileSync(join(home, name), name);
+      return join(home, name);
+    }) as [string, string];
+    const run = { lineage: 'chat:c:b', keep: true, resume: null, fork: { cli_session: 'own-2' } };
+    const turn = job(run, { task: { payload: { chat: { chatId: 'c', turn: 1, workDir: home } } } });
+    const asked: string[] = [];
+    const recorder = new RunRecorder(
+      new LineageStore(join(dir, 'forks')),
+      CODEX_SESSIONS,
+      { info: () => {} } as never,
+      null,
+      async (session, tool) => {
+        asked.push(`${tool} ${session}`);
+        return [last, first];
+      },
+    );
+    const ready = await recorder.begin(turn);
+    assert.deepEqual(asked, ['codex own-2']);
+    assert.equal(ready.lineage?.forkPath, last);
+    const kept = recorder.kept as LineagePlace;
+    const at = join(kept.root, 'config', 'sessions', 'terminal');
+    assert.deepEqual(readdirSync(at).sort(), [
+      'rollout-a-own-1.jsonl.zst',
+      'rollout-b-own-2.jsonl',
+    ]);
+    writeFileSync(join(at, '..', 'rollout-c-new-1.jsonl'), '{}');
+    assert.deepEqual(await kept.sessionFiles('new-1'), [
+      join('config', 'sessions', 'rollout-c-new-1.jsonl'),
+    ]);
+    await recorder.close();
+
+    // 사본을 두지 못하면 글로 이어받는다
+    const lost = new RunRecorder(
+      new LineageStore(join(dir, 'forks-2')),
+      CODEX_SESSIONS,
+      { info: () => {} } as never,
+      null,
+      async () => [join(home, '없음.jsonl')],
+    );
+    assert.equal((await lost.begin(turn)).lineage?.forkPath, null);
+    await lost.close();
   });
 
   test('세션이 스킬 글을 기억하는지는 세션 파일로 본다. CLI가 대화를 줄인 뒤에는 다시', async () => {

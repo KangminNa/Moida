@@ -182,6 +182,11 @@ export class LineagePlace {
     return found.map((path) => join(dir, path));
   }
 
+  /** 터미널에서 연 세션의 파일들을 CLI가 갈라 열 수 있게 둔다 (허브.md 5p-7) */
+  bring(files: readonly string[]): Promise<void> {
+    return this.sessions.bring(join(this.root, LineagePlace.CONFIG, this.sessions.dir), files);
+  }
+
   /** 서버에 넣은 끝 바이트 (파일 키마다). 모르면 0 */
   async pushedTo(fileKey: string): Promise<number> {
     const value = (await this.json(LineagePlace.PUSHED))?.[fileKey];

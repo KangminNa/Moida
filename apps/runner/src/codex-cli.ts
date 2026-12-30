@@ -219,14 +219,19 @@ export class CodexCli implements AiTool {
       new AiProcess(this.bin, args, cwd, env, said, hear, user);
     const exec = () => run(this.args(workspace, photos), prompt, onLine);
     if (!this.hears && !this.keep) return exec();
-    const { resumeFrom: thread, sandbox } = this;
+    const { sandbox } = this;
+    const fork = job.lineage?.forkPath ? job.lineage.source : null;
+    const thread = fork ?? this.resumeFrom;
     const { model } = job.runtime;
     const effort = CodexConfig.EFFORTS.includes(job.runtime.effort) ? job.runtime.effort : '';
     const known = this.knowsSkill ? prompts.fill('skill-known') : skill;
     const again = job.prompt(prompts, false, known, outputsDir);
     const opening = {
       prompt,
-      resume: thread === null ? null : { thread, prompt: again, model, effort, sandbox },
+      resume:
+        thread === null
+          ? null
+          : { thread, fork: fork !== null, prompt: again, model, effort, sandbox },
       keep: this.keep,
       photos: photos.map((file) => resolve(cwd, file)),
       cwd,
@@ -282,6 +287,8 @@ export class CodexEngine implements EngineAdapter {
   readonly sessions = CODEX_SESSIONS;
   /** 재 본 가장 옛 버전 (서버 이미지의 버전) */
   readonly hearsFrom = [0, 164, 0];
+  /** 재 본 가장 옛 버전 (thread/fork) */
+  readonly forksFrom = [0, 164, 0];
   /** 받은 사진을 codex exec --image로 지시에 붙인다 (셸이 없어 파일을 그림으로 읽는 길이 없다) */
   readonly photos = 'attach';
   readonly signin = new CodexSignin();

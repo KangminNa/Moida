@@ -23,7 +23,7 @@ import type { WorkPane } from './work-tabs';
 type Go = NonNullable<Takeover['go']>;
 
 // 사람이 터미널에서 직접 연 세션 (2026-12-30, 허브.md 5p-7): 나눈 대화를 보고 그 자리에 적으면 새 세션으로 갈라져 이어진다.
-// 터미널의 세션은 바꾸지 않는다. 그대로 이을 수 없는 것(남의 세션 · Codex)은 예전처럼 이야기로 이어받는다
+// 터미널의 세션은 바꾸지 않는다. 남의 세션은 예전처럼 이야기로 이어받는다
 export function DirectPanel({
   view,
   hubs,

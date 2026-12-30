@@ -121,7 +121,7 @@ export class ChatTakeoverQuery extends BaseQuery {
     if (hubId === null || path === null) return null;
     const kept = await this.past.open.keptBy(spaceId, chatId);
     if (!kept?.at || Date.now() - kept.at.getTime() > ChatTakeoverQuery.KEPT_MS) return null;
-    return { hubId, path, file: kept.file };
+    return { hubId, path, tool: kept.tool, file: kept.file };
   }
 
   /** at: 그 회차만 볼 때 */
@@ -169,7 +169,7 @@ export class ChatTakeoverQuery extends BaseQuery {
     const fresh = Date.now() - (head.lastAt?.getTime() ?? 0) < ChatTakeoverQuery.FRESH_MS;
     const hubId =
       head.deviceId && (await this.repos.open.ofDevice(actor.requireSpace(), head.deviceId));
-    const own = head.ownerId === actor.ownerId && head.tool === ChatForkQuery.TOOL;
+    const own = head.ownerId === actor.ownerId && ChatForkQuery.opens(head.tool);
     const session = own && (await desk.originOf(actor.requireSpace(), id))?.sourceId;
     return {
       head: {

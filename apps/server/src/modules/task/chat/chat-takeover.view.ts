@@ -40,7 +40,7 @@ export type TakeoverGo = {
   session: string;
 };
 /** 이어서 한 세션의 파일 (그 컴퓨터의 앱이 세션을 두는 폴더 아래). 터미널에서 다시 이을 때 쓴다 */
-export type TakeoverBack = { hubId: string; path: string; file: string };
+export type TakeoverBack = { hubId: string; path: string; tool: string; file: string };
 
 /** 이어받기 전에 보는 원본: 고를 회차들과 코드의 자리. 남의 것이면 파일 이름 · 경로는 싣지 않는다 */
 export class TakeoverView {

@@ -49,4 +49,9 @@ export abstract class BaseEntity {
     const hex = bytes.toString('hex');
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   }
+
+  /** 그 id를 만든 때 (UUIDv7의 앞 48비트) */
+  static bornAt(id: string): Date {
+    return new Date(Number.parseInt(id.replace('-', '').slice(0, 12), 16));
+  }
 }

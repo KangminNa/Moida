@@ -10,8 +10,8 @@ import type { RunEnding } from './run-ending';
 import type { RunnerConfig } from './runner-config';
 import { SessionUpload } from './session-upload';
 
-/** 터미널 세션의 번호로 그 파일의 자리. 없거나 사람이 모으지 않게 한 폴더의 것이면 null */
-export type ForkFile = (session: string) => Promise<string | null>;
+/** 터미널 세션의 번호로 그 파일들 (본 세션이 먼저). 없거나 사람이 모으지 않게 한 폴더의 것이면 빈 목록 */
+export type ForkFiles = (session: string, tool: CliSessions['tool']) => Promise<readonly string[]>;
 
 // 세션 키마다 CLI 세션 재개 (기획서 결정 2026-11-17). JobRun의 앞뒤에서 부른다.
 //   시작(begin)  세션 키의 고정 자리를 잡고(세션을 남기는 엔진 · 일만), 앞 실행의 CLI 세션을 재개할지 정한다
@@ -37,11 +37,11 @@ export class RunRecorder {
     /** 세션 파일을 넣을 서버 (S1c). 없으면 넣지 않는다 (시험) */
     private readonly server: MoidaServer | null = null,
     /** 터미널 세션의 파일을 앱에 묻는 길 (Moida 앱 안의 러너만) */
-    private readonly forkFile: ForkFile | null = null,
+    private readonly forkFiles: ForkFiles | null = null,
   ) {}
 
   static of(
-    config: Pick<RunnerConfig, 'lineagesDir' | 'forkFile'>,
+    config: Pick<RunnerConfig, 'lineagesDir' | 'forkFiles'>,
     sessions: CliSessions | null,
     log: RunLog,
     server: MoidaServer,
@@ -51,7 +51,7 @@ export class RunRecorder {
       sessions,
       log,
       server,
-      config.forkFile,
+      config.forkFiles,
     );
   }
 
@@ -75,8 +75,16 @@ export class RunRecorder {
 
   /** 갈라 열 파일. 세션을 남기는 자리 · 작업 폴더의 일만 (자리가 없으면 다음 회차가 이을 수 없다) */
   private async terminal(job: Job, source: string | null): Promise<string | null> {
-    if (source === null || this.place === null || job.workDir === null) return null;
-    return (await this.forkFile?.(source).catch(() => null)) ?? null;
+    const { place } = this;
+    if (source === null || place === null || job.workDir === null) return null;
+    try {
+      const files = (await this.forkFiles?.(source, place.sessions.tool)) ?? [];
+      await place.bring(files);
+      return files[0] ?? null;
+    } catch (error) {
+      this.log.info(`${job.taskId}: 터미널의 세션을 열지 못해 글로 이어받아요: ${String(error)}`);
+      return null;
+    }
   }
 
   /**

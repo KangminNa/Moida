@@ -7,6 +7,8 @@ import { Json } from './json';
 /** 이어받을 앞 세션 */
 export interface CodexResume {
   readonly thread: string;
+  /** 이어 쓰지 않고 새 세션으로 가르는가 (터미널에서 연 세션, 허브.md 5p-7) */
+  readonly fork: boolean;
   /** 앞 대화를 뺀 지시 */
   readonly prompt: string;
   /** 빈 글이면 CLI의 기본 */
@@ -43,6 +45,7 @@ interface Said {
  *   이어받기 thread/start 대신 thread/resume. 거절되면(세션 파일이 없음 등) 새로 시작하고 지시도 앞 대화를 실은 것으로 준다.
  *            모델 · 강도 · sandbox는 그대로 두면 앞 실행의 값이 남아 이번 값을 알려 준다 (0.164.0 · 0.180.0에서 잼).
  *            CLI의 기본을 쓰는 일이면 기본이 무엇인지 model/list로 묻는다
+ *   가르기   터미널의 세션이면 thread/fork. 나머지는 이어받기와 같다. 승인 방식도 원본의 값(보통 on-request)이 따라와 never로 알려 준다
  *   도중     turn/steer. AI는 하던 도구가 끝나면 읽는다. 답을 쓰던 중이면 멈추고 새 말까지 넣어 다시 쓴다
  *   늦은 말  그 차례가 막 끝나 거절되면 같은 대화의 새 차례로 준다 (한 번 더 답하고 답을 잇는다)
  *   물음     권한을 더 달라는 물음은 모두 거절한다 (approval_policy never라 보통 오지 않는다)
@@ -142,12 +145,13 @@ export class CodexTalk implements AiChild {
       if (!model) return refused();
       const effort = resume.effort || known?.text('defaultReasoningEffort');
       const config = effort ? { config: { model_reasoning_effort: effort } } : {};
-      const params = { threadId, cwd, excludeTurns: true, sandbox, model, ...config };
+      const own = { sandbox, approvalPolicy: 'never', model, ...config };
+      const params = { threadId, cwd, excludeTurns: true, ...own };
       const then = (result: Json) => {
         this.resumed = true;
         this.opened(result, prompt);
       };
-      this.ask('thread/resume', params, then, refused);
+      this.ask(resume.fork ? 'thread/fork' : 'thread/resume', params, then, refused);
     };
     const list = (result: Json) => reopen(result.list('data'));
     this.ask('model/list', { includeHidden: true }, list, () => reopen([]));

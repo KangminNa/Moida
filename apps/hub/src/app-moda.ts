@@ -4,7 +4,7 @@ import type { SiteFlows } from './flow/site-flows';
 import type { LocalScripts } from './local/local-scripts';
 import { PcMcp } from './local/pc-mcp';
 import { PcTools } from './local/pc-tools';
-import { ModaRunner, type RunnerFiles, type RunnerSpawn } from './moda-runner';
+import { type FindFork, ModaRunner, type RunnerFiles, type RunnerSpawn } from './moda-runner';
 import { OverlapMail } from './overlap/overlap-mail';
 import type { OwnClaude, OwnClaudeView } from './own-claude';
 import type { OwnCodex } from './own-codex';
@@ -23,7 +23,7 @@ export class AppModa {
   private folders: readonly string[] = [];
   /** 대화마다 AI에게 알릴 글의 자리 (OverlapMail) */
   private notes: NodeJS.ProcessEnv = {};
-  private forkFile: (session: string) => string | null = () => null;
+  private forkFiles: FindFork = () => [];
 
   /** live: 앱 안의 Moda가 지금 하는 일 (V2, ModaRunner). 러너가 꺼지면 null */
   constructor(
@@ -96,7 +96,7 @@ export class AppModa {
       () => ({ ...this.claude.env(), ...this.codex.env(), ...this.notes }),
     );
     runner.useFolders(this.folders);
-    runner.useForks((session) => this.forkFile(session));
+    runner.useForks((session, tool) => this.forkFiles(session, tool));
     this.runner = runner;
     if (this.files) {
       const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships));
@@ -151,8 +151,8 @@ export class AppModa {
   }
 
   /** 터미널에서 연 세션의 파일을 찾아 줄 곳 (5p-7) */
-  useForks(find: (session: string) => string | null): void {
-    this.forkFile = find;
+  useForks(find: FindFork): void {
+    this.forkFiles = find;
   }
 
   /** 러너를 띄우기 전에 부른다 */
