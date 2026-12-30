@@ -12,6 +12,12 @@ export interface ProjectHere {
 /** 잇기의 결과: 새로 이음(바꿈 포함) · 이미 같은 저장소 · 다른 저장소가 이어져 있어 두었다 */
 export type ProjectLinked = 'linked' | 'same' | 'taken';
 
+/** 저장소의 프로젝트와 방금 만들었는가 */
+export interface ProjectOpened {
+  readonly projectId: string;
+  readonly created: boolean;
+}
+
 /** 프로젝트를 가진 모듈(task)이 주는 창구 */
 export interface ProjectRepoDesk {
   /** 부른 사람(작업 토큰)의 일이 가리키는 프로젝트. 작업 토큰이 아니거나 프로젝트가 없으면 null */
@@ -27,6 +33,11 @@ export interface ProjectRepoDesk {
     repoId: string,
     replace: boolean,
   ): Promise<ProjectLinked>;
+  /**
+   * 부르는 쪽의 트랜잭션에서 그 저장소의 프로젝트를 연다 (플러그인 API 0.43). 보관하지 않은 것이 이미 있으면 그것.
+   * 사람이 바로 시킨 것이라 알림은 남기지 않는다
+   */
+  open(sql: Sql, spaceId: string, name: string, repoId: string): Promise<ProjectOpened>;
 }
 
 // 프로젝트에 저장소 잇기 (플러그인 API 0.35, 2026-12-07 GitHub 연결을 대화로, docs/코드작업.md 9h):
@@ -55,6 +66,10 @@ export class ProjectRepos {
     replace: boolean,
   ): Promise<ProjectLinked> {
     return this.open().link(sql, spaceId, projectId, repoId, replace);
+  }
+
+  openProject(sql: Sql, spaceId: string, name: string, repoId: string): Promise<ProjectOpened> {
+    return this.open().open(sql, spaceId, name, repoId);
   }
 
   private open(): ProjectRepoDesk {

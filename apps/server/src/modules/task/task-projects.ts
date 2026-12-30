@@ -53,6 +53,7 @@ export class TaskProjects implements OnModuleInit {
       here: (actor) => link.here(actor),
       link: (sql, spaceId, projectId, repoId, replace) =>
         link.link(sql, spaceId, projectId, repoId, replace),
+      open: (sql, spaceId, name, repoId) => link.open(sql, spaceId, name, repoId),
     });
     // PR의 CI 실패(O6a)와 리뷰 의견(O6b)을 그 PR을 연 세션에서 이어 고치기 (플러그인 API 0.41)
     const turns = new ChatPullFix(this.skills);

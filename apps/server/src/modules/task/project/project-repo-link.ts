@@ -4,11 +4,13 @@ import {
   Notices,
   type ProjectHere,
   type ProjectLinked,
+  type ProjectOpened,
   type Sql,
 } from '../../platform';
 import { TaskNotices } from '../task-notices';
 import { ProjectQuery } from './project.query';
 import { ProjectRepository } from './project.repository';
+import { ProjectStart } from './project-start';
 
 /**
  * 프로젝트에 저장소 잇기 (플러그인 API 0.35, 2026-12-07 GitHub 연결을 대화로, docs/코드작업.md 9h):
@@ -24,6 +26,10 @@ export class ProjectRepoLink {
     if (!taskId) return null;
     const row = await this.query.hereOf(actor, taskId);
     return row ? { projectId: row.id, repoId: row.repo_id ?? null } : null;
+  }
+
+  open(tx: Sql, spaceId: string, name: string, repoId: string): Promise<ProjectOpened> {
+    return new ProjectStart(tx).forRepo(spaceId, name, repoId, new Date());
   }
 
   async link(

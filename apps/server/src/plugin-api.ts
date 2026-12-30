@@ -62,6 +62,8 @@
 //     상태와 함께 그 회차의 일 id를 준다 ({ state, taskId }). code-github의 code_review_answer가 그 일의 부름만 받는다
 // 0.42 (2026-12-29, 허브.md 5d-4): work.follow.onDevice — 부른 앱의 컴퓨터에서 일하는 세션인가. Forbidden. 목록 파일 api의 /app/… 경로는
 //     앱 기기의 토큰으로 부른다 (동작의 allow는 Actor.HUB). code-github가 앱에서 PR을 연다
+// 0.43 (2026-12-30, 허브.md 5d-7): work.openProject(공간, 이름, 저장소 id) (uses의 project:repo) — 쓰기 동작의 트랜잭션에서 그 저장소의
+//     프로젝트를 연다. 이미 있으면 그것 ({ projectId, created }). code-github가 앱에서 가져온 저장소를 등록한다
 export {
   ActionResult,
   Actor,

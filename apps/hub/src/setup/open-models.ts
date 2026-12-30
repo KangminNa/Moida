@@ -1,15 +1,17 @@
 import { join } from 'node:path';
 import type { AppBridge } from '../app-bridge';
+import type { AppCommands } from '../app-commands';
 import type { AppModa } from '../app-moda';
 import type { HubReady } from '../app-shapes';
+import { openGithub } from '../github/open-github';
 import type { HubLink } from '../hub-link';
 import { ClaudeL2, type L2, NO_L2 } from '../l2';
 import { RunnerCli } from '../runner-cli';
 import { PreferLocalL2, ServerL2 } from '../server-l2';
+import type { HubRest } from '../ship/app-pulls';
 import { ClaudeSetup, type ClaudeSetupView } from './claude-setup';
 import { CodexSetup, type CodexSetupView } from './codex-setup';
 import { FirstSteps, type FirstView } from './first-steps';
-import type { SetupStep } from './setup-step';
 
 /** core → 앱 claude */
 export interface SetupView extends ClaudeSetupView {
@@ -26,11 +28,13 @@ export function openModels(needs: {
   readonly moda: AppModa;
   readonly bridge: AppBridge;
   readonly link: () => HubLink | null;
+  /** 서버의 REST (가져온 저장소 등록) */
+  readonly mcp: HubRest;
 }): {
   readonly setup: ClaudeSetup;
   readonly first: FirstSteps;
-  /** 앱이 누른 것 하나: 로그인 · 확인은 setup(Claude) · codex, 허락 · 시작하기는 first가 한다 */
-  readonly step: (step: SetupStep | null) => void;
+  /** 앱이 누른 것: 로그인 · 확인은 setup(Claude) · codex, 허락 · 시작하기는 first, 프로젝트 추가는 github가 한다 */
+  readonly commands: Pick<AppCommands, 'setup' | 'github'>;
   readonly l2: L2;
   readonly serverL2: ServerL2;
   /** 이 컴퓨터의 claude가 떠 있는가 */
@@ -89,17 +93,21 @@ export function openModels(needs: {
     },
     installed: () => moda.renew(),
   });
+  const github = openGithub(needs.hubHome, needs.mcp, bridge, needs.link);
   void codex.open();
   void setup.open();
   return {
     setup,
     first,
-    step: (step) => {
-      if (step && 'tool' in step) void codex.step(step);
-      else {
-        void setup.step(step);
-        if (step) void first.step(step);
-      }
+    commands: {
+      setup: (step) => {
+        if (step && 'tool' in step) void codex.step(step);
+        else {
+          void setup.step(step);
+          if (step) void first.step(step);
+        }
+      },
+      github: (press) => void github.press(press),
     },
     l2: local ? new PreferLocalL2(local, serverL2) : NO_L2,
     serverL2,
@@ -109,10 +117,12 @@ export function openModels(needs: {
       setup.stop();
       void setup.use(null);
       codex.forget();
+      github.stop();
     },
     stop: () => {
       setup.stop();
       codex.stop();
+      github.stop();
       local?.stop();
     },
   };

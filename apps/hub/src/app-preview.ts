@@ -33,6 +33,7 @@ const FILES: Readonly<Record<string, string>> = {
   '/frame.js': 'frame.js',
   '/theme.js': 'theme.js',
   '/place.js': 'place.js',
+  '/add-project.js': 'add-project.js',
   '/ship.js': 'ship.js',
   '/side.js': 'side.js',
   '/links.js': 'links.js',

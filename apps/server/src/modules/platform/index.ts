@@ -128,6 +128,7 @@ export { type PastSession, PastSessions, type PastTurn } from './directory/past-
 export {
   type ProjectHere,
   type ProjectLinked,
+  type ProjectOpened,
   ProjectRepos,
 } from './directory/project-repos';
 export { TeamNames, TeamPeople, type TeamPerson } from './directory/team-people';

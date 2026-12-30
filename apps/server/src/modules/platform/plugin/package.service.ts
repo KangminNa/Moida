@@ -99,6 +99,10 @@ export class PackageService extends BaseService {
               ? (spaceId: string, projectId: string, repoId: string, replace: boolean) =>
                   this.projectRepos.link(sql, spaceId, projectId, repoId, replace)
               : null,
+            open: sql
+              ? (spaceId: string, name: string, repoId: string) =>
+                  this.projectRepos.openProject(sql, spaceId, name, repoId)
+              : null,
           }
         : null;
     // 세션에서 이어 고치기 (0.40): 회차 넣기 · 올리기 부탁은 쓰기 동작의 트랜잭션에서만

@@ -23,9 +23,9 @@ import { MergeReportedView, PullView } from './views';
 // 머지는 이 길에 없다: 관리자가 웹에서
 
 /** 관리자의 앱만. 팀원의 앱은 그 사람의 GitHub 로그인으로 브라우저에서 연다 */
-function assertAdminApp(actor: Actor): void {
+export function assertAdminApp(actor: Actor, what = 'PR을 열어요'): void {
   if (actor.kind !== 'device' || actor.ownerId !== null)
-    throw new Forbidden('owner', '관리자의 앱에서만 PR을 열어요');
+    throw new Forbidden('owner', `관리자의 앱에서만 ${what}`);
 }
 
 /** 브랜치 하나의 PR과 PR이 합쳐질 브랜치 (앱) */

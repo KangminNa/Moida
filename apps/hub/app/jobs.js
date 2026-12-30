@@ -138,7 +138,7 @@ function jobSearch() {
 // biome-ignore lint/correctness/noUnusedVariables: app.js의 render가 부른다
 const jobTyping = (el) => el !== null && el === jobFinding;
 
-function jobHead(name, label, kind) {
+function jobHead(name, label, onclick) {
   return h(
     'div',
     { class: 'nav-h' },
@@ -150,7 +150,7 @@ function jobHead(name, label, kind) {
         type: 'button',
         'aria-label': label,
         title: label,
-        onclick: () => tabOpen(null, kind),
+        onclick,
       },
       icon('plus', 16),
     ),
@@ -219,10 +219,10 @@ function navView() {
         setupButton('다시 켜기', () => send({ type: 'pause', paused: false })),
       ),
     error && h('div', { class: 'note bad', role: 'alert' }, error),
-    jobHead('데스크톱 작업', '새 데스크톱 작업', 'desktop'),
+    jobHead('데스크톱 작업', '새 데스크톱 작업', () => tabOpen(null, 'desktop')),
     desk.length > 0 ? jobSome('desktop', desk, jobDesk) : jobEmpty('아직 맡긴 일이 없어요'),
     h('hr'),
-    jobHead('프로젝트', '새 코드 작업', 'code'),
-    projects.length > 0 ? projects : jobEmpty('폴더를 고르면 여기에 보여요'),
+    jobHead('프로젝트', '프로젝트 추가', addOpen),
+    projects.length > 0 ? projects : jobEmpty('프로젝트를 추가하면 여기에 보여요'),
   );
 }

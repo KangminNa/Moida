@@ -68,6 +68,7 @@ function commands(log: string[]): AppCommands {
     web: (chatId) => log.push(chatId ? `web:${chatId}` : 'web'),
     works: (open) => log.push(`works:${open}`),
     job: (press) => log.push(`job:${JSON.stringify(press)}`),
+    github: (press) => log.push(`github:${JSON.stringify(press)}`),
     todo: (press) => log.push(`todo:${JSON.stringify(press)}`),
     workStop: (chatId) => log.push(`workStop:${chatId}`),
     answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),

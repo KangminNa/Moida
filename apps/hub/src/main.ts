@@ -180,14 +180,8 @@ function run(preview: boolean): void {
     desk?.close();
   };
   process.on('exit', putAway);
-  const models = openModels({
-    hubHome,
-    model,
-    desktop: desk !== null,
-    moda,
-    bridge,
-    link: () => link,
-  });
+  const parts = { hubHome, model, moda, bridge, mcp, link: () => link };
+  const models = openModels({ ...parts, desktop: desk !== null });
   const { setup, first, serverL2, ready } = models;
 
   const os =
@@ -304,7 +298,7 @@ function run(preview: boolean): void {
     osPermOpen: (pane) => void permit?.open(pane),
     ...tab.commands,
     claudeLogin: (value) => void setup.use(value),
-    setup: models.step,
+    ...models.commands,
     ...screen.commands(() => board.run !== null),
     ...tools.commands,
     ...ask.commands,

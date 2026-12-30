@@ -43,6 +43,7 @@
         "app/frame.js",
         "app/theme.js",
         "app/place.js",
+        "app/add-project.js",
         "app/ship.js",
         "app/side.js",
         "app/links.js",

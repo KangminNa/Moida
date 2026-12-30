@@ -193,6 +193,21 @@ describe('Moida 앱에서 PR 열기', () => {
     );
   });
 
+  test('가져온 저장소를 등록하면 프로젝트가 하나 생기고 다시 불러도 그것이다', async () => {
+    const add = (token: string, repo = `me/app-${mark}`) =>
+      by(token, 'POST', '/api/p/code-github/app/repos', { repo });
+    const first = ok(await add(pc.token));
+    assert.equal(first.created, true);
+    const again = ok(await add(other.token));
+    assert.deepEqual(again, { ...first, created: false });
+    const project = ok(await api.get(`/api/projects/${first.projectId}`, owner));
+    assert.equal(project.name ?? project.project?.name, `app-${mark}`);
+    // 서버의 토큰으로 볼 수 없는 저장소 · 팀원의 앱 · Moda의 작업 토큰
+    const hidden = await add(pc.token, 'me/nowhere');
+    assert.deepEqual([hidden.status, (hidden.json() as Json).reason], [422, 'forge_refused']);
+    for (const token of [theirs.token, moda, 'nope']) assert.equal((await add(token)).status, 403);
+  });
+
   test('앱 기기의 토큰은 관리자의 경로에서는 방문자다', async () => {
     const res = await by(pc.token, 'GET', '/api/p/code-github/pulls');
     assert.equal(res.status, 403);

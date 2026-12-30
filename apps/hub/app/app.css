@@ -2545,3 +2545,254 @@ textarea.ship-in {
     display: none;
   }
 }
+/* 프로젝트 추가 창 (add-project.js) */
+.add-back {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.55);
+}
+.add-box {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  height: min(524px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  outline: 0;
+  background: var(--card);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.5);
+  font-size: 14px;
+}
+.add-box > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 0 22px;
+}
+.add-box h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.add-box > nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 12px 18px 0;
+}
+.add-box > nav button {
+  padding: 7px 13px;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+}
+.add-box > nav button:hover,
+.add-box > nav button[aria-current] {
+  background: var(--fill-hover);
+  color: var(--ink);
+}
+.add-box > nav button:disabled {
+  color: var(--off);
+  cursor: default;
+}
+.add-box > .find {
+  flex: none;
+  height: 40px;
+  margin: 14px 22px 6px;
+}
+.add-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 12px;
+}
+.add-list > .bad {
+  margin: 8px 12px;
+}
+.add-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 12px;
+  border-radius: 10px;
+}
+.add-row:hover {
+  background: var(--fill);
+}
+.add-row.on {
+  background: var(--fill-hover);
+}
+.add-row time {
+  color: var(--faint);
+  font-size: 12.5px;
+}
+.add-row > .text {
+  padding: 6px;
+}
+.add-pick {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  padding: 9px 0 9px 12px;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+.add-pick b {
+  font-weight: 600;
+}
+.add-pick i {
+  margin-left: 7px;
+  padding: 1px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-style: normal;
+}
+.add-pick small {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add-say {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px 28px;
+  text-align: center;
+}
+.add-say > b {
+  font-size: 16px;
+}
+.add-box p {
+  margin: 0;
+  color: var(--muted);
+}
+.add-box p.bad {
+  color: var(--danger);
+}
+.add-box p.small {
+  font-size: 13px;
+}
+.add-code {
+  padding: 14px 26px;
+  border-radius: 12px;
+  background: var(--fill);
+  font: 700 30px var(--mono);
+  letter-spacing: 4px;
+  user-select: all;
+}
+.add-form {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 24px 22px;
+}
+.add-form .field {
+  width: 100%;
+  height: 42px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+}
+.add-form .field:focus {
+  outline: 2px solid var(--accent);
+}
+.add-form p {
+  font-size: 13px;
+}
+.add-say progress {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 9px;
+  background: var(--fill-hover);
+  appearance: none;
+}
+.add-say progress::-webkit-progress-bar {
+  background: var(--fill-hover);
+}
+.add-say progress::-webkit-progress-value {
+  border-radius: 9px;
+  background: var(--accent);
+}
+.add-steps {
+  display: grid;
+  gap: 9px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--faint);
+  list-style: none;
+  text-align: left;
+}
+.add-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.add-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  color: var(--ok);
+}
+.add-steps .past {
+  color: var(--muted);
+}
+.add-steps .now {
+  color: var(--ink);
+}
+.add-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 65px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+.add-foot code {
+  overflow: hidden;
+  color: var(--ink);
+  font: 12.5px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add-foot > code,
+.add-foot > span {
+  flex: 1;
+  min-width: 0;
+}
+.add-foot > .btn {
+  height: 36px;
+  padding: 0 16px;
+}
+.add-foot > .btn:first-child {
+  margin-left: auto;
+}
+.add-where {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}

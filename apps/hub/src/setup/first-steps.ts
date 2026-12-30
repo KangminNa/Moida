@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Tool } from '@moida/transcript';
-import type { HubStatus } from '../hub-status';
+import { FolderGrant, type GrantNeeds } from './folder-grant';
 import { pickFolder } from './folder-pick';
 import type { SetupStep } from './setup-step';
 
@@ -16,14 +16,10 @@ export interface FirstView {
   readonly error: string | null;
 }
 
-export interface FirstNeeds {
-  readonly status: () => HubStatus | null;
-  /** 이 컴퓨터의 사람이 앱에서 권한을 준다 */
-  readonly give: (hand: 'desktop' | 'files' | 'shell', target: string) => void;
+export interface FirstNeeds extends GrantNeeds {
   readonly show: () => void;
   readonly found: (tool: 'claude' | 'codex') => boolean;
   readonly pick?: () => Promise<string | null>;
-  readonly waitMs?: number;
 }
 
 /**
@@ -31,7 +27,6 @@ export interface FirstNeeds {
  * 앱에서 새로 로그인하면 열리고 [시작하기]를 누르면 닫힌다. 쓰던 앱을 새 버전으로 바꿨을 때는 열지 않는다
  */
 export class FirstSteps {
-  private static readonly WAIT_MS = 6_000;
   private opened: boolean;
   private busy = false;
   private error: string | null = null;
@@ -64,28 +59,14 @@ export class FirstSteps {
     if (step.do === 'done') this.end();
     if (this.busy || (step.do !== 'desktop' && step.do !== 'folder')) return;
     this.set(true, null);
-    const target = step.do === 'desktop' ? '' : await (this.needs.pick ?? pickFolder)();
+    const grant = new FolderGrant(this.needs);
+    const failed = '허용하지 못했어요. 웹에서 해 주세요';
+    if (step.do === 'desktop') return this.set(false, (await grant.desktop()) ? null : failed);
+    const target = await (this.needs.pick ?? pickFolder)();
     if (target === null) return this.set(false, null);
-    const hand = step.do === 'desktop' ? 'desktop' : 'files';
-    const before = new Set(this.needs.status()?.grants.map((g) => g.id));
-    this.needs.give(hand, target);
-    // 고른 폴더 안에서는 명령도 돌린다 (2026-12-29). 위험한 명령은 그때마다 묻는다
-    if (hand === 'files') this.needs.give('shell', target);
-    if (!(await this.came(hand, before)))
-      return this.set(false, '허용하지 못했어요. 웹에서 해 주세요');
-    const ran = hand !== 'files' || (await this.came('shell', before));
-    this.set(false, ran ? null : '파일만 허용했어요. 명령 실행은 웹에서 해 주세요');
-  }
-
-  /** 서버가 켠 새 권한이 왔는가 (끊겼거나 옛 서버면 오지 않는다) */
-  private async came(hand: string, before: ReadonlySet<string>): Promise<boolean> {
-    const until = Date.now() + (this.needs.waitMs ?? FirstSteps.WAIT_MS);
-    for (;;) {
-      if (this.needs.status()?.grants.some((g) => g.hand === hand && !before.has(g.id)))
-        return true;
-      if (Date.now() >= until) return false;
-      await new Promise((r) => setTimeout(r, 100));
-    }
+    const { folder, shell } = await grant.folder(target);
+    if (folder === null) return this.set(false, failed);
+    this.set(false, shell ? null : '파일만 허용했어요. 명령 실행은 웹에서 해 주세요');
   }
 
   private set(busy: boolean, error: string | null): void {
