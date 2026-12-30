@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { CodexCli } from './codex-cli';
+import { CodexConfig } from './codex-config';
 import { Job } from './job';
 import { Json } from './json';
 import { REPO_PROMPTS } from './testing/repo-prompts';
@@ -52,7 +53,7 @@ after(async () => {
 
 describe('Codex 설정', () => {
   test('셸을 끄고, 네트워크 없이 작업 폴더만 쓰고, MCP는 moida 하나에 토큰은 환경 변수로', () => {
-    const toml = CodexCli.configToml('http://127.0.0.1:4000/mcp');
+    const toml = CodexConfig.toml('http://127.0.0.1:4000/mcp');
     for (const want of [
       'shell_tool = false',
       'unified_exec = false',
@@ -67,15 +68,29 @@ describe('Codex 설정', () => {
     ])
       assert.ok(toml.includes(want), want);
     assert.equal(toml.includes('run-token'), false, '토큰은 파일에 쓰지 않는다');
-    assert.equal(CodexCli.configToml(null).includes('mcp_servers'), false, '연결 확인은 MCP 없이');
-    assert.ok(
-      CodexCli.configToml(null).includes('web_search = "disabled"'),
-      '연결 확인은 검색 없이',
-    );
+    assert.equal(CodexConfig.toml(null).includes('mcp_servers'), false, '연결 확인은 MCP 없이');
+    assert.ok(CodexConfig.toml(null).includes('web_search = "disabled"'), '연결 확인은 검색 없이');
+  });
+
+  test('작업 폴더의 .codex 설정은 믿지 않고, 바깥 도구 서버만 부를 수 있게 적는다', async () => {
+    const cli = new CodexCli('codex', AUTH, 'http://x/mcp', skills);
+    const tools = [{ name: 'notes', url: 'https://n.example/mcp', headers: {} }];
+    const workspace = await cli.open(job({ tools }));
+    try {
+      const toml = await readFile(join(workspace.configDir, 'config.toml'), 'utf8');
+      const folder = `[projects.${JSON.stringify(workspace.workDir)}]\ntrust_level = "untrusted"`;
+      assert.ok(toml.includes(folder), toml);
+      const outside = toml.split('[mcp_servers.x-notes]')[1] ?? '';
+      assert.match(outside, /default_tools_approval_mode = "approve"/);
+      const own = toml.split('[mcp_servers.moida]')[1]?.split('[')[0] ?? '';
+      assert.doesNotMatch(own, /approval_mode/);
+    } finally {
+      await workspace.remove();
+    }
   });
 
   test('코드 러너 칸의 코드 작업만 셸을 연다: Codex sandbox는 끄고(칸이 벽) 셸에 환경을 넘긴다', () => {
-    const toml = CodexCli.configToml('http://moida-server:4000/mcp', null, true);
+    const toml = CodexConfig.toml('http://moida-server:4000/mcp', null, true);
     for (const want of [
       'shell_tool = true',
       'sandbox_mode = "danger-full-access"',
@@ -90,14 +105,14 @@ describe('Codex 설정', () => {
     const tuned = job({
       agent: { name: '글쓰기', role: '', tool: 'codex', model: 'gpt-5.1', effort: 'high' },
     });
-    const toml = CodexCli.configToml('http://moida/mcp', null, false, tuned.runtime);
+    const toml = CodexConfig.toml('http://moida/mcp', null, false, tuned.runtime);
     assert.match(toml, /^model = "gpt-5.1"$/m);
     assert.match(toml, /^model_reasoning_effort = "high"$/m);
     assert.ok(toml.indexOf('model = ') < toml.indexOf('['), '표보다 앞');
     const odd = job({
       agent: { name: '글쓰기', tool: 'codex', model: 'x"\n[evil]', effort: 'max' },
     });
-    const plain = CodexCli.configToml('http://moida/mcp', null, false, odd.runtime);
+    const plain = CodexConfig.toml('http://moida/mcp', null, false, odd.runtime);
     assert.equal(plain.includes('model'), false, '모양이 틀린 모델 · 받지 않는 강도는 기본으로');
   });
 

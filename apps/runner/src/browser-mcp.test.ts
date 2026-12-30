@@ -17,7 +17,7 @@ import { DevToolsSession } from './browser-tabs';
 import { CdpGate } from './cdp-gate';
 import { ClaudeCli } from './claude-cli';
 import { ClaudeStream } from './claude-stream';
-import { CodexCli } from './codex-cli';
+import { CodexConfig } from './codex-config';
 import { CodexStream } from './codex-stream';
 import { Job } from './job';
 import { Json } from './json';
@@ -173,8 +173,8 @@ describe('브라우저 작업의 설정 (러너)', () => {
     assert.equal(withBrowser.mcpServers.playwright.type, 'stdio');
     assert.equal(JSON.stringify(withBrowser.mcpServers.playwright).includes('tok'), false);
 
-    assert.doesNotMatch(CodexCli.configToml('https://c.example/mcp'), /playwright/);
-    const toml = CodexCli.configToml('https://c.example/mcp', browser);
+    assert.doesNotMatch(CodexConfig.toml('https://c.example/mcp'), /playwright/);
+    const toml = CodexConfig.toml('https://c.example/mcp', browser);
     assert.match(
       toml,
       /\[mcp_servers\.playwright\]\ncommand = ".+"\nargs = \[".+cli\.js", "--cdp-endpoint"/,
@@ -185,11 +185,7 @@ describe('브라우저 작업의 설정 (러너)', () => {
       /browser_evaluate|browser_file_upload/,
       'Playwright 도구는 모두 준다 (B5b, 2026-12-06: 스크립트 · 파일 올리기를 풀었다)',
     );
-    assert.doesNotMatch(
-      CodexCli.configToml(null, browser),
-      /playwright/,
-      '연결 확인에는 MCP가 없다',
-    );
+    assert.doesNotMatch(CodexConfig.toml(null, browser), /playwright/, '연결 확인에는 MCP가 없다');
     assert.doesNotMatch(toml, /browser_run/, 'code 모드가 아니면 browser_run은 없다');
   });
 

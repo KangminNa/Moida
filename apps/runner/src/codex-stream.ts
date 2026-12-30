@@ -15,6 +15,7 @@ import { ToolErrorText } from './tool-error-text';
 //                  error            →  error (경고)
 //   turn.completed                   →  마지막 답과 토큰
 //   turn.failed · error              →  실패 이유
+// 도중에 말을 받는 실행(CodexTalk)의 줄도 같은 모양이고 읽은 말(user_message)이 더 온다. 답이 여럿이면 이어 붙인다.
 //
 // 토큰: Codex는 턴이 끝날 때 한 번 알린다. input에 캐시 읽기가 들어 있어 빼고 output을 더한다 (Claude와 같은 셈).
 // 도중에 끈 실행(취소 등)은 토큰을 알 수 없다. 구독 사용률은 exec가 알려 주지 않아 아직 읽지 않는다.
@@ -42,6 +43,9 @@ export class CodexStream implements AiStream {
   private lastError: string | null = null;
   private breachText: string | null = null;
   private thread: string | null = null;
+  private modelName: string | null = null;
+  private readItems: string[] = [];
+  private answered = false;
 
   constructor(
     /** 이 실행에서 허락한 MCP 서버. 그 밖의 서버의 도구를 부르면 격리가 깨진 것 */
@@ -67,9 +71,19 @@ export class CodexStream implements AiStream {
     return this.loops.stuck;
   }
 
-  /** codex exec --json은 모델을 알리지 않는다 (0.164.0) */
+  /** 도중에 말을 받는 실행만 안다. codex exec --json은 모델을 알리지 않는다 (0.164.0) */
   get model(): string | null {
-    return null;
+    return this.modelName;
+  }
+
+  takeRead(): readonly string[] {
+    return this.readItems.splice(0);
+  }
+
+  takeAnswered(): boolean {
+    const { answered } = this;
+    this.answered = false;
+    return answered;
   }
 
   takePlanUsage(): readonly PlanWindow[] {
@@ -88,6 +102,7 @@ export class CodexStream implements AiStream {
     switch (event.text('type')) {
       case 'thread.started':
         this.thread = event.optionalText('thread_id') ?? this.thread;
+        this.modelName = event.optionalText('model') ?? this.modelName;
         return [];
       case 'item.started':
         return this.started(event.child('item'));
@@ -124,6 +139,9 @@ export class CodexStream implements AiStream {
 
   private completed(item: Json): readonly RunEvent[] {
     switch (item.text('type')) {
+      case 'user_message':
+        this.readItems.push(item.text('client_id'));
+        return [];
       case 'agent_message':
         this.lastText = item.text('text') || this.lastText;
         return [];
@@ -213,11 +231,15 @@ export class CodexStream implements AiStream {
     const output = usage.number('output_tokens');
     this.meter.add(new RunUsage(input - cached, output, cached, 0, null, null));
     const tokens = Math.max(0, Math.trunc(input - cached + usage.number('output_tokens')));
-    this.resultText = this.lastText;
-    return [new RunEvent(RunEvent.RESULT, this.resultText, tokens)];
+    const answer = this.lastText;
+    this.lastText = '';
+    this.answered = true;
+    this.resultText = this.resultText === null ? answer : `${this.resultText}\n\n${answer}`;
+    return [new RunEvent(RunEvent.RESULT, answer, tokens)];
   }
 
   private fail(message: string): readonly RunEvent[] {
+    this.answered = true;
     this.failureText = message || 'Codex가 실패로 끝났어요';
     return [new RunEvent(RunEvent.ERROR, this.failureText, 0)];
   }

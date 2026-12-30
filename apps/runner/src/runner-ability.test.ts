@@ -107,15 +107,23 @@ describe('실행 기록에 남기는 것', () => {
     assert.equal(RunnerAbility.versionOf('/없는/실행파일', {}), null);
   });
 
-  test('도중에 온 말을 듣는 엔진: Claude Code 2.1.302부터. 버전을 모르면 듣지 못한다', () => {
-    const [claude, codex] = ['claude', 'codex'].map((name) => EngineAdapters.of(name));
-    assert.ok(claude && codex);
+  test('도중에 온 말을 듣는 엔진: Claude Code 2.1.302 · Codex 0.164.0부터. 버전을 모르면 듣지 못한다', () => {
+    const [claude, codex, gemini] = ['claude', 'codex', 'gemini'].map((name) =>
+      EngineAdapters.of(name),
+    );
+    assert.ok(claude && codex && gemini);
     const hears = (version: string | null) => EngineAdapters.hears(claude, version);
     assert.deepEqual(
       ['2.1.302 (Claude Code)', '2.1.358 (Claude Code)', '2.2.0', '3.0.1'].map(hears),
       [true, true, true, true],
     );
     assert.deepEqual(['2.1.301', '2.0.999', '1.9.400', '', null].map(hears), Array(5).fill(false));
-    assert.equal(EngineAdapters.hears(codex, 'codex-cli 0.164.0'), false);
+    assert.deepEqual(
+      ['codex-cli 0.164.0', 'codex-cli 0.180.0', 'codex-cli 0.163.9'].map((v) =>
+        EngineAdapters.hears(codex, v),
+      ),
+      [true, true, false],
+    );
+    assert.equal(EngineAdapters.hears(gemini, '9.9.9'), false);
   });
 });

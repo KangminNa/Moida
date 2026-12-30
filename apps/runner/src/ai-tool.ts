@@ -1,4 +1,4 @@
-import type { AiProcess } from './ai-process';
+import type { AiChild } from './ai-process';
 import type { ConnectorCall } from './connector-calls';
 import type { Job } from './job';
 import type { JobWorkspace } from './job-workspace';
@@ -59,7 +59,7 @@ export interface AiTool {
     workspace: JobWorkspace,
     prompts: PromptPack,
     onLine: (line: string) => void,
-  ): AiProcess;
+  ): AiChild;
   stream(): AiStream;
   /** 실행하는 동안 CLI가 갱신한 자격. 바뀌지 않았으면 null */
   changedCredential(workspace: JobWorkspace): Promise<string | null>;

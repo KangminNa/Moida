@@ -4,7 +4,7 @@ import { BrowsePlan, BrowserMcp } from './browser-mcp';
 import { CdpFilter, GateScope } from './cdp-filter';
 import { HeaderScrub } from './cdp-scrub';
 import { ClaudeCli } from './claude-cli';
-import { CodexCli } from './codex-cli';
+import { CodexConfig } from './codex-config';
 import { DevtoolsMcp } from './devtools-mcp';
 import { GeminiCli } from './gemini-cli';
 import { Job } from './job';
@@ -80,12 +80,12 @@ describe('로그인된 사이트 일의 바깥 길 (D5)', () => {
 
   test('Codex · Gemini: 사이트 일이면 Moida 서버의 바깥 길 도구를 끈다', () => {
     const browser = BrowserMcp.for(site(), 'http://127.0.0.1:9222');
-    const toml = CodexCli.configToml('http://s/mcp', browser);
+    const toml = CodexConfig.toml('http://s/mcp', browser);
     assert.match(
       toml,
       /\[mcp_servers\.moida\]\nurl = .+\nbearer_token_env_var = .+\ndisabled_tools = \["read_url", "browser_read"\]/,
     );
-    const roaming = CodexCli.configToml('http://s/mcp', null);
+    const roaming = CodexConfig.toml('http://s/mcp', null);
     assert.doesNotMatch(roaming, /"read_url"/);
     assert.match(toml, /web_search = "disabled"/, '로그인된 사이트 일은 내장 검색도 끈다');
     assert.match(roaming, /web_search = "live"/, '브라우저 없는 일은 내장 검색을 쓴다');
@@ -106,8 +106,8 @@ describe('관문에 붙는 DevTools MCP', () => {
     assert.deepEqual(on?.args, [ENV.MOIDA_DEVTOOLS_MCP, '--browser-url', GATE]);
     assert.ok(on?.blocked.includes('evaluate_script'));
     assert.ok(on?.blocked.includes('click'), '조작은 Playwright MCP 하나로');
-    const toml = CodexCli.configToml('http://s/mcp', null, false, undefined, [], on);
-    assert.match(toml, /\[mcp_servers\.devtools\]\n.+\n.+\ndisabled_tools = \["click"/);
+    const toml = CodexConfig.toml('http://s/mcp', null, false, undefined, [], on);
+    assert.match(toml, /\[mcp_servers\.devtools\]\n.+\n.+\n.+\ndisabled_tools = \["click"/);
   });
 
   test('Claude: 관문의 DevTools 조작 도구를 --disallowedTools로 막는다', async () => {

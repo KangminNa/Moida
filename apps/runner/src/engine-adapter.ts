@@ -88,10 +88,10 @@ export class EngineAdapters {
     return EngineAdapters.of(name) === null ? `${name}는 아직 러너가 지원하지 않아요` : null;
   }
 
-  /** 그 버전의 CLI("2.1.302 (Claude Code)")가 도중에 온 말을 듣는가 */
+  /** 그 버전의 CLI("2.1.302 (Claude Code)", "codex-cli 0.164.0")가 도중에 온 말을 듣는가 */
   static hears(engine: EngineAdapter, version: string | null): boolean {
     const from = engine.hearsFrom;
-    const [, ...parts] = /^(\d+)\.(\d+)\.(\d+)/.exec(version ?? '') ?? [];
+    const [, ...parts] = /(?:^|\s)(\d+)\.(\d+)\.(\d+)/.exec(version ?? '') ?? [];
     if (!from || parts.length === 0) return false;
     const at = parts.map(Number).findIndex((part, i) => part !== from[i]);
     return at < 0 || Number(parts[at]) > Number(from[at]);
