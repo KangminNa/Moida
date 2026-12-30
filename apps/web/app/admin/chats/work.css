@@ -541,6 +541,12 @@
   font-size: 0.75rem;
 }
 
+.work-from {
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 .work-row.open:not(.on) b {
   font-weight: 700;
 }

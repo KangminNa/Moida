@@ -8,28 +8,24 @@ import {
   HubDevices,
   Idempotency,
   type Sql,
-  ValueList,
 } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
 import { AiLoginRepository } from '../ai/ai-login.repository';
 import { Engines } from '../ai/engines';
-import { Approval } from '../approval/approval';
-import { ApprovalRepository } from '../approval/approval.repository';
+import { ChatForkQuery } from '../chat/chat-fork.query';
 import { ChatPauseRepository } from '../chat/chat-pause.repository';
 import { ChatSays } from '../chat/chat-says';
 import { RunnerRepository } from '../runner/runner.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import { SkillRepository } from '../skill/skill.repository';
-import { PLAN_USAGE_TOOL, type RunnerRow } from '../task.tables';
-import { PlanUsage } from '../usage/plan-usage';
-import { PlanUsageRepository } from '../usage/plan-usage.repository';
-import { RunUsageRepository } from '../usage/run-usage.repository';
+import type { RunnerRow } from '../task.tables';
 import { AiTestResult } from './ai-test-result';
 import type { JobView } from './job.view';
 import { NextJobsView } from './job.view';
 import { JobContextQuery } from './job-context.query';
 import type { ProgressView } from './job-state.view';
+import { JobUsage } from './job-usage';
 import { LeasePolicy } from './lease.policy';
 import { PartCopyRepository } from './part-copy.repository';
 import { RunRecord } from './run-record';
@@ -59,6 +55,7 @@ export class JobService extends BaseService {
     private readonly hubDevices: HubDevices,
     private readonly repoSkills: RepoSkillGateway,
     private readonly context: JobContextQuery,
+    private readonly forks: ChatForkQuery,
   ) {
     super(db);
   }
@@ -126,8 +123,8 @@ export class JobService extends BaseService {
         await runs.note(task.id, runnerId, req);
         // 팀원의 일은 팀원의 구독으로 돈다 (O5a): 관리자의 한도 · 구독 사용률에 넣지 않는다
         if (actor.ownerId === null) {
-          await this.charge(tx, task, req.tokens, now);
-          await this.noteUsage(tx, task, runnerId, req, now);
+          await JobUsage.charge(tx, task, req.tokens, now);
+          await JobUsage.note(tx, task, runnerId, req, now);
         }
         await once?.remember({ reported: true });
       }
@@ -159,9 +156,15 @@ export class JobService extends BaseService {
   }
 
   /** runner: 빌리는 러너의 줄 (기기 id · 칸인지) */
-  private lease(actor: Actor, runner: RunnerRow, req: NextJobsInput): Promise<readonly JobView[]> {
+  private async lease(
+    actor: Actor,
+    runner: RunnerRow,
+    req: NextJobsInput,
+  ): Promise<readonly JobView[]> {
     const { space_id: spaceId, device_id: runnerId, sandbox } = runner;
     const now = new Date();
+    const continues = req.forks.includes(ChatForkQuery.ENGINE);
+    const talking = continues ? await this.forks.waiting(spaceId, runner.hub_id) : [];
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const agents = new AgentRepository(tx);
@@ -217,7 +220,7 @@ export class JobService extends BaseService {
         ...req.leaseFilter,
         browser: JobService.serverBrowser(actor, req),
         sandbox,
-        held: [...paused, ...folders, ...waiting],
+        held: [...paused, ...folders, ...waiting, ...talking],
         runsOn: runner.hub_id,
         owner,
       });
@@ -273,7 +276,11 @@ export class JobService extends BaseService {
           tooling,
         );
         const before = await new TaskRunRepository(tx).before(task.addedRun);
-        jobs.push(view.withRun(task.addedRun?.id ?? null, record.jobView(before)));
+        const fork =
+          continues && engine === ChatForkQuery.ENGINE
+            ? await this.forks.sourceOf(spaceId, task.id, hubId)
+            : null;
+        jobs.push(view.withRun(task.addedRun?.id ?? null, record.jobView(before, fork)));
       }
       return jobs;
     });
@@ -288,53 +295,6 @@ export class JobService extends BaseService {
       await AiTestResult.note(tx, task, now);
     }
     return expired.length;
-  }
-
-  /** 쓴 토큰을 한 달 한도에 더한다. 넘기면 에이전트를 멈추고 한도 올리기 결재를 올린다 */
-  private async charge(tx: Sql, task: Task, tokens: number, now: Date): Promise<void> {
-    if (tokens === 0 || task.agentId === null) return;
-    const agents = new AgentRepository(tx);
-    const agent = await agents.lock(task.spaceId, task.agentId);
-    const used = await agents.usedThisMonth(agent.id, now);
-    if (!agent.overLimit(used)) return;
-    agent.pause();
-    await agents.save(agent);
-    await new ApprovalRepository(tx).save(Approval.raiseLimit(agent, used, now));
-  }
-
-  /**
-   * 구독 사용률과 이 실행의 쪼갠 사용량(2026-12-01 비용 보기)을 남긴다. 어느 도구의 값인지는 러너의 말이 아니라
-   * 작업이 정한다 (엔진을 고른 일은 그 엔진, 2026-11-28). 구독 사용률은 에이전트의 일만 · 모르는 창은 뺀다
-   */
-  private async noteUsage(
-    tx: Sql,
-    task: Task,
-    runnerId: string,
-    req: ReportProgressInput,
-    now: Date,
-  ): Promise<void> {
-    if (req.planUsage.length === 0 && req.runUsage === null) return;
-    const agentTool =
-      task.agentId === null
-        ? null
-        : (await new AgentRepository(tx).load(task.spaceId, task.agentId)).tool;
-    const tool = task.toolFor(agentTool);
-    if (tool === null) return;
-    if (req.runUsage !== null)
-      await new RunUsageRepository(tx).save(
-        task.id,
-        runnerId,
-        tool,
-        req.runUsage.usage,
-        now,
-        req.runId,
-      );
-    if (agentTool === null || !ValueList.has(PLAN_USAGE_TOOL, tool)) return;
-    const seen = PlanUsage.WINDOWS.flatMap((window) => {
-      const last = req.planUsage.findLast((p) => p.fields.period === window);
-      return last ? [PlanUsage.seen(task.spaceId, tool, last.fields, now)] : [];
-    });
-    await new PlanUsageRepository(tx).save(seen);
   }
 
   private async agentPaused(tx: Sql, task: Task): Promise<boolean> {

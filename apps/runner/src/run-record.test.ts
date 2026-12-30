@@ -199,6 +199,46 @@ describe('재개 (지시문 · CLI 인자)', () => {
     await plainSpace.remove();
   });
 
+  test('터미널의 세션을 갈라 연다: 머리글이 다르고 앞 대화를 싣지 않는다. 자리가 없으면 열지 않는다', async () => {
+    const chat = {
+      task: {
+        ...{ id: 't-3', kind: 'general', title: '대화' },
+        payload: {
+          chat: { chatId: 'c', turn: 1, history: [{ from: 'taken-owner', text: '앞말' }] },
+        },
+      },
+    };
+    const run = { lineage: 'chat:c:a', keep: true, resume: null, fork: { cli_session: 's-own' } };
+    const turn = job(run, chat);
+    assert.equal(turn.lineage?.source, 's-own');
+    assert.match(turn.prompt(REPO_PROMPTS, false), /앞말/, '파일을 찾기 전에는 이야기로');
+    const ready = turn.withLineage(turn.lineage?.started(null, '/home/me/s-own.jsonl') ?? null);
+    const text = ready.prompt(REPO_PROMPTS, false);
+    assert.ok(text.startsWith('# 터미널에서 하던 일을 이어서'));
+    assert.equal(text.includes('앞말'), false);
+
+    const place = new LineagePlace(join(dir, 'fork'));
+    mkdirSync(place.root, { recursive: true });
+    const cli = new ClaudeCli('/bin/true', 'oauth-token', 'https://blog/mcp');
+    const workspace = await cli.open(ready, null, place);
+    const argsOf = async (one: Job) => {
+      const child = cli.start(one, workspace, REPO_PROMPTS, () => {});
+      await child.exited;
+      return [...cli.args(workspace)];
+    };
+    const args = await argsOf(ready);
+    const at = args.indexOf('--resume');
+    assert.deepEqual(args.slice(at, at + 3), [
+      '--resume',
+      '/home/me/s-own.jsonl',
+      '--fork-session',
+    ]);
+    // 열지 못해 다시 맡긴 일은 새로 시작한다
+    const plain = await argsOf(ready.withLineage(ready.lineage?.started(null) ?? null));
+    assert.equal(plain.includes('--resume') || plain.includes('--fork-session'), false);
+    await workspace.remove();
+  });
+
   test('Codex: 고정 자리면 세션 파일만 남기고 로그인 · 설정은 지운다', async () => {
     const place = new LineagePlace(join(dir, 'codex'), CODEX_SESSIONS);
     const day = join(place.root, 'config', 'sessions', '2026', '12', '30');

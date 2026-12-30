@@ -355,3 +355,41 @@ test('화면에서 읽은 대화 글은 줄에 싣지 않고 앱 · 상대만 �
   assert.match(String(line('mcp__pc__pc_look', { note: '화면' })), /화면/);
   assert.match(String(line('Other', view)), /비밀/, '다른 도구는 그대로');
 });
+
+test('갈라 연 세션은 원본에서 옮겨 적은 앞부분을 빼고 제 대화부터 읽는다', () => {
+  const start = (at: string) => ({ type: 'queue-operation', operation: 'enqueue', timestamp: at });
+  const copied = [
+    { type: 'mode', mode: 'default' },
+    start('2026-12-16T00:00:10Z'),
+    user('1', '터미널에서 한 말'),
+    assistant('2', [{ type: 'text', text: '터미널의 답' }]),
+  ];
+  const own = [
+    user('11', '이어서 한 말'),
+    assistant('12', [{ type: 'text', text: '이어서 한 답' }]),
+    // 도는 도중에 온 말의 줄은 시작이 아니다
+    start('2026-12-16T00:00:40Z'),
+    user('13', '도중에 한 말'),
+  ];
+  const all = read([...copied, ...own]);
+  const texts = ['이어서 한 말', '이어서 한 답', '도중에 한 말'];
+  assert.deepEqual(
+    all.lines.map((l) => l.text),
+    texts,
+  );
+  assert.equal(all.reader.counts.duplicates, 2);
+  assert.equal(all.reader.session.startedAt, '2026-12-16T00:00:10Z');
+
+  // 옮긴 줄 사이에서 나눠 읽어도 같다
+  const one = new ClaudeReader();
+  for (const r of copied.slice(0, 3)) one.feed(r);
+  const two = new ClaudeReader().resume(JSON.parse(JSON.stringify(one.state())));
+  for (const r of [...copied.slice(3), ...own]) two.feed(r);
+  assert.deepEqual(
+    two.finish().map((l) => l.text),
+    texts,
+  );
+
+  const plain = read([start('2026-12-16T00:00:01Z'), user('1', '새 세션'), user('2', '다음')]);
+  assert.equal(plain.lines.length, 2, '새로 연 세션은 그대로');
+});

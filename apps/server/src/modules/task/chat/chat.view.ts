@@ -118,12 +118,13 @@ export class ChatView {
       /** 대화의 프로젝트 (task.projects, docs/운영.md 13.2). 없으면 null */
       projectId: r.project_id ?? null,
       /** 대화의 모델 · 생각 강도 (2026-11-15 B). null이면 상대 에이전트의 설정 */
-      model: r.model ?? null,
-      effort: r.effort ?? null,
+      ...{ model: r.model ?? null, effort: r.effort ?? null },
       /** 일할 컴퓨터 (T3 2026-12-18): 허브 id. null이면 이 서버 */
       targetHubId: r.target_hub_id ?? null,
       /** 작업 폴더 (L1 2026-12-20): 그 컴퓨터의 절대 경로. null이면 없음 */
       workDir: r.work_dir ?? null,
+      /** 사람이 직접 연 세션에서 이어 온 대화 (O5c · 허브.md 5p-7) */
+      fromSession: r.taken_session_id != null,
       /** 사본에서 일하는 대화 (O2): 준비되면 ready. null이면 원본에서 */
       copy: r.workspace_id
         ? { id: r.workspace_id, branch: r.work_branch, ready: !!r.work_path }

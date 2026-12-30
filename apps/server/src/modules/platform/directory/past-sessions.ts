@@ -9,9 +9,15 @@ export interface PastSession {
   readonly cwd: string | null;
   readonly branch: string | null;
   readonly deviceId: string | null;
+  readonly tool: string;
   readonly turns: number;
   readonly lastAt: Date | null;
 }
+
+/** 그 세션이 어디서 왔는가. sourceId는 그 도구가 붙인 번호 */
+export type PastOrigin = Pick<PastSession, 'tool' | 'ownerId' | 'deviceId'> & {
+  readonly sourceId: string | null;
+};
 
 /** 그 세션의 회차 하나: 사람의 말과 마지막 답. 답이 없으면 아직 끝나지 않은 것 */
 export interface PastTurn {
@@ -27,6 +33,10 @@ export interface PastSessionDesk {
   head(actor: Actor, id: string): Promise<PastSession>;
   /** 이름을 붙일 만큼만 (지난 세션의 제목 · 주인). 없으면 null */
   nameOf(spaceId: string, id: string): Promise<Pick<PastSession, 'title' | 'ownerId'> | null>;
+  /** 사람이 직접 연 세션이 어디서 왔는지. 없거나 Moda · 하위 에이전트의 세션이면 null */
+  originOf(spaceId: string, id: string): Promise<PastOrigin | null>;
+  /** 대화가 그 컴퓨터에 남긴 마지막 CLI 세션 파일 (러너의 세션 자리에서 본 경로). 없으면 null */
+  keptBy(spaceId: string, chatId: string): Promise<{ file: string; at: Date | null } | null>;
   /** to회차까지 끝에서 count개 (오래된 것부터). 글은 cut자까지 */
   turns(id: string, to: number, count: number, cut: number): Promise<readonly PastTurn[]>;
 }

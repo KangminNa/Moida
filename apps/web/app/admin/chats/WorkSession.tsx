@@ -52,19 +52,10 @@ export function WorkSession({
   return (
     <div className="work-session">
       {code && (
-        <div className="work-session-tabs" role="tablist" aria-label="세션에서 볼 것">
-          {PANES.map(([name, label]) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={pane === name}
-              onClick={() => shown.onShow(name, null, name === 'chat' ? null : shown.part)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <PaneTabs
+          pane={pane}
+          onPick={(name) => shown.onShow(name, null, name === 'chat' ? null : shown.part)}
+        />
       )}
       <div className="chat-pane" data-hidden={pane !== 'chat' || undefined}>
         {children}
@@ -79,6 +70,25 @@ export function WorkSession({
           listOnly={pane === 'chat'}
         />
       )}
+    </div>
+  );
+}
+
+/** 위의 대화 · 변경 · 파일 (직접 연 세션도 함께 쓴다) */
+export function PaneTabs({ pane, onPick }: { pane: WorkPane; onPick: (pane: WorkPane) => void }) {
+  return (
+    <div className="work-session-tabs" role="tablist" aria-label="세션에서 볼 것">
+      {PANES.map(([name, label]) => (
+        <button
+          key={name}
+          type="button"
+          role="tab"
+          aria-selected={pane === name}
+          onClick={() => onPick(name)}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

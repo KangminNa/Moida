@@ -44,6 +44,7 @@ async function main(): Promise<void> {
         ? tokened.inApp(
             (path) => feed.folderOk(path),
             (line) => void process.stdout.write(line),
+            (session) => feed.forkFile(session, (line) => void process.stdout.write(line)),
           )
         : tokened,
       feed ? () => feed.current : null,

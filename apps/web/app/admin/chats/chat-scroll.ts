@@ -37,5 +37,10 @@ export function useFollowBottom(change: string) {
     setUnseen(false);
   }, [mark]);
 
-  return { ref: setMark, unseen, jump };
+  /** 위에 지난 대화가 늦게 그려졌을 때: 맨 아래를 보고 있었으면 그 자리를 지킨다 */
+  const settle = useCallback(() => {
+    if (atBottom.current) mark?.scrollIntoView({ block: 'end' });
+  }, [mark]);
+
+  return { ref: setMark, unseen, jump, settle };
 }

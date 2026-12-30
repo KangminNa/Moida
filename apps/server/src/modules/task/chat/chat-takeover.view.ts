@@ -29,14 +29,26 @@ export type TakeoverFromRow = {
   title: string | null;
   owner_id: string | null;
   turn: number;
+  hub_id?: string | null;
+  path?: string | null;
+  taker_id?: string | null;
 };
+/** 내 컴퓨터의 터미널에서 연 세션을 그대로 이어서 할 자리 (허브.md 5p-7). 내 컴퓨터라 경로를 싣는다 */
+export type TakeoverGo = {
+  hubId: string;
+  path: string /** 그 도구가 붙인 번호 */;
+  session: string;
+};
+/** 이어서 한 세션의 파일 (그 컴퓨터의 앱이 세션을 두는 폴더 아래). 터미널에서 다시 이을 때 쓴다 */
+export type TakeoverBack = { hubId: string; path: string; file: string };
 
-/** 이어받기 전에 보는 원본: 고를 회차들과 코드의 자리. 파일 이름 · 경로는 싣지 않는다 */
+/** 이어받기 전에 보는 원본: 고를 회차들과 코드의 자리. 남의 것이면 파일 이름 · 경로는 싣지 않는다 */
 export class TakeoverView {
   constructor(
     private readonly head: TakeoverHead,
     private readonly turns: readonly TakeoverTurn[],
     private readonly code: TakeoverCode | null,
+    private readonly go: TakeoverGo | null,
   ) {}
 
   toJSON() {
@@ -55,6 +67,7 @@ export class TakeoverView {
         commits: this.code.ship?.commits ?? 0,
         files: this.code.ship?.files ?? 0,
       },
+      go: this.go,
     };
   }
 
@@ -71,12 +84,14 @@ export class TakeoverLinksView {
   constructor(
     private readonly from: TakeoverFromRow | null,
     private readonly by: readonly TakeoverFromRow[],
+    private readonly back: TakeoverBack | null = null,
   ) {}
 
   toJSON() {
     return {
       from: this.from && TakeoverLinksView.line(this.from),
       by: this.by.map(TakeoverLinksView.line),
+      back: this.back,
     };
   }
 

@@ -41,6 +41,26 @@ test('앱의 로컬 MCP 줄 (M3): 이 컴퓨터 주소 · 비밀만 받고, 일�
   assert.equal(TokenFeed.localOf('local http://127.0.0.1:1/mcp short'), null);
 });
 
+test('터미널 세션의 파일을 앱에 묻고 같은 번호의 답을 듣는다. 없으면 null', async () => {
+  const input = new PassThrough();
+  const waiting = TokenFeed.read(input);
+  input.write('token t1\n');
+  const feed = await waiting;
+  assert.ok(feed);
+  const asked: { id: string; session: string }[] = [];
+  const ask = (session: string) =>
+    feed.forkFile(session, (line) => asked.push(JSON.parse(line.replace(/^fork /, ''))));
+  const [one, two] = [ask('s-1'), ask('s-2')];
+  assert.deepEqual(
+    asked.map((a) => a.session),
+    ['s-1', 's-2'],
+  );
+  input.write('fork 깨진 줄\n');
+  input.write(`fork ${JSON.stringify({ id: asked[1]?.id, path: null })}\n`);
+  input.write(`fork ${JSON.stringify({ id: asked[0]?.id, path: '/home/me/s-1.jsonl' })}\n`);
+  assert.deepEqual(await Promise.all([one, two]), ['/home/me/s-1.jsonl', null]);
+});
+
 test('작업 폴더 권한 줄 (L1): 쓰기 권한 폴더 안의 있는 폴더만, 다른 모양은 버린다', async () => {
   const { mkdtempSync, mkdirSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

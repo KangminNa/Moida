@@ -41,6 +41,8 @@ export class ModaRunner {
   /** 답을 기다리는 부탁 (F1) */
   private readonly asks = new Map<string, (answer: RunnerAnswer) => void>();
   private static readonly FAILED: RunnerAnswer = { state: 'failed', text: '' };
+  /** 터미널에서 연 세션의 파일을 찾는 길 (이어서 하기, 5p-7) */
+  private forkFile: (session: string) => string | null = () => null;
 
   constructor(
     private readonly files: RunnerFiles | null,
@@ -77,6 +79,20 @@ export class ModaRunner {
     this.child?.stdin?.write(line);
   }
 
+  /** 터미널에서 연 세션의 파일을 찾아 줄 곳을 알린다 (5p-7, ForkFiles) */
+  useForks(find: (session: string) => string | null): void {
+    this.forkFile = find;
+  }
+
+  /** 러너가 물은 세션의 파일을 같은 모양의 줄로 답한다 */
+  private answerFork(body: string): void {
+    try {
+      const { id, session } = JSON.parse(body) as { id?: unknown; session?: unknown };
+      const path = typeof session === 'string' ? this.forkFile(session) : null;
+      this.child?.stdin?.write(`fork ${JSON.stringify({ id, path })}\n`);
+    } catch {}
+  }
+
   /** 사람의 질문에 붙일 지난 세션을 고르게 한다 (F1). 러너가 없거나 끝나면 failed */
   context(ask: RunnerAsk): Promise<RunnerAnswer> {
     const stdin = this.child?.stdin;
@@ -106,6 +122,10 @@ export class ModaRunner {
   private heard(line: string): void {
     if (line.startsWith('live ')) {
       this.live(line.slice('live '.length));
+      return;
+    }
+    if (line.startsWith('fork ')) {
+      this.answerFork(line.slice('fork '.length));
       return;
     }
     if (!line.startsWith('context ')) {

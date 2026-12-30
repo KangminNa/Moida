@@ -18,6 +18,7 @@ import { SigninTerminal } from './signin-terminal';
 //   localMcp     로컬(npm) MCP 커넥터를 npx로 띄울 수 있는가: 내 컴퓨터 러너(연결 값 파일 · 칸이 아님)이고 npx · npm이 있을 때만.
 //                서버 러너 · 칸은 알리지 않아 서버가 그 커넥터(패키지 · 환경 변수)를 싣지 않는다 (검색 S8 (a))
 //   hears        도는 도중에 온 사람의 말을 AI에게 넣어 줄 수 있는 엔진 (RunInbox). 알리면 서버가 그 말을 report_progress의 답으로 준다
+//   forks        사람이 터미널에서 연 세션을 그대로 갈라 열 수 있는 엔진: Moida 앱 안의 러너만 (허브.md 5p-7)
 //   slot         코드 러너 칸의 번호 (MOIDA_RUNNER_SLOT). 칸은 코드 작업만 받는다. next_jobs에는 싣지 않는다:
 //                칸인지는 서버가 기기의 권한(sandbox)으로 정한다 (러너가 말한 값을 믿지 않게)
 // 설치는 시작할 때 한 번 본다. CLI를 새로 깔면 러너를 다시 켠다.
@@ -35,6 +36,7 @@ export class RunnerAbility {
     readonly cliVersions: Readonly<Record<string, string>> = {},
     readonly localMcp = false,
     readonly hears: readonly string[] = [],
+    readonly forks: readonly string[] = [],
   ) {}
 
   static detect(
@@ -69,6 +71,10 @@ export class RunnerAbility {
       config.pairingFile === null && config.slot === null && has('npx') && has('npm'),
       clis
         .filter((engine) => EngineAdapters.hears(engine, versions.get(engine.name) ?? null))
+        .map((engine) => engine.name),
+      clis
+        .filter((engine) => EngineAdapters.forks(engine, versions.get(engine.name) ?? null))
+        .filter(() => config.forkFile !== null)
         .map((engine) => engine.name),
     );
   }
@@ -119,6 +125,7 @@ export class RunnerAbility {
       this.cliVersions,
       this.localMcp,
       this.hears,
+      this.forks,
     );
   }
 
@@ -150,6 +157,7 @@ export class RunnerAbility {
     connector_check: boolean;
     local_mcp: boolean;
     hears: string[];
+    forks?: string[];
     runner_build?: string;
     cli_versions?: Record<string, string>;
   } {
@@ -162,6 +170,7 @@ export class RunnerAbility {
       connector_check: true,
       local_mcp: this.localMcp,
       hears: [...this.hears],
+      ...(this.forks.length === 0 ? {} : { forks: [...this.forks] }),
       ...(this.runnerBuild === null ? {} : { runner_build: this.runnerBuild }),
       ...(Object.keys(this.cliVersions).length === 0
         ? {}

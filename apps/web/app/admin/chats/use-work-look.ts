@@ -62,8 +62,10 @@ export function useWorkSide(tabs: WorkTabs, chat: boolean, code: boolean) {
   /** 사람이 고른 탭. 다른 작업이나 다른 것(대화 · 변경 · 파일)을 보면 처음으로 */
   const [picked, setPicked] = useState<{ on: string; tab: SideTab } | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const on = `${tabs.at}:${tabs.pane}`;
-  const wanted = picked?.on === on ? picked.tab : sideOf(tabs.pane, chat, code);
+  const at = tabs.direct ?? tabs.at;
+  const on = `${at}:${tabs.pane}`;
+  const wanted =
+    picked?.on === on ? picked.tab : sideOf(tabs.pane, chat, code || tabs.direct !== null);
   // 좁으면 파일 목록이 이 칸에 오지 않는다
   const tab = !wide && wanted === 'files' ? 'branch' : wanted;
   return {
@@ -72,6 +74,6 @@ export function useWorkSide(tabs: WorkTabs, chat: boolean, code: boolean) {
     setSlot,
     pick: (next: SideTab) => setPicked({ on, tab: next }),
     /** 그 작업의 코드 화면에 줄 자리. 좁으면 없다 (목록은 파일 옆에) */
-    of: (id: string) => (wide && id === tabs.at ? { list: listOf(tab), slot } : undefined),
+    of: (id: string) => (wide && id === at ? { list: listOf(tab), slot } : undefined),
   };
 }

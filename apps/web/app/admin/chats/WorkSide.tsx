@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import type { Hub, HubOther } from '../../_hub/types';
 import type { ChatSummary } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
+import { DirectBack } from './DirectInfo';
 import { WorkComputer } from './WorkComputer';
 import { WorkAsk, WorkInfo } from './WorkInfo';
 import { SIDES, type SideTab } from './work-side';
@@ -13,6 +14,7 @@ import { SIDES, type SideTab } from './work-side';
 // 기다리는 물음은 어느 탭에서나 맨 위에. 작업을 고르기 전에는 일할 컴퓨터
 export function WorkSide({
   chat,
+  direct,
   code,
   tab,
   wide,
@@ -28,6 +30,8 @@ export function WorkSide({
   onFold,
 }: {
   chat: ChatSummary | null;
+  /** 직접 연 세션을 보는 동안 그 세션의 카드 */
+  direct: ReactNode;
   /** 코드를 볼 수 있는 작업인가 (내 컴퓨터의 폴더에서 한다) */
   code: boolean;
   tab: SideTab;
@@ -61,6 +65,7 @@ export function WorkSide({
   const shown = SIDES.filter((s) => wide || s.key !== 'files');
   const listed = tab === 'files' || tab === 'branch';
   const hubId = chat ? chat.targetHubId : target === 'server' ? null : target;
+  const computer = hubs.find((h) => h.id === hubId)?.name ?? null;
   return (
     <aside className="work-pc" aria-label="작업 정보">
       <div className="work-side-tabs">
@@ -91,13 +96,17 @@ export function WorkSide({
         </button>
       </div>
       {chat && <WorkAsk chat={chat} onAnswer={onAnswer} />}
-      {!chat && listed ? (
+      {tab === 'branch' && direct}
+      {tab === 'branch' && chat?.fromSession && code && (
+        <DirectBack chatId={chat.id} computer={computer} />
+      )}
+      {!chat && !direct && listed ? (
         <Computers hubs={hubs} target={target} onTarget={onTarget} />
       ) : listed ? (
         <>
           {code && !wide ? null : code ? (
             <div className="work-slot" ref={slot} />
-          ) : (
+          ) : direct ? null : (
             <p className="rows-empty">
               {chat?.workDir
                 ? '다른 사람의 작업이라 코드는 볼 수 없어요'

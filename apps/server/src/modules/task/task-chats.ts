@@ -2,6 +2,7 @@ import { ChatQuery } from './chat/chat.query';
 import { ChatService } from './chat/chat.service';
 import { ChatAskService } from './chat/chat-ask.service';
 import { ChatDraftsService } from './chat/chat-drafts.service';
+import { ChatForkQuery } from './chat/chat-fork.query';
 import { ChatPauseService } from './chat/chat-pause.service';
 import { ChatResultService } from './chat/chat-result.service';
 import { ChatRivalQuery } from './chat/chat-rival.query';
@@ -35,6 +36,7 @@ export class TaskChats {
     ChatPauseService,
     ChatRivalQuery,
     ChatRivalService,
+    ChatForkQuery,
     ChatTakenQuery,
     ChatTakeoverQuery,
     DecisionService,

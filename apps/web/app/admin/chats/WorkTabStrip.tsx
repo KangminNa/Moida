@@ -8,6 +8,7 @@ import type { WorkTabs } from './work-tabs';
 // 오른쪽 끝에는 나란히 · 고르기 · 접어 둔 오른쪽 칸 펴기
 export function WorkTabStrip({
   tabs,
+  direct,
   chats,
   left,
   right,
@@ -20,6 +21,8 @@ export function WorkTabStrip({
   onFold,
 }: {
   tabs: WorkTabs;
+  /** 직접 연 세션의 이름 (그것을 보는 동안) */
+  direct: string | null;
   chats: readonly ChatSummary[] | null;
   /** 왼쪽 · 오른쪽 칸이 펴져 있는가 */
   left: boolean;
@@ -27,7 +30,7 @@ export function WorkTabStrip({
   onPick: (id: string) => void;
   onClose: (id: string) => void;
   onNew: () => void;
-  /** 진행판이나 새 작업 탭 닫기 (연 작업으로 돌아간다) */
+  /** 진행판 · 직접 연 세션 · 새 작업 탭 닫기 (연 작업으로 돌아간다) */
   onCloseView: () => void;
   onSplit: () => void;
   onPalette: () => void;
@@ -52,7 +55,7 @@ export function WorkTabStrip({
           return (
             <Tab
               key={id}
-              on={!tabs.board && id === tabs.at}
+              on={!tabs.board && !tabs.direct && id === tabs.at}
               name={chat?.title ?? '…'}
               icon={
                 chat?.workDir || chat?.projectId ? 'branch' : chat?.targetHubId ? 'desktop' : 'chat'
@@ -63,7 +66,10 @@ export function WorkTabStrip({
             />
           );
         })}
-        {(tabs.board || tabs.at === null) && (
+        {tabs.direct && !tabs.board && (
+          <Tab on name={direct ?? '…'} icon="terminal" onClose={onCloseView} />
+        )}
+        {(tabs.board || (tabs.at === null && !tabs.direct)) && (
           <Tab
             on
             name={tabs.board ? '진행판' : '새 작업'}
@@ -82,7 +88,7 @@ export function WorkTabStrip({
         <Icon name="plus" />
       </button>
       <span className="work-tabs-end">
-        {tabs.open.length > 1 && !tabs.board && tabs.at && (
+        {tabs.open.length > 1 && !tabs.board && !tabs.direct && tabs.at && (
           <button
             type="button"
             className="icon-button"

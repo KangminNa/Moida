@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { besideOf, closeTab, openTab, readTabs, stepIn, TABS_MAX, writeTabs } from './work-tabs.ts';
+import {
+  besideOf,
+  closeTab,
+  closeView,
+  openDirect,
+  openTab,
+  readTabs,
+  stepIn,
+  TABS_MAX,
+  type WorkTabs,
+  writeTabs,
+} from './work-tabs.ts';
 
 const A = '01900000-0000-7000-8000-00000000000a';
 const B = '01900000-0000-7000-8000-00000000000b';
@@ -9,7 +20,7 @@ const CHAT = { pane: 'chat', part: null, file: null } as const;
 
 test('주소의 탭: 대화 id만 · 겹침 없이 · 보던 것이 없으면 마지막', () => {
   const tabs = readTabs(new URLSearchParams(`open=${A},nope,${B},${A}&at=${C}&split=1`));
-  assert.deepEqual(tabs, { open: [A, B], at: B, split: true, board: false, ...CHAT });
+  assert.deepEqual(tabs, { open: [A, B], at: B, split: true, board: false, direct: null, ...CHAT });
   const back = writeTabs(new URLSearchParams('q=x'), tabs);
   assert.equal(back.get('q'), 'x');
   assert.deepEqual(readTabs(back), tabs);
@@ -18,12 +29,13 @@ test('주소의 탭: 대화 id만 · 겹침 없이 · 보던 것이 없으면 �
     at: null,
     split: false,
     board: false,
+    direct: null,
     ...CHAT,
   });
 });
 
 test('열기 · 닫기 · 나란히', () => {
-  let tabs = openTab({ open: [], at: null, split: false, board: false, ...CHAT }, A);
+  let tabs = openTab({ open: [], at: null, split: false, board: false, direct: null, ...CHAT }, A);
   tabs = openTab(tabs, B);
   tabs = openTab(tabs, A);
   assert.deepEqual(tabs.open, [A, B]);
@@ -31,15 +43,16 @@ test('열기 · 닫기 · 나란히', () => {
   assert.equal(besideOf({ ...tabs, split: true }), B);
   assert.equal(besideOf(tabs), null);
   const closed = closeTab({ ...tabs, split: true }, A);
-  assert.deepEqual(closed, { open: [B], at: B, split: false, board: false, ...CHAT });
-  let many = {
-    open: [] as string[],
+  assert.deepEqual(closed, { open: [B], at: B, split: false, board: false, direct: null, ...CHAT });
+  let many: WorkTabs = {
+    open: [] as readonly string[],
     at: null as string | null,
     split: false,
     board: false,
+    direct: null,
     ...CHAT,
   };
-  for (let i = 0; i < TABS_MAX + 2; i++) many = { ...openTab(many, `${i}`) } as typeof many;
+  for (let i = 0; i < TABS_MAX + 2; i++) many = openTab(many, `${i}`);
   assert.equal(many.open.length, TABS_MAX);
 });
 
@@ -78,4 +91,17 @@ test('코드 화면: 연 파일까지 주소에 남고, 다른 세션으로 옮�
   assert.deepEqual([openTab(code, B).pane, openTab(code, B).file], ['chat', null]);
   assert.equal(closeTab(code, B).pane, 'changes');
   assert.equal(closeTab(code, A).pane, 'chat');
+});
+
+test('직접 연 세션: 주소에 남고, 열어 둔 작업은 그대로 두고, 닫으면 돌아간다', () => {
+  const work = readTabs(new URLSearchParams(`open=${A},${B}&at=${A}&split=1&pane=files&file=a.ts`));
+  const seen = openDirect(work, C);
+  assert.deepEqual([seen.direct, seen.pane, seen.file, seen.at], [C, 'chat', null, A]);
+  assert.equal(besideOf(seen), null);
+  const code = { ...seen, pane: 'changes' as const, file: 'b.ts' };
+  assert.deepEqual(readTabs(writeTabs(new URLSearchParams(), code)), code);
+  assert.equal(readTabs(new URLSearchParams('session=../x')).direct, null);
+  assert.deepEqual(closeView(code), { ...work, pane: 'chat', file: null });
+  // 이어서 하면 그 대화가 열린다. 같은 작업으로 돌아와도 보던 파일이 섞이지 않는다
+  assert.deepEqual([openTab(code, B).direct, openTab(code, A).pane], [null, 'chat']);
 });

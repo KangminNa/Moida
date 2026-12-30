@@ -31,7 +31,7 @@ export function CodeChanges({
   ...place
 }: CodePlace & {
   base: string | null;
-  chat: { id: string; version: number };
+  chat: { id: string; version: number } | null;
   onSent: () => void;
 }) {
   const { hubId, dir, file, onFile, working, slot, listOnly = false } = place;
@@ -129,7 +129,7 @@ export function CodeChanges({
           </ul>
           {found?.more && <p className="note">바뀐 파일이 많아 500개까지만 보여요</p>}
         </nav>
-        {found && (
+        {found && chat && (
           <CodeShip
             hubId={hubId}
             dir={dir}

@@ -43,12 +43,21 @@ export function CodePanel({
   view: 'changes' | 'files';
   file: string | null;
   onFile: (path: string | null) => void;
-  chat: { id: string; version: number; working: boolean };
+  /** 이 폴더에서 일하는 대화. 직접 연 세션을 볼 때는 아직 없다: 커밋 · PR · 메모 보내기를 감춘다 */
+  chat: { id: string; version: number; working: boolean } | null;
   /** 메모를 보낸 뒤 (대화로 돌아간다) */
   onSent: () => void;
 }) {
   const { desk, change } = useCodeDesk(hubId, dir);
-  const place: CodePlace = { hubId, dir, file, onFile, working: chat.working, slot, listOnly };
+  const place: CodePlace = {
+    hubId,
+    dir,
+    file,
+    onFile,
+    working: chat?.working ?? false,
+    slot,
+    listOnly,
+  };
   // 목록만이면 가운데에는 아무것도 보이지 않는다. 틀은 그대로 둔다: 파일을 열 때 목록이 새로 그려지면 쓰던 커밋 글을 잃는다
   return (
     <div className="code-desk" data-list-only={listOnly || undefined}>
@@ -57,7 +66,7 @@ export function CodePanel({
       ) : (
         <CodeFiles {...place} />
       )}
-      {desk.notes.length > 0 && !listOnly && (
+      {chat && desk.notes.length > 0 && !listOnly && (
         <CodeNotes chat={chat} notes={desk.notes} change={change} onOpen={onFile} onSent={onSent} />
       )}
     </div>

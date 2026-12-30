@@ -3,6 +3,7 @@ import {
   type Actor,
   BaseQuery,
   NotFound,
+  type PastOrigin,
   type PastSession,
   type PastTurn,
   RuleViolation,
@@ -12,7 +13,7 @@ import { SessionReadQuery } from './session-read.query';
 
 type HeadRow = Pick<
   SessionRow,
-  'id' | 'owner_id' | 'cwd' | 'branch' | 'device_id' | 'last_at' | 'parent_kind' | 'origin'
+  'id' | 'owner_id' | 'cwd' | 'branch' | 'device_id' | 'last_at' | 'parent_kind' | 'origin' | 'tool'
 > & { title: string | null; turns: number };
 
 // 이어받을 세션 (platform PastSessions, O5c 2026-12-23, docs/팀.md 8장): 사람이 직접 쓴 Claude Code · Codex 세션의 회차를 정리본에서 읽는다
@@ -20,7 +21,7 @@ type HeadRow = Pick<
 export class SessionPastQuery extends BaseQuery {
   async head(actor: Actor, id: string): Promise<PastSession> {
     const [row] = await this.sql<HeadRow[]>`
-      SELECT id, owner_id, cwd, branch, device_id, last_at, parent_kind, origin,
+      SELECT id, owner_id, cwd, branch, device_id, last_at, parent_kind, origin, tool,
              coalesce(given_title, title) AS title,
              (SELECT coalesce(max(n), 0)::int FROM session.turns WHERE session_id = s.id) AS turns
         FROM session.sessions s
@@ -39,6 +40,7 @@ export class SessionPastQuery extends BaseQuery {
       cwd,
       branch,
       turns,
+      tool: row.tool,
       ownerId: row.owner_id,
       deviceId: row.device_id,
       lastAt: row.last_at,
@@ -53,6 +55,32 @@ export class SessionPastQuery extends BaseQuery {
       SELECT coalesce(given_title, title) AS title, owner_id FROM session.sessions
        WHERE space_id = ${spaceId} AND id = ${id}`;
     return row ? { title: row.title, ownerId: row.owner_id } : null;
+  }
+
+  async originOf(spaceId: string, id: string): Promise<PastOrigin | null> {
+    const [row] = await this.sql<
+      Pick<SessionRow, 'tool' | 'source_id' | 'owner_id' | 'device_id'>[]
+    >`
+      SELECT tool, source_id, owner_id, device_id FROM session.sessions
+       WHERE space_id = ${spaceId} AND id = ${id} AND origin <> 'moda'
+         AND parent_kind IS DISTINCT FROM 'subagent'`;
+    return row
+      ? {
+          tool: row.tool,
+          sourceId: row.source_id,
+          ownerId: row.owner_id,
+          deviceId: row.device_id,
+        }
+      : null;
+  }
+
+  async keptBy(spaceId: string, chatId: string): Promise<{ file: string; at: Date | null } | null> {
+    const [row] = await this.sql<Pick<SessionRow, 'file_key' | 'last_at'>[]>`
+      SELECT file_key, last_at FROM session.sessions
+       WHERE space_id = ${spaceId} AND chat_id = ${chatId} AND origin = 'moda'
+         AND tool = 'claude_code' AND parent_kind IS DISTINCT FROM 'subagent'
+       ORDER BY last_at DESC NULLS LAST, id DESC LIMIT 1`;
+    return row ? { file: row.file_key, at: row.last_at } : null;
   }
 
   async turns(id: string, to: number, count: number, cut: number): Promise<PastTurn[]> {

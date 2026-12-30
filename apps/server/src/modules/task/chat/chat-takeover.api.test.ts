@@ -146,6 +146,7 @@ describe('세션 이어받기 (GET /api/takeover · POST /api/chats takeover)', 
       ownerId: minsuId,
       working: false,
       last: 2,
+      go: null,
     });
     assert.deepEqual(
       (turns as Json[]).map((t) => [t.n, t.ask, t.done]),

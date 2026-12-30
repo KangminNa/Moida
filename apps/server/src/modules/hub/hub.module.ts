@@ -235,7 +235,10 @@ export class HubModule implements OnModuleInit {
       this.shots.usedBlobs(actor, hashes),
     );
     // 허브 앱에서 바로 시키기 (T7): 허브 기기가 연 대화의 대상 컴퓨터
-    this.devices.register({ hubOf: (actor) => this.query.ownId(actor) });
+    this.devices.register({
+      hubOf: (actor) => this.query.ownId(actor),
+      working: (hubId, tool) => this.links.working(hubId, tool),
+    });
     // 작업 폴더 (L1): 대화가 고른 폴더를 그 컴퓨터의 파일 권한이 덮는지
     this.folders.register({
       granted: (actor, hubId) => this.query.folders(actor, hubId),

@@ -25,9 +25,10 @@ import { ChatTurns } from './ChatTurns';
 import { ChatWaits } from './ChatWaits';
 import { useFollowBottom } from './chat-scroll';
 import { useChatUpload } from './chat-upload';
+import { DirectBefore } from './DirectInfo';
 import { checkPlace, RivalPick, RivalToggle } from './RivalPick';
 import { type RivalWish, rivalProblem } from './rival-wish';
-import { TakeLines, TakeOver } from './TakeOver';
+import { TakeOver } from './TakeOver';
 
 /** 도는 상태 (멈추기가 보인다) */
 const RUNNING = ['working'];
@@ -237,7 +238,7 @@ export function ChatThreadPanel({
           onTune={tune}
           readOnly={!mine}
         />
-        <TakeLines from={{ chatId: id }} onPick={onPick} />
+        <DirectBefore chatId={id} mine={mine} onPick={onPick} onShown={follow.settle} />
         {detail.error && <p className="error">{detail.error}</p>}
         {tuning.problem && <p className="error">{tuning.problem}</p>}
         <ChatTurns

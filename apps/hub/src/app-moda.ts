@@ -23,6 +23,7 @@ export class AppModa {
   private folders: readonly string[] = [];
   /** 대화마다 AI에게 알릴 글의 자리 (OverlapMail) */
   private notes: NodeJS.ProcessEnv = {};
+  private forkFile: (session: string) => string | null = () => null;
 
   /** live: 앱 안의 Moda가 지금 하는 일 (V2, ModaRunner). 러너가 꺼지면 null */
   constructor(
@@ -95,6 +96,7 @@ export class AppModa {
       () => ({ ...this.claude.env(), ...this.codex.env(), ...this.notes }),
     );
     runner.useFolders(this.folders);
+    runner.useForks((session) => this.forkFile(session));
     this.runner = runner;
     if (this.files) {
       const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships));
@@ -146,6 +148,11 @@ export class AppModa {
   useFolders(folders: readonly string[]): void {
     this.folders = folders;
     this.runner?.useFolders(folders);
+  }
+
+  /** 터미널에서 연 세션의 파일을 찾아 줄 곳 (5p-7) */
+  useForks(find: (session: string) => string | null): void {
+    this.forkFile = find;
   }
 
   /** 러너를 띄우기 전에 부른다 */

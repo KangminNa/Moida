@@ -23,7 +23,11 @@ before(async () => {
   const on = await api.request('POST', '/api/plugins/browser-tabs/enable', owner);
   assert.equal(on.status, 200, on.text);
 });
-after(() => api.close());
+after(async () => {
+  // 켜 둔 채 끝나면 같은 DB를 쓰는 다음 파일이 켜진 것으로 본다
+  await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
+  await api.close();
+});
 
 async function tool(
   token: string,

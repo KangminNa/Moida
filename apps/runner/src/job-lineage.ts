@@ -15,6 +15,10 @@ export class JobLineage {
     readonly resumeFrom: string | null = null,
     /** 도는 도중에 온 말을 듣는 실행인가 (서버가 되돌려 알린다. 옛 서버면 없다) */
     readonly hears = false,
+    /** 갈라 열 터미널 세션의 번호 (docs/허브.md 5p-7). 이어받은 대화의 첫 실행에만 온다 */
+    readonly source: string | null = null,
+    /** 그 세션의 파일: 러너가 갈라 열기로 했을 때만 */
+    readonly forkPath: string | null = null,
   ) {}
 
   /** next_jobs의 run. 없거나 세션 키가 비면 null */
@@ -22,20 +26,24 @@ export class JobLineage {
     const key = run.text('lineage');
     if (!key) return null;
     const candidate = run.child('resume').optionalText('cli_session');
-    return new JobLineage(key, run.flag('keep'), candidate, null, run.flag('hears'));
+    const source = run.child('fork').optionalText('cli_session');
+    return new JobLineage(key, run.flag('keep'), candidate, null, run.flag('hears'), source);
   }
 
   /** 러너가 정한 이번 실행 */
-  started(resumeFrom: string | null): JobLineage {
-    return new JobLineage(this.key, this.keep, this.candidate, resumeFrom, this.hears);
+  started(resumeFrom: string | null, forkPath: string | null = null): JobLineage {
+    const { key, keep, candidate, hears, source } = this;
+    return new JobLineage(key, keep, candidate, resumeFrom, hears, source, forkPath);
   }
 
+  /** AI가 앞 대화를 이미 갖고 시작하는가 (지시문에 앞 대화를 싣지 않는다) */
   get resumed(): boolean {
-    return this.resumeFrom !== null;
+    return this.resumeFrom !== null || this.forkPath !== null;
   }
 
-  /** 맨 앞 단락: 재개한 실행이면 이어서 하는 실행이라는 머리글 (틀 resumed). 아니면 null */
+  /** 맨 앞 단락: 재개한 실행이면 이어서 하는 실행이라는 머리글 (틀 resumed · forked). 아니면 null */
   head(prompts: PromptPack): string | null {
+    if (this.forkPath !== null) return prompts.fill('forked', {});
     return this.resumed ? prompts.fill('resumed', {}) : null;
   }
 }
