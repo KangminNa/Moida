@@ -4,9 +4,25 @@ import { type AiChild, type AiProcess, ChildExit } from './ai-process';
 import { CodexLines } from './codex-lines';
 import { Json } from './json';
 
+/** 이어받을 앞 세션 */
+export interface CodexResume {
+  readonly thread: string;
+  /** 앞 대화를 뺀 지시 */
+  readonly prompt: string;
+  /** 빈 글이면 CLI의 기본 */
+  readonly model: string;
+  readonly effort: string;
+  readonly sandbox: string;
+}
+
 /** 두 방식으로 Codex를 띄우는 법과 첫 지시 */
 export interface CodexOpening {
+  /** 새로 시작할 때의 지시 (앞 대화를 글로 싣는다) */
   readonly prompt: string;
+  /** 없으면 새로 시작한다 */
+  readonly resume: CodexResume | null;
+  /** 세션 파일을 남기는가 */
+  readonly keep: boolean;
   /** 지시에 붙일 사진의 절대 경로 */
   readonly photos: readonly string[];
   readonly cwd: string;
@@ -24,6 +40,9 @@ interface Said {
 /**
  * 일하는 도중에 말을 받는 Codex (이어서 말하기 2단계, 2026-12-30): 공식 CLI의 `codex app-server`와 표준 입출력의 JSON 한 줄씩으로 말한다.
  *   시작     initialize → thread/start → turn/start(지시와 사진)
+ *   이어받기 thread/start 대신 thread/resume. 거절되면(세션 파일이 없음 등) 새로 시작하고 지시도 앞 대화를 실은 것으로 준다.
+ *            모델 · 강도 · sandbox는 그대로 두면 앞 실행의 값이 남아 이번 값을 알려 준다 (0.164.0 · 0.180.0에서 잼).
+ *            CLI의 기본을 쓰는 일이면 기본이 무엇인지 model/list로 묻는다
  *   도중     turn/steer. AI는 하던 도구가 끝나면 읽는다. 답을 쓰던 중이면 멈추고 새 말까지 넣어 다시 쓴다
  *   늦은 말  그 차례가 막 끝나 거절되면 같은 대화의 새 차례로 준다 (한 번 더 답하고 답을 잇는다)
  *   물음     권한을 더 달라는 물음은 모두 거절한다 (approval_policy never라 보통 오지 않는다)
@@ -41,12 +60,13 @@ export class CodexTalk implements AiChild {
 
   readonly exited: Promise<ChildExit>;
   private child: AiProcess;
-  private readonly lines = new CodexLines();
+  private lines = CodexLines.fresh();
   /** 물은 것의 번호 → 답을 받을 곳 */
   private readonly answers = new Map<number, (answer: Json) => void>();
   private asked = 0;
   private thread = '';
   private model = '';
+  private resumed = false;
   /** 도는 차례. 없으면 null */
   private turn: string | null = null;
   /** 차례를 열어 달라고 했고 아직 시작하지 않았다 */
@@ -66,13 +86,8 @@ export class CodexTalk implements AiChild {
     this.exited = this.watch(this.child);
     this.ask('initialize', { clientInfo: { name: 'moida', version: '1' } }, () => {
       this.child.write({ method: 'initialized' });
-      // sandbox · 승인 · 모델은 config.toml의 값 그대로 (여기서 다시 주지 않는다)
-      this.ask('thread/start', { cwd: opening.cwd, ephemeral: true }, (result) => {
-        this.thread = result.child('thread').text('id');
-        this.model = result.text('model');
-        const photos = opening.photos.map((path) => ({ type: 'localImage', path }));
-        this.begin({ text: opening.prompt, uuid: randomUUID() }, photos);
-      });
+      if (opening.resume) this.resume(opening.resume);
+      else this.fresh();
     });
   }
 
@@ -102,6 +117,48 @@ export class CodexTalk implements AiChild {
     this.closed = true;
     await this.child.kill();
     await this.exited;
+  }
+
+  /** 새 대화. sandbox · 승인 · 모델은 config.toml의 값 그대로 (여기서 다시 주지 않는다) */
+  private fresh(): void {
+    const { cwd, keep, prompt } = this.opening;
+    this.thread = '';
+    this.lines = CodexLines.fresh();
+    this.ask('thread/start', { cwd, ephemeral: !keep }, (result) => this.opened(result, prompt));
+  }
+
+  private resume(resume: CodexResume): void {
+    const { cwd } = this.opening;
+    const { thread: threadId, prompt, sandbox } = resume;
+    // 앞 실행까지의 토큰 합이 답보다 먼저 올 수 있어 미리 듣는다
+    this.thread = threadId;
+    this.lines = CodexLines.resuming();
+    const refused = () => this.fresh();
+    const reopen = (listed: readonly Json[]) => {
+      const mine = (m: Json) =>
+        resume.model === '' ? m.flag('isDefault') : m.text('model') === resume.model;
+      const known = listed.find(mine);
+      const model = resume.model || known?.text('model');
+      if (!model) return refused();
+      const effort = resume.effort || known?.text('defaultReasoningEffort');
+      const config = effort ? { config: { model_reasoning_effort: effort } } : {};
+      const params = { threadId, cwd, excludeTurns: true, sandbox, model, ...config };
+      const then = (result: Json) => {
+        this.resumed = true;
+        this.opened(result, prompt);
+      };
+      this.ask('thread/resume', params, then, refused);
+    };
+    const list = (result: Json) => reopen(result.list('data'));
+    this.ask('model/list', { includeHidden: true }, list, () => reopen([]));
+  }
+
+  /** 대화가 열렸다: 첫 지시를 준다 */
+  private opened(result: Json, prompt: string): void {
+    this.thread = result.child('thread').text('id');
+    this.model = result.text('model');
+    const photos = this.opening.photos.map((path) => ({ type: 'localImage', path }));
+    this.begin({ text: prompt, uuid: randomUUID() }, photos);
   }
 
   /** 끝날 때까지. 첫 차례도 시작하지 못하고 끝났으면 codex exec로 다시 띄워 그 끝을 */
@@ -144,8 +201,10 @@ export class CodexTalk implements AiChild {
   }
 
   private started(turn: string): void {
-    if (!this.began)
-      this.tell({ type: 'thread.started', thread_id: this.thread, model: this.model });
+    if (!this.began) {
+      const { thread, model, resumed } = this;
+      this.tell({ type: 'thread.started', thread_id: thread, model, resumed });
+    }
     this.began = true;
     this.starting = false;
     this.turn = turn;

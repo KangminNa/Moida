@@ -32,6 +32,7 @@ type Json = Record<string, unknown>;
 
 const FAKE_CLI = resolve(__dirname, 'fake-claude.mjs');
 const FAKE_CODEX = resolve(__dirname, 'fake-codex.mjs');
+const FAKE_CODEX_TALK = resolve(__dirname, 'fake-codex-talk.mjs');
 const RUNNER_MAIN = resolve(__dirname, '../src/main.ts');
 const OAUTH_TOKEN = `claude-${randomUUID()}`;
 /** 가짜 CLI의 assistant 줄이 낸 420에 result의 합계가 7을 더한다 */
@@ -346,6 +347,7 @@ const tokens = (task: Json): number => events(task).reduce((sum, e) => sum + Num
 before(async () => {
   chmodSync(FAKE_CLI, 0o755);
   chmodSync(FAKE_CODEX, 0o755);
+  chmodSync(FAKE_CODEX_TALK, 0o755);
   spyDir = mkdtempSync(join(tmpdir(), 'moida-e2e-'));
   // 결과물: 시험 컴퓨터의 디스크가 작아도 받게 (기본은 20GB를 늘 남긴다)
   process.env.MOIDA_DISK_RESERVE_GB = '0';
@@ -1915,6 +1917,85 @@ describe('Codex로 일한다', () => {
     const refresh = String(((await storedAuth()).tokens as Json).refresh_token);
     assert.equal(JSON.stringify(done).includes(refresh), false);
     assert.ok(JSON.stringify(done).includes('[지움: 토큰]'));
+  });
+});
+
+// 이어지게 2단계 (2026-12-30): 멈춘 데서 이어받고, 한 일을 세션으로 서버에 모은다. 로그인은 위 묶음의 것을 쓴다
+describe('Codex가 앞 실행을 이어 간다', () => {
+  let runner: RunnerProcess;
+
+  before(async () => {
+    runner = RunnerProcess.start(api.baseUrl, {
+      MOIDA_RUNNER_CODEX_CLI: FAKE_CODEX_TALK,
+      MOIDA_RUNNER_CONCURRENCY: '3',
+    });
+    await runner.logged('일할 수 있는 AI: claude, codex');
+  });
+
+  after(async () => {
+    assert.equal(await runner.stop(), 0);
+  });
+
+  test('승인 뒤 다시 빌린 일은 같은 Codex 세션을 재개하고, 그 세션이 서버에 하나로 모인다', async () => {
+    const spy = new Spy();
+    const agent = await newAgent({ tool: 'codex', name: 'Codex 잇기' });
+    const created = await newTask(agent, `${spy.mark} [fake:hang]`);
+    const first = await spy.seen();
+    const id = String(created.id);
+    assert.equal(first.resumed, false);
+    await until('첫 실행의 CLI 세션', async () => {
+      const [row] = await db.sql`SELECT cli_session FROM task.task_runs WHERE task_id = ${id}`;
+      return row?.cli_session === first.thread ? true : null;
+    });
+    ok(
+      await api.mcp(String(first.token), 'tools/call', {
+        name: 'request_approval',
+        arguments: {
+          request_id: randomUUID(),
+          action: 'sns.post.publish',
+          target_kind: 'post',
+          target_id: randomUUID(),
+          target_version: 4,
+          note: '공개해 주세요',
+        },
+      }),
+    );
+    const { approvals } = ok(await api.get('/api/approvals', owner)) as { approvals: Json[] };
+    const approval = approvals.find((a) => a.taskId === id) as Json;
+    ok(
+      await api.request('POST', `/api/approvals/${approval.id}/decide`, owner, {
+        version: approval.version,
+        decision: 'revise',
+        note: '제목을 바꿔 주세요',
+      }),
+    );
+    const task = await taskIn(id, 'done');
+    assert.deepEqual(task.result, { text: '이어서 끝' });
+
+    const second = JSON.parse(readFileSync(spy.path, 'utf8')) as Json;
+    assert.equal(second.resumed, true);
+    assert.equal(second.thread, first.thread);
+    assert.match(String(second.prompt), /^# 이어서 하는 실행/);
+    const runs = await db.sql`
+      SELECT cli_session, resumed FROM task.task_runs WHERE task_id = ${id} ORDER BY seq`;
+    assert.deepEqual(
+      runs.map((r) => [r.cli_session, r.resumed]),
+      [
+        [first.thread, false],
+        [first.thread, true],
+      ],
+    );
+
+    const sessions = await until('서버에 모인 세션', async () => {
+      const rows = await db.sql`
+        SELECT s.tool, (SELECT count(*)::int FROM session.lines l WHERE l.session_id = s.id AND l.text = '이어서 끝') AS said
+        FROM session.sessions s WHERE s.source_id = ${String(first.thread)}`;
+      return rows.some((r) => r.said === 1) ? rows : null;
+    });
+    assert.deepEqual(
+      sessions.map((r) => r.tool),
+      ['codex'],
+    );
   });
 });
 

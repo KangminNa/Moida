@@ -189,6 +189,9 @@
 {{textBody}}
 >>>>>>>> 글 파일 끝{{/textBody}}{{#textMissed}}글 파일 (id {{id}}) · 받지 못해 읽을 수 없습니다. 내용을 짐작하지 말고 결과에 적어 관리자에게 알립니다{{/textMissed}}{{#photoPath}}사진 · {{photoPath}}에 받아 두었습니다. 그 파일을 읽어 사진을 직접 봅니다{{/photoPath}}{{#photoNumber}}사진 · 이 지시에 붙인 그림 {{photoNumber}}번입니다{{/photoNumber}}{{#photoMissed}}사진 (id {{id}}) · 받지 못해 볼 수 없습니다. 사진의 내용을 짐작하지 말고, 필요하면 결과에 적어 관리자에게 알립니다{{/photoMissed}}{{#read}}read_url로 읽기 · {{url}}{{/read}}{{#screen}}관리자가 보고 있는 서버 브라우저 화면 · {{url}} (이 화면에서 할 일은 browse로 맡깁니다. target은 비워 두면 서버가 이 화면의 사이트로 채우고, 브라우저 에이전트가 그 탭에서 이어 합니다){{#area}} · 관리자가 가리킨 영역: {{area}} (화면 크기에 대한 비율, 이 영역의 것을 말합니다){{/area}}{{/screen}}{{#session}}관리자가 넣은 지난 세션 (id {{id}}{{#turn}} · {{turn}}회차{{/turn}}) · 지난 세션 묶음의 맨 위에 실었습니다. 더 필요하면 session_outline · session_read로 읽습니다{{/session}}
 
+<!-- skill-known -->
+앞 실행의 지시문에 실린 스킬과 같습니다. 그 글을 그대로 따릅니다.
+
 <!-- resumed -->
 # 이어서 하는 실행
 앞 실행의 대화(CLI 세션)를 이어 갑니다. 앞에서 읽은 것 · 정한 것은 그대로 기억합니다.

@@ -1,5 +1,6 @@
 import type { AiStream } from './ai-tool';
 import { pause } from './backoff';
+import type { CliSessions } from './cli-sessions';
 import type { Job } from './job';
 import type { JobLineage } from './job-lineage';
 import type { LineagePlace, LineageStore } from './lineage-store';
@@ -24,8 +25,8 @@ export class RunRecorder {
 
   constructor(
     private readonly store: LineageStore,
-    /** 엔진이 CLI 세션을 남기고 재개하는가 (EngineAdapter.resumes) */
-    private readonly resumes: boolean,
+    /** 엔진이 세션 파일을 두는 법. null이면 남기지도 재개하지도 않는다 (EngineAdapter.sessions) */
+    private readonly sessions: CliSessions | null,
     private readonly log: RunLog,
     /** 세션 파일을 넣을 서버 (S1c). 없으면 넣지 않는다 (시험) */
     private readonly server: MoidaServer | null = null,
@@ -36,22 +37,27 @@ export class RunRecorder {
     const lineage = job.lineage;
     if (lineage === null || job.runToken === null) return job;
     this.taskId = job.taskId;
-    if (lineage.keep && this.resumes)
-      this.place = await this.claim(lineage.key, job.chat?.redirected ?? false).catch((error) => {
+    const { sessions } = this;
+    const cutOk = job.chat?.redirected ?? false;
+    if (lineage.keep && sessions)
+      this.place = await this.claim(lineage.key, sessions, cutOk).catch((error) => {
         this.log.info(`${job.taskId}: 세션 키의 자리를 잡지 못해 새로 시작해요: ${error.message}`);
         return null;
       });
-    const cutOk = job.chat?.redirected ?? false;
     const resumeFrom = (await this.place?.resumable(lineage.candidate, cutOk)) ?? null;
     this.lineage = lineage.started(resumeFrom);
     return job.withLineage(this.lineage);
   }
 
   /** 멈추고 바꾼 회차면 앞 실행이 꺼지며 자리를 놓을 때까지 잠깐 기다린다 */
-  private async claim(key: string, redirected: boolean): Promise<LineagePlace | null> {
+  private async claim(
+    key: string,
+    sessions: CliSessions,
+    redirected: boolean,
+  ): Promise<LineagePlace | null> {
     const until = Date.now() + (redirected ? RunRecorder.HANDOVER_MS : 0);
     for (;;) {
-      const place = await this.store.claim(key);
+      const place = await this.store.claim(key, sessions);
       if (place !== null || Date.now() >= until) return place;
       await pause(RunRecorder.HANDOVER_STEP_MS);
     }

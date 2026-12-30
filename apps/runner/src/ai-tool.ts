@@ -29,6 +29,8 @@ export interface AiStream {
   readonly connectorCalls: readonly ConnectorCall[];
   /** CLI가 알린 세션 id (CLI 세션 재개, 2026-11-17). 모르면 null */
   readonly sessionId: string | null;
+  /** 앞 세션을 정말 이어받았는가. 없으면 러너가 정한 대로 이어받은 것으로 본다 (JobLineage.resumed) */
+  readonly resumed?: boolean;
   /** 표준 입력으로 준 말 가운데 AI가 읽은 것의 uuid. 열린 입력을 쓰지 않는 CLI에는 없다 (RunInbox) */
   takeRead?(): readonly string[];
   /** 지난번에 물은 뒤로 답(차례의 끝)이 나왔는가 */

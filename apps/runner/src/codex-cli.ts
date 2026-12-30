@@ -1,9 +1,11 @@
 import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { AiMask } from './ai-mask';
 import { type AiChild, AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
 import { CliCommand } from './cli-command';
+import { CODEX_SESSIONS } from './cli-sessions';
 import { CodexConfig } from './codex-config';
 import { CodexSignin } from './codex-signin';
 import { CodexStream } from './codex-stream';
@@ -13,12 +15,15 @@ import type { EngineAdapter } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
 import type { Job } from './job';
 import { JobWorkspace } from './job-workspace';
+import type { LineagePlace } from './lineage-store';
 import type { PromptPack } from './prompt-pack';
 import type { RunnerConfig } from './runner-config';
 import type { SandboxRoom } from './sandbox-room';
 
 // Codex CLI를 부르는 법: 공식 `codex exec --json`을 ChatGPT 구독 로그인(auth.json)으로 그대로 띄운다.
-// 대화의 회차(도중에 온 말을 듣는 실행)는 같은 설정으로 공식 `codex app-server`를 띄운다 (CodexTalk, 2026-12-30).
+// 대화의 회차(도중에 온 말을 듣는 실행)와 세션을 남기는 일은 같은 설정으로 공식 `codex app-server`를 띄운다 (CodexTalk, 2026-12-30).
+// 세션: 남기는 일(run.keep)은 세션 키의 고정 자리에서 돌고 다음 실행이 그 세션을 이어받는다. codex exec는 늘 새로 (--ephemeral):
+//       exec resume은 폴더 제한을 받지 않고 토큰을 앞 실행까지 더해 알린다.
 //
 // 격리: CODEX_HOME은 작업마다 새 설정 폴더(config/)라 사용자의 설정 · MCP · 규칙 · 기록을 물려받지 않는다.
 // 권한: 셸을 끈다 (features.shell_tool · unified_exec). 남는 것은 작업 폴더 안 파일 고치기(apply_patch)와 moida MCP뿐이다.
@@ -26,7 +31,7 @@ import type { SandboxRoom } from './sandbox-room';
 //       읽기는 sandbox가 막지 않아서(실험으로 확인) 셸을 끄는 것이 첫 벽이다.
 //       작업 폴더는 믿지 않는 폴더로 적는다: 폴더 안의 .codex 설정 · 훅을 읽지 않게 (2026-12-30).
 //       --strict-config: 설정 이름이 바뀐 버전이면 셸이 조용히 열리지 않고 시작부터 실패한다.
-// 스킬: 셸이 없어 SKILL.md를 스스로 읽지 못하므로 지시문에 넣는다.
+// 스킬: 셸이 없어 SKILL.md를 스스로 읽지 못하므로 지시문에 넣는다. 이어받은 세션이 같은 글을 기억하면 다시 넣지 않는다.
 // MCP: moida (브라우저 작업이면 playwright, 허락한 외부 도구 x-*). 작업 토큰 · 외부 도구의 머리글 값은 환경 변수로만 넘기고
 //      (bearer_token_env_var · env_http_headers), 셸 명령에는 기본만 넘긴다(shell_environment_policy).
 //      Moida가 아닌 서버에는 default_tools_approval_mode = "approve": 붙일지와 끌 도구는 이미 관리자와 서버가 정했고,
@@ -85,14 +90,29 @@ export class CodexCli implements AiTool {
   private shell = false;
   /** 도중에 온 말을 듣는 실행인가 (JobLineage.hears) */
   private hears = false;
+  /** 세션 파일을 남기는가 (세션 키의 고정 자리에서 돈다) */
+  private keep = false;
+  /** 이어받을 앞 세션. 새로 시작하면 null */
+  private resumeFrom: string | null = null;
+  /** 그 세션이 이번 스킬 글을 기억하는가 */
+  private knowsSkill = false;
   /** 새것이 와서 시작한 회차 (8p장): 쓰는 곳 없이 */
   private readOnly = false;
   /** 이 일에 붙인 외부 도구 (2차 7단계). MCP가 붙는 일이고 셸이 없을 때만 */
   private tools: readonly ExternalMcp[] = [];
 
-  async open(job: Job, room: SandboxRoom | null = null): Promise<JobWorkspace> {
-    // 세션은 늘 새로 (--ephemeral, 재개하지 않는다)
-    const workspace = await JobWorkspace.open(null, null, null, this.skillsDir, room);
+  async open(
+    job: Job,
+    room: SandboxRoom | null = null,
+    place: LineagePlace | null = null,
+  ): Promise<JobWorkspace> {
+    const { skillsDir } = this;
+    const workspace = await JobWorkspace.open(null, null, null, skillsDir, room, null, place);
+    this.keep = place !== null;
+    this.resumeFrom = place === null ? null : (job.lineage?.resumeFrom ?? null);
+    const skill = AiMask.hide(this.skillOf(job)?.trim() ?? '');
+    this.knowsSkill =
+      this.resumeFrom !== null && ((await place?.remembers(this.resumeFrom, skill)) ?? false);
     const mcp = job.runToken === null ? null : this.mcpUrl;
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.devtools = mcp === null ? null : DevtoolsMcp.for(job);
@@ -110,7 +130,8 @@ export class CodexCli implements AiTool {
         job.runtime,
         this.tools,
         this.devtools,
-        await CodexConfig.foldersOf(workspace.workDir),
+        // 사람 폴더는 자리를 만든 뒤에 정해진다 (JobWorkspace.workIn): 일이 도는 폴더를 적는다
+        await CodexConfig.foldersOf(job.workDir ?? workspace.workDir),
       ),
       { mode: 0o600 },
     );
@@ -128,6 +149,18 @@ export class CodexCli implements AiTool {
     ];
   }
 
+  private get sandbox(): string {
+    if (this.shell) return 'danger-full-access';
+    return this.readOnly ? 'read-only' : 'workspace-write';
+  }
+
+  /** 서버가 실어 보낸 판이 먼저, 옛 서버면 디스크의 skills/ */
+  private skillOf(job: Job): string | null {
+    const shipped = job.skillPackage?.skillMd ?? null;
+    if (shipped !== null || job.skill === null) return shipped;
+    return JobWorkspace.skillText(job.skill, this.skillsDir);
+  }
+
   /** photos: 지시에 붙일 사진 (작업 폴더 안의 경로, 대화에 사진 넣기 ②-b) */
   args(workspace: JobWorkspace, photos: readonly string[] = []): readonly string[] {
     return [
@@ -139,7 +172,7 @@ export class CodexCli implements AiTool {
       '--skip-git-repo-check',
       '--ephemeral',
       '--sandbox',
-      this.shell ? 'danger-full-access' : this.readOnly ? 'read-only' : 'workspace-write',
+      this.sandbox,
       '--cd',
       workspace.workDir,
       // 사람 폴더(L1)에서 돌면 결과물 폴더는 그 밖이라 쓰기를 열어 준다
@@ -174,20 +207,27 @@ export class CodexCli implements AiTool {
     prompts: PromptPack,
     onLine: (line: string) => void,
   ): AiChild {
-    // 서버가 실어 보낸 판이 먼저, 옛 서버면 디스크의 skills/
-    const skill =
-      job.skillPackage?.skillMd ??
-      (job.skill === null ? null : JobWorkspace.skillText(job.skill, this.skillsDir));
-    const prompt = job.prompt(prompts, false, skill, workspace.outputsDir);
+    const skill = this.skillOf(job);
+    const { outputsDir } = workspace;
+    // 이어받지 못하면 앞 대화를 글로 실은 지시로 새로 시작한다
+    const fresh = job.withLineage(job.lineage?.started(null) ?? null);
+    const prompt = fresh.prompt(prompts, false, skill, outputsDir);
     const photos = job.refs.attachedPhotos;
     const env = this.env(job, workspace, process.env);
     const { workDir: cwd, user } = workspace;
     const run = (args: readonly string[], said: string | null, hear: (line: string) => void) =>
       new AiProcess(this.bin, args, cwd, env, said, hear, user);
     const exec = () => run(this.args(workspace, photos), prompt, onLine);
-    if (!this.hears) return exec();
+    if (!this.hears && !this.keep) return exec();
+    const { resumeFrom: thread, sandbox } = this;
+    const { model } = job.runtime;
+    const effort = CodexConfig.EFFORTS.includes(job.runtime.effort) ? job.runtime.effort : '';
+    const known = this.knowsSkill ? prompts.fill('skill-known') : skill;
+    const again = job.prompt(prompts, false, known, outputsDir);
     const opening = {
       prompt,
+      resume: thread === null ? null : { thread, prompt: again, model, effort, sandbox },
+      keep: this.keep,
       photos: photos.map((file) => resolve(cwd, file)),
       cwd,
       talk: (hear: (line: string) => void) => run(this.talkArgs(workspace), null, hear),
@@ -239,7 +279,7 @@ export class CodexEngine implements EngineAdapter {
   readonly ownLogin = null;
   readonly ownFile = 'MOIDA_CODEX_AUTH_FILE';
   readonly ownMethod = 'subscription';
-  readonly resumes = false;
+  readonly sessions = CODEX_SESSIONS;
   /** 재 본 가장 옛 버전 (서버 이미지의 버전) */
   readonly hearsFrom = [0, 164, 0];
   /** 받은 사진을 codex exec --image로 지시에 붙인다 (셸이 없어 파일을 그림으로 읽는 길이 없다) */

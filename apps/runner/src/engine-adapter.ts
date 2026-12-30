@@ -1,6 +1,7 @@
 import type { ChildExit } from './ai-process';
 import type { AiTool } from './ai-tool';
 import { ClaudeEngine } from './claude-cli';
+import type { CliSessions } from './cli-sessions';
 import { CodexEngine } from './codex-cli';
 import { GeminiEngine } from './gemini-cli';
 import type { PhotoSight } from './job-photos';
@@ -53,10 +54,8 @@ export interface EngineAdapter {
   readonly ownFile: string | null;
   /** 그 로그인의 방식 (2026-12-01): Claude의 setup-token은 구독, Gemini의 키는 API 키 */
   readonly ownMethod: string;
-  /**
-   * CLI 세션을 남기고 재개하는가 (2026-11-17). 아니면 늘 새로 시작한다
-   */
-  readonly resumes: boolean;
+  /** CLI가 세션 파일을 두는 법 (남기고 재개하는 엔진만, 2026-11-17 · Codex는 2026-12-30). null이면 늘 새로 시작한다 */
+  readonly sessions: CliSessions | null;
   /** 일하는 도중에 온 말을 듣는 가장 옛 CLI 버전 (이어서 말하기, 2026-12-29). 없으면 듣지 못하는 엔진 */
   readonly hearsFrom?: readonly number[];
   /**
