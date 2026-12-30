@@ -11,7 +11,7 @@
 
 **한국어** · [English](#english)
 
-[이렇게 씁니다](#이렇게-씁니다) · [시스템 설계](#세션을-중심으로-한-시스템-설계) · [시작하기](#시작하기) · [지금 상태](#지금-상태) · [개발자용](#개발자용)
+[이렇게 씁니다](#이렇게-씁니다) · [무엇이 다른가](#무엇이-다른가) · [시스템 설계](#세션을-중심으로-한-시스템-설계) · [시작하기](#시작하기) · [지금 상태](#지금-상태) · [개발자용](#개발자용)
 
 </div>
 
@@ -40,6 +40,14 @@ Moida는 나와 팀의 세션을 내 서버 한곳에 모읍니다. 에이전트
 | **혼자 만드는 도윤** | 같은 일을 Claude와 Codex에 함께 맡기고, 바뀐 코드와 테스트 결과를 비교해 하나를 고릅니다 |
 
 세션 모으기, 지난 세션 붙이기, 도구에서 맡기기, 직접 연 세션 보기는 처음에 꺼져 있습니다. 앱의 **연결** 탭에서 하나씩 켭니다.
+
+## 무엇이 다른가
+
+세션을 모으거나 찾아 주는 도구는 이미 많습니다. Moida는 그 기억이 **다음 일로 이어지는 데**까지 맡습니다.
+
+- **동료의 일을 이어받습니다.** 팀원의 세션을 원하는 곳까지 물려받아 내 새 세션을 엽니다. 원본은 그대로 있고, 일은 내 컴퓨터와 내 구독으로 합니다. 동료의 권한과 승인은 따라오지 않습니다.
+- **기억이 실행까지 갑니다.** 찾은 것을 보여 주고 끝내지 않고, 허락받은 컴퓨터의 파일 · 명령 · 브라우저로 이어서 합니다. 동료의 컴퓨터도 주인이 허락한 앱과 폴더에서 정한 기한만큼 쓸 수 있습니다.
+- **모르면 붙이지 않습니다.** 쓰던 Claude Code나 Codex에 붙일 세션을 제때 고르지 못하면, 틀린 기억을 넣는 대신 질문을 그대로 보냅니다.
 
 ## 세션을 중심으로 한 시스템 설계
 
@@ -311,7 +319,7 @@ pnpm --filter @moida/hub build:app
 
 [한국어](#moida) · **English**
 
-[How people use it](#how-people-use-it) · [System design](#system-design-built-around-sessions) · [Getting started](#getting-started) · [Status](#status)
+[How people use it](#how-people-use-it) · [What makes it different](#what-makes-it-different) · [System design](#system-design-built-around-sessions) · [Getting started](#getting-started) · [Status](#status)
 
 </div>
 
@@ -340,6 +348,14 @@ Other people use it like this.
 | **Doyun, solo builder** | Gives the same task to Claude and Codex, compares the changes and test results, and keeps one |
 
 Collecting sessions, attaching past sessions, handing work over from other tools and showing sessions you opened yourself are all off at first. You turn them on one by one in the app's **연결** (Connections) tab.
+
+## What makes it different
+
+Plenty of tools collect or search sessions. Moida also carries that memory **into the next piece of work**.
+
+- **Pick up a teammate's work.** Take over a teammate's session up to the point you choose, as a new session of your own. The original stays as it was, and the work runs on your computer and your subscription. Their permissions and approvals do not come along.
+- **Memory leads to action.** Moida does not stop at showing what it found. It continues with the files, commands and browser of a computer you allowed. A teammate's computer can be used too, within the apps, folders and time its owner grants.
+- **If unsure, it adds nothing.** When it cannot choose the right session in time for Claude Code or Codex, it sends your question as it is rather than adding the wrong memory.
 
 ## System design built around sessions
 
