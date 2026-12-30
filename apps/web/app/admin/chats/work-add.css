@@ -1,0 +1,381 @@
+/* 프로젝트 추가 창 (WorkAddProject, docs/허브.md 5d-8). 모양은 Moida 앱의 같은 창(apps/hub/app/app.css .add-*)과 같다.
+   뒤의 가림막은 고르기 창(.work-palette-back)을 함께 쓴다 */
+.work-add {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  height: min(590px, 100%);
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--subtle);
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    0 24px 70px var(--shadow);
+  font-size: 0.875rem;
+}
+
+.work-add button:not(.cta, .ghost) {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.work-add > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 0 22px;
+}
+
+.work-add h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.work-add > header button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+
+.work-add > nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 18px 0;
+}
+
+.work-add > nav button {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9px;
+}
+
+.work-add > header button:hover,
+.work-add > nav button:hover,
+.work-add > nav button[aria-current] {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.work-add-hosts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 14px 22px 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.work-add-hosts > span {
+  margin-right: 4px;
+}
+
+.work-add .work-add-hosts button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  background: var(--raised);
+}
+
+.work-add .work-add-hosts button:hover:enabled,
+.work-add .work-add-hosts button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.work-add .work-add-hosts button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.work-add .work-add-hosts button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.work-add-hosts i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+
+.work-add-hosts i[data-on] {
+  background: var(--ok);
+  box-shadow: none;
+}
+
+.work-add-find {
+  flex: none;
+  height: 40px;
+  margin: 12px 22px 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--fg);
+  font: inherit;
+}
+
+.work-add-find::placeholder {
+  color: var(--faint);
+}
+
+.work-add-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 12px;
+}
+
+.work-add-list > p {
+  margin: 8px 12px;
+}
+
+.work-add-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 12px;
+  border-radius: 10px;
+}
+
+.work-add-row:hover {
+  background: var(--raised);
+}
+
+.work-add-row[data-on] {
+  background: var(--hover);
+}
+
+.work-add-row > button:first-child {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  padding: 9px 0 9px 12px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.work-add-row b {
+  color: var(--fg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.work-add-row i {
+  margin-left: 7px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-size: 0.71875rem;
+  font-style: normal;
+}
+
+.work-add-row small {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 0.78125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-add-row time {
+  flex: none;
+  color: var(--faint);
+  font-size: 0.78125rem;
+}
+
+.work-add .work-add-open {
+  min-height: 34px;
+  padding: 0 8px;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.work-add-say {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px 28px;
+  text-align: center;
+}
+
+.work-add-say > b {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.work-add-say p,
+.work-add-form p {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.work-add-say p:not(.error),
+.work-add-form p:not(.error) {
+  color: var(--muted);
+}
+
+.work-add-code {
+  padding: 14px 26px;
+  border-radius: 12px;
+  background: var(--raised);
+  font: 700 1.875rem var(--mono);
+  letter-spacing: 4px;
+  user-select: all;
+}
+
+.work-add-say progress {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 9px;
+  background: var(--hover);
+  appearance: none;
+}
+
+.work-add-say progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+
+.work-add-say progress::-webkit-progress-value {
+  border-radius: 9px;
+  background: var(--accent);
+}
+
+.work-add-say progress::-moz-progress-bar {
+  border-radius: 9px;
+  background: var(--accent);
+}
+
+.work-add-say ol {
+  display: grid;
+  gap: 9px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--faint);
+  list-style: none;
+  text-align: left;
+}
+
+.work-add-say li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.work-add-say li > span {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  color: var(--ok);
+}
+
+.work-add-say li .menu-ico {
+  width: 16px;
+  height: 16px;
+}
+
+.work-add-say li[data-state="past"] {
+  color: var(--muted);
+}
+
+.work-add-say li[data-state="now"] {
+  color: var(--fg);
+}
+
+.work-add-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.work-add-form > div {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 22px;
+}
+
+.work-add-form label {
+  font-weight: 600;
+}
+
+.work-add-form .input {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.work-add-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 65px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.work-add-foot > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-add-foot code {
+  color: var(--fg);
+  font: 0.78125rem var(--mono);
+}
+
+.work-add-foot > .cta,
+.work-add-foot > .ghost {
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  .work-add {
+    height: 100%;
+  }
+
+  .work-add-foot {
+    padding: 12px 16px;
+  }
+}
+
+/* 폰: 위쪽 줄(알림 · 설정)과 아래의 독이 창보다 위에 있어 그만큼 비운다 */
+@media (max-width: 760px) {
+  .work-palette-back:has(> .work-add) {
+    padding: 56px 12px calc(var(--dock-room) + 12px);
+  }
+}

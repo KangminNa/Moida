@@ -240,9 +240,10 @@ export class HubLink {
 
   private handle(msg: Envelope): void {
     const d = msg.data as Record<string, unknown>;
-    if (this.options.books?.take(msg) || this.options.overlaps?.take(msg)) return;
-    if (this.options.watches?.take(msg, (type, data) => this.send(type, data))) return;
-    if (this.options.workspaces?.take(msg, (type, data) => this.send(type, data))) return;
+    const { books, overlaps, watches, workspaces, github } = this.options;
+    const up = (type: UpType, data: Readonly<Record<string, unknown>>) => this.send(type, data);
+    if (books?.take(msg) || overlaps?.take(msg) || watches?.take(msg, up)) return;
+    if (workspaces?.take(msg, up) || github?.take(msg, up)) return;
     switch (msg.type) {
       case 'welcome':
         this.hubId = d.hubId as string;
@@ -253,15 +254,11 @@ export class HubLink {
         // 끊긴 사이 쌓인 로컬 스크립트의 기록을 차례대로
         this.runs.outbox.flush();
         if (this.sessionsLast) this.send('sessions.state', this.sessionsLast);
-        this.options.direct?.joined((type, data) => this.send(type, data));
+        this.options.direct?.joined(up);
         break;
       case 'grants':
         if (this.held === d.paused) this.held = null;
-        this.permits = new Permits(
-          this.held ?? (d.paused as boolean),
-          d.grants as Grant[],
-          this.copies,
-        );
+        this.permits = new Permits(this.held ?? !!d.paused, d.grants as Grant[], this.copies);
         this.known = this.permits;
         this.waits = (d.waits ?? []) as GrantWait[];
         this.shares.put((d.shares ?? []) as Share[], (d.asks ?? []) as ShareAsk[]);

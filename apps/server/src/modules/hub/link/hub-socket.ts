@@ -10,6 +10,8 @@ import { HubDirectInput } from '../direct/hub-direct.input';
 import type { HubDirectService } from '../direct/hub-direct.service';
 import { FlowNewInput, FlowStateInput } from '../flow/site-flow.input';
 import type { SiteFlowService } from '../flow/site-flow.service';
+import { HubGithubStateInput } from '../github/hub-github.input';
+import type { HubGithubService } from '../github/hub-github.service';
 import { GrantAnswerInput, GrantIdInput, GrantInput } from '../grant/hub-grant.input';
 import type { HubGrantService } from '../grant/hub-grant.service';
 import { HubL2AskInput } from '../l2/hub-l2.input';
@@ -48,6 +50,7 @@ export interface HubSocketServices {
   readonly commands: CommandQuery;
   readonly sessions: HubSessionsService;
   readonly direct: HubDirectService;
+  readonly github: HubGithubService;
   readonly workspaces: WorkspaceService;
   readonly notes: AppNoteService;
   readonly noteQuery: AppNoteQuery;
@@ -103,6 +106,7 @@ export class HubSocket implements SocketChannel {
     this.quiet?.();
     if (hubId === null) return;
     this.services.links.detach(hubId, this.link);
+    this.services.github.left(hubId);
     this.services.hubs.left(this.link.actor, hubId).catch((error: Error) => {
       this.log.warn(`허브 끊김을 적지 못했어요: ${error.message}`);
     });
@@ -206,6 +210,8 @@ export class HubSocket implements SocketChannel {
         return this.services.sessions.note(actor, hubId, HubSessionsStateInput.from(msg.data));
       case 'direct.state':
         return this.services.direct.note(actor, hubId, HubDirectInput.from(msg.data));
+      case 'github.state':
+        return this.services.github.note(actor, hubId, HubGithubStateInput.from(msg.data));
       case 'repo.state': {
         const { re, repo } = RepoStateInput.from(msg.data);
         return this.services.links.answer(hubId, re, repo);

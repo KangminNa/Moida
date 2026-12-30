@@ -11,6 +11,7 @@ import { folderOk, githubRepo, type RepoSource, readAddress } from './repo-addre
 import type { RepoClone } from './repo-clone';
 import { listRepos, type RepoRow } from './repo-list';
 import type { ReposHere } from './repos-here';
+import type { WebAddAsk, WebConsent } from './web-consent';
 
 /** 받기 하나의 지금. done · failed에서 멈춰 있고 화면이 닫으면(clear) 지운다 */
 export interface GetView {
@@ -19,13 +20,16 @@ export interface GetView {
   readonly to: string;
   /** 이미 있는 폴더를 여는 것이라 받지 않는다 */
   readonly own: boolean;
-  readonly step: 'check' | 'receive' | 'allow' | 'register' | 'done' | 'failed';
+  /** ask는 웹에서 고른 것을 이 컴퓨터에서 허용하기를 기다림 */
+  readonly step: 'ask' | 'check' | 'receive' | 'allow' | 'register' | 'done' | 'failed';
   readonly percent: number;
   readonly error: string | null;
   /** 같은 이름의 폴더가 있을 때 대신 쓸 이름 */
   readonly free: string | null;
   /** 허용한 폴더 (새 작업에 고른다) */
   readonly folder: string | null;
+  /** 서버에 등록한 프로젝트 */
+  readonly projectId: string | null;
   /** 다 됐지만 알릴 것 */
   readonly note: string | null;
 }
@@ -57,6 +61,7 @@ export interface AddNeeds {
   readonly grant: Pick<FolderGrant, 'folder'>;
   readonly status: () => HubStatus | null;
   readonly server: HubRest;
+  readonly consent: Pick<WebConsent, 'ask' | 'answer' | 'reset'>;
   readonly pick: typeof pickFolder;
   readonly show: (view: GithubView) => void;
 }
@@ -88,7 +93,8 @@ export class AddProject {
     return { account, repos, loading, more, error, get, home: this.needs.home.short() };
   }
 
-  async press(p: GithubPress): Promise<void> {
+  /** web이면 웹에서 누른 것이라 받기 전에 이 컴퓨터의 허용을 본다 */
+  async press(p: GithubPress, web = false): Promise<void> {
     switch (p.do) {
       case 'look':
         return this.look();
@@ -100,24 +106,28 @@ export class AddProject {
         return this.getting?.abort();
       case 'clear':
         return this.clear();
+      case 'answer':
+        return this.needs.consent.answer(p.ok);
+      case 'askAgain':
+        return this.needs.consent.reset();
       case 'home':
         return this.move();
       case 'folder':
         return this.open(await this.needs.pick());
       case 'open':
         // 화면이 말한 경로를 믿지 않는다: 앱이 찾아 둔 폴더만
-        return this.open([...this.places.values()].find((dir) => dir === p.folder) ?? null);
+        return this.open([...this.places.values()].find((dir) => dir === p.folder) ?? null, web);
       case 'get': {
         const from = githubRepo(p.repo);
         return from
-          ? this.receive(from, p.as ?? from.folder)
+          ? this.receive(from, p.as ?? from.folder, web)
           : this.fail(p.repo, '받을 수 없는 저장소예요');
       }
       case 'url': {
         const from = readAddress(p.url);
         return 'error' in from
           ? this.fail('', from.error)
-          : this.receive(from, p.as ?? from.folder);
+          : this.receive(from, p.as ?? from.folder, web);
       }
     }
   }
@@ -183,7 +193,7 @@ export class AddProject {
     this.show();
   }
 
-  private async receive(from: RepoSource, folder: string): Promise<void> {
+  private async receive(from: RepoSource, folder: string, web: boolean): Promise<void> {
     if (this.getting) return;
     const { home } = this.needs;
     const to = home.short(`${home.dir.replace(/[\\/]+$/, '')}/${folder}`);
@@ -195,6 +205,7 @@ export class AddProject {
     this.get = { ...AddProject.blank(from.name), to };
     this.show();
     try {
+      if (web && !(await this.agreed({ kind: 'get', name: from.name, to }, stop.signal))) return;
       const made = await home.make(folder);
       if (made === null)
         return this.fail(from.name, '같은 이름의 폴더가 이미 있어요', home.free(folder), to);
@@ -221,19 +232,48 @@ export class AddProject {
   }
 
   /** 이 컴퓨터에 이미 있는 폴더 */
-  private async open(dir: string | null): Promise<void> {
+  private async open(dir: string | null, web = false): Promise<void> {
     if (dir === null || this.getting) return;
-    this.getting = new AbortController();
+    const stop = new AbortController();
+    this.getting = stop;
     const path = dir.length > 1 ? dir.replace(/[\\/]+$/, '') : dir;
     const name = path.split(/[\\/]/).at(-1) || path;
-    this.get = { ...AddProject.blank(name), own: true, to: this.needs.home.short(path) };
+    const to = this.needs.home.short(path);
+    this.get = { ...AddProject.blank(name), own: true, to };
     try {
+      const asks = web && !this.allowed(path);
+      if (asks && !(await this.agreed({ kind: 'open', name, to: path }, stop.signal))) return;
       const [key = null] = (await this.needs.here.find([path])).entries().next().value ?? [];
       const own = key?.startsWith('github.com/') ? key.slice('github.com/'.length) : null;
       await this.settle(path, own);
     } finally {
       this.getting = null;
     }
+  }
+
+  /** 웹에서 고른 것을 이 컴퓨터의 사람이 허용했는가. 아니면 까닭을 남긴다 */
+  private async agreed(q: WebAddAsk, signal: AbortSignal): Promise<boolean> {
+    this.at('ask', 0);
+    const said = await this.needs.consent.ask(q, signal);
+    if (said === 'yes') {
+      this.at('check', 0);
+      return true;
+    }
+    if (said === 'stopped') this.clear(true);
+    else {
+      const why =
+        said === 'no' ? '이 컴퓨터에서 거절했어요' : '이 컴퓨터에서 허용하지 않아 멈췄어요';
+      this.fail(q.name, why, null, this.get?.to);
+    }
+    return false;
+  }
+
+  /** 파일과 명령을 이미 허용한 폴더인가 */
+  private allowed(path: string): boolean {
+    const grants = this.needs.status()?.grants ?? [];
+    return ['files', 'shell'].every((hand) =>
+      grants.some((g) => g.hand === hand && g.target === path && g.mode === 'write' && !g.localOff),
+    );
   }
 
   /** 받은(또는 고른) 폴더를 허용하고 등록한다. 여기서부터는 폴더를 지우지 않는다 */
@@ -244,13 +284,16 @@ export class AddProject {
     if (folder === null)
       return this.fail(name, '이 폴더를 허용하지 못했어요. 웹에서 해 주세요', null, this.get?.to);
     let note = shell ? null : '파일만 허용했어요. 명령 실행은 웹에서 해 주세요';
+    let projectId: string | null = null;
     if (github) {
       this.at('register', 100);
-      note = (await registerRepo(this.needs.server, github)) ?? note;
+      const got = await registerRepo(this.needs.server, github);
+      note = got.note ?? note;
+      projectId = got.projectId;
       this.places.set(AddProject.key(github), dir);
     }
     if (!this.get) return;
-    this.get = { ...this.get, step: 'done', folder, note };
+    this.get = { ...this.get, step: 'done', folder, projectId, note };
     this.show();
   }
 
@@ -295,7 +338,7 @@ export class AddProject {
   }
 
   private static blank(name: string): GetView {
-    const none = { error: null, free: null, folder: null, note: null };
+    const none = { error: null, free: null, folder: null, projectId: null, note: null };
     return { name, to: '', own: false, step: 'check', percent: 0, ...none };
   }
 }

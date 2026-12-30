@@ -22,6 +22,7 @@ import type {
   HubCopy,
   HubCopyList,
   HubFolderList,
+  HubGithub,
   HubList,
   HubRepo,
   HubScriptDetail,
@@ -52,6 +53,19 @@ export function useDirectSessions() {
     'direct-sessions',
     () => api<DirectSessionList>('GET', '/api/direct-sessions'),
     DIRECT_TOPICS,
+  );
+}
+
+/** 연결 · 끊김(hub)과 받는 동안의 모습(hub.github) */
+const GITHUB_TOPICS = ['hub', 'hub.github'];
+
+/** 그 컴퓨터로 저장소 받기의 지금 (docs/허브.md 5d-8) */
+export function useHubGithub(hubId: string) {
+  return useLiveValue(
+    `hub-github:${hubId}`,
+    () => api<HubGithub>('GET', `/api/hubs/${hubId}/repos`),
+    GITHUB_TOPICS,
+    hubId,
   );
 }
 

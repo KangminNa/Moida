@@ -74,6 +74,7 @@ const state = {
   handoffAsk: null,
   /** Claude Code 비밀값 가리기 {on, error} */
   mask: null,
+  webAdd: null,
   /** 직접 연 세션 (5p-3): {on, busy, tools, error, items[{key, tool, folder, state, at}]} */
   direct: null,
   /** 같은 파일을 고치는 다른 세션 (5p-6) */
@@ -226,6 +227,7 @@ function take(line) {
   if (msg.type === 'share') state.share = msg;
   if (msg.type === 'handoff') state.handoff = msg;
   if (msg.type === 'mask') state.mask = msg;
+  if (msg.type === 'webAdd') state.webAdd = msg;
   if (msg.type === 'direct') state.direct = msg;
   if (msg.type === 'overlaps') state.overlaps = msg;
   if (msg.type === 'page') state.page = msg;
@@ -678,6 +680,7 @@ function grantsView() {
         list.length ? list : h('div', { class: 'empty' }, '받은 권한 없음'),
       ),
       fenceView(),
+      webAddCard(),
       shareRows(),
       readyView(),
       seatView(),

@@ -1,6 +1,7 @@
 // 프로젝트 추가 창 (docs/허브.md 5d-7장): GitHub에서 고르기 · 주소로 가져오기 · 내 컴퓨터 폴더. app.js보다 먼저 읽힌다.
-// core의 github{account{state, code, error}, repos[{name, closed, about, at, here}], loading, more, error, home, get{name, to, own, step, percent, error, free, folder, note}}를
+// core의 github{account{state, code, error}, repos[{name, closed, about, at, here}], loading, more, error, home, get{name, to, own, step, percent, error, free, folder, projectId, note}}를
 // 그리고, 누른 것은 github{do: look · login · cancelLogin · home · folder · open · get · url · cancel · clear}로 보낸다.
+// 웹에서 고른 것도 여기에 보인다(5d-8장). 받아도 되는지 묻는 카드는 waits.js.
 // 로그인은 GitHub의 공식 CLI가 이 컴퓨터에 둔다: 토큰은 이 화면으로 오지 않는다
 const ADD_TABS = ['GitHub', '주소로 가져오기', '내 컴퓨터 폴더'];
 const ADD_LOGIN = 'https://github.com/login/device';
@@ -318,6 +319,11 @@ function addGetting(get) {
         where,
         addButton('go', '작업 시작', () => addEnter(get.folder), true),
       ),
+    ];
+  if (get.step === 'ask')
+    return [
+      h('div', { class: 'add-ask' }, webAddAsk()),
+      addFoot(addButton('cancel', '취소', () => send({ type: 'github', do: 'cancel' }))),
     ];
   return [
     h(

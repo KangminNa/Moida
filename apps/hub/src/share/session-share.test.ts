@@ -19,6 +19,7 @@ let installed: Set<Tool>;
 let broken: Tool | null;
 let mcps: Set<Tool>;
 let mcpBroken: boolean;
+let unused: Tool | null;
 let opened: number;
 let views: ShareView[];
 let booked: string[];
@@ -33,6 +34,7 @@ beforeEach(() => {
   broken = null;
   mcps = new Set();
   mcpBroken = false;
+  unused = null;
   opened = 0;
   views = [];
   booked = [];
@@ -74,6 +76,7 @@ function share(): SessionShare {
       },
       remove: async () => void mcps.delete(tool),
     })),
+    used: (tool) => tool !== unused,
     files: [{ write: () => {}, remove: () => {} }],
     window: {
       open: async () => {
@@ -210,4 +213,26 @@ test('붙인 것의 기록(F3): 켜 둔 동안만 서버에서 읽고, 붙였을
     'mark:withhold',
     'clear',
   ]);
+});
+
+test('쓴 적이 없는 도구는 켜지 않고 알린다. 예전에 넣은 훅은 다시 켤 때 뺀다', async () => {
+  unused = 'codex';
+  const s = share();
+  s.attach(SITE, '내 맥');
+  await s.set(['claude_code', 'codex']);
+  assert.deepEqual([s.view().tools, s.view().missing], [['claude_code'], ['codex']]);
+  assert.deepEqual([[...installed], [...mcps]], [['claude_code'], ['claude_code']]);
+  // 쓰기 시작한 뒤 고르면 켜진다
+  unused = null;
+  await s.set(['claude_code', 'codex']);
+  assert.deepEqual([s.view().tools, s.view().missing], [['claude_code', 'codex'], []]);
+  // 옛 버전이 쓰지 않는 도구에도 넣어 둔 것
+  unused = 'codex';
+  const again = share();
+  again.attach(SITE, '내 맥');
+  await again.set(again.view().tools);
+  assert.deepEqual(
+    [again.view().tools, [...installed], [...mcps]],
+    [['claude_code'], ['claude_code'], ['claude_code']],
+  );
 });

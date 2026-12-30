@@ -29,7 +29,7 @@ function handoffRow(s, tool, name) {
     ? '연결됨 · "Moda에게 맡겨"라고 말하면 돼요'
     : missing
       ? '이 컴퓨터에 없어요'
-      : '이 컴퓨터에 있어요';
+      : '연결하면 하던 일을 Moda에게 넘길 수 있어요';
   return [
     setupRow('chat', name, note, missing && !on ? null : b),
     asking &&

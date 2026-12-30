@@ -1387,18 +1387,6 @@ button.work-part-title:hover {
   position: relative;
 }
 
-/* 프로젝트 추가 창 (WorkAddProject): 안의 카드가 창이다 */
-.work-add {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.work-add > * {
-  margin: 0;
-  background: var(--subtle);
-}
-
 /* 대화 머리: 돌아가기는 탭이 대신한다. 폰은 단추를 제목 아래 줄로 (한 줄이면 제목을 가린다) */
 .work-screen .chat-back {
   display: none;

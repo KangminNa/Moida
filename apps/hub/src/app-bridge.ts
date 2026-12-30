@@ -99,7 +99,7 @@ export class AppBridge implements Confirm {
   status(s: HubStatus): void {
     const web = s.hubId && this.options.web ? this.options.web(s.hubId) : null;
     for (const msg of StatusLines.of(s, web)) this.post(msg);
-    if (this.lines.fresh(s.waits)) this.send({ type: 'grantAsk' });
+    if (this.lines.fresh(s.waits)) this.callUp();
   }
 
   /** 사람의 브라우저로 열 주소 (5f): 한 번만 보낸다 */
@@ -248,6 +248,11 @@ export class AppBridge implements Confirm {
 
   watches(items: readonly WatchView[]): void {
     this.post({ type: 'watches', items });
+  }
+
+  /** 이 컴퓨터의 허용을 기다린다: 창을 띄운다 */
+  callUp(): void {
+    this.send({ type: 'grantAsk' });
   }
 
   answerReady(): void {

@@ -220,7 +220,7 @@ export function WorkPanel({
         onBy={setBy}
         onPick={pick}
         onNew={newWork}
-        onAddProject={team.admin ? () => setAdding(true) : null}
+        onAddProject={team.admin || mine.length > 0 ? () => setAdding(true) : null}
         onFold={() => look.fold('left')}
         first={pc}
       />
@@ -314,13 +314,16 @@ export function WorkPanel({
           onClose={() => setPalette(false)}
         />
       )}
-      {adding && team.admin && (
+      {adding && hubs.data && (
         <WorkAddProject
+          hubs={mine}
+          wanted={current?.targetHubId ?? newTarget}
+          admin={team.admin}
           reload={projectList.reload}
           onClose={() => setAdding(false)}
-          onDone={(project) => {
+          onDone={(to) => {
             setAdding(false);
-            newWork('code', { target: 'server', dir: null, projectId: project.id });
+            newWork('code', to);
           }}
         />
       )}

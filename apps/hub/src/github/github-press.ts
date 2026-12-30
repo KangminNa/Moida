@@ -9,26 +9,41 @@ export type GithubPress =
   | { readonly do: 'home' | 'folder' }
   /** 받기 멈추기 · 끝난 것 걷기 */
   | { readonly do: 'cancel' | 'clear' }
+  /** 웹에서 고른 것을 허용 · 거절 · 다음부터 다시 묻기 (5d-8장) */
+  | { readonly do: 'answer'; readonly ok: boolean }
+  | { readonly do: 'askAgain' }
   /** 이 컴퓨터에 있는 저장소의 폴더 열기 */
   | { readonly do: 'open'; readonly folder: string }
   /** as는 바꿔 쓸 폴더 이름 */
   | { readonly do: 'get'; readonly repo: string; readonly as: string | null }
   | { readonly do: 'url'; readonly url: string; readonly as: string | null };
 
-const PLAIN = ['look', 'login', 'cancelLogin', 'home', 'folder', 'cancel', 'clear'] as const;
+const PLAIN = [
+  'look',
+  'login',
+  'cancelLogin',
+  'home',
+  'folder',
+  'cancel',
+  'clear',
+  'askAgain',
+] as const;
 const NAME_MAX = 140;
 const PATH_MAX = 1000;
 
 /** 화면이 보낸 github 한 줄. 모양이 틀리면 버린다 */
 export function pressGithub(got: AppMessage, commands: Pick<AppCommands, 'github'>): void {
-  const press = read(got);
+  const press = readPress(got);
   if (press) commands.github(press);
 }
 
-function read(got: AppMessage): GithubPress | null {
+/** 누른 것 하나. 앱 화면과 웹(github.press)이 같은 모양이다 */
+export function readPress(got: AppMessage): GithubPress | null {
   const what = got.str('do');
   const plain = PLAIN.find((p) => p === what);
   if (plain) return { do: plain };
+  const ok = got.bool('ok');
+  if (what === 'answer' && ok !== null) return { do: 'answer', ok };
   const text = (key: string, max: number) => {
     const value = got.str(key)?.trim() ?? '';
     return value && value.length <= max ? value : null;

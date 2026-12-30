@@ -4,6 +4,7 @@ import type { AppCommands } from '../app-commands';
 import type { AppModa } from '../app-moda';
 import type { HubReady } from '../app-shapes';
 import { openGithub } from '../github/open-github';
+import type { WebAdd } from '../github/web-add';
 import type { HubLink } from '../hub-link';
 import { ClaudeL2, type L2, NO_L2 } from '../l2';
 import { RunnerCli } from '../runner-cli';
@@ -37,6 +38,8 @@ export function openModels(needs: {
   readonly commands: Pick<AppCommands, 'setup' | 'github'>;
   readonly l2: L2;
   readonly serverL2: ServerL2;
+  /** 웹의 프로젝트 추가 창 (HubLink가 서버의 누름을 넘긴다) */
+  readonly github: WebAdd;
   /** 이 컴퓨터의 claude가 떠 있는가 */
   readonly here: () => boolean;
   /** 준비 카드 (T4): 연결 · 빠른 모델이 바뀔 때마다 앱 화면에 */
@@ -107,22 +110,26 @@ export function openModels(needs: {
           if (step) void first.step(step);
         }
       },
-      github: (press) => void github.press(press),
+      github: (press) => void github.add.press(press),
     },
     l2: local ? new PreferLocalL2(local, serverL2) : NO_L2,
     serverL2,
+    github: github.web,
     here: () => local?.ready === true,
     ready,
     forget: () => {
       setup.stop();
       void setup.use(null);
       codex.forget();
-      github.stop();
+      github.add.stop();
+      github.web.forget();
+      // 다른 사람 · 다른 서버가 쓸 수 있다: 웹에서 받기는 다시 묻는다
+      void github.add.press({ do: 'askAgain' });
     },
     stop: () => {
       setup.stop();
       codex.stop();
-      github.stop();
+      github.add.stop();
       local?.stop();
     },
   };
