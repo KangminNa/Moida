@@ -24,6 +24,8 @@ import { TokenOnlySignin } from './token-only-signin';
 //   - MCP: settings.json의 mcpServers(httpUrl · headers), --allowed-mcp-server-names로 그 이름만
 //   - 도구: --approval-mode yolo(묻지 않고 실행. 대화 없는 실행이라 물을 사람이 없다), tools.exclude로 셸 · web_fetch를 끈다.
 //     칸의 일(코드)만 셸을 연다 (칸이 벽, Codex와 같은 조건)
+//   - 켜진 폴더의 .gemini/settings.json과 .env를 읽는다 (0.71.1 · 0.74.1에서 확인). 받아 온 저장소가 정한 것이라
+//     사람 폴더의 일은 러너의 빈 폴더에서 켜고, 그 폴더는 --include-directories로 열어 규칙 글(GEMINI.md)만 읽는다
 // 스킬은 지시문에 넣는다 (Codex와 같다). 사진은 아직 넘기지 않는다 (photos null: 지시문에 받지 못한 사진으로 적힌다).
 export class GeminiCli implements AiTool {
   static readonly TOOL = 'gemini';
@@ -113,7 +115,11 @@ export class GeminiCli implements AiTool {
     const core = readOnly
       ? { core: [...GeminiStream.READ_TOOLS].filter((t) => !off.includes(t)) }
       : {};
-    return { mcpServers: servers, tools: { exclude: off, ...core } };
+    return {
+      mcpServers: servers,
+      tools: { exclude: off, ...core },
+      context: { loadMemoryFromIncludeDirectories: true },
+    };
   }
 
   private static toolEnv(i: number, j: number): string {
@@ -153,7 +159,7 @@ export class GeminiCli implements AiTool {
     return workspace;
   }
 
-  args(job: Job): readonly string[] {
+  args(job: Job, folder: string | null = null): readonly string[] {
     return [
       '--prompt',
       GeminiCli.NUDGE,
@@ -162,6 +168,7 @@ export class GeminiCli implements AiTool {
       '--approval-mode',
       'yolo',
       '--skip-trust',
+      ...(folder === null ? [] : ['--include-directories', folder]),
       ...(this.servers.length > 0 ? ['--allowed-mcp-server-names', this.servers.join(',')] : []),
       ...(job.runtime.model === '' ? [] : ['--model', job.runtime.model]),
     ];
@@ -197,12 +204,14 @@ export class GeminiCli implements AiTool {
     const skill =
       job.skillPackage?.skillMd ??
       (job.skill === null ? null : JobWorkspace.skillText(job.skill, this.skillsDir));
+    const folder = workspace.inFolder ? workspace.workDir : null;
+    const said = job.prompt(prompts, false, skill, workspace.outputsDir);
     return new AiProcess(
       this.bin,
-      this.args(job),
-      workspace.workDir,
+      this.args(job, folder),
+      folder === null ? workspace.workDir : workspace.ownDir,
       this.env(job, workspace, process.env),
-      job.prompt(prompts, false, skill, workspace.outputsDir),
+      folder === null ? said : `${prompts.fill('open-folder', { folder })}\n\n${said}`,
       onLine,
       workspace.user,
     );
