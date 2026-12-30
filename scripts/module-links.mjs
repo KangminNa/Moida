@@ -61,6 +61,7 @@ const REGISTRIES = {
     register: ['provides', 'project-repos'],
     here: ['asks', 'project-repos'],
     link: ['asks', 'project-repos'],
+    openProject: ['asks', 'project-repos'],
   },
   RoomImages: { register: ['provides', 'room-images'], keep: ['asks', 'room-images'] },
   ServiceKeys: { register: ['provides', 'service-keys'], actorFor: ['asks', 'service-keys'] },

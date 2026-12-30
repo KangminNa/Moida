@@ -1,5 +1,6 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
+import { killTree, OWN_GROUP } from '../process-tree';
 import { RunnerCli } from '../runner-cli';
 import { strayCommon } from './git-dir';
 
@@ -106,9 +107,49 @@ export class Git {
     return sub === 'diff' || sub === 'status' ? [sub, '--ignore-submodules=dirty', ...rest] : args;
   }
 
-  private static clean(text: string): string {
+  /**
+   * 오래 걸리는 명령 하나 (저장소 받기). 진행이 적히는 표준 오류를 오는 대로 준다. stop이 오면 자식까지 끈다.
+   * 끝난 코드(띄우지 못했으면 null)와 마지막에 한 말
+   */
+  watch(
+    cwd: string,
+    args: readonly string[],
+    env: NodeJS.ProcessEnv,
+    heard: (text: string) => void,
+    stop: AbortSignal,
+  ): Promise<{ code: number | null; said: string }> {
+    const child = spawn(this.file, [...this.fixed, ...args], {
+      ...{ cwd, env, windowsHide: true, detached: OWN_GROUP },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let said = '';
+    child.stderr.setEncoding('utf8').on('data', (text: string) => {
+      said = (said + text).slice(-4000);
+      heard(text);
+    });
+    return new Promise((resolve) => {
+      let late: NodeJS.Timeout | undefined;
+      const kill = () => {
+        killTree(child, 'SIGTERM');
+        late = setTimeout(() => killTree(child, 'SIGKILL'), 5_000);
+      };
+      const end = (code: number | null) => {
+        clearTimeout(late);
+        stop.removeEventListener('abort', kill);
+        // 까닭은 마지막 몇 줄 앞에 있을 때가 많다. 진행을 고쳐 적은 줄은 뺀다
+        const lines = said.split(/[\r\n]+/).filter((l) => !/\d+% \(/.test(l));
+        resolve({ code, said: Git.clean(lines.slice(-8).join(' '), 1000) });
+      };
+      child.once('error', () => end(null));
+      child.once('close', (code) => end(code ?? -1));
+      if (stop.aborted) kill();
+      else stop.addEventListener('abort', kill, { once: true });
+    });
+  }
+
+  private static clean(text: string, max = 300): string {
     const last = text.trim().split('\n').slice(-3).join(' ');
-    return last.replace(/:\/\/[^/\s@]+@/g, '://').slice(0, 300);
+    return last.replace(/:\/\/[^/\s@]+@/g, '://').slice(0, max);
   }
 
   /** 실패하면 null (있는지 묻는 명령). git이 없으면 그대로 실패한다 */

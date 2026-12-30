@@ -1,6 +1,6 @@
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import type { ChatFollow } from '../directory/chat-follows';
-import type { ProjectHere, ProjectLinked } from '../directory/project-repos';
+import type { ProjectHere, ProjectLinked, ProjectOpened } from '../directory/project-repos';
 import type { LeasedWork } from '../plugin/leases';
 import type { PluginSource } from '../plugin/plugin-sources';
 import type { Actor } from './actor';
@@ -88,6 +88,7 @@ export interface ProjectRepoPort {
         replace: boolean,
       ) => Promise<ProjectLinked>)
     | null;
+  open: ((spaceId: string, name: string, repoId: string) => Promise<ProjectOpened>) | null;
 }
 
 /**
@@ -159,6 +160,13 @@ export class Work extends TableWriter {
     if (!this.projects?.link)
       throw new Error('프로젝트 잇기는 project:repo를 허락받은 쓰기 동작에서만 불러요');
     return this.projects.link(spaceId, projectId, repoId, replace);
+  }
+
+  /** 그 저장소의 프로젝트를 연다. 이미 있으면 그것 (플러그인 API 0.43, 사람이 앱에서 가져온 저장소) */
+  openProject(spaceId: string, name: string, repoId: string): Promise<ProjectOpened> {
+    if (!this.projects?.open)
+      throw new Error('프로젝트 열기는 project:repo를 허락받은 쓰기 동작에서만 불러요');
+    return this.projects.open(spaceId, name, repoId);
   }
 
   /**

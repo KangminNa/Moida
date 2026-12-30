@@ -2,6 +2,7 @@ import type { Tool } from '@moida/transcript';
 import type { JobPress } from './ask/job-press';
 import type { TodoPress } from './ask/todo-press';
 import type { BuddyChoice } from './buddy/buddy-prefs';
+import type { GithubPress } from './github/github-press';
 import type { SetupStep } from './setup/setup-step';
 import type { ShareMark } from './share/share-book';
 
@@ -77,6 +78,8 @@ export interface AppCommands {
   workStop(chatId: string): void;
   /** 코드 · 데스크톱 화면의 작업 열기 · 말하기 (5d-2) */
   job(press: JobPress): void;
+  /** 프로젝트 추가: GitHub 로그인 · 고르기 · 받기 (5d-7장) */
+  github(press: GithubPress): void;
   /** 할 일 카드의 시작 · 안 함 · 끝냄 · 되돌리기 (8q장) */
   todo(press: TodoPress): void;
   /** 웹에서 보기 (5f): 사람이 쓰는 브라우저로 연다. chatId면 그 세션을 (V2) */

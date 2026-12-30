@@ -34,4 +34,13 @@ export class ProjectRepository extends TableRepository<ProjectRow, Project> {
       LIMIT 1`;
     return row !== undefined;
   }
+
+  /** 그 저장소를 이은 보관하지 않은 프로젝트. 여럿이면 먼저 만든 것 */
+  async ofRepo(spaceId: string, repoId: string): Promise<string | null> {
+    const [row] = await this.sql<{ id: string }[]>`
+      SELECT id FROM task.projects
+      WHERE space_id = ${spaceId} AND repo_id = ${repoId} AND archived_at IS NULL
+      ORDER BY id LIMIT 1`;
+    return row?.id ?? null;
+  }
 }

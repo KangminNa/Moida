@@ -54,6 +54,7 @@ const commands: AppCommands = {
   works: (open) => log.push(`works:${open}`),
   workStop: (chatId) => log.push(`workStop:${chatId}`),
   job: (press) => log.push(`job:${JSON.stringify(press)}`),
+  github: (press) => log.push(`github:${JSON.stringify(press)}`),
   todo: (press) => log.push(`todo:${JSON.stringify(press)}`),
   answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
   watchOff: (id) => log.push(`watchOff:${id}`),
@@ -507,10 +508,7 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
     await page.getByText('파일 쓰기를 허용한 폴더가 아니에요').waitFor();
     await page.getByRole('button', { name: '폴더 열기' }).click();
     await pressed({ do: 'folder', chatId: id(4) });
-    await page
-      .getByRole('navigation', { name: '작업 목록' })
-      .getByRole('button', { name: '새 코드 작업' })
-      .click();
+    await page.getByRole('button', { name: '새 탭' }).click();
     talk(null, 'idle');
     assert.equal(await input.inputValue(), '쓰다 만 글');
 

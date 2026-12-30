@@ -115,6 +115,8 @@ const state = {
   tab: '연결',
   /** 작업 목록 (HubWorks): {items, loaded, error} */
   works: null,
+  /** 프로젝트 추가 창 (add-project.js) */
+  github: null,
   todos: null,
   /** O.D가 보이는 것: 머리 줄의 '일하는 중 · 2건' */
   buddy: null,
@@ -211,6 +213,7 @@ function take(line) {
       [state.tabs, state.kind, state.job] = [[state.on], 'code', null];
       CODE_BOOKS.clear();
       noteClear();
+      ADD.open = false;
       rivalReset();
     }
     state.login = msg;
@@ -258,6 +261,7 @@ function take(line) {
   if (msg.type === 'jobShip') shipTake(msg);
   if (msg.type === 'jobShots') state.shots = msg;
   if (msg.type === 'jobPlace') placeTake(msg);
+  if (msg.type === 'github') addTake(msg);
   if (msg.type === 'engines') rivalEngines(msg);
   if (msg.type === 'rivals') rivalTake(msg);
   if (msg.type === 'works') {
@@ -854,7 +858,7 @@ function render() {
   const focused = document.activeElement;
   const range =
     focused?.tagName === 'TEXTAREA' ||
-    [setupTyping, todoTyping, jobTyping, sideTyping].some((typing) => typing(focused))
+    [setupTyping, todoTyping, jobTyping, sideTyping, addTyping].some((typing) => typing(focused))
       ? [focused.selectionStart, focused.selectionEnd]
       : null;
   const reading = focused?.classList.contains('code') ? focused : null;
@@ -867,10 +871,13 @@ function render() {
   app.className = wide ? 'wide' : 'panel';
   app.dataset.left = look.left ? 'on' : 'off';
   app.dataset.front = paneNarrow() ? state.front : 'both';
+  // 확인을 묻는 동안은 추가 창을 비켜 둔다
+  const add = wide && !confirm ? addView() : null;
   const kids = wide
-    ? [frameView(confirm)]
+    ? [frameView(confirm), add]
     : [header(confirm), out ? loginView() : confirm ? confirmView(confirm) : stepsView()];
   app.replaceChildren(...kids.flat(Infinity).filter(Boolean));
+  if (add) app.firstElementChild.inert = true;
   restore();
   if (talkInput?.isConnected) talkGrow();
   if (range && app.contains(focused)) {
@@ -878,6 +885,7 @@ function render() {
     focused.setSelectionRange(...range);
   }
   if (reading && app.contains(reading)) reading.focus({ preventScroll: true });
+  addSettle();
   for (const box of app.querySelectorAll('.talk-lines')) box.scrollTop = box.scrollHeight;
   watchWorks(out);
 }

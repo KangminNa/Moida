@@ -15,9 +15,20 @@ export class ProjectStart {
 
   /** 첫 메시지로 프로젝트 하나를 열어 저장하고 id를 돌려준다 */
   async open(spaceId: string, message: string, now: Date): Promise<string> {
+    return this.save(spaceId, ProjectStart.nameOf(message), null, now);
+  }
+
+  /** 가져온 저장소의 프로젝트 (2026-12-30, docs/허브.md 5d-7장). 보관하지 않은 것이 이미 있으면 그것 */
+  async forRepo(spaceId: string, name: string, repoId: string, now: Date) {
+    const before = await new ProjectRepository(this.tx).ofRepo(spaceId, repoId);
+    const projectId = before ?? (await this.save(spaceId, ProjectStart.nameOf(name), repoId, now));
+    return { projectId, created: before === null };
+  }
+
+  private async save(spaceId: string, name: string, repoId: string | null, now: Date) {
     const items = new ProjectRepository(this.tx);
-    const name = ProjectStart.nameOf(message);
-    const item = Project.open(spaceId, { name, slug: ProjectStart.slugOf(name) }, now);
+    const fields = { name, slug: ProjectStart.slugOf(name), repo_id: repoId };
+    const item = Project.open(spaceId, fields, now);
     const base = item.view().toJSON().slug;
     for (let n = 2; await items.slugTaken(spaceId, item.view().toJSON().slug, null); n++) {
       if (n > ProjectStart.SLUG_TRIES) throw new Conflict('프로젝트 주소를 정하지 못했어요');

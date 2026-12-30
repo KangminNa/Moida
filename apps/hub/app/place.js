@@ -78,7 +78,7 @@ function placeCode() {
   if (!folder) {
     const b = placeChip(busy ? '고르는 중…' : '폴더 고르기', '작업할 폴더', placePick);
     b.disabled = Boolean(busy);
-    return [b];
+    return [b, placeChip('GitHub에서 가져오기', '저장소를 골라 가져와요', addOpen)];
   }
   const can = PLACE.can.get(folder);
   const select = h(

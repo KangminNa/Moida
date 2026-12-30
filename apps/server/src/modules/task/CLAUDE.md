@@ -192,4 +192,4 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - vault · account · drive import. 결재 뒤 실행은 이벤트로 잇는다
 - 결재 없이 발행·전송·삭제를 실행하기. 이 모듈은 실행하지 않는다
 - 러너의 일을 여기서 하기 (서버 본체에는 AI가 없다)
-- 프로젝트 저장소 창구 (2026-12-07, docs/코드작업.md 9h): `TaskProjects`가 platform `ProjectRepos`에 `ProjectRepoLink`(`here`: 작업 토큰의 일이 가리키는 프로젝트 `ProjectQuery.hereOf`, `link`: 부르는 쪽 트랜잭션에서 `Project.linkRepo` → 비었으면 잇고 · 같으면 그대로 · 다르면 replace일 때만, 이으면 기록 알림 `task.project.repo_linked`)를 등록한다. code-github의 `repo_link` · `repo_create`가 부른다
+- 프로젝트 저장소 창구 (2026-12-07, docs/코드작업.md 9h): `TaskProjects`가 platform `ProjectRepos`에 `ProjectRepoLink`(`here`: 작업 토큰의 일이 가리키는 프로젝트 `ProjectQuery.hereOf`, `link`: 부르는 쪽 트랜잭션에서 `Project.linkRepo` → 비었으면 잇고 · 같으면 그대로 · 다르면 replace일 때만, 이으면 기록 알림 `task.project.repo_linked`)를 등록한다. code-github의 `repo_link` · `repo_create`가 부른다. `open`은 `ProjectStart.forRepo`: 그 저장소의 프로젝트가 있으면 그것, 없으면 하나 만든다 (앱이 가져온 저장소, docs/허브.md 5d-7)
