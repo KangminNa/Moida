@@ -37,19 +37,45 @@ export class ClaudeReader extends Reader {
   private customTitle = false;
   /** 이 파일이 하위 에이전트의 파일인가 (subagents/agent-*.jsonl). 첫 대화 줄로 정한다 */
   private subagent: boolean | null = null;
+  /**
+   * 갈라 연 세션(--resume … --fork-session)은 원본의 줄을 새 파일 앞에 그대로 옮겨 적고 시작한다. 그 줄은 원본의 것이라 뺀다.
+   * 시작한 시각(첫 queue-operation)보다 앞선 줄이 옮긴 줄이다. 제 대화가 시작되면 null
+   */
+  private forkedAt: string | null = null;
+  private talked = false;
 
   protected override carry(): unknown {
-    return { customTitle: this.customTitle, subagent: this.subagent };
+    const { customTitle, subagent, forkedAt, talked } = this;
+    return { customTitle, subagent, forkedAt, talked };
   }
 
   protected override restore(carry: unknown): void {
     const c = rec(carry);
     this.customTitle = c?.customTitle === true;
     this.subagent = typeof c?.subagent === 'boolean' ? c.subagent : null;
+    this.forkedAt = str(c?.forkedAt);
+    // 이 칸이 없던 때 읽다 만 파일은 이미 대화를 읽은 것으로 본다
+    this.talked = c?.talked !== false;
+  }
+
+  /** 갈라 연 세션이 원본에서 옮겨 적은 줄인가 */
+  private copied(o: Rec, type: string): boolean {
+    if (this.talked) return false;
+    const at = str(o.timestamp);
+    if (type === 'queue-operation') this.forkedAt ??= at;
+    if (str(o.uuid) === null || at === null) return false;
+    if (this.forkedAt !== null && at < this.forkedAt) return true;
+    this.talked = true;
+    this.forkedAt = null;
+    return false;
   }
 
   protected handle(o: Rec): void {
     const type = str(o.type) ?? '?';
+    if (this.copied(o, type)) {
+      this.counts.duplicates++;
+      return;
+    }
     this.track(o);
     // 이어 하기(resume)는 앞 기록 전체를 같은 파일에 다시 붙인다: 처음 것만 남긴다 (codeg가 3만 8천 줄 겹침을 봤다)
     const uuid = str(o.uuid);

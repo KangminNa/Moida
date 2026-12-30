@@ -6,7 +6,7 @@ import { useDirectSessions } from '../../_hub/live';
 import { ago } from '../../_lib/time-ago';
 import { useTodoCards } from '../../_task/live';
 import type { ChatSummary, ProjectList } from '../../_task/types';
-import { DirectSessionItem } from './DirectSessionItem';
+import { type DirectOpen, DirectSessionItem } from './DirectSessionItem';
 import { directShown, directState, overlapText } from './direct-rail';
 import { WorkDot, WorkKids } from './WorkRow';
 import {
@@ -29,11 +29,13 @@ export function WorkBoard({
   hubs,
   projects,
   onPick,
+  directs,
 }: {
   chats: readonly ChatSummary[] | null;
   hubs: readonly WorkPlace[];
   projects: ProjectList['items'];
   onPick: (id: string) => void;
+  directs: DirectOpen;
 }) {
   const { ownerOf } = useTeam();
   const [all, setAll] = useState(false);
@@ -77,7 +79,12 @@ export function WorkBoard({
             </h2>
             {rows.length + own.length === 0 && <p className="note">없음</p>}
             {own.map((s) => (
-              <DirectSessionItem key={`${s.hubId}/${s.tool}/${s.session}`} session={s} as="card" />
+              <DirectSessionItem
+                key={`${s.hubId}/${s.tool}/${s.session}`}
+                session={s}
+                as="card"
+                directs={directs}
+              />
             ))}
             {shown.map((c) => {
               const state = workState(c);

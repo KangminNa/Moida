@@ -139,3 +139,30 @@ test('지난 세션 붙이기의 부탁 (F1): 답은 부탁한 쪽에, 다른 �
   assert.equal((await cut).state, 'failed');
   runner.stop();
 });
+
+test('러너가 물은 터미널 세션의 파일을 같은 번호의 줄로 답한다 (5p-7)', async () => {
+  const child = new FakeChild();
+  const logs: string[] = [];
+  const runner = new ModaRunner(
+    { main: '/app/runner/main.js', skills: '/app/skills' },
+    'https://moida.example',
+    () => Promise.resolve('tok-1'),
+    (line) => logs.push(line),
+    () => child as unknown as ReturnType<RunnerSpawn>,
+    '/app/node',
+  );
+  runner.useForks((session) => (session === 's-1' ? '/home/me/s-1.jsonl' : null));
+  runner.start();
+  child.stdout.write('fork {"id":"a","session":"s-1"}\nfork {"id":"b","session":"s-2"}\nfork x\n');
+  await tick();
+  const lines = child.written
+    .join('')
+    .split('\n')
+    .filter((l) => l.startsWith('fork '));
+  assert.deepEqual(lines, [
+    'fork {"id":"a","path":"/home/me/s-1.jsonl"}',
+    'fork {"id":"b","path":null}',
+  ]);
+  assert.deepEqual(logs, []);
+  runner.stop();
+});

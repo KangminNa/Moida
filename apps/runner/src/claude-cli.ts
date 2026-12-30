@@ -98,6 +98,8 @@ export class ClaudeCli implements AiTool {
   private hears = false;
   /** 재개할 CLI 세션. 새로 시작하면 null */
   private resumeFrom: string | null = null;
+  /** 갈라 열 터미널 세션의 파일. 원본은 읽기만 하고 새 세션이 생긴다 (허브.md 5p-7) */
+  private forkPath: string | null = null;
   /** --effort가 받는 값 (Claude Code 2.1의 도움말). 모르는 값은 넘기지 않고 CLI의 기본으로 */
   static readonly EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -247,6 +249,7 @@ export class ClaudeCli implements AiTool {
       ...(this.hears ? ClaudeCli.LISTEN : []),
       ...(this.keep ? [] : ['--no-session-persistence']),
       ...(this.resumeFrom === null ? [] : ['--resume', this.resumeFrom]),
+      ...(this.forkPath === null ? [] : ['--resume', this.forkPath, '--fork-session']),
       '--strict-mcp-config',
       '--setting-sources',
       'user',
@@ -335,6 +338,8 @@ export class ClaudeCli implements AiTool {
     prompts: PromptPack,
     onLine: (line: string) => void,
   ): AiProcess {
+    // 열지 못해 다시 맡긴 일은 새로 시작한다 (RunRecorder.unforked)
+    this.forkPath = this.keep ? (job.lineage?.forkPath ?? null) : null;
     return new AiProcess(
       this.bin,
       this.args(workspace),
@@ -359,6 +364,8 @@ export class ClaudeEngine implements EngineAdapter {
   readonly sessions = CLAUDE_SESSIONS;
   /** 재 본 가장 옛 버전 (서버 이미지의 버전). 그 전 CLI는 도중에 온 말을 따로 답한다 */
   readonly hearsFrom = [2, 1, 302];
+  /** 재 본 가장 옛 버전. 2.1.358도 같다 */
+  readonly forksFrom = [2, 1, 302];
   /** 작업 폴더의 photos/에 받은 사진을 Read로 본다 (그림 파일을 읽으면 그림으로 받는다) */
   readonly photos = 'read';
   readonly signin = new ClaudeSignin();

@@ -58,13 +58,14 @@ export class RunRecord {
 
   /**
    * 러너에게 알릴 이번 실행 (next_jobs의 run): 세션 키, 세션 파일을 남겨도 되는지, 재개할 CLI 세션.
-   * before는 같은 세션 키의 바로 앞 실행. 기록하지 않는 일이면 null
+   * before는 같은 세션 키의 바로 앞 실행, fork는 갈라 열 터미널 세션. 기록하지 않는 일이면 null
    */
-  jobView(before: TaskRunRow | null): JobRunView | null {
+  jobView(before: TaskRunRow | null, fork: string | null = null): JobRunView | null {
     const run = this.made;
     if (run === null || !run.lineage) return null;
     const keeps = RunLineage.keeps(this.kind);
     const resume = RunLineage.resumeOf(run, before, keeps);
-    return new JobRunView(run.lineage, keeps, resume, run.hears ?? false);
+    const from = keeps && resume === null ? fork : null;
+    return new JobRunView(run.lineage, keeps, resume, run.hears ?? false, from);
   }
 }

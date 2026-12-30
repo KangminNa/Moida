@@ -104,6 +104,8 @@ export class SessionModule implements OnModuleInit, OnApplicationBootstrap {
     this.past.register({
       head: (actor, id) => this.pastQuery.head(actor, id),
       nameOf: (spaceId, id) => this.pastQuery.nameOf(spaceId, id),
+      originOf: (spaceId, id) => this.pastQuery.originOf(spaceId, id),
+      keptBy: (spaceId, chatId) => this.pastQuery.keptBy(spaceId, chatId),
       turns: (id, to, count, cut) => this.pastQuery.turns(id, to, count, cut),
     });
     // 서버 키를 바꾸면 원본 조각을 새 키로 다시 잠근다 (S1f, pnpm secret:rotate)

@@ -68,6 +68,11 @@ export class NextJobsTool extends BaseTool {
         items: { type: 'string' },
         maxItems: NextJobsInput.TOOLS_MAX,
       },
+      forks: {
+        type: 'array',
+        items: { type: 'string' },
+        maxItems: NextJobsInput.TOOLS_MAX,
+      },
     },
   };
 

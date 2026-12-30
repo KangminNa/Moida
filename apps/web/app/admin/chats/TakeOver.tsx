@@ -34,7 +34,10 @@ export function TakeOver({
     );
   return (
     <div className="take-bar">
-      <p className="note">{owner}의 세션이에요. 이어받으면 내 새 세션이 되고 원본은 그대로예요</p>
+      <p className="note">
+        {owner && `${owner}의 세션이에요. `}
+        이어받으면 내 새 세션이 되고 원본은 그대로예요
+      </p>
       <button type="button" className="cta small fit" onClick={() => setOpen(true)}>
         이어받기
       </button>

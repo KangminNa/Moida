@@ -5,6 +5,7 @@ import type { DirectReport } from '../direct/direct-report';
 import { openDirect } from '../direct/open-direct';
 import { type HandoffNeeds, openHandoff } from '../handoff/open-handoff';
 import { type OpenOverlap, type OverlapNeeds, openOverlap } from '../overlap/open-overlap';
+import { ForkFiles } from '../sessions/fork-files';
 import type { SessionSkip } from '../sessions/session-skip';
 import { MaskSwitch } from './mask-switch';
 import { openShare } from './open-share';
@@ -38,11 +39,13 @@ export interface OpenTools {
 /** 앞의 둘은 앱 안의 러너가 일하므로 러너가 없는 빌드에서는 아무것도 하지 않는다 (화면에도 없다) */
 export function openTools(
   hubHome: string,
-  moda: Pick<AppModa, 'files' | 'context' | 'useNotes'>,
+  moda: Pick<AppModa, 'files' | 'context' | 'useNotes' | 'useForks'>,
   needs: ToolsNeeds,
 ): OpenTools {
   // 두 스위치가 도구의 설정 파일을 함께 고치지 않게 명령을 차례로 돌린다
   const skips = (cwd: string | null) => needs.skip.covers(cwd);
+  const forks = new ForkFiles(needs.skip);
+  moda.useForks((session) => forks.find(session));
   const run = ToolMcp.inTurn(ToolMcp.cli());
   const share = moda.files
     ? openShare(

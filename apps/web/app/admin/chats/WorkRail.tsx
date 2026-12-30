@@ -6,7 +6,7 @@ import { useDirectSessions } from '../../_hub/live';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
 import { HOME_HREF } from '../menu';
-import { DirectSessionItem } from './DirectSessionItem';
+import { type DirectOpen, DirectSessionItem } from './DirectSessionItem';
 import { directShown, withDirect } from './direct-rail';
 import { WorkList } from './WorkList';
 import { WorkRow } from './WorkRow';
@@ -32,6 +32,7 @@ export function WorkRail({
   by,
   onBy,
   onPick,
+  directs,
   onNew,
   onAddProject,
   onFold,
@@ -46,6 +47,7 @@ export function WorkRail({
   by: RailBy;
   onBy: (by: RailBy) => void;
   onPick: (id: string) => void;
+  directs: DirectOpen;
   onNew: ComponentProps<typeof WorkList>['onNew'];
   onAddProject: (() => void) | null;
   /** 왼쪽 목록 접기 */
@@ -116,6 +118,7 @@ export function WorkRail({
           at={at}
           open={open}
           onPick={onPick}
+          directs={directs}
           onNew={onNew}
           onAddProject={onAddProject}
         />
@@ -140,7 +143,7 @@ export function WorkRail({
             <ul>
               {g.direct.map((s) => (
                 <li key={`${s.tool}/${s.session}`}>
-                  <DirectSessionItem session={s} as="row" />
+                  <DirectSessionItem session={s} as="row" directs={directs} />
                 </li>
               ))}
             </ul>

@@ -37,7 +37,7 @@ export class CreateTaskInput extends BaseRequest {
   /** 일 요청 이벤트(task.task.requested): from에 요청한 작업(parentId)을 더한다 */
   static requested(raw: unknown): CreateTaskInput {
     const req = CreateTaskInput.from(raw);
-    const parentId = BaseRequest.read(raw, (f) => CreateTaskInput.optionalUuid(f, raw, 'parentId'));
+    const parentId = BaseRequest.read(raw, (f) => f.optionalUuid('parentId'));
     const waits = (raw as { parentWaits?: unknown } | null)?.parentWaits === true;
     return new CreateTaskInput(req.requestId, req.fields, parentId, parentId !== null && waits);
   }
@@ -46,13 +46,13 @@ export class CreateTaskInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => {
       const instruction = f.optionalText('instruction', 20_000) ?? '';
       return new CreateTaskInput(f.requestId(), {
-        agent_id: CreateTaskInput.optionalUuid(f, raw, 'agentId'),
+        agent_id: f.optionalUuid('agentId'),
         kind: f.optionalText('kind', 100) ?? CreateTaskInput.GENERAL,
         title: CreateTaskInput.titleOf(f, instruction),
         instruction,
         payload: { ...f.optionalRecord('payload') },
         target_kind: f.optionalText('targetKind', 40),
-        target_id: CreateTaskInput.optionalUuid(f, raw, 'targetId'),
+        target_id: f.optionalUuid('targetId'),
         base_version: f.optionalInteger('baseVersion', 0, VERSION_MAX),
         priority: f.optionalInteger('priority', -PRIORITY_MAX, PRIORITY_MAX) ?? 0,
       });
@@ -70,11 +70,6 @@ export class CreateTaskInput extends BaseRequest {
       firstLine?.slice(0, CreateTaskInput.TITLE_MAX) ??
       f.text('title', CreateTaskInput.TITLE_MAX)
     );
-  }
-
-  private static optionalUuid(f: RequestFields, raw: unknown, name: string): string | null {
-    const value = (raw as Record<string, unknown> | null | undefined)?.[name];
-    return value === undefined || value === null ? null : f.uuid(name);
   }
 }
 
@@ -144,6 +139,8 @@ export class NextJobsInput extends BaseRequest {
     readonly localMcp: boolean,
     /** 도는 도중에 온 말을 AI에게 줄 수 있는 엔진 (2026-12-29). 알리지 않으면 없음: 그 말은 따로 답한다 */
     readonly hears: readonly string[],
+    /** 사람이 터미널에서 연 세션을 그대로 갈라 열 수 있는 엔진 (Moida 앱의 러너만 알린다, 허브.md 5p-7) */
+    readonly forks: readonly string[],
   ) {
     super();
   }
@@ -182,6 +179,7 @@ export class NextJobsInput extends BaseRequest {
           told('connector_check') ? f.boolean('connector_check') : false,
           told('local_mcp') ? f.boolean('local_mcp') : false,
           f.optionalTextList('hears', NextJobsInput.TOOLS_MAX, 40) ?? [],
+          f.optionalTextList('forks', NextJobsInput.TOOLS_MAX, 40) ?? [],
         ),
     );
   }

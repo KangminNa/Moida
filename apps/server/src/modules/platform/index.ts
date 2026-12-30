@@ -124,7 +124,12 @@ export { Credentials } from './directory/credentials';
 export { HubDevices } from './directory/hub-devices';
 export { type HubCheck, type HubFolder, HubFolders } from './directory/hub-folders';
 export { HubRepos, type RepoShip } from './directory/hub-repos';
-export { type PastSession, PastSessions, type PastTurn } from './directory/past-sessions';
+export {
+  type PastOrigin,
+  type PastSession,
+  PastSessions,
+  type PastTurn,
+} from './directory/past-sessions';
 export {
   type ProjectHere,
   type ProjectLinked,

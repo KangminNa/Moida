@@ -161,6 +161,12 @@ export class HubLinks {
     return this.direct.get(hubId) ?? null;
   }
 
+  /** 터미널에서 지금 답하는 중인 세션 (5p-7: 이어서 하기는 그 답이 끝나기를 기다린다) */
+  working(hubId: string, tool: string): readonly string[] {
+    const items = this.direct.get(hubId)?.items ?? [];
+    return items.flatMap((s) => (s.tool === tool && s.state === 'work' ? [s.session] : []));
+  }
+
   /** 같은 파일을 고치는 다른 세션의 목록 전체 (5p-6). 바뀌었을 때만, 받을 줄 아는 앱에만 (works를 보낸 앱) */
   sendOverlaps(hubId: string, items: readonly object[]): void {
     if (!this.direct.get(hubId)?.works) return;

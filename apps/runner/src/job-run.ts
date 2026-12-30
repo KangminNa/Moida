@@ -7,7 +7,6 @@ import { EngineAdapters } from './engine-adapter';
 import type { Job } from './job';
 import { JobPhotos } from './job-photos';
 import { JobWorkspace } from './job-workspace';
-import { LineageStore } from './lineage-store';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import { OutputShots } from './output-shots';
@@ -86,8 +85,7 @@ export class JobRun {
     this.reporter = ProgressReporter.of(server, job, this.redactor, config.tellApp);
     this.reporter.method = login.method;
     this.credentials = new CredentialWriteBack(server, job.taskId, log, login);
-    const store = new LineageStore(config.lineagesDir);
-    this.recorder = new RunRecorder(store, engine?.sessions ?? null, log, server);
+    this.recorder = RunRecorder.of(config, engine?.sessions ?? null, log, server);
   }
 
   async perform(): Promise<void> {
@@ -166,6 +164,8 @@ export class JobRun {
     const own = this.stage ? this.inputs.onto(this.stage.aiJob(prompts)) : null;
     const job = this.recorder.onto(own ?? this.inputs.onto(this.config.noted(this.job)));
     let run = await this.runAi(job, place, tool, prompts);
+    const plain = this.recorder.unforked(job, run.stream, run.ending);
+    if (plain) run = await this.runAi(plain, place, tool, prompts);
     // 칸이 없는 일도 outputs의 화면(HTML)은 올리기 전에 찍어 본다 (OutputShots, 2026-11-29)
     const checker = this.stage ?? new OutputShots(place, this.config.agentUser);
     for (let retries = 0; run.ending.succeeded; retries++) {

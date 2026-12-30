@@ -14,6 +14,8 @@ export class JobRunView {
     private readonly resume: string | null,
     /** 도중에 온 말을 이 실행이 듣는다: report_progress의 답 say로 온다 (2026-12-29) */
     private readonly hears: boolean,
+    /** 갈라 열 터미널 세션의 번호 (허브.md 5p-7). 못 열면 payload의 앞 이야기로 시작한다 */
+    private readonly fork: string | null = null,
   ) {}
 
   toJSON() {
@@ -22,6 +24,7 @@ export class JobRunView {
       keep: this.keep,
       resume: this.resume === null ? null : { cli_session: this.resume },
       hears: this.hears,
+      ...(this.fork === null ? {} : { fork: { cli_session: this.fork } }),
     };
   }
 }

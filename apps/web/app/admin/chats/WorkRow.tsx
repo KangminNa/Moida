@@ -90,6 +90,9 @@ export function WorkRow({
           {chat.copy.branch}
         </span>
       )}
+      {chat.fromSession && !chat.copy && (
+        <span className="work-from clamp-1">터미널에서 이어 왔어요</span>
+      )}
       <span className="work-row-sub">
         {owner && <span className="work-chip">{owner}</span>}
         {chat.computerModa === 'off' && (

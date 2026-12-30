@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTeam } from '../../_account/team';
 import type { DirectSession } from '../../_hub/types';
@@ -12,17 +11,22 @@ import { DIRECT_TEXT, directState, directTitle, overlapText } from './direct-rai
 import { WorkDot } from './WorkRow';
 
 // 사람이 터미널에서 직접 연 Claude Code · Codex 세션 하나 (docs/허브.md 5p-4). 진행판의 카드(card)와 세션 목록의 줄(row).
-// 누르면 서버에 모인 기록을 연다. 아직 모이지 않았으면 그 자리에 어디서 이어 갈지 적는다. 여기서 멈추거나 허락하는 길은 없다
+// 누르면 나눈 대화가 열리고 거기서 바로 이어서 시킨다 (5p-7). 아직 모이지 않았으면 그 자리에 어디서 이어 갈지 적는다. 터미널의 세션을 멈추거나 허락하는 길은 없다
+/** 직접 연 세션을 여는 길: 지금 연 것(도구가 붙인 번호)과 열기(서버에 모인 세션의 id) */
+export type DirectOpen = { on: string | null; open: (id: string) => void };
+
 export function DirectSessionItem({
   session: s,
   as,
+  directs,
 }: {
   session: DirectSession;
   as: 'card' | 'row';
+  directs: DirectOpen;
 }) {
-  const router = useRouter();
   const { ownerOf } = useTeam();
   const opening = useAction();
+  const on = directs.on === s.session;
   const [missing, setMissing] = useState(false);
   const owner = ownerOf(s.ownerId);
   const same = as === 'card' ? overlapText(s.overlaps, ownerOf) : null;
@@ -33,7 +37,7 @@ export function DirectSessionItem({
       api<SessionSource>('GET', `/api/sessions/source?${query}`),
     );
     if (!reply?.ok) return;
-    if (reply.data.id) router.push(`/admin/sessions/${reply.data.id}`);
+    if (reply.data.id) directs.open(reply.data.id);
     else setMissing(true);
   }
 
@@ -58,7 +62,8 @@ export function DirectSessionItem({
   return (
     <button
       type="button"
-      className={as === 'card' ? 'work-card' : 'work-row'}
+      className={as === 'card' ? 'work-card' : on ? 'work-row on' : 'work-row'}
+      aria-current={on ? 'true' : undefined}
       data-as={as === 'row' ? 'code' : undefined}
       disabled={opening.busy !== null}
       onClick={() => void open()}

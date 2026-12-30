@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { after, before, beforeEach, describe, mock, test } from 'node:test';
 import { AgentUser } from './agent-user';
 import { Runner, RunnerHalted } from './runner';
@@ -462,6 +462,115 @@ say({ type: 'result', subtype: 'success', is_error: false, result: '고쳤어요
         await rm(dir, { recursive: true, force: true });
       }
     });
+});
+
+describe('터미널의 세션을 이어서 하기 (run.fork, docs/허브.md 5p-7)', () => {
+  // AI CLI 자리의 스크립트: 받은 인자를 남기고, 갈라 여는 파일이 없으면 실제 CLI처럼 시작을 알리지 않고 끝난다
+  const SCRIPT = `#!/usr/bin/env node
+const fs = require('node:fs');
+if (process.argv[2] === '--version') { console.log('2.1.302 (Claude Code)'); process.exit(0); }
+const args = process.argv.slice(2);
+const from = args.includes('--fork-session') ? args[args.indexOf('--resume') + 1] : null;
+const say = (line) => console.log(JSON.stringify(line));
+let text = '';
+process.stdin.on('data', (d) => (text += d)).on('end', () => {
+  fs.appendFileSync(__dirname + '/runs.txt', JSON.stringify({ from, text }) + '\\n');
+  if (from && !fs.existsSync(from)) {
+    say({ type: 'result', subtype: 'error_during_execution', is_error: true, session_id: 'x', num_turns: 0 });
+    process.exit(1);
+  }
+  say({ type: 'system', subtype: 'init', cwd: process.cwd(), model: 'fake', apiKeySource: 'none', tools: [], mcp_servers: [], session_id: 'new-1' });
+  say({ type: 'result', subtype: 'success', is_error: false, result: '이어서 했어요' });
+});
+`;
+
+  /** 이어받은 대화의 첫 실행 하나. file: 앱이 알려 준 세션 파일 (null이면 찾지 못함) */
+  async function once(file: (dir: string) => Promise<string | null>) {
+    const dir = await mkdtemp(join(tmpdir(), 'runner-fork-'));
+    try {
+      const cli = join(dir, 'claude.cjs');
+      await writeFile(cli, SCRIPT, { mode: 0o755 });
+      const folder = join(dir, 'app');
+      await mkdir(folder);
+      const asked: string[] = [];
+      const none = [null, null, null, null] as const;
+      const path = await file(dir);
+      const bins = { claude: cli };
+      const skills = resolve(__dirname, '../../../skills');
+      const config = new RunnerConfig(url, 'device-token', {}, bins, skills, ...none, dir, 1, dir);
+      answers.ai_login = (res) => result(res, { token: 'server-token' });
+      answers.submit_result = (res) => result(res, { status: 'done' });
+      answers.report_progress = (res) => result(res, { status: 'running', cancelled: false });
+      answers.next_jobs = (res) => {
+        answers.next_jobs = (late) => setTimeout(() => result(late, { jobs: [] }), 10);
+        const history = [{ from: 'taken-owner', text: '터미널의 앞말' }];
+        const chat = { chatId: 'c1', turn: 1, workDir: folder, history };
+        const task = { ...aiTest.task, payload: { ...aiTest.task.payload, chat }, kind: 'general' };
+        const run = {
+          lineage: 'chat:c1:a',
+          keep: true,
+          resume: null,
+          fork: { cli_session: 's-1' },
+        };
+        result(res, { jobs: [{ ...aiTest, run_id: 'run-1', run_token: 'run-token', task, run }] });
+      };
+      const loop = new Runner(
+        config.inApp(
+          () => true,
+          () => {},
+          async (session) => {
+            asked.push(session);
+            return path;
+          },
+        ),
+      );
+      const running = loop.run();
+      await until('결과를 보냄', () => count('submit_result') === 1);
+      loop.stop();
+      await running;
+      const runs = (await readFile(join(dir, 'runs.txt'), 'utf8')).trim().split('\n');
+      const sent = calls.find((c) => c.tool === 'submit_result')?.args;
+      const forks = calls.find((c) => c.tool === 'next_jobs')?.args.forks;
+      return { asked, sent, forks, path, runs: runs.map((l) => JSON.parse(l)) };
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  test('앱이 알려 준 파일을 갈라 열고, 앞 이야기는 지시문에 싣지 않는다', async () => {
+    const got = await once(async (dir) => {
+      await writeFile(join(dir, 's-1.jsonl'), '{}\n');
+      return join(dir, 's-1.jsonl');
+    });
+    assert.deepEqual(got.forks, ['claude']);
+    assert.deepEqual(got.asked, ['s-1']);
+    assert.equal(got.sent?.status, 'done', String(got.sent?.error));
+    assert.deepEqual(
+      got.runs.map((r) => r.from),
+      [got.path],
+    );
+    assert.match(got.runs[0].text, /터미널에서 하던 일을 이어서/);
+    assert.doesNotMatch(got.runs[0].text, /터미널의 앞말/);
+  });
+
+  test('열지 못하면 앞 이야기를 읽고 바로 새로 시작한다. 파일을 찾지 못해도 같다', async () => {
+    const lost = await once(async (dir) => join(dir, '사라진.jsonl'));
+    assert.equal(lost.sent?.status, 'done', String(lost.sent?.error));
+    assert.deepEqual(
+      lost.runs.map((r) => r.from),
+      [lost.path, null],
+    );
+    assert.match(lost.runs[1].text, /터미널의 앞말/);
+  });
+
+  test('앱이 찾지 못한 세션은 처음부터 이야기로 시작한다', async () => {
+    const none = await once(async () => null);
+    assert.deepEqual(
+      none.runs.map((r) => r.from),
+      [null],
+    );
+    assert.match(none.runs[0].text, /터미널의 앞말/);
+  });
 });
 
 describe('서버에 닿을 때의 실패', () => {

@@ -30,6 +30,8 @@ export function SessionPanel({ id, at = null }: { id: string; at?: number | null
     );
   if (!head) return null;
   const first = lines.data?.lines[0]?.seq;
+  // 사람이 직접 쓴 세션만 이어 간다
+  const resumable = head.origin !== 'moda' && head.parentKind !== 'subagent';
 
   return (
     <>
@@ -41,9 +43,12 @@ export function SessionPanel({ id, at = null }: { id: string; at?: number | null
       </header>
       <SessionCard session={head} subs={outline.data.children} />
       <TakeLines from={{ sessionId: id }} />
-      {owner && head.origin !== 'moda' && head.parentKind !== 'subagent' && (
-        <TakeOver from={{ sessionId: id }} owner={owner} />
+      {!owner && head.tool === 'claude_code' && resumable && (
+        <Link className="ghost small fit" href={`/admin?session=${id}`}>
+          이어서 하기
+        </Link>
       )}
+      {owner && resumable && <TakeOver from={{ sessionId: id }} owner={owner} />}
       <SessionTurns sessionId={id} turns={outline.data.turns} onRead={setFrom} />
       <SessionLinks related={outline.data.related} />
       {outline.data.marks.length > 0 && (

@@ -7,7 +7,7 @@ import type { DirectSession } from '../../_hub/types';
 import type { ChatSummary, ProjectList } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
 import { PROJECTS_HREF } from '../menu';
-import { DirectSessionItem } from './DirectSessionItem';
+import { type DirectOpen, DirectSessionItem } from './DirectSessionItem';
 import { WorkRow, type WorkRowKind } from './WorkRow';
 import { seatOf, type WorkSeat, workLists } from './work-list';
 import { computerName, railShown, type WorkPlace } from './work-rail';
@@ -26,6 +26,7 @@ export function WorkList({
   at,
   open,
   onPick,
+  directs,
   onNew,
   onAddProject,
 }: {
@@ -39,6 +40,7 @@ export function WorkList({
   at: string | null;
   open: readonly string[];
   onPick: (id: string) => void;
+  directs: DirectOpen;
   onNew: (kind: 'desk' | 'code' | 'talk', seat?: WorkSeat) => void;
   /** 프로젝트 더하기 (관리자). 팀원은 자기 컴퓨터의 폴더에서 바로 시작한다 */
   onAddProject: (() => void) | null;
@@ -124,7 +126,7 @@ export function WorkList({
               <ul>
                 {p.direct.map((s) => (
                   <li key={`${s.hubId}/${s.tool}/${s.session}`}>
-                    <DirectSessionItem session={s} as="row" />
+                    <DirectSessionItem session={s} as="row" directs={directs} />
                   </li>
                 ))}
               </ul>

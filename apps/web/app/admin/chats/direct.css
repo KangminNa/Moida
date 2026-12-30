@@ -1,0 +1,83 @@
+/* 사람이 터미널에서 직접 연 세션 (2026-12-30, docs/허브.md 5p-7) */
+.direct-story {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.direct-more {
+  align-self: center;
+}
+
+.direct-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--subtle);
+  font-size: 0.8125rem;
+}
+
+/* 답의 마지막 문단 아래가 두 번 벌어지지 않게 */
+.direct-story .bubble > :last-child > :last-child {
+  margin-bottom: 0;
+}
+
+/* 한 일: 터미널의 줄처럼 */
+.direct-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* 터미널에서 나눈 대화와 여기서 하는 대화의 가름줄 */
+.direct-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.direct-line::before,
+.direct-line::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.direct-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8438rem;
+}
+
+.direct-facts div {
+  display: flex;
+  gap: 12px;
+}
+
+.direct-facts dt {
+  flex: 0 0 64px;
+  color: var(--muted);
+}
+
+.direct-facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
