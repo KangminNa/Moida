@@ -27,6 +27,8 @@ export class MemberRoutes {
     'GET /api/sessions/source',
     'GET /api/sessions/:id',
     'GET /api/sessions/:id/lines',
+    'GET /api/sessions/:id/notes',
+    'PATCH /api/session-notes/:id',
     // 대화: 읽기는 팀 전체, 쓰기 · 휴지통은 자기 것
     'GET /api/chats',
     'GET /api/chats/trash',

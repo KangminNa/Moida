@@ -17,6 +17,7 @@ const QUEUES = {
   command: { label: '명령 책 정리', model: 'sonnet', prompt: 'hub-command-tidy' },
   note: { label: '앱별 사용법 정리', model: 'haiku', prompt: 'hub-note-tidy' },
   rule: { label: '되풀이된 지적 정리', model: 'haiku', prompt: 'session-rules' },
+  end: { label: '세션의 결론 정리', model: 'haiku', prompt: 'session-notes' },
 } as const;
 
 export class HubTidyRelay {
@@ -46,7 +47,7 @@ export class HubTidyRelay {
     stop: AbortSignal,
   ): Promise<void> {
     const prompts = PromptPack.read(skillsDir);
-    const relays = (['command', 'note', 'rule'] as const).map(
+    const relays = (['command', 'note', 'rule', 'end'] as const).map(
       (q) => new HubTidyRelay(q, server, prompts, log),
     );
     await Promise.all(relays.map((r) => r.run(stop)));

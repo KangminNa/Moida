@@ -32,8 +32,6 @@ import {
  */
 @Injectable()
 export class SessionRuleLearnService extends BaseService {
-  /** 하루에 모델에게 묻는 세션 수 (구독 사용량) */
-  static readonly DAILY = 100;
   private static readonly LOOK = 30;
   private static readonly NEW_MAX = 5;
 
@@ -48,7 +46,10 @@ export class SessionRuleLearnService extends BaseService {
   async take(actor: Actor, _input: SessionRuleTakeInput): Promise<SessionRuleTakeView> {
     const spaceId = SessionRuleLearnService.server(actor);
     const now = new Date();
-    if (!(await this.ready(spaceId, now))) return new SessionRuleTakeView(null);
+    const ready = await this.transaction((tx) =>
+      new SessionRuleReadRepository(tx).ready(spaceId, now),
+    );
+    if (!ready) return new SessionRuleTakeView(null);
     for (const id of await this.words.due(spaceId, now, SessionRuleLearnService.LOOK)) {
       const found = await this.words.of(spaceId, id);
       if (!found) continue;
@@ -159,21 +160,6 @@ export class SessionRuleLearnService extends BaseService {
       ended++;
     }
     return new SessionRuleAnswerView(fresh.length, again, ended);
-  }
-
-  /** 꺼내도 되나: 도는 것이 없고 하루 몫이 남았다. 러너가 멈춰 남은 것은 다시 큐로 */
-  private ready(spaceId: string, now: Date): Promise<boolean> {
-    return this.transaction(async (tx) => {
-      const reads = new SessionRuleReadRepository(tx);
-      const taken = await reads.taken(spaceId);
-      if (taken) {
-        if (!taken.staleAt(now)) return false;
-        taken.failed(now);
-        await reads.save(taken);
-      }
-      const day = new Date(now.getTime() - 86_400_000);
-      return (await reads.askedSince(spaceId, day)) < SessionRuleLearnService.DAILY;
-    });
   }
 
   private static server(actor: Actor): string {

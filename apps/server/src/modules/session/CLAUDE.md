@@ -6,7 +6,7 @@
 러너가 넣는 Moda 세션과 당겨 읽기 도구는 S1c(2026-12-16), 규칙 카드 · 이어 읽기는 S1d(같은 날, AI 요약은 만들지 않는다), CLI 옮기기 `moida session push` · Codex 제목은 S1e, 주인의 화면 API · 백업 zip · 원본 다시 잠그기는 S1f.
 
 ## 소유 데이터
-스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음), plan_marks(계획 칩 고치기, C4a: 추가만, 백업 zip에 없음), share_marks(붙인 세션 고치기, F3: 추가만, 백업 zip에 withhold · undo만). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
+스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음), plan_marks(계획 칩 고치기, C4a: 추가만, 백업 zip에 없음), share_marks(붙인 세션 고치기, F3: 추가만, 백업 zip에 withhold · undo만), rules · rule_proofs · rule_reads(되풀이된 지적), notes · note_reads(결론: 글과 근거는 고치지 않는다). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
 
 ## 데이터 묶음
 - 받기 (`push/`): `Session`(엔티티, 파일 하나 = 세션 하나) · `SessionPushService` · MCP `session_push`(`Actor.SESSIONS` 기기, 또는 `Actor.RUN` 러너 + `task_id`).
@@ -42,6 +42,8 @@
 - 원본 다시 잠그기 (`SessionResealService.resealRaw`, S1f): `SecretRotation`의 `session.raw_chunks`. 조각마다 트랜잭션 밖에서 `SecretBox.resealBytes` → 새 파일 저장 → 짧은 트랜잭션에서 `blob_hash`만 바꾼다(`rekeyChunk`, 앞 해시가 그대로일 때만). 트리거 `raw_chunks_guard`가 그 UPDATE만 받는다
 - 파일 청소: `session.raw_chunks.blob_hash`를 `BlobStore.registerUse`에 등록 (`SessionQuery.usedBlobs`)
 
+- 세션의 결론 (`note/`, 2026-12-30, docs/세션.md 13장): 서버 러너가 `session_note_take` · `session_note_answer`로 읽는다. 근거는 `SessionNotePolicy`(짧은 승인이면 앞의 제안까지, 근거에 없는 수 · 커밋 번호 · 없어진 것은 버림), 카드와 묶음에 붙이는 것은 `SessionNoteQuery.of`. 화면은 `GET api/sessions/:id/notes` · `PATCH api/session-notes/:id`. 읽은 자리의 규칙은 `learn/`을 `rule/`과 함께 쓴다
+
 ## 내보내는 이벤트 / 받는 이벤트
 없음
 
@@ -50,6 +52,7 @@ platform, task(`TaskQuery.ranBy`, S1c · `chatOfRun`, C2. task는 session을 쓰
 
 ## 지켜야 할 것
 - 되풀이된 지적(`rule/`, docs/세션.md 12장): 사람이 친 말만 근거가 된다(`SessionRuleWordsQuery`). 글 · 자리를 고치지 않고 앞줄을 끄고 새 줄을 만든다. 사람이 고치거나 끈 줄은 AI의 답으로 바꾸지 않는다. 권한 · 승인을 줄이는 말은 `SessionRulePolicy.forbidden`이 막는다
+- 결론(`note/`)은 원문을 대신하지 않는다: 붙일 때 늘 원문 회차와 함께 싣는다. 사람이 고치거나 끈 줄은 AI의 답으로 바꾸지 않는다
 - 기기(`memory`)가 닿는 세션 읽기를 새로 만들면 `SessionShareQuery.hiddenFrom`으로 거르고 `share/session-share.api.test.ts`의 읽기 목록에 더한다 (F3: 한 곳이라도 빠지면 막은 세션이 샌다)
 - 누구의 세션인지(A1)는 platform `TeamPeople`로 묻는다: `nameOf`는 혼자 쓰면 null, 부른 사람이면 "(나)". account의 표를 읽지 않고, 메일은 어디에도 싣지 않는다
 - 원본(`raw_chunks`)은 고치지 않는다 (트리거가 막는다, 서버 키 교체의 `blob_hash`만 예외). 파서가 바뀌면 `PARSE_REV`를 올려 정리본만 다시 만든다

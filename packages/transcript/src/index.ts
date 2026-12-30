@@ -31,6 +31,7 @@ export {
   PlanLearn,
   type SectionCount,
 } from './plan-learn';
+export { type CardNote, type NoteKind, type PackNote, PlanNotes } from './plan-notes';
 export {
   type ChooseRole,
   type PackExcerpt,

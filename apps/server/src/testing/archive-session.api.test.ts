@@ -167,6 +167,14 @@ describe('백업의 세션 (S1f)', () => {
           FROM fresh RETURNING id, space_id)
       INSERT INTO session.rule_proofs (id, space_id, rule_id, session_id, n, talk_id, kind, said, said_at, created_at)
       SELECT gen_random_uuid(), space_id, id, ${first}, 1, ${first}, 'said', '짧게 해', now(), now() FROM old`;
+    // 결론: 사람이 고쳐 새 줄로 바뀐 것 (13장)
+    await source.api.service(Database).sql`
+      WITH fresh AS (
+        INSERT INTO session.notes (id, space_id, session_id, from_n, n, kind, note, state, written_by, created_at, updated_at)
+        SELECT gen_random_uuid(), space_id, id, 1, 2, 'decided', '로그인은 비밀번호로만', 'active', 'person', now(), now()
+          FROM session.sessions WHERE id = ${first} RETURNING id, space_id, session_id)
+      INSERT INTO session.notes (id, space_id, session_id, from_n, n, kind, note, state, written_by, closed_by, replaced_by, created_at, updated_at)
+      SELECT gen_random_uuid(), space_id, session_id, 1, 2, 'made', '로그인을 고쳤다', 'off', 'ai', 'person', id, now(), now() FROM fresh`;
     const zip = await source.download();
     const files = new Map([...ZipReader.read(zip)].filter(([p]) => p.startsWith('session/')));
     const rows = JSON.parse(String(files.get('session/sessions.json'))) as Json[];
@@ -189,6 +197,15 @@ describe('백업의 세션 (S1f)', () => {
       assert.deepEqual(
         rules.map((r: Json) => [r.rule, r.state, r.proofs[0]?.said]),
         [['표로 답한다', 'active', '짧게 해']],
+      );
+      const kept = await target.api.service(Database).sql`
+        SELECT note, state, replaced_by IS NOT NULL AS replaced FROM session.notes ORDER BY state`;
+      assert.deepEqual(
+        kept.map((r) => [r.note, r.state, r.replaced]),
+        [
+          ['로그인은 비밀번호로만', 'active', false],
+          ['로그인을 고쳤다', 'off', true],
+        ],
       );
       target = await target.restart();
       const lines = await readLines(target, first);

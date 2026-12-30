@@ -1,7 +1,9 @@
+import { type CardNote, PlanNotes } from './plan-notes';
 import { TurnState } from './turns';
 
 // context 계획 C5a의 카드 (docs/세션.md 10장): 빠른 모델이 "카드를 보고 고르고, 고른 것만 한 단계 내려가는" 목록 글.
 //   세션 줄: 번호 | 사람(팀일 때만) | 기간 | 회차 수 | 이어진 세션 | 그 세션에서 사람이 한 말들 (한 말이 색인이다)
+//   세션 줄 아래: 뽑아 둔 결론 (있을 때만, 13장)
 //   회차 줄: 번호 | 때 | 판정 | 사람 말 → 마지막 답 | 만진 것
 // 글자 예산 안에서 말을 고르게 뽑고, 새 말의 낱말이 나온 말(★)은 늘 넣는다. 짧은 승인("진행")은 뺀다. AI는 없다
 
@@ -27,6 +29,8 @@ export interface CardSession {
   turns: readonly CardTurn[];
   /** 이어진 세션 (목록에 있는 것만 글에 나온다) */
   links?: readonly { sessionId: string; why: string }[];
+  /** 뽑아 둔 결론 (13장). 근거 회차가 turns에 있는 것만 */
+  notes?: readonly CardNote[];
 }
 
 /** 카드의 번호가 가리키는 것: s3은 세션(n null), s3.12는 회차 */
@@ -46,6 +50,8 @@ export class PlanCards {
   /** 목록 글의 글자 예산 (★는 그 위에 더한다) */
   static readonly SESSIONS_ROOM = 30_000;
   static readonly TURNS_ROOM = 24_000;
+  /** 세션 목록의 자리에 견준 결론의 자리 (그 위에 더한다) */
+  static readonly NOTES_SHARE = 2 / 3;
   /** 목록에 싣는 세션 수 */
   static readonly SESSIONS = 150;
   /** 고를 수 있는 세션 · 회차 수 */
@@ -81,13 +87,19 @@ export class PlanCards {
     const refOf = new Map(refs.map((r) => [r.sessionId, r.ref]));
     const weights = list.map((s) => Math.sqrt(Math.max(1, s.turns.length)));
     const total = weights.reduce((a, b) => a + b, 0) || 1;
+    const notes = PlanNotes.fit(
+      list.map((s) => s.notes ?? []),
+      terms,
+      room * PlanCards.NOTES_SHARE,
+    );
     const lines = list.map((s, i) => {
       const says = PlanCards.says(s.turns, terms, (room * (weights[i] ?? 1)) / total);
       const links = (s.links ?? [])
         .filter((l) => refOf.has(l.sessionId))
         .slice(0, PlanCards.LINKS)
         .map((l) => `${refOf.get(l.sessionId)}(${l.why})`);
-      return [
+      const ends = (notes[i] ?? []).map(PlanNotes.line).join(' / ');
+      const line = [
         refOf.get(s.sessionId),
         ...(s.who ? [s.who] : []),
         PlanCards.span(s.startAt, s.endAt, now),
@@ -95,12 +107,13 @@ export class PlanCards {
         ...(links.length ? [`이어짐 ${links.join(' ')}`] : []),
         says || '(한 말 없음)',
       ].join(' | ');
+      return ends ? `${line}\n  결론: ${ends}` : line;
     });
     if (left > 0) lines.push(`(목록에 없는 옛 세션 ${left}개)`);
     return { text: lines.join('\n'), refs };
   }
 
-  /** 회차 줄에 실을 회차: 세션마다 고르게 + 낱말이 나온 것 + 마지막 둘, 예산만큼 */
+  /** 회차 줄에 실을 회차: 세션마다 고르게 + 낱말이 나온 것 + 마지막 둘 (예산만큼) + 결론의 근거 회차 */
   static keep(
     list: readonly CardSession[],
     terms: readonly string[],
@@ -116,6 +129,7 @@ export class PlanCards {
           .filter((t) => PlanCards.hit(t.ask ?? '', terms) !== null)
           .slice(-Math.floor(each / 2)),
         ...asked.slice(-2),
+        ...asked.filter((t) => s.notes?.some((note) => note.n === t.n)),
       ]);
       return { ...s, turns: asked.filter((t) => keep.has(t)) };
     });
@@ -138,7 +152,14 @@ export class PlanCards {
           ...(t.touched?.length ? [t.touched.join(', ')] : []),
         ].join(' | ');
       });
-      return [`## s${i + 1} (${s.who ? `${s.who} · ` : ''}회차 ${s.count})`, ...rows].join('\n');
+      const notes = (s.notes ?? []).map(
+        (note) => `결론: ${PlanNotes.line(note)} (s${i + 1}.${note.n})`,
+      );
+      return [
+        `## s${i + 1} (${s.who ? `${s.who} · ` : ''}회차 ${s.count})`,
+        ...notes,
+        ...rows,
+      ].join('\n');
     });
     return { text: blocks.join('\n'), refs };
   }

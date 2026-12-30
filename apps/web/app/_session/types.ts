@@ -1,3 +1,4 @@
+import type { SessionNoteListView } from '../../../server/src/modules/session/note/session-note.view';
 import type {
   SessionPlanStatsView,
   SessionUsesView,
@@ -29,6 +30,8 @@ export type SessionPlanStats = ReturnType<SessionPlanStatsView['toJSON']>;
 // F3: 사람의 AI 도구에 보내지 않는 세션
 export type SessionWithheld = ReturnType<SessionWithheldView['toJSON']>;
 // 되풀이된 지적의 규칙 (docs/세션.md 12장)
+export type SessionNotes = ReturnType<SessionNoteListView['toJSON']>;
+export type SessionNote = SessionNotes['notes'][number];
 export type SessionRules = ReturnType<SessionRuleListView['toJSON']>;
 export type SessionRule = SessionRules['rules'][number];
 /** 도구의 세션 번호로 찾은 세션 (허브.md 5p-4) */

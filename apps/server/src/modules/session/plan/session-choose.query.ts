@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, TeamPeople } from '../../platform';
 import { SessionBudgetQuery } from '../budget/session-budget.query';
 import { SessionMarkQuery } from '../mark/session-mark.query';
+import { SessionNoteQuery } from '../note/session-note.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnRow } from '../session.tables';
@@ -94,11 +95,15 @@ export class SessionChooseQuery extends BaseQuery {
       })),
     ].slice(0, req.limit);
     const budget = req.budget ?? (await SessionBudgetQuery.nowOf(this.sql, spaceId, req.kind));
+    const notes = await SessionNoteQuery.of(this.sql, spaceId, [
+      ...new Set(picks.map((p) => p.session_id)),
+    ]);
     const packed = await SessionPackQuery.fill(
       this.sql,
       picks,
       budget,
       await this.people.of(actor),
+      notes.filter((o) => !SessionMarkQuery.dropped(steer, { session_id: o.sessionId, n: o.n })),
     );
     const key = (k: { sessionId: string; n: number | null }) =>
       k.n === null ? k.sessionId : `${k.sessionId}#${k.n}`;

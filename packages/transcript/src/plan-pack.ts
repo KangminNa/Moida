@@ -3,6 +3,8 @@
 // 칸마다 몫을 주어 위에서부터 원문 발췌 → 요약 → 카드 한 줄 가운데 들어가는 가장 큰 단계로 채운다. 남은 몫은 아래 칸으로 넘긴다 (pack).
 // 빠른 모델이 고른 회차는 모두 볼 것이라, 몫 없이 모두 한 줄씩 넣고 중요한 것부터 한 단계씩 올린다 (fill, C4b).
 
+import { type PackNote, PlanNotes } from './plan-notes';
+
 export type PackSection = 'now' | 'decided' | 'similar' | 'ref';
 /** full(C4b): 원문 발췌의 마지막 답을 길게 */
 export type PackLevel = 'full' | 'raw' | 'summary' | 'card';
@@ -168,7 +170,14 @@ export class PlanPack {
    * 빠른 모델이 고른 회차의 묶음 (C4b): 모두 한 줄씩 넣고, 남은 예산으로 사람이 넣은 것 → 지금 → 정한 것 → 참고 차례로
    * 요약 → 원문 발췌 → 긴 답까지 한 단계씩 올린다. 사람이 넣은 것은 예산이 작아도 적어도 요약이다
    */
-  static fill(all: readonly PackPick[], budget: number): { text: string; placed: Placed[] } {
+  static fill(
+    all: readonly PackPick[],
+    total: number,
+    notes: readonly PackNote[] = [],
+  ): { text: string; placed: Placed[] } {
+    // 뽑아 둔 결론(13장)은 예산의 절반 아래에서 맨 앞에, 나머지는 원래 대화
+    const ends = all.length ? PlanNotes.block(notes, all, total * PlanNotes.SHARE) : '';
+    const budget = total - (ends ? ends.length + 1 : 0);
     // 바뀐 자리를 적느라 고른 회차가 빠지면 안 된다: 한 줄씩도 다 들어가지 않으면 적지 않는다 (A1)
     const least = all.reduce((sum, p) => sum + PlanPack.block(p, 'card').length + 1, 0);
     const titles = PlanPack.ORDER.reduce((sum, s) => sum + PlanPack.HEAD[s].length + 1, 0);
@@ -209,7 +218,7 @@ export class PlanPack {
       blocksOf.get(section)?.push(g.block);
       placed.push({ index, section, level: g.level });
     }
-    return { text: PlanPack.join(blocksOf), placed };
+    return { text: [ends, PlanPack.join(blocksOf)].filter(Boolean).join('\n'), placed };
   }
 
   /** 칸 차례로 머리와 함께 */

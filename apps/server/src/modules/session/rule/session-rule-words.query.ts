@@ -80,7 +80,14 @@ export class SessionRuleWordsQuery extends BaseQuery {
     return rows.map((r) => r.id);
   }
 
+  /** 규칙의 근거가 될 말: 짧은 승인은 뺀다 */
   async of(spaceId: string, sessionId: string): Promise<SessionWords | null> {
+    const said = await this.said(spaceId, sessionId);
+    return said && { ...said, words: said.words.filter((w) => !PlanCards.isApproval(w.text)) };
+  }
+
+  /** 사람이 한 말 모두 (승인까지). 결론 뽑기(13장)도 이것으로 사람의 말을 가린다 */
+  async said(spaceId: string, sessionId: string): Promise<SessionWords | null> {
     const [head] = await this.sql<HeadRow[]>`
       WITH RECURSIVE up AS (
         SELECT id, parent_id, parent_kind, 0 AS step FROM session.sessions
@@ -114,17 +121,15 @@ export class SessionRuleWordsQuery extends BaseQuery {
       repo: head.repo,
       cwd: head.cwd,
       lastN: turns.at(-1)?.n ?? 0,
-      words: said
-        .filter((t) => !PlanCards.isApproval(t.text))
-        .map((t) => ({
-          spaceId,
-          sessionId,
-          talkId: head.talk_id,
-          n: t.n,
-          at: t.at,
-          text: t.text.trim(),
-          before: t.before,
-        })),
+      words: said.map((t) => ({
+        spaceId,
+        sessionId,
+        talkId: head.talk_id,
+        n: t.n,
+        at: t.at,
+        text: t.text.trim(),
+        before: t.before,
+      })),
     };
   }
 

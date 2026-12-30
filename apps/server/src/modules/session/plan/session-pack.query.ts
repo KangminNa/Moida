@@ -1,4 +1,10 @@
-import { type PackExcerpt, type PackPick, type PackSection, PlanPack } from '@moida/transcript';
+import {
+  type PackExcerpt,
+  type PackNote,
+  type PackPick,
+  type PackSection,
+  PlanPack,
+} from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { BaseQuery, type TeamNames } from '../../platform';
 import type { PlanPickRow } from './session-plan.view';
@@ -26,15 +32,16 @@ export class SessionPackQuery extends BaseQuery {
     return SessionPackQuery.placed(picks, items, PlanPack.pack(items, budget, shares));
   }
 
-  /** 빠른 모델이 고른 계획의 묶음 (C4b): 모두 한 줄씩 넣고 중요한 것부터 자세히 (PlanPack.fill) */
+  /** 빠른 모델이 고른 계획의 묶음 (C4b): 고른 세션의 결론(13장), 그다음 모두 한 줄씩 넣고 중요한 것부터 자세히 (PlanPack.fill) */
   static async fill(
     sql: BaseQuery['sql'],
     picks: readonly PlanPickRow[],
     budget: number,
     names: TeamNames,
+    notes: readonly PackNote[],
   ): Promise<{ picks: PlanPickRow[]; text: string }> {
     const items = await SessionPackQuery.items(sql, picks, picks.length, names);
-    return SessionPackQuery.placed(picks, items, PlanPack.fill(items, budget));
+    return SessionPackQuery.placed(picks, items, PlanPack.fill(items, budget, notes));
   }
 
   private static async items(

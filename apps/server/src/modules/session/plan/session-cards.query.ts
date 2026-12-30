@@ -17,6 +17,7 @@ import {
   type TeamPerson,
 } from '../../platform';
 import { SessionMarkQuery, type Steer } from '../mark/session-mark.query';
+import { SessionNoteQuery } from '../note/session-note.query';
 import { SessionPrefQuery } from '../pref/session-pref.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
@@ -98,7 +99,14 @@ export class SessionCardsQuery extends BaseQuery {
     );
     const list = (await this.load(spaceId, rows, steer, names)).filter((s) => s.turns.length > 0);
     if (list.length === 0) return none('empty');
-    const { text, refs } = PlanCards.sessions(list, terms, now, req.budget ?? undefined, left);
+    const { text, refs } = PlanCards.sessions(
+      list,
+      terms,
+      now,
+      // 예산을 정해 부르면 결론(목록 자리의 2/3)까지 그 안에
+      req.budget ? Math.floor(req.budget / (1 + PlanCards.NOTES_SHARE)) : undefined,
+      left,
+    );
     return new SessionCardsView(PlanCards.clock(now), text, refs, left, null);
   }
 
@@ -198,6 +206,12 @@ export class SessionCardsQuery extends BaseQuery {
        WHERE s.space_id = ${spaceId} AND t.session_id = ANY(${rows.map((r) => r.id)}::uuid[])
        ORDER BY t.session_id, t.n`;
     const by = SessionCardsQuery.group(found, (t) => t.session_id);
+    const noted = await SessionNoteQuery.of(
+      this.sql,
+      spaceId,
+      rows.map((r) => r.id),
+    );
+    const notes = SessionCardsQuery.group(noted, (n) => n.sessionId);
     return rows.map((r) => {
       const turns = by.get(r.id) ?? [];
       const times = turns.flatMap((t) => (t.at ? [t.at.getTime()] : []));
@@ -211,6 +225,10 @@ export class SessionCardsQuery extends BaseQuery {
           .filter((t) => !SessionMarkQuery.dropped(steer, t))
           .map((t) => ({ n: t.n, at: t.at?.getTime() ?? null, ask: t.ask, decision: t.decision })),
         links: SessionCardsQuery.linksOf(r, rows),
+        // 사람이 뺀 회차가 근거인 결론도 뺀다
+        notes: (notes.get(r.id) ?? []).filter(
+          (note) => !SessionMarkQuery.dropped(steer, { session_id: r.id, n: note.n }),
+        ),
       };
     });
   }
