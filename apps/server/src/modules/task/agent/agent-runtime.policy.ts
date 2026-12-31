@@ -18,7 +18,7 @@ export class AgentRuntime {
   /** 모델 이름: 영문 · 숫자 · . _ - 와 [ ] (예: 문맥 크기 표시). 설정 파일에 그대로 쓰므로 따옴표 · 공백은 받지 않는다 */
   private static readonly MODEL = /^[A-Za-z0-9._[\]-]+$/;
   /**
-   * 쓰지 않는 모델 (2026-11-19 사용자 결정): Fable 계열. best는 러너의 Claude Code(2.1.302)에서 Fable로 풀린다
+   * 쓰지 않는 모델 (2026-11-19 사용자 결정): Fable 계열. best는 옛 Claude Code에서 Fable로 풀린다
    * (2.1.321부터 opus). 러너도 같은 이름을 거절한다 (apps/runner의 CliRuntime)
    */
   private static readonly BLOCKED = /fable|^best$/i;

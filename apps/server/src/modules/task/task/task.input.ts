@@ -256,6 +256,8 @@ export class ReportProgressInput extends BaseRequest {
     readonly workTo: string | null,
     /** AI가 읽은 말의 번호 (답의 say에서 받은 n) */
     readonly heard: readonly number[],
+    /** 이 러너는 say의 사진도 받는다. 옛 러너는 보내지 않는다 */
+    readonly photos: boolean,
   ) {
     super();
   }
@@ -281,6 +283,7 @@ export class ReportProgressInput extends BaseRequest {
           f.optionalCommit('work_from'),
           f.optionalCommit('work_to'),
           f.optionalNestedList('heard', ReportProgressInput.EVENTS_MAX).map((h) => h.version('n')),
+          f.optionalBoolean('photos'),
         ),
     );
   }

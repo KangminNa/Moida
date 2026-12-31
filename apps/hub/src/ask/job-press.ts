@@ -3,6 +3,7 @@ import type { AppMessage } from '../app-message';
 import { CODE_LOOKS, type CodeLook } from '../code/code-look';
 import type { ShipWish } from '../ship/ship-run';
 import { SHIP_ACTS } from '../ship/ship-words';
+import { readMore, type TalkMore } from './talk-more';
 
 export type JobKind = 'code' | 'desktop';
 
@@ -35,6 +36,7 @@ export type JobPress =
       readonly said: string | null;
       readonly redirect: boolean;
       readonly place: JobPlace;
+      readonly more: TalkMore;
     }
   /** 이 폴더의 사본에서 할 수 있나 */
   | { readonly do: 'look'; readonly folder: string }
@@ -50,6 +52,8 @@ export type JobPress =
     }
   /** 맡길 수 있는 후보와 남은 구독 */
   | { readonly do: 'engines' }
+  /** 고를 수 있는 모델 · 생각 정도. null이면 새 작업의 것 */
+  | { readonly do: 'options'; readonly chatId: string | null }
   /** 작업의 후보들을 견준다. null이면 그만 본다 */
   | { readonly do: 'rivals'; readonly chatId: string | null }
   /** 후보 하나를 고른다. taskId가 null이면 모두 쓰지 않는다 */
@@ -119,6 +123,8 @@ function readJob(got: AppMessage): JobPress | null {
     }
     case 'engines':
       return { do: 'engines' };
+    case 'options':
+      return { do: 'options', chatId };
     case 'rivals':
       return { do: 'rivals', chatId };
     case 'pick': {
@@ -132,14 +138,16 @@ function readJob(got: AppMessage): JobPress | null {
     case 'look':
       return folder ? { do: 'look', folder } : null;
     case 'send': {
-      const text = got.str('text');
+      const text = got.str('text') ?? '';
+      const more = readMore(got);
       const kind = got.str('kind');
-      if (!text || (kind !== 'code' && kind !== 'desktop')) return null;
+      if (!more || (!text && more.photos.length === 0)) return null;
+      if (kind !== 'code' && kind !== 'desktop') return null;
       const rivals = readRivals(got.msg.rivals);
       if (rivals === null) return null;
       const place = { kind, folder, copy: got.bool('copy') === true, rivals } as const;
       const said = got.str('said');
-      return { do: 'send', text, said, redirect: got.bool('redirect') === true, place };
+      return { do: 'send', text, said, redirect: got.bool('redirect') === true, place, more };
     }
     default:
       return null;

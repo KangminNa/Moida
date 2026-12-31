@@ -49,7 +49,7 @@ export type ChatMessageBody = {
 // 대화 안의 메시지 입력 칸. Enter로 보내고 Shift+Enter로 줄을 바꾼다 (한글 조합 중의 Enter는 보내지 않는다).
 // 일하는 중에도 보낸다: 하던 일에 이어서 하는 말이 된다. 보낸 뒤 칸을 비우는 것은 패널이 key로 폼을 새로 만들어서.
 // 새 대화(ChatNewPanel)와 대화 하나(ChatThreadPanel)가 함께 쓴다 (2차 1-5: 입력은 하나).
-// 참조 넣기 (2026-11-15 B): + 단추나 @를 치면 고르기 칸이 열린다. 새 회차에만 (일하는 중 · 맡기 전에는 refs가 꺼진다)
+// 참조 넣기 (2026-11-15 B): + 단추나 @를 치면 고르기 칸이 열린다. 새 회차에만. 사진은 일하는 중에도, 글 없이도 보낸다 (2026-12-31)
 // 사진 (대화에 사진 넣기 ②-c): 사진 단추 · 붙여 넣기 · 끌어다 놓기. 패널이 결과물로 올려(onUpload) 참조로 붙고
 // 미리보기로 보인다. 글 파일(md 등)과 긴 글도 같은 길로 붙어 상자 안의 카드가 된다 (use-chat-files.ts, 2026-12-28).
 // 사진은 한 메시지에 4장 · 장당 10MB · PNG · JPEG · WebP · GIF (chat-photos.ts의 pickPhotos)
@@ -60,6 +60,7 @@ export function ChatForm({
   rows = 2,
   refsEnabled = false,
   onUpload = null,
+  photoOnly = false,
   onSubmit,
   onRedirect = null,
   initialMessage = '',
@@ -81,6 +82,8 @@ export function ChatForm({
   refsEnabled?: boolean;
   /** 파일을 올려 결과물 참조로 (패널이 올린다) */
   onUpload?: ((file: File) => Promise<RefChoice | null>) | null;
+  /** 올릴 수 있는 것이 사진뿐인가 (팀원 · 일하는 중). 글 파일은 칸에 글로 넣는다 */
+  photoOnly?: boolean;
   onSubmit: (body: ChatMessageBody) => void;
   /** ⌥Enter (H4h): 일하는 중이면 하던 일을 멈추고 이 말로 바꾼다. null이면 ⌥Enter도 보통 보내기 */
   onRedirect?: ((body: ChatMessageBody) => void) | null;
@@ -106,17 +109,19 @@ export function ChatForm({
   const fileInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const locked = busy || blocked !== null;
-  const attach = refsEnabled && onUpload !== null && !locked;
+  const attach = onUpload !== null && !locked;
   const attached = useChatFiles({
     initial: initialRefs,
     onUpload,
     attach,
+    photoOnly,
     input,
     message,
     write,
   });
   const { refs } = attached;
   const over = message.length > MESSAGE_MAX;
+  const empty = !message.trim() && !refs.some((r) => r.image);
   const typing = /^\/(\S*)$/.exec(message)?.[1];
   const slashes = typing === undefined ? [] : slash.filter((c) => c.cmd.startsWith(typing));
 
@@ -130,7 +135,7 @@ export function ChatForm({
     e?.preventDefault();
     const typed = message.trim();
     const text = fresh && typed ? `/new ${typed}` : typed;
-    if (!text || locked || attached.waiting || over) return;
+    if (empty || locked || attached.waiting || over) return;
     const body: ChatMessageBody['refs'] = refs.map((r) =>
       r.kind === 'url'
         ? { kind: 'url', url: r.url ?? '', browser: r.browser }
@@ -138,8 +143,8 @@ export function ChatForm({
           ? { kind: 'session', id: r.id ?? '', ...(r.n ? { n: r.n } : {}), title: r.title }
           : { kind: r.kind, id: r.id },
     );
-    if (redirect && onRedirect) return onRedirect({ message: text });
-    onSubmit(refsEnabled && body.length > 0 ? { message: text, refs: body } : { message: text });
+    const say = redirect && onRedirect ? onRedirect : onSubmit;
+    say(body.length > 0 ? { message: text, refs: body } : { message: text });
   }
 
   function keys(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -191,7 +196,11 @@ export function ChatForm({
         </p>
       )}
       {refsEnabled && picking && (
-        <RefPicker onPick={attached.pick} onUpload={onUpload} onClose={() => setPicking(false)} />
+        <RefPicker
+          onPick={attached.pick}
+          onUpload={photoOnly ? null : onUpload}
+          onClose={() => setPicking(false)}
+        />
       )}
       {slashes.length > 0 && (
         <ul className="chat-slash" aria-label="명령">
@@ -218,16 +227,14 @@ export function ChatForm({
         {dragging && (
           <p className="chat-box-drop">여기에 놓으면 붙어요 · 사진, md · txt · csv 글 파일</p>
         )}
-        {refsEnabled && (
-          <RefChips
-            refs={refs}
-            waiting={attached.photos}
-            reading={attached.texts}
-            cards={attached.cards}
-            onRemove={attached.remove}
-            onUnfold={attached.unfold}
-          />
-        )}
+        <RefChips
+          refs={refs}
+          waiting={attached.photos}
+          reading={attached.texts}
+          cards={attached.cards}
+          onRemove={attached.remove}
+          onUnfold={attached.unfold}
+        />
         {lead}
         <textarea
           ref={input}
@@ -238,7 +245,7 @@ export function ChatForm({
               ? '이 글로 무엇을 할까요?'
               : (placeholder ??
                 (refsEnabled
-                  ? onUpload
+                  ? onUpload && !photoOnly
                     ? '맡길 일을 적어요 (+ 단추나 @로 파일 · 주소 넣기)'
                     : '맡길 일을 적어요 (+ 단추나 @로 지난 세션 넣기)'
                   : '메시지 (Enter로 보내기, Shift+Enter로 줄 바꿈)'))
@@ -266,7 +273,7 @@ export function ChatForm({
               <Icon name="plus" />
             </button>
           )}
-          {refsEnabled && onUpload && (
+          {onUpload && (
             <button
               type="button"
               className="round-button"
@@ -296,7 +303,7 @@ export function ChatForm({
             type="submit"
             className="round-button send"
             aria-label={busy ? '보내는 중' : attached.waiting ? '파일 올리는 중' : '보내기'}
-            disabled={locked || attached.waiting || over || !message.trim()}
+            disabled={locked || attached.waiting || over || empty}
           >
             <Icon name="up" />
           </button>

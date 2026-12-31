@@ -1,4 +1,5 @@
 import type { TalkLine } from './hub-talk';
+import { photoLine } from './talk-more';
 
 /**
  * 일하는 중에 보낸 말의 상태 (이어서 말하기, docs/허브.md 5g-2장)
@@ -19,6 +20,8 @@ export interface TalkNews {
   readonly created_at: string;
   /** appended · heard. 옛 서버에는 칸이 없다 */
   readonly say?: { readonly hear: string; readonly says: readonly number[] } | null;
+  /** 그 말에 붙인 사진 수 */
+  readonly photos?: number;
 }
 
 /** 대화의 줄에 말의 상태를 싣는다. 따로 답할 말이 남았으면(owed) 회차가 끝나도 소식을 더 기다린다 */
@@ -65,7 +68,11 @@ export class TalkSays {
     const mine = lines.findIndex(
       (l) => l.kind === 'me' && l.n === undefined && l.text.trim() === news.text,
     );
-    const more = { n: news.n, ...(say ? { say } : {}) };
+    const more = {
+      n: news.n,
+      ...(say ? { say } : {}),
+      ...photoLine(news.photos),
+    };
     if (mine < 0) return [...lines, { kind: 'me', text: news.text, at: news.created_at, ...more }];
     return lines.map((l, i) => (i === mine ? { ...l, ...more } : l));
   }

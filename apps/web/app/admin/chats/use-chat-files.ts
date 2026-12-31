@@ -20,11 +20,12 @@ import { SESSION_REFS_MAX } from './SessionRefPanel';
 const REFS_MAX = 10;
 
 // 입력 칸에 넣은 참조 · 사진 · 글 파일 (2026-12-28에 ChatForm에서 나눴다). 붙여 넣기 · 끌어다 놓기 · 고르기가 같은 길을 쓴다.
-// 글 파일과 긴 글은 파일로 올려 카드로 보이고, 올리지 못할 때(일하는 중 · 팀원)는 칸에 글로 넣는다. 다 들어가지 않으면 자르지 않고 까닭을 보인다
+// 글 파일과 긴 글은 파일로 올려 카드로 보이고, 올리지 못할 때(일하는 중 · 팀원, photoOnly)는 칸에 글로 넣는다. 다 들어가지 않으면 자르지 않고 까닭을 보인다
 export function useChatFiles({
   initial,
   onUpload,
   attach,
+  photoOnly,
   input,
   message,
   write,
@@ -33,10 +34,13 @@ export function useChatFiles({
   onUpload: ((file: File) => Promise<RefChoice | null>) | null;
   /** 지금 파일을 붙일 수 있는가 */
   attach: boolean;
+  /** 사진만 붙인다 */
+  photoOnly: boolean;
   input: RefObject<HTMLTextAreaElement | null>;
   message: string;
   write: (message: string) => void;
 }) {
+  const asFile = attach && !photoOnly;
   const [refs, setRefs] = useState<RefChoice[]>([...initial]);
   /** 올린 글의 카드 (결과물 id → 첫 줄 · 줄 수) */
   const [cards, setCards] = useState<ReadonlyMap<string, TextCard>>(new Map());
@@ -92,7 +96,7 @@ export function useChatFiles({
     for (const file of files) {
       const got = await readText(file);
       if ('problem' in got) why ??= got.problem;
-      else if (attach) await attachText(file.name, cardOf(got.text, file.name));
+      else if (asFile) await attachText(file.name, cardOf(got.text, file.name));
       else why ??= insert(got.text);
     }
     return why;
@@ -100,9 +104,8 @@ export function useChatFiles({
 
   /** 사진을 하나씩 올려 참조로 붙인다 (패널의 useAction은 한 번에 하나) */
   async function addPhotos(files: readonly File[]): Promise<string | null> {
-    if (files.length === 0 || !onUpload)
-      return files.length === 0 ? null : '사진은 관리자만 넣어요';
-    if (!attach) return '지금은 사진을 넣지 못해요 (일하는 중이면 다음 메시지에)';
+    if (files.length === 0) return null;
+    if (!attach || !onUpload) return '지금은 사진을 넣지 못해요';
     const picked = pickPhotos(files, refs.filter((r) => r.image).length + photos);
     setPhotos((n) => n + picked.photos.length);
     for (const file of picked.photos) {
@@ -162,9 +165,9 @@ export function useChatFiles({
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const length = value.length - (selectionEnd - selectionStart) + text.length;
     setProblem(null);
-    if (length <= MESSAGE_MAX && !(attach && isLong(text))) return;
+    if (length <= MESSAGE_MAX && !(asFile && isLong(text))) return;
     e.preventDefault();
-    if (attach) void queue(1, () => attachText(pasteName(text), cardOf(text, null)));
+    if (asFile) void queue(1, () => attachText(pasteName(text), cardOf(text, null)));
     else setProblem(tooLong(length));
   }
 

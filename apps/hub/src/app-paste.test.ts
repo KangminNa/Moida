@@ -23,14 +23,22 @@ class Field {
   }
 }
 
-function field(): { box: Field; said: string[] } {
+function field(): { box: Field; said: string[]; pics: string[] } {
   const box = new Field();
   const said: string[] = [];
   const scope = vm.createContext({ TextDecoder, Uint8Array, Event });
-  const source = readFileSync(join(__dirname, '../app/paste.js'), 'utf8');
-  vm.runInContext(source, scope);
-  (scope.pasteOn as (f: Field, say: (why: string) => void) => void)(box, (why) => said.push(why));
-  return { box, said };
+  for (const name of ['photos.js', 'paste.js'])
+    vm.runInContext(readFileSync(join(__dirname, '../app', name), 'utf8'), scope);
+  const pics: string[] = [];
+  (scope.pasteOn as (f: Field, say: (why: string) => void, take: (p: File[]) => string) => void)(
+    box,
+    (why) => said.push(why),
+    (photos) => {
+      pics.push(...photos.map((p) => p.name));
+      return '';
+    },
+  );
+  return { box, said, pics };
 }
 
 async function paste(box: Field, files: File[], text = ''): Promise<boolean> {
@@ -55,11 +63,13 @@ test('복사한 md 파일은 이름이 아니라 내용이 커서 자리에 들�
   assert.deepEqual(said, ['']);
 });
 
-test('EUC-KR 글도 깨지지 않고, 사진은 까닭을 알린다', async () => {
-  const { box, said } = field();
+test('EUC-KR 글도 깨지지 않고, 사진은 글이 아니라 사진으로 간다', async () => {
+  const { box, said, pics } = field();
   await paste(box, [new File([new Uint8Array([0xc7, 0xd1, 0xb1, 0xdb])], '옛글.txt')]);
   assert.equal(box.value, '한글');
   await paste(box, [new File(['x'], '화면.png', { type: 'image/png' })]);
+  assert.deepEqual([pics, said.at(-1), box.value], [['화면.png'], '', '한글']);
+  await paste(box, [new File(['x'], '묶음.zip')]);
   assert.match(String(said.at(-1)), /글 파일/);
   assert.equal(box.value, '한글');
 });

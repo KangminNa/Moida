@@ -133,6 +133,7 @@ export class ReportProgressTool extends BaseTool {
           required: ['n'],
         },
       },
+      photos: { type: 'boolean' },
       plan_usage: {
         type: 'array',
         maxItems: ReportProgressInput.PLAN_USAGE_MAX,

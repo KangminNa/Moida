@@ -10,6 +10,7 @@ import {
 import { RequestApprovalTool } from './approval/approval.tool';
 import { AskAgentTool, StopAgentTool } from './chat/chat.tool';
 import { OfferDraftsTool } from './chat/chat-drafts.tool';
+import { ChatOptionsTool } from './chat/chat-options.tool';
 import { ChatReadTool } from './chat/chat-read.tool';
 import { ChatRivalsTool, PickRivalTool } from './chat/chat-rival.tool';
 import {
@@ -82,6 +83,7 @@ export class TaskTools {
     AskAgentTool,
     StopAgentTool,
     ChatRivalsTool,
+    ChatOptionsTool,
     PickRivalTool,
     InboxTool,
     AgentUpdatesTool,
@@ -142,6 +144,7 @@ export class TaskTools {
     askAgent: AskAgentTool,
     stopAgent: StopAgentTool,
     chatRivals: ChatRivalsTool,
+    chatOptions: ChatOptionsTool,
     pickRival: PickRivalTool,
     inbox: InboxTool,
     agentUpdates: AgentUpdatesTool,
@@ -198,6 +201,7 @@ export class TaskTools {
       askAgent,
       stopAgent,
       chatRivals,
+      chatOptions,
       pickRival,
       inbox,
       agentUpdates,

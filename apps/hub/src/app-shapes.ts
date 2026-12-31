@@ -1,7 +1,9 @@
+import type { OptionsView } from './ask/hub-options';
 import type { EnginesView, RivalsView } from './ask/hub-rivals';
 import type { TalkView } from './ask/hub-talk';
 import type { TodosView } from './ask/hub-todos';
 import type { WorksView } from './ask/hub-works';
+import type { PhotoView } from './ask/photo-box';
 import type { RecentView } from './ask/recent-asks';
 import type { CodeLook } from './code/code-look';
 import type { Rect } from './desktop/desk-seat';
@@ -47,6 +49,10 @@ export interface Told {
     >;
   /** 새 작업에 고를 수 있는 후보 (5t) */
   engines: EnginesView;
+  /** 고를 수 있는 모델 · 생각 정도 (5d-9) */
+  options: OptionsView;
+  /** 붙인 사진 하나를 올린 결과 (5d-9) */
+  photo: PhotoView;
   /** 보고 있는 작업의 후보들 (5t) */
   rivals: RivalsView;
   /** 보고 있는 작업의 전후 사진 (5d-3) */

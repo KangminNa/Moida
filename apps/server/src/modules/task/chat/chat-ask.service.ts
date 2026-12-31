@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseService, Database, Forbidden, HubDevices } from '../../platform';
-import { TaskRefs } from '../task/task-refs.policy';
+import { AgentEdit } from '../agent/agent-edit';
 import { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
 import type { AskAgentInput } from './chat-ask.input';
 import { ChatFolderQuery } from './chat-folder.query';
 import { ChatProject } from './chat-project.policy';
+import { ChatRefsQuery } from './chat-refs.query';
 import { ChatResult } from './chat-result.policy';
 import { ChatTalk } from './chat-talk';
 import { ChatUpdateQuery } from './chat-update.query';
@@ -22,6 +23,7 @@ export class ChatAskService extends BaseService {
     private readonly updates: ChatUpdateQuery,
     private readonly hubDevices: HubDevices,
     private readonly folders: ChatFolderQuery,
+    private readonly refs: ChatRefsQuery,
   ) {
     super(db);
   }
@@ -75,6 +77,7 @@ export class ChatAskService extends BaseService {
     const now = new Date();
     const hubId = await this.hubDevices.hubOf(actor);
     const place = await this.folders.askedPlace(actor, hubId, req, now);
+    const refs = await this.refs.photos(actor, req.images);
     return this.transaction(async (tx) => {
       const same = await opened(new ChatRepository(tx));
       if (same) return same;
@@ -88,25 +91,31 @@ export class ChatAskService extends BaseService {
         // 도구를 거치지 않고 앱에서 바로 한 말
         asked_from: req.from ?? (hubId === null ? null : 'app'),
         kind: hubId === null ? null : req.kind,
+        pending_refs: refs.empty ? null : refs.lines,
       });
       chat.aimAt(undefined, place.workDir, now, place.copy);
-      return new ChatTalk(tx).open(chat, now, place.rivals);
+      const lead = await new AgentEdit(tx, spaceId).lead(now);
+      if (req.tuning) chat.tune(req.tuning.model, req.tuning.effort, lead.tool, now);
+      await new ChatTalk(tx).start(chat, lead, now, place.rivals);
+      return chat;
     });
   }
 
-  private follow(
+  private async follow(
     actor: Actor,
     deviceId: string,
     chatId: string,
-    { requestId, message, redirect }: AskAgentInput,
+    { requestId, message, redirect, images, tuning }: AskAgentInput,
   ): Promise<Chat> {
     const now = new Date();
+    const refs = await this.refs.photos(actor, images);
     return this.transaction(async (tx) => {
       const chat = await new ChatRepository(tx).lock(actor.requireSpace(), chatId);
       chat.assertSender(deviceId);
       const talk = new ChatTalk(tx);
       const lead = await talk.partnerOf(chat, now);
-      const text = { requestId, message, refs: TaskRefs.of(null), redirect };
+      if (tuning) chat.tune(tuning.model, tuning.effort, lead.tool, now);
+      const text = { requestId, message, refs, redirect };
       return (await talk.talk(deviceId, chat, lead, text, now, deviceId)).chat;
     });
   }

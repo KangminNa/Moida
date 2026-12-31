@@ -133,14 +133,38 @@ export class OutputService extends EntityService<Output> {
     contentLength: number | null,
   ): Promise<Output> {
     actor.assertOwner();
+    const mimeOf = (sniffed: string | null) => OutputPolicy.mimeOf(req.name, sniffed);
+    return this.keepUpload(actor, req.name, body, contentLength, OutputPolicy.FILE_MAX, mimeOf);
+  }
+
+  /** 대화에 붙일 사진 한 장: 팀원과 Moida 앱도 올린다. 그림이 아니면 받지 않는다 */
+  async uploadPhoto(
+    actor: Actor,
+    req: UploadOutputInput,
+    body: AsyncIterable<Uint8Array>,
+    contentLength: number | null,
+  ): Promise<Output> {
+    OutputPolicy.assertPhotographer(actor);
+    const { PHOTO_MAX, photoMime } = OutputPolicy;
+    return this.keepUpload(actor, req.name, body, contentLength, PHOTO_MAX, photoMime);
+  }
+
+  private async keepUpload(
+    actor: Actor,
+    name: string,
+    body: AsyncIterable<Uint8Array>,
+    contentLength: number | null,
+    maxBytes: number,
+    mimeOf: (sniffed: string | null) => string,
+  ): Promise<Output> {
     const spaceId = actor.requireSpace();
-    OutputPolicy.assertName(req.name);
-    if (contentLength !== null && contentLength > OutputPolicy.FILE_MAX)
-      throw new TooLarge(`파일 하나는 ${OutputPolicy.FILE_MAX / 1024 / 1024}MB까지예요`);
+    OutputPolicy.assertName(name);
+    if (contentLength !== null && contentLength > maxBytes)
+      throw new TooLarge(`파일 하나는 ${maxBytes / 1024 / 1024}MB까지예요`);
     let sniffed: string | null = null;
-    const blob = await this.blobs.saveStream(body, OutputPolicy.FILE_MAX, (head) => {
+    const blob = await this.blobs.saveStream(body, maxBytes, (head) => {
       sniffed = FileSniff.mimeOf(head);
-      return OutputPolicy.mimeOf(req.name, sniffed);
+      return mimeOf(sniffed);
     });
     if (blob.size === 0) throw new RuleViolation('빈 파일이에요');
     const freeBytes = await this.blobs.freeBytes();
@@ -149,7 +173,7 @@ export class OutputService extends EntityService<Output> {
       const store = new OutputRepository(tx);
       await store.lockSpace(spaceId);
       this.policy.assertRoom(await store.usedBytes(spaceId), freeBytes + blob.size, blob.size);
-      const output = Output.upload(spaceId, req.name, blob, sniffed, now);
+      const output = Output.upload(spaceId, name, blob, sniffed, now);
       await store.save(output);
       return output;
     });

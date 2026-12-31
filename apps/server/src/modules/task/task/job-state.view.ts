@@ -3,8 +3,13 @@ import type { TaskRow } from '../task.tables';
 // 러너가 작업을 보고 · 끝낼 때 받는 답 (report_progress · submit_result · release_job). 도구의 모양이라 snake_case.
 // 빌려 가는 일의 모양(next_jobs)은 job.view.ts
 
-/** 도는 실행에게 전할 말 (ProgressView의 say) */
-export type ProgressSay = readonly { n: number; text: string }[];
+/** 도는 실행에게 전할 말 (ProgressView의 say). hear가 start인 말의 사진은 일과 함께 이미 갔다 */
+export type ProgressSay = readonly {
+  n: number;
+  text: string;
+  hear: 'now' | 'start';
+  refs: readonly { id: string | null; title: string }[] | null;
+}[];
 
 /** 진행 보고의 답 (report_progress). cancelled면 러너가 작업을 멈춘다 */
 export class ProgressView {
@@ -25,7 +30,11 @@ export class ProgressView {
       cancelled: this.cancelled,
       paused: this.paused,
       over: this.over,
-      say: this.say.map(({ n, text }) => ({ n, text })),
+      say: this.say.map(({ n, text, hear, refs }) => ({
+        n,
+        text,
+        ...(hear === 'now' && refs ? { photos: refs.map(({ id, title }) => ({ id, title })) } : {}),
+      })),
       // 다른 실행의 임대는 알리지 않는다
       lease_until: this.over ? null : (this.row.lease_until?.toISOString() ?? null),
     };

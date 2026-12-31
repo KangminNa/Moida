@@ -81,7 +81,7 @@ export class TaskRefs {
 
   /**
    * 고른 참조를 보관함의 줄로 확인한다. 없거나 휴지통에 있는 것이 있으면 RuleViolation.
-   * images: 사진인 결과물의 id (OutputQuery.imageIds). 사진은 PHOTOS_MAX장까지
+   * images: 사진인 결과물의 id (OutputQuery.photos). 사진은 PHOTOS_MAX장까지
    */
   static resolve(
     picks: readonly RefPick[],
@@ -166,6 +166,11 @@ export class TaskRefs {
 
   get empty(): boolean {
     return this.lines.length === 0;
+  }
+
+  /** 사진뿐인가 (비었으면 참): 일하는 중에는 사진만 넣는다 */
+  get onlyPhotos(): boolean {
+    return this.lines.every((l) => l.image);
   }
 
   /** 작업 토큰에 봉인할 읽기 허락 (주소가 아닌 것의 id) */

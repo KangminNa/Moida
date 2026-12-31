@@ -13,6 +13,10 @@ function swapped(r: Readonly<TaskRow>, tool: string): boolean {
   return chosen !== undefined && chosen !== '' && chosen !== tool;
 }
 
+/** 대화의 소식 (JobChatView): payloadOf는 일하는 중에 붙인 사진을 참조에 더한다 */
+type ChatPart = { toJSON(): unknown; payloadOf(payload: Payload): Payload };
+type Payload = Readonly<Record<string, unknown>>;
+
 type Runtime = {
   model?: string;
   effort?: string;
@@ -227,9 +231,9 @@ export class JobView {
   }
 
   /** 대화의 일이면 덧붙인 말 · 팀 소식 (러너가 지시문의 단락으로 그린다). 그 밖의 일은 null */
-  private chat: { toJSON(): unknown } | null = null;
+  private chat: ChatPart | null = null;
 
-  withChat(chat: { toJSON(): unknown } | null): this {
+  withChat(chat: ChatPart | null): this {
     this.chat = chat;
     return this;
   }
@@ -324,12 +328,13 @@ export class JobView {
     const r = this.row;
     const a = this.agent;
     const here = runtimeOf(r)?.here;
+    const payload = (this.payload ?? r.payload) as Payload;
     return {
       task: {
         id: r.id,
         kind: r.kind,
         title: r.title,
-        payload: this.payload ?? r.payload,
+        payload: this.chat?.payloadOf(payload) ?? payload,
         lease_until: r.lease_until?.toISOString() ?? null,
       },
       instruction: r.instruction,

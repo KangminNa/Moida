@@ -1,3 +1,4 @@
+import type { TaskRefs } from '../task/task-refs.policy';
 import type { ChatRow } from '../task.tables';
 import type { ChatTurnExtra } from './chat-history.policy';
 import { ChatPlace } from './chat-place.policy';
@@ -10,6 +11,8 @@ export interface ReplySaid {
   requestId: string;
   deviceId: string | null;
   late: boolean;
+  /** 함께 붙인 사진 */
+  refs: TaskRefs;
 }
 
 // 대화의 일을 찾는 request_id (작업 쪽에 대화를 가리키는 칸을 두지 않아서 이름으로 찾는다. 목표 실행과 같다):

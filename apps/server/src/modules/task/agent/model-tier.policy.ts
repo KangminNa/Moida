@@ -42,10 +42,16 @@ export class ModelTier {
         throw new RuleViolation(
           `이 일은 ${ModelTier.label(ceiling)}보다 높은 모델로 맡길 수 없어요`,
         );
-      return chosen;
+      return ModelTier.pinned(ceiling, chosen, worker.tool) ? ceiling : chosen;
     }
     if (ModelTier.rank(worker.model) <= ModelTier.rank(ceiling)) return '';
     return ceiling;
+  }
+
+  /** 사람이 버전까지 고른 모델(claude-opus-5-5)이면, 같은 계열을 맡길 때도 그 버전이다 */
+  private static pinned(ceiling: string, chosen: string, tool: string): boolean {
+    const same = ModelTier.rank(ceiling) === ModelTier.rank(chosen);
+    return same && tool === ModelTier.TOOL && /^claude-.*\d/.test(ceiling);
   }
 
   /** 화면 · 오류 문구의 모델 이름 (빈 글은 CLI 기본) */

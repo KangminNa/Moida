@@ -41,9 +41,9 @@ export class ActorGuard implements CanActivate {
   private static readonly MCP = '/mcp';
   /** 원격 MCP 이어 주기: 작업 토큰만 요청자가 된다 (작업이 살아 있는지는 task ConnectorRelayService가 본다) */
   private static readonly RELAY = '/mcp/x/';
-  /** 기기 토큰이 REST에서도 요청자가 되는 곳: 허브 앱의 파일 옮기기 (H3b) · 화면 사진 · 패키지의 앱 경로. 허브 프로필이 아니면 서비스나 동작이 403 */
+  /** 기기 토큰이 REST에서도 요청자가 되는 곳: 허브 앱의 파일 옮기기 (H3b) · 화면 사진 · 대화에 붙일 사진 · 패키지의 앱 경로. 허브 프로필이 아니면 서비스나 동작이 403 */
   private static readonly DEVICE_REST =
-    /^\/api\/(hub\/(transfers|page-shots)(\/|$)|p\/[a-z0-9-]+\/app\/)/;
+    /^\/api\/(hub\/(transfers|page-shots)(\/|$)|outputs\/photos$|p\/[a-z0-9-]+\/app\/)/;
   private readonly logger = new Logger('마지막 접근');
 
   constructor(

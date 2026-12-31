@@ -11,7 +11,6 @@ import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
 import { ChatLiveDraft } from './ChatLiveDraft';
 import { ChatOutputs } from './ChatOutputs';
 import { ChatPlan } from './ChatPlan';
-import { RefChips } from './ChatRefs';
 import { ChatRivals } from './ChatRivals';
 import { ChatShots } from './ChatShots';
 import { fixLine, Process, Reply, Rounds, Status } from './ChatTurnParts';
@@ -19,7 +18,7 @@ import { LinkCards } from './LinkCards';
 import { MineBubble } from './MineBubble';
 import { ModaHead } from './ModaHead';
 import { groupRounds, looping } from './review-rounds';
-import { sayStateOf } from './say-state';
+import { sayStateOf, sentWith } from './say-state';
 import { TodoCards } from './TodoCards';
 
 /** 서버가 연 회차의 머리 (t.pull) */
@@ -123,8 +122,7 @@ export function ChatTurns({
     <ol className="chat-log" aria-label="대화 내용">
       {pending !== null && turns.length === 0 && (
         <li className="chat-turn">
-          <MineBubble who={me} text={pending} />
-          <RefChips refs={pendingRefs} />
+          <MineBubble who={me} text={pending} refs={pendingRefs} />
           <Before items={before} me={me} />
         </li>
       )}
@@ -163,8 +161,8 @@ export function ChatTurns({
               }
               at={t.createdAt}
               text={t.fix || t.pull ? (t.note ?? fixLine(t.message)) : t.message}
+              refs={t.refs}
             />
-            <RefChips refs={t.refs} />
             <ChatPlan
               chatId={chatId}
               plan={plan}
@@ -183,6 +181,7 @@ export function ChatTurns({
                     at={n.createdAt}
                     text={n.text}
                     say={sayStateOf(n, within, last.finishedAt !== null)}
+                    refs={sentWith(n)}
                   />
                 ) : (
                   <div key={n.n} className="bubble theirs">
@@ -316,7 +315,7 @@ export function ChatTurns({
 function Before({ items, me }: { items: readonly ChatNews[]; me: string }) {
   return items.map((n) =>
     n.kind === 'appended' ? (
-      <MineBubble key={n.n} who={me} at={n.createdAt} text={n.text} />
+      <MineBubble key={n.n} who={me} at={n.createdAt} text={n.text} refs={sentWith(n)} />
     ) : n.kind === 'question' ? (
       <div key={n.n} className="bubble theirs">
         <span className="bubble-meta">질문 · {when(n.createdAt)}</span>

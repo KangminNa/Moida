@@ -157,6 +157,8 @@ tauri?.event?.listen('hub', (e) => {
     return;
   }
   if (msg?.type === 'talk') talked(msg);
+  if (msg?.type === 'photo') photoTake(msg);
+  if (msg?.type === 'up') photoLost();
   if (msg?.type === 'asks' && Array.isArray(msg.items)) {
     bar.asks = msg.items.map((t) => text(t, 200));
     drawTalk();

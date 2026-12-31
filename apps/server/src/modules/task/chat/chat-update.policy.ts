@@ -1,5 +1,6 @@
 import { BaseEntity, RuleViolation, ValueList } from '../../platform';
 import { Task } from '../task/task';
+import type { TaskRef } from '../task/task-refs.policy';
 import type { ChatUpdateKind, ChatUpdateNew, TaskRow } from '../task.tables';
 import { ChatReview } from './chat-review.policy';
 
@@ -17,9 +18,13 @@ export interface ChatSaid {
 
 /**
  * 일하는 중에 보낸 말의 data: hear는 누가 듣는가 (now 도는 AI · start 시작할 때), device는 기기가 보냈으면 그 기기.
- * null이면 따로 답하는 작업이 맡는다
+ * hear가 없으면 따로 답하는 작업이 맡는다. refs: 함께 붙인 사진 (TaskRef 줄)
  */
-export type SayData = { hear: 'now' | 'start'; device: string | null } | null;
+export type SayData = {
+  hear?: 'now' | 'start';
+  device?: string | null;
+  refs?: readonly TaskRef[];
+} | null;
 
 /** 끝난 작업이 남기는 소식 (Chat.settled). said: 관리자에게 돌아가는 말이면 task.chat.said에 실을 글 (2026-11-23) */
 export interface SettledLine {

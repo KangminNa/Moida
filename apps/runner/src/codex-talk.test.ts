@@ -180,7 +180,10 @@ async function started(
     seen.push(live.snapshot().text);
     heard.push(...inbox.takeRead());
   });
-  inbox.attach(child, (text) => `관리자:\n${text}`);
+  inbox.attach(child, ({ text, photos }) => ({
+    text: `관리자:\n${text}`,
+    photos: photos?.map((p) => p.id),
+  }));
   const end = async () => {
     const exit = await child.exited;
     await live.stop();
@@ -204,7 +207,7 @@ describe('일하는 도중에 말을 받는 Codex', () => {
     const run = await started('[기다려]');
     run.inbox.receive([{ n: 1, text: '파랑 password=hunter2hunter2' }]);
     await until(asked('turn/steer'));
-    run.inbox.receive([{ n: 2, text: '크게' }]);
+    run.inbox.receive([{ n: 2, text: '크게', photos: [{ id: '/w/photo-1.png', title: '화면' }] }]);
     assert.equal((await run.end()).code, 0);
     assert.deepEqual(run.heard, [1, 2]);
     assert.match(run.stream.finalText, /^반영: 파랑 .* · 크게$/);
@@ -216,6 +219,10 @@ describe('일하는 도중에 말을 받는 Codex', () => {
     const all = await notes();
     assert.deepEqual(all[0], { how: 'app-server', args: ['--strict-config'] });
     assert.doesNotMatch(JSON.stringify(all), /hunter2/, '비밀값은 가린다');
+    const steered = all
+      .filter((n) => n.method === 'turn/steer')
+      .map((n) => n.params?.input?.slice(1));
+    assert.deepEqual(steered, [[], [{ type: 'localImage', path: '/w/photo-1.png' }]]);
   });
 
   test('그 차례가 막 끝나 거절된 말은 새 차례로 주고 두 답을 잇는다', async () => {

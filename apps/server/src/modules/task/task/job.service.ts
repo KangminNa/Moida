@@ -130,7 +130,7 @@ export class JobService extends BaseService {
       }
       // 일하는 동안에는 next_jobs를 부르지 않으므로 진행 보고로 닿은 때를 남긴다 (잠그는 순서의 맨 뒤)
       await new RunnerRepository(tx).seen(spaceId, runnerId, now, actor.inSandbox());
-      const say = over ? [] : await says.reported(task, req.heard, now);
+      const say = over ? [] : await says.reported(task, req, now);
       return task.progressView(await this.agentPaused(tx, task), over, say);
     });
   }

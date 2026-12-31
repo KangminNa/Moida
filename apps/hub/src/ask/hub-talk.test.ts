@@ -361,3 +361,39 @@ test('멈추고 바꾸기: 바꾼 말에 상태가 붙고 기다리던 말은 �
   talk.close();
   assert.ok(last());
 });
+
+test('사진과 모델을 함께 보내고, 사진만이면 서버와 같은 말로 보인다', async () => {
+  const server = new FakeServer();
+  const { talk, last } = talkWith(server);
+  await talk.send('', false, undefined, {
+    photos: ['p1', 'p2'],
+    tune: { model: 'opus', effort: 'high' },
+  });
+  const { images, model, effort, message } = server.calls[0]?.args ?? {};
+  assert.deepEqual([images, model, effort], [[{ id: 'p1' }, { id: 'p2' }], 'opus', 'high']);
+  assert.equal(message, '사진을 보냈어요');
+  await settle();
+  const [mine] = last().lines;
+  assert.deepEqual([mine?.photos, mine?.shots], [2, ['p1', 'p2']]);
+  // 고르지 않으면 싣지 않는다: 그 대화의 모델이 그대로다
+  await talk.send('이어서');
+  const next = server.calls.filter((c) => c.tool === 'ask_agent')[1]?.args ?? {};
+  assert.deepEqual(['images' in next, 'model' in next, 'effort' in next], [false, false, false]);
+});
+
+test('다시 연 대화와 다른 화면에서 보낸 말에도 사진 수가 남는다', async () => {
+  const server = new FakeServer();
+  const at = '2026-12-18T09:00:00.000Z';
+  const news = { ...said(1, '이것도', 'now'), photos: 1 };
+  const { value } = updates('done', [news]);
+  server.updates.push({ value: { ...value, said: [{ text: '봐줘', at, photos: 2 }] } });
+  const { talk, last } = talkWith(server);
+  await talk.load('chat-1');
+  assert.deepEqual(
+    last().lines.map((l) => [l.text, l.photos]),
+    [
+      ['봐줘', 2],
+      ['이것도', 1],
+    ],
+  );
+});

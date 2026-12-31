@@ -37,6 +37,8 @@ export interface CodexOpening {
 interface Said {
   readonly text: string;
   readonly uuid: string;
+  /** 붙일 사진의 절대 경로 */
+  readonly photos: readonly string[];
 }
 
 /**
@@ -103,9 +105,9 @@ export class CodexTalk implements AiChild {
   }
 
   /** 도중에 온 말. uuid는 AI가 읽을 때 client_id로 되돌아온다 */
-  say(text: string, uuid: string): void {
+  say(text: string, uuid: string, photos: readonly string[] = []): void {
     if (this.closed) return;
-    this.waiting.push({ text, uuid });
+    this.waiting.push({ text, uuid, photos });
     this.give();
   }
 
@@ -161,8 +163,7 @@ export class CodexTalk implements AiChild {
   private opened(result: Json, prompt: string): void {
     this.thread = result.child('thread').text('id');
     this.model = result.text('model');
-    const photos = this.opening.photos.map((path) => ({ type: 'localImage', path }));
-    this.begin({ text: prompt, uuid: randomUUID() }, photos);
+    this.begin({ text: prompt, uuid: randomUUID(), photos: this.opening.photos });
   }
 
   /** 끝날 때까지. 첫 차례도 시작하지 못하고 끝났으면 codex exec로 다시 띄워 그 끝을 */
@@ -230,7 +231,7 @@ export class CodexTalk implements AiChild {
     const params = {
       threadId: this.thread,
       expectedTurnId: turn,
-      input: [CodexTalk.text(said)],
+      input: CodexTalk.input(said),
       clientUserMessageId: said.uuid,
     };
     // 거절되면(그 차례가 막 끝났다) 끝났다는 알림이 온 뒤 새 차례로 준다
@@ -240,11 +241,11 @@ export class CodexTalk implements AiChild {
     });
   }
 
-  private begin(said: Said, photos: readonly object[] = []): void {
+  private begin(said: Said): void {
     this.starting = true;
     const params = {
       threadId: this.thread,
-      input: [CodexTalk.text(said), ...photos],
+      input: CodexTalk.input(said),
       clientUserMessageId: said.uuid,
     };
     this.ask('turn/start', params, null, () => {
@@ -254,8 +255,9 @@ export class CodexTalk implements AiChild {
     });
   }
 
-  private static text(said: Said): object {
-    return { type: 'text', text: AiMask.hide(said.text) };
+  private static input(said: Said): readonly object[] {
+    const photos = said.photos.map((path) => ({ type: 'localImage', path }));
+    return [{ type: 'text', text: AiMask.hide(said.text) }, ...photos];
   }
 
   /** 물음 하나. 거절을 따로 다루지 않으면(시작하는 물음) 끄고 codex exec로 */

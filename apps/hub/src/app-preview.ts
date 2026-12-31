@@ -15,7 +15,9 @@ const FILES: Readonly<Record<string, string>> = {
   '/': 'index.html',
   '/app.css': 'app.css',
   '/app.js': 'app.js',
+  '/photos.js': 'photos.js',
   '/paste.js': 'paste.js',
+  '/tune.js': 'tune.js',
   '/talk.js': 'talk.js',
   '/commands.js': 'commands.js',
   '/share.js': 'share.js',
@@ -60,7 +62,8 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const BODY_MAX = 4096;
+/** 껍데기의 MAX_LINE(tauri/src/main.rs)과 같다 */
+const BODY_MAX = 64 * 1024;
 
 export class AppPreview {
   readonly token = randomBytes(24).toString('hex');
@@ -135,7 +138,7 @@ export class AppPreview {
     req.on('close', detach);
   }
 
-  /** 화면 → core: 토큰 머리와 같은 Origin, JSON 한 줄 (4KB까지) */
+  /** 화면 → core: 토큰 머리와 같은 Origin, JSON 한 줄 (64KB까지) */
   private send(req: IncomingMessage, res: ServerResponse): void {
     const bad =
       req.headers['x-hub-token'] !== this.token || req.headers.origin !== this.origin

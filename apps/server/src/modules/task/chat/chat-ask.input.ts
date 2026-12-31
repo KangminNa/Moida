@@ -1,10 +1,12 @@
 import { BaseRequest, type RequestFields } from '../../platform';
+import { TaskRefs } from '../task/task-refs.policy';
 import { CHAT_KIND, type ChatKind } from '../task.tables';
 import { Chat } from './chat';
+import { PHOTOS_ONLY } from './chat.input';
 import { type RivalWish, rivalsOf } from './chat-rival.input';
 
 /**
- * MCP ask_agent { request_id, message, chat_id?, goal?, project?, deliver?, redirect? }: 기기가 서버 팀(대표)에 메시지를 보낸다.
+ * MCP ask_agent { request_id, message, chat_id?, goal?, project?, deliver?, redirect?, images?, model?, effort? }: 기기가 서버 팀(대표)에 메시지를 보낸다.
  * chat_id가 없으면 새 대화(goal · project), 있으면 그 기기가 연 대화에 이어서. 예전 스킬이 보내는 agent · choice는 읽지 않는다
  */
 export class AskAgentInput extends BaseRequest {
@@ -29,6 +31,10 @@ export class AskAgentInput extends BaseRequest {
     readonly kind: ChatKind | null,
     /** 첫 회차를 후보 여럿에게 (O4b). Moida 앱에서 사람이 고른 것만 */
     readonly rivals: readonly RivalWish[],
+    /** 붙인 사진 (POST api/outputs/photos로 올린 id). 있으면 말은 비워도 된다 */
+    readonly images: readonly string[],
+    /** 이 대화의 모델 · 생각 정도를 이 말부터 바꾼다. 빈 글은 에이전트의 설정. null이면 그대로 */
+    readonly tuning: { readonly model: string; readonly effort: string } | null,
   ) {
     super();
   }
@@ -38,21 +44,34 @@ export class AskAgentInput extends BaseRequest {
 
   static from(raw: unknown): AskAgentInput {
     const body = (raw ?? {}) as Record<string, unknown>;
-    return BaseRequest.read(
-      raw,
-      (f) =>
-        new AskAgentInput(
-          f.requestId('request_id'),
-          f.text('message', Chat.MESSAGE_MAX),
-          body.chat_id === undefined || body.chat_id === null ? null : f.uuid('chat_id'),
-          f.optionalText('goal', Chat.GOAL_MAX),
-          f.optionalText('project', 400),
-          f.optionalText('deliver', 20),
-          f.optionalInteger('wait_seconds', 0, AskAgentInput.WAIT_MAX) ?? 0,
-          f.optionalBoolean('redirect'),
-          ...AskAgentInput.placeOf(f, body),
-        ),
-    );
+    return BaseRequest.read(raw, (f) => {
+      const images = AskAgentInput.imagesOf(f);
+      const blank = images.length > 0 && !f.optionalText('message', Chat.MESSAGE_MAX)?.trim();
+      return new AskAgentInput(
+        f.requestId('request_id'),
+        blank ? PHOTOS_ONLY : f.text('message', Chat.MESSAGE_MAX),
+        body.chat_id === undefined || body.chat_id === null ? null : f.uuid('chat_id'),
+        f.optionalText('goal', Chat.GOAL_MAX),
+        f.optionalText('project', 400),
+        f.optionalText('deliver', 20),
+        f.optionalInteger('wait_seconds', 0, AskAgentInput.WAIT_MAX) ?? 0,
+        f.optionalBoolean('redirect'),
+        ...AskAgentInput.placeOf(f, body),
+        images,
+        AskAgentInput.tuningOf(f, body),
+      );
+    });
+  }
+
+  private static imagesOf(f: RequestFields): readonly string[] {
+    return f.optionalNestedList('images', TaskRefs.PHOTOS_MAX).map((i) => i.uuid('id'));
+  }
+
+  /** 둘은 함께 정한다: 하나만 오면 다른 하나는 에이전트의 설정 */
+  private static tuningOf(f: RequestFields, body: Record<string, unknown>) {
+    if (body.model === undefined && body.effort === undefined) return null;
+    const read = (name: string, max: number) => f.optionalText(name, max)?.trim() ?? '';
+    return { model: read('model', 80), effort: read('effort', 20) };
   }
 
   /** 폴더 · 사본 · 도구 · 종류는 대화를 열 때만 정한다 */
@@ -82,5 +101,16 @@ export class StopAgentInput extends BaseRequest {
 
   static from(raw: unknown): StopAgentInput {
     return BaseRequest.read(raw, (f) => new StopAgentInput(f.uuid('chat_id')));
+  }
+}
+
+/** MCP chat_options { chat_id? } */
+export class ChatOptionsInput extends BaseRequest {
+  private constructor(readonly chatId: string | null) {
+    super();
+  }
+
+  static from(raw: unknown): ChatOptionsInput {
+    return BaseRequest.read(raw, (f) => new ChatOptionsInput(f.optionalUuid('chat_id')));
   }
 }

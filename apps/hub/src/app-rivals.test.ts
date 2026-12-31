@@ -129,6 +129,7 @@ test('후보를 고르고 → 견주고 → 하나를 고른다', { skip: !exist
   await pressed({
     ...{ do: 'send', text: '버튼 고쳐줘', said: null, redirect: false },
     place: { kind: 'code', folder: '/src/app', copy: true, rivals },
+    more: { photos: [], tune: null },
   });
 
   // 비교 탭이 먼저 열린다

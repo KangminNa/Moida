@@ -1,5 +1,7 @@
 import type { Tool } from '@moida/transcript';
 import type { JobPress } from './ask/job-press';
+import type { PhotoPress } from './ask/photo-box';
+import type { TalkMore } from './ask/talk-more';
 import type { TodoPress } from './ask/todo-press';
 import type { BuddyChoice } from './buddy/buddy-prefs';
 import type { GithubPress } from './github/github-press';
@@ -65,7 +67,9 @@ export interface AppCommands {
   /** 붙인 회차 고치기 (F3): 안 맞음 · 다시 보내지 않기. 되돌리기는 웹에서만 */
   shareMark(at: ShareMark): void;
   /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서, redirect면 하던 차례를 바꿔서 (H4h) */
-  ask(text: string, redirect: boolean): void;
+  ask(text: string, redirect: boolean, more: TalkMore): void;
+  /** 대화에 붙일 사진 (5d-9장) */
+  photo(press: PhotoPress): void;
   /** 멈춤 단축키 · 트레이의 멈추기 (H4h): 이 컴퓨터의 스크립트 · 셸을 멈추고 서버에 알린다 */
   halt(reason: 'hotkey' | 'tray'): void;
   /** 미리 보기 모드 켜기 · 끄기 (H4h) */

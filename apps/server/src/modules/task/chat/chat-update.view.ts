@@ -22,7 +22,7 @@ export class ChatUpdateView {
   toJSON() {
     const r = this.row;
     const said = r.kind === 'appended' || r.kind === 'heard';
-    const say = said ? (r.data as { hear: string; says?: number[] } | null) : null;
+    const say = said ? (r.data as { hear?: string; says?: number[]; refs?: unknown[] }) : null;
     return {
       n: Number(r.n),
       chat_id: r.chat_id,
@@ -37,7 +37,9 @@ export class ChatUpdateView {
        * 일하는 중에 보낸 말 (2026-12-29). appended의 hear는 누가 듣는가: now 도는 AI · start 시작할 때 (없으면 따로 답한다).
        * heard는 says의 말(n)을 AI가 읽었는가: read 읽음 · left 읽기 전에 끝나 따로 답함
        */
-      say: say && { hear: say.hear, says: say.says ?? [] },
+      say: say?.hear ? { hear: say.hear, says: say.says ?? [] } : null,
+      /** 그 말에 붙인 사진 수 */
+      photos: say?.refs?.length ?? 0,
     };
   }
 }
@@ -84,7 +86,7 @@ export class AgentUpdatesView {
     private readonly cursor: number,
     private readonly board: readonly BoardLine[],
     /** 대화 하나를 처음 볼 때: 그 대화에서 사람이 한 말 */
-    private readonly said: readonly { text: string; at: Date }[] | null = null,
+    private readonly said: readonly { text: string; at: Date; photos: number }[] | null = null,
   ) {}
 
   toJSON() {
@@ -93,7 +95,13 @@ export class AgentUpdatesView {
       cursor: this.cursor,
       board: this.board.map((r) => new ChatBoardView(r).toJSON()),
       ...(this.said
-        ? { said: this.said.map((s) => ({ text: s.text, at: s.at.toISOString() })) }
+        ? {
+            said: this.said.map((s) => ({
+              text: s.text,
+              at: s.at.toISOString(),
+              photos: s.photos,
+            })),
+          }
         : {}),
     };
   }

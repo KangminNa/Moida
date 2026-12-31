@@ -1,5 +1,5 @@
 // O.D 옆의 대화창 (5p-2, docs/허브.md). core의 talk{chatId, state, lines, error, message, live}를 그리고
-// ask{text, redirect?} · askNew · halt · web{chatId?}를 보낸다. 승인은 웹에서만.
+// ask{text, redirect?, photos?} · askNew · halt · web{chatId?}를 보낸다. 승인은 웹에서만.
 // 여닫기와 키보드는 껍데기의 buddy_chat{open, keys}: 보내면 키보드를 쓰던 앱에 돌려주고 창은 열어 둔다.
 // 쓰는 동안 typing을 알린다 (글은 싣지 않는다): Moda가 손대기를 기다려, 쓰던 글자가 다른 앱으로 들어가지 않는다.
 // 빠른 입력(5p-5, buddy-bar.js)일 때는 입력 칸과 최근에 시킨 말만 보인다. 보내면 닫히고 답이 오면 대화창이 열린다.
@@ -40,6 +40,9 @@ let opened = false;
 let elsewhere = null;
 /** 막 보낸 글: 서버가 받지 못하면 입력 칸에 되돌린다 */
 let sent = '';
+let sentPhotos = [];
+/** 붙여 둔 사진들 (photos.js) */
+let photos = [];
 let typedAt = 0;
 /** 붙이지 못한 까닭 (다시 쓰면 지운다) */
 let unpasted = '';
@@ -51,9 +54,13 @@ const working = () => talk?.chatId && talk.state === 'working';
 // biome-ignore lint/correctness/noUnusedVariables: buddy.js가 부른다
 function talked(msg) {
   talk = msg;
-  if (sent && talk.state !== 'sending') {
-    if (talk.error && !input.value) input.value = sent;
+  if ((sent || sentPhotos.length > 0) && talk.state !== 'sending') {
+    if (talk.error && !input.value && photos.length === 0) {
+      input.value = sent;
+      photos = sentPhotos;
+    }
     sent = '';
+    sentPhotos = [];
   }
   // 빠른 입력으로 시킨 일의 답: 쓰던 앱의 키보드는 그대로 두고 옆에 보인다
   if (barAnswered(talk) && !opened) invoke('buddy_chat', { open: true, keys: false });
@@ -114,11 +121,13 @@ function drawTalk() {
         const li = document.createElement('li');
         li.className = String(l.kind);
         li.textContent = String(l.text ?? '');
-        if (!SAY[l.say]) return li;
+        const pics = photoSaid(l, 'li');
+        const said = pics ? [pics, li] : [li];
+        if (!SAY[l.say]) return said;
         const say = document.createElement('li');
         say.className = `me-say ${l.say}`;
         say.textContent = SAY[l.say];
-        return [li, say];
+        return [...said, say];
       }),
     );
     if (end) toEnd();
@@ -134,11 +143,13 @@ function drawTalk() {
 /** 일하는 중에 빈 칸이면 멈춤, 아니면 보내기 */
 function drawActs() {
   const busy = working();
-  const text = input.value.trim() !== '';
+  $('pics').hidden = photos.length === 0;
+  $('pics').replaceChildren(...photoRow(photos, drawTalk));
+  const text = input.value.trim() !== '' || photos.length > 0;
   $('halt').hidden = !busy || text;
   $('go').hidden = busy && !text;
   const over = input.value.length > ASK_MAX;
-  $('go').disabled = !text || over || talk?.state === 'sending';
+  $('go').disabled = !text || over || talk?.state === 'sending' || !photos.every((p) => p.output);
   input.placeholder =
     talk?.state === 'question'
       ? '답하기'
@@ -154,9 +165,16 @@ function drawActs() {
 
 function ask(redirect) {
   const text = input.value.trim();
-  if (!text || input.value.length > ASK_MAX || talk?.state === 'sending') return;
-  send(redirect && working() ? { type: 'ask', text, redirect: true } : { type: 'ask', text });
+  if ((!text && photos.length === 0) || input.value.length > ASK_MAX) return;
+  if (talk?.state === 'sending' || !photos.every((p) => p.output)) return;
+  send({
+    ...{ type: 'ask', text },
+    ...(redirect && working() ? { redirect: true } : {}),
+    ...(photos.length > 0 ? { photos: photos.map((p) => p.output) } : {}),
+  });
   sent = text;
+  sentPhotos = photos;
+  photos = [];
   input.value = '';
   if (bar.open) {
     bar.waiting = true;
@@ -187,10 +205,14 @@ input.addEventListener('input', () => {
   typedAt = Date.now();
   send({ type: 'typing' });
 });
-pasteOn(input, (why) => {
-  unpasted = why;
-  drawTalk();
-});
+pasteOn(
+  input,
+  (why) => {
+    unpasted = why;
+    drawTalk();
+  },
+  (files) => photoAdd(photos, files, drawTalk),
+);
 // 돌려준 키보드를 다시 받는다 (패널은 스스로 키보드를 가져오지 않는다)
 input.addEventListener('pointerdown', () => {
   if (!bar.open) openChat(true);

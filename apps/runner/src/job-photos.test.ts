@@ -176,6 +176,46 @@ describe('사진 받기', () => {
     });
   });
 
+  test('일하는 중에 온 사진: 번호를 이어 받고, 읽는 엔진에는 경로를, 붙이는 엔진에는 파일을 준다', async () => {
+    const files = new Map<string, Served>([
+      [id(1), { body: PNG }],
+      [id(2), { body: JPEG }],
+    ]);
+    const workspace = await JobWorkspace.open(null, null, null, '');
+    const said = {
+      n: 1,
+      text: '이렇게',
+      photos: [2, 3].map((n) => ({ id: id(n), title: `${n}` })),
+    };
+    try {
+      const say = async (sight: 'read' | 'attach' | null, job = chatJob([photo(1, '앞')])) => {
+        const photos = new JobPhotos(job, serverWith(files), url, sight);
+        await photos.receive(workspace, new AbortController().signal, () => {});
+        assert.deepEqual(
+          photos.word({ n: 0, text: '글만' }, workspace, REPO_PROMPTS, () => {}),
+          {
+            text: '관리자가 이어서 한 말:\n글만',
+          },
+        );
+        return photos.word(said, workspace, REPO_PROMPTS, () => {});
+      };
+      const path = join(workspace.workDir, JobPhotos.FOLDER, 'photo-2.jpg');
+      const read = await say('read');
+      assert.ok(read.text.startsWith('관리자가 이어서 한 말:\n이렇게\n\n함께 보낸 사진 · '));
+      assert.ok(read.text.includes(`${path}에 받아 두었습니다`));
+      assert.match(read.text, /받지 못해 볼 수 없습니다/, '내려받지 못한 사진은 그렇다고');
+      assert.deepEqual(read.photos, []);
+      const attached = await say('attach');
+      assert.match(attached.text, /이 말에 붙인 그림 1번입니다/);
+      assert.deepEqual(attached.photos, [path]);
+      const blind = await say(null);
+      assert.equal(blind.text.match(/받지 못해 볼 수 없습니다/g)?.length, 2);
+      assert.deepEqual(blind.photos, []);
+    } finally {
+      await workspace.remove();
+    }
+  });
+
   test('글 파일은 texts/에 받아 Claude에게는 경로를 읽게 한다', async () => {
     const body = Buffer.from('# 제목\n\n본문 **굵게**\n');
     const job = chatJob([{ kind: 'output', id: id(1), title: '글.md' }]);

@@ -39,6 +39,16 @@ export class JobChatView {
     private readonly team: readonly Readonly<ChatUpdateRow & { agent: string | null }>[],
   ) {}
 
+  /** 일하는 중에 붙인 사진까지 실은 payload: 러너는 회차의 참조와 똑같이 받는다 */
+  payloadOf(payload: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+    const said = this.appended.flatMap(
+      (u) => (u.data as { refs?: readonly unknown[] } | null)?.refs ?? [],
+    );
+    if (said.length === 0) return payload;
+    const refs = Array.isArray(payload.refs) ? payload.refs : [];
+    return { ...payload, refs: [...refs, ...said] };
+  }
+
   get empty(): boolean {
     return this.appended.length === 0 && this.team.length === 0;
   }

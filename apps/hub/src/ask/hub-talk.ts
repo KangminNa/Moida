@@ -3,6 +3,7 @@ import type { PushCaller } from '@moida/transcript';
 import type { JobPlace } from './job-press';
 import type { LiveLine } from './live-line';
 import { addSpent, type Spent, spentLine } from './spent';
+import { moreArgs, PHOTOS_ONLY, photoLine, type TalkMore } from './talk-more';
 import { type SayState, type TalkNews, TalkSays } from './talk-says';
 
 // 허브 앱에서 바로 시키기 (T7 2026-12-18, docs/허브.md 8d장).
@@ -27,6 +28,10 @@ export interface TalkLine {
   /** 일하는 중에 보낸 말의 번호와 상태 (TalkSays) */
   readonly n?: number;
   readonly say?: SayState;
+  /** 붙인 사진 수 */
+  readonly photos?: number;
+  /** 이 앱에서 막 붙인 사진들의 id (화면이 가진 작은 그림을 찾는다) */
+  readonly shots?: readonly string[];
 }
 
 export interface TalkView {
@@ -46,6 +51,8 @@ export interface TalkLive {
   readonly doing: string;
   readonly text: string;
 }
+
+type Said = { readonly text: string; readonly at: string; readonly photos?: number };
 
 interface Board {
   chat_id: string;
@@ -117,8 +124,14 @@ export class HubTalk {
    * 입력창의 말: 대화가 있으면 이어서(질문의 답 · 일하는 중에 보낸 말), 없으면 새 대화.
    * redirect(H4h)면 하던 차례를 멈추고 이 말로 새 차례를 연다 (대화가 있을 때만). place는 새 대화가 일할 자리 (5d-2)
    */
-  async send(raw: string, redirect = false, place?: JobPlace): Promise<void> {
-    const text = raw.trim();
+  async send(
+    raw: string,
+    redirect = false,
+    place?: JobPlace,
+    more: TalkMore = { photos: [], tune: null },
+  ): Promise<void> {
+    const { photos } = more;
+    const text = raw.trim() || (photos.length > 0 ? PHOTOS_ONLY : '');
     if (!text || this.state === 'sending') return;
     if (text.length > HubTalk.TEXT_MAX) return this.fail('too_long');
     if (!this.loggedIn()) return this.fail('no_login');
@@ -134,6 +147,7 @@ export class HubTalk {
       text,
       at: new Date().toISOString(),
       ...(swap ? { say: 'swap' as const } : {}),
+      ...photoLine(photos.length, photos),
     });
     this.emit();
     let reply: Awaited<ReturnType<PushCaller['call']>>;
@@ -143,6 +157,7 @@ export class HubTalk {
         message: text,
         ...(this.chatId ? { chat_id: this.chatId } : HubTalk.placed(place)),
         ...(this.chatId && redirect ? { redirect: true } : {}),
+        ...moreArgs(more),
         wait_seconds: 0,
       });
     } catch {
@@ -210,7 +225,7 @@ export class HubTalk {
 
   /** 지난 대화의 줄들: 회차마다 한 말(said) · 일하는 중에 보낸 말 · 소식을 때의 차례로 */
   private past(chatId: string, value: Record<string, unknown>): TalkLine[] {
-    const said = (Array.isArray(value.said) ? value.said : []) as { text: string; at: string }[];
+    const said = (Array.isArray(value.said) ? value.said : []) as Said[];
     const news = (Array.isArray(value.news) ? value.news : []) as TalkNews[];
     let lines: readonly TalkLine[] = [];
     for (const n of news) {
@@ -221,7 +236,12 @@ export class HubTalk {
       // 앞 회차에서 기다리던 말은 그 회차와 함께 끝났다
       if (n.kind === 'final' || n.kind === 'failed') lines = TalkSays.over(lines);
     }
-    const first = said.map((s): TalkLine => ({ kind: 'me', text: s.text, at: s.at }));
+    const first = said.map(
+      (s): TalkLine => ({
+        ...{ kind: 'me', text: s.text, at: s.at },
+        ...photoLine(s.photos),
+      }),
+    );
     return [...first, ...lines].sort((a, b) => a.at.localeCompare(b.at)).slice(-HubTalk.LINES_MAX);
   }
 
