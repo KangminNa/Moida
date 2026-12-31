@@ -62,6 +62,8 @@ export interface AppCommands {
   sheetOff(id: string): void;
   /** 알려 준 아이콘 이름 하나 지우기 (8n-2장) */
   labelOff(id: string): void;
+  /** 사이트 지도 하나 지우기. id는 사이트 (8n-6장) */
+  mapOff(id: string): void;
   /** 배운 읽기 API 하나 지우기 (8o장) */
   siteApiOff(id: string): void;
   /** 새것 확인 켜고 끄기. null이면 지우기 (8p장) */

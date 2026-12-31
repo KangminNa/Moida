@@ -4,6 +4,7 @@ import { type BookCommand, CommandBook } from './command-book';
 import type { FlowSend } from './flow/flow-post';
 import type { FlowLine, SiteFlows } from './flow/site-flows';
 import { type IconLabel, LabelBook } from './label-book';
+import { MapBook, type MapPlace } from './map-book';
 import { type AppFeature, type AppNote, NoteBook } from './note-book';
 import type { IconTeach } from './page/icon-teach';
 import type { Permits } from './permits';
@@ -21,6 +22,8 @@ export class HubBooks {
   flows: SiteFlows | undefined;
   /** 사람이 알려 준 아이콘 이름 (8n-2장). 배운 순서처럼 이 컴퓨터에만 */
   readonly labels: LabelBook;
+  /** 사이트마다 누르면 무엇이 나오는지 (8n-6장). 이 컴퓨터에만 */
+  readonly maps: MapBook;
   /** 아이콘 이름을 알려 주는 길. Chrome 직접 연결이 없는 컴퓨터에는 없다 */
   icons: IconTeach | undefined;
   private readonly flowBook: BookFile<FlowLine>;
@@ -37,6 +40,10 @@ export class HubBooks {
     this.sites = new SiteBook(home, mark);
     this.labels = new LabelBook(
       new BookFile<IconLabel>(join(home, `labels-${mark}.json`), 'labels'),
+    );
+    this.maps = new MapBook(
+      new BookFile<MapPlace>(join(home, `maps-${mark}.json`), 'places'),
+      new BookFile<IconLabel>(join(home, `map-icons-${mark}.json`), 'icons'),
     );
     this.flowBook = new BookFile(join(home, `flows-${mark}.json`), 'flows');
     changed(this.commands.commands);

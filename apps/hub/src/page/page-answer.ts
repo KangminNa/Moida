@@ -68,8 +68,11 @@ export function readPage(text: string): PageAnswer | null {
   if (!Array.isArray(list)) return null;
   const acts = list.flatMap((one) => read((one ?? {}) as Raw));
   if (acts.length > ACTS_MAX || acts.some((a) => a === null)) return null;
+  const said = readSaid(raw);
   return {
-    ...readSaid(raw),
+    ...said,
+    // 지도를 보고 먼저 판단한 말(map-book.ts)은 사람에게 보이지 않는다
+    say: said.say.replace(/^지도에 (있|없)음[:.,]?\s*/, ''),
     acts: acts as PageAct[],
     done: raw.done === true,
     see: raw.see === true,

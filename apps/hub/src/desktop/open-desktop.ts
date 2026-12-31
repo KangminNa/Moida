@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
 import type { HubBooks } from '../hub-books';
+import { LabelBook } from '../label-book';
 import { type OpenPage, openPage, pageCommands } from '../page/open-page';
 import { MarkLinger } from './desk-aim';
 import type { DeskClient } from './desk-client';
@@ -9,6 +10,7 @@ import { ClaudeEyes, type Eyes } from './desk-eyes';
 import { DeskWays } from './desk-ways';
 import { DesktopHand } from './desktop-hand';
 import { labelsView } from './open-labels';
+import { mapsView } from './open-maps';
 import { SeatChoice } from './open-seat';
 import { sheetsView } from './open-sheets';
 
@@ -26,7 +28,8 @@ export interface OpenDesktop {
   /** 앱 화면에서 누른 것들. busy는 일하는 중인가 */
   commands(
     busy: () => boolean,
-  ): ReturnType<typeof pageCommands> & Pick<AppCommands, 'seat' | 'sheetOff' | 'labelOff'>;
+  ): ReturnType<typeof pageCommands> &
+    Pick<AppCommands, 'seat' | 'sheetOff' | 'labelOff' | 'mapOff'>;
   /** Moda 자리에 옮겨 둔 창을 바로 돌려놓는다 (5i-2장) */
   leave(): Promise<void>;
 }
@@ -70,9 +73,11 @@ export function openDesktop(
       hand?.whole.notes.use(books.notes);
       page?.use(books);
       routines.changed = () => bridge().tell('sheets', sheetsView(routines));
-      const { labels } = books;
+      const { labels, maps } = books;
       labels.changed = () => bridge().tell('labels', labelsView(labels));
+      maps.changed = () => bridge().tell('maps', mapsView(maps));
       if (!hand) return;
+      maps.changed();
       routines.changed();
       labels.changed();
     },
@@ -85,7 +90,13 @@ export function openDesktop(
       ...pageCommands(page, busy),
       seat: (side) => hand && seat.set(side, hand.seat),
       sheetOff: (id) => used?.notes.routines.forget(id),
-      labelOff: (id) => used?.labels.forget(id),
+      labelOff: (id) => {
+        const gone = used?.labels.list.find((l) => LabelBook.id(l) === id);
+        used?.labels.forget(id);
+        // 지도에 남은 같은 이름이 되살리지 않게
+        if (gone) used?.maps.unnamed(gone.site, (l) => LabelBook.id(l) === id);
+      },
+      mapOff: (site) => used?.maps.forget(site),
     }),
     leave: async () => hand?.seat.leaveAll(),
   };

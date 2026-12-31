@@ -9,6 +9,7 @@ import type { TrailView } from './ask/work-trail';
 import type { CodeLook } from './code/code-look';
 import type { Rect } from './desktop/desk-seat';
 import type { LabelsView } from './desktop/open-labels';
+import type { MapsView } from './desktop/open-maps';
 import type { SeatView } from './desktop/open-seat';
 import type { SheetsView } from './desktop/open-sheets';
 import type { DirectView } from './direct/open-direct';
@@ -86,5 +87,7 @@ export interface Told {
   sheets: SheetsView;
   /** 알려 준 아이콘 이름 (8n-2장) */
   labels: LabelsView;
+  /** 사이트 지도 (8n-6장) */
+  maps: MapsView;
   asks: RecentView;
 }

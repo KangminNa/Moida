@@ -59,6 +59,7 @@
         "app/seat.js",
         "app/sheets.js",
         "app/labels.js",
+        "app/maps.js",
         "app/bar-key.js",
         "app/buddy-bar.js",
         "app/setup.js",

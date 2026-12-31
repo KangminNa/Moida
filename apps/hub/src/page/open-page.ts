@@ -107,6 +107,7 @@ export function openPage(
       books.flows = watching;
       books.icons = icons;
       icons.use(books.labels);
+      way.maps = books.maps;
       const book = books.sites;
       book.changed = () => show(link.view());
       apis.use(book);
