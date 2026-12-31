@@ -74,7 +74,8 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
   async unheard(taskId: string): Promise<SayRow[]> {
     if (!(await this.runHears(taskId))) return [];
     return this.sql<SayRow[]>`
-      SELECT s.id, s.n::int AS n, s.nth::int AS nth, s.text, s.data->>'device' AS device
+      SELECT s.id, s.n::int AS n, s.nth::int AS nth, s.text,
+        s.data->>'device' AS device, s.data->>'hear' AS hear, s.data->'refs' AS refs
       FROM (SELECT u.id, u.n, u.text, u.data, row_number() OVER (ORDER BY u.n) AS nth
         FROM task.chat_updates u
         WHERE u.task_id = ${taskId} AND u.kind = ${ChatUpdates.APPENDED}) s

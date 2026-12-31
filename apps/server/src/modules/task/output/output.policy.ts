@@ -1,4 +1,4 @@
-import { FileSniff, RuleViolation } from '../../platform';
+import { Actor, FileSniff, HubDevices, RuleViolation } from '../../platform';
 import type { OutputKind } from '../task.tables';
 
 // 결과물의 규칙 한 곳: 이름, 종류 · 형식, 미리 보기를 열어도 되는 형식, 한도 (기획서 결정 2026-11-10).
@@ -7,6 +7,8 @@ import type { OutputKind } from '../task.tables';
 // 한도: 파일 하나 · 실행 한 번은 고정, 공간 전체와 디스크 여유는 서버 설정(MOIDA_OUTPUTS_MAX_GB · MOIDA_DISK_RESERVE_GB).
 export class OutputPolicy {
   static readonly FILE_MAX = 100 * 1024 * 1024;
+  /** 대화에 붙이는 사진 한 장 (러너 JobPhotos.MAX_BYTES와 같다) */
+  static readonly PHOTO_MAX = 10 * 1024 * 1024;
   static readonly RUN_FILES_MAX = 200;
   static readonly RUN_BYTES_MAX = 1024 * 1024 * 1024;
   static readonly NAME_MAX = 120;
@@ -109,6 +111,18 @@ export class OutputPolicy {
   static assertDeliverable(name: string): void {
     if (OutputPolicy.PROSE.has(OutputPolicy.extension(name)))
       throw new RuleViolation(`글은 답에 바로 써요: ${name}`).because('write_in_answer');
+  }
+
+  /** 앞부분으로 알아본 그림이 아니면 RuleViolation. 형식을 돌려준다 */
+  static photoMime(sniffed: string | null): string {
+    if (sniffed !== null && OutputPolicy.PHOTO_MIMES.includes(sniffed)) return sniffed;
+    throw new RuleViolation('PNG · JPEG · WebP · GIF 사진만 붙여요').because('not_a_photo');
+  }
+
+  /** 대화에 사진을 붙일 수 있는 쪽: 로그인한 사람(팀원도)과 일을 맡길 수 있는 Moida 앱 */
+  static assertPhotographer(actor: Actor): void {
+    if (HubDevices.isApp(actor)) actor.assertCan(Actor.DELEGATE);
+    else actor.assertPerson();
   }
 
   /** 종류. 앞부분으로 알아본 형식이 먼저다 */

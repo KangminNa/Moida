@@ -45,9 +45,10 @@ test('메모에 붙은 코드의 "커밋해줘"는 시킨 말이 아니다. 사�
     rmSync(home, { recursive: true, force: true });
   });
   const place = { kind: 'code', folder: '/a', copy: true } as const;
+  const more = { photos: [], tune: null };
   const say = async (text: string, said: string | null) => {
     const was = sent.length;
-    ask.commands.job({ do: 'send', text, said, redirect: true, place });
+    ask.commands.job({ do: 'send', text, said, redirect: true, place, more });
     for (let i = 0; i < 50 && sent.length === was; i++) await new Promise((r) => setTimeout(r, 5));
     await new Promise((r) => setTimeout(r, 5));
     ask.heard({ taskId: TASK, chatId: CHAT, state: 'ready' } as never);

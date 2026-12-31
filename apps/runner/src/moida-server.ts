@@ -150,6 +150,7 @@ export class MoidaServer {
       ...(batch.commit === null ? {} : { work_from: batch.commit }),
       ...(batch.left === null ? {} : { work_to: batch.left }),
       ...(batch.heard.length === 0 ? {} : { heard: batch.heard.map((n) => ({ n })) }),
+      photos: true,
     });
     return ProgressState.from(body);
   }

@@ -33,6 +33,7 @@ import { UploadTicket } from './upload-ticket';
 // 콘솔 "결과물" 메뉴와 러너의 결과물 올리기 (기획서 결정 2026-11-10).
 // 읽기 · 지우기는 주인만. 올리기는 로그인이 아니라 begin_upload로 받은 표(머리글)로만: 기기 토큰은 /mcp에서만 통한다.
 // 만들기 작업의 재료 내려받기도 같다: begin_download로 받은 표(머리글)로만.
+// 대화의 사진(photos)만 팀원과 Moida 앱도 올린다.
 @Controller('api/outputs')
 export class OutputController {
   constructor(
@@ -103,6 +104,24 @@ export class OutputController {
   ): Promise<OutputSavedView> {
     const length = Number(req.headers['content-length']);
     const output = await this.service.upload(
+      actor,
+      UploadOutputInput.from(query),
+      req,
+      Number.isSafeInteger(length) ? length : null,
+    );
+    return output.view();
+  }
+
+  /** 대화에 붙일 사진 한 장 (PNG · JPEG · WebP · GIF, 10MB). 팀원과 Moida 앱(Bearer 기기 토큰)도. 모양은 files와 같다 */
+  @HttpCode(201)
+  @Post('photos')
+  async uploadPhoto(
+    @CurrentActor() actor: Actor,
+    @Query() query: unknown,
+    @Req() req: HttpUpload,
+  ): Promise<OutputSavedView> {
+    const length = Number(req.headers['content-length']);
+    const output = await this.service.uploadPhoto(
       actor,
       UploadOutputInput.from(query),
       req,

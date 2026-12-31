@@ -34,7 +34,7 @@ function tabOpen(chatId, kind) {
   if (!tab) {
     tab = tabNew(kind, chatId);
     // 아무것도 쓰지 않은 새 작업 탭은 그 자리에 연다
-    const spare = state.on.chatId === null && !talkField().value.trim();
+    const spare = state.on.chatId === null && !talkField().value.trim() && talkPhotos.length === 0;
     if (spare) state.tabs.splice(state.tabs.indexOf(state.on), 1, tab);
     else state.tabs.push(tab);
   }
@@ -52,6 +52,7 @@ function tabShow(tab) {
   if (state.job?.chatId !== tab.chatId)
     state.job = tab.chatId && { chatId: tab.chatId, state: 'idle', lines: [], error: null };
   send({ type: 'job', do: 'open', ...(tab.chatId ? { chatId: tab.chatId } : {}) });
+  tuneFresh();
   talkRestore(tab.chatId, tab.kind);
   render();
 }

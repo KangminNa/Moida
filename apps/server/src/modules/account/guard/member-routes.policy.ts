@@ -50,6 +50,7 @@ export class MemberRoutes {
     'GET /api/takeover',
     'GET /api/takeover/links',
     'GET /api/outputs/:id/file',
+    'POST /api/outputs/photos',
     // 컴퓨터: 보기는 자기 것과 허락받은 것(서버가 거른다), 바꾸기 · 코드는 자기 것
     'GET /api/hubs',
     // 사람이 직접 연 세션: 도구 · 폴더 이름 · 상태만 (허브.md 5p-4)

@@ -140,6 +140,7 @@ export class TaskQuery extends BaseQuery {
     // 사이트 일(browse)은 같은 대화(맨 위 작업이 같은 작업 나무)의 결과물도 받는다: 승인 뒤 파일 올리기 (2026-11-30)
     if (
       !task.refs.outputs.includes(outputId) &&
+      !(await this.reach.said(taskId, outputId)) &&
       (!task.is(Task.BROWSE) || !(await this.reach.sameTree(actor, taskId, outputId)))
     )
       throw new RuleViolation('참조도, 같은 대화의 결과물도 아니에요');

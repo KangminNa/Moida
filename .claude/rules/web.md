@@ -77,7 +77,7 @@ paths:
 
 ## 대화의 사진 (2026-11-19)
 
-- 사진은 따로 올리는 길이 없다: 파일 올리기(`POST /api/outputs/files`)로 결과물이 되고 참조(`image`)로 붙는다. 사진인지는 서버가 앞부분으로 알아본 형식(`chat-photos.ts`의 `PHOTO_TYPES`)으로 정한다.
+- 대화에 붙이는 사진은 `POST /api/outputs/photos`로 올린다 (2026-12-31, 팀원도 쓴다. 파일 올리기 `/api/outputs/files`는 관리자만). 결과물이 되고 참조(`image`)로 붙는다. 글이 없어도, 일하는 중에도 보낸다. 사진인지는 서버가 앞부분으로 알아본 형식(`chat-photos.ts`의 `PHOTO_TYPES`)으로 정한다.
 - 형식 · 크기 · 장수 규칙은 `admin/chats/chat-photos.ts` 한 곳 (서버 `TaskRefs.PHOTOS_MAX` · 러너 `JobPhotos.MAX_BYTES`와 같은 값). 미리보기는 `PhotoThumbs`(결과물의 `?inline=1`, 누르면 새 탭).
 
 ## 바깥 화면

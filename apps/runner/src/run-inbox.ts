@@ -6,7 +6,18 @@ import type { AiStream } from './ai-tool';
 export interface Say {
   readonly n: number;
   readonly text: string;
+  /** 함께 붙인 사진 (결과물 id · 이름) */
+  readonly photos?: readonly { readonly id: string; readonly title: string }[];
 }
+
+/** AI에게 줄 모양의 말. photos: 지시에 붙일 파일의 절대 경로 (파일을 읽는 AI면 글에 적고 비운다) */
+export interface Worded {
+  readonly text: string;
+  readonly photos?: readonly string[];
+}
+
+/** 그 말을 AI에게 줄 모양으로. 사진이 있으면 받을 때까지 기다린다 */
+export type SayWords = (say: Say) => Worded | Promise<Worded>;
 
 /**
  * 일하는 중에 온 사람의 말을 도는 AI에게 주고 읽었는지 본다 (이어서 말하기, 2026-12-29). 실행마다 하나.
@@ -30,8 +41,10 @@ export class RunInbox {
   private child: AiChild | null = null;
   private patience: NodeJS.Timeout | null = null;
 
-  /** 그 말을 AI에게 줄 글로 (틀 chat-say) */
-  private wrap: (text: string) => string = (text) => text;
+  /** 틀 chat-say로 (JobPhotos.word) */
+  private wrap: SayWords = ({ text }) => ({ text });
+  /** 사진을 받는 중인 말이 있다: 뒤의 말도 기다린다 (보낸 차례를 지킨다) */
+  private getting = false;
 
   /** prompted: 지시문에 이미 실린 말. AI가 뜨면 읽은 것이다 */
   constructor(private prompted: readonly number[] = []) {
@@ -48,7 +61,7 @@ export class RunInbox {
   }
 
   /** 띄운 CLI. 띄우기 전(사진 받기 · 검사)에 온 말도 이때 준다 */
-  attach(child: AiChild, wrap: (text: string) => string): void {
+  attach(child: AiChild, wrap: SayWords): void {
     if (!child.open) return;
     this.child = child;
     this.wrap = wrap;
@@ -66,7 +79,7 @@ export class RunInbox {
       this.read.push(n);
     }
     if (!stream.takeAnswered?.()) return;
-    if (this.given.size === 0) this.close();
+    if (this.given.size === 0 && !this.getting) this.close();
     else this.patience ??= setTimeout(() => this.close(), RunInbox.UNREAD_MS).unref();
   }
 
@@ -95,11 +108,30 @@ export class RunInbox {
   }
 
   private give(): void {
-    if (this.child === null) return;
-    for (const { n, text } of this.waiting.splice(0)) {
-      const uuid = randomUUID();
-      this.given.set(uuid, n);
-      this.child.say(this.wrap(text), uuid);
+    while (this.child !== null && !this.getting) {
+      const say = this.waiting[0];
+      if (!say) return;
+      const worded = this.wrap(say);
+      if (worded instanceof Promise) void this.wait(worded.catch(() => ({ text: say.text })));
+      else this.hand(worded);
     }
+  }
+
+  private async wait(worded: Promise<Worded>): Promise<void> {
+    this.getting = true;
+    const ready = await worded;
+    this.getting = false;
+    this.hand(ready);
+    this.give();
+  }
+
+  /** 맨 앞의 말을 준다. 받는 사이 CLI가 끝났으면 남겨 둔다 (다시 띄우면 그때) */
+  private hand({ text, photos }: Worded): void {
+    if (this.child === null) return;
+    const say = this.waiting.shift();
+    if (!say) return;
+    const uuid = randomUUID();
+    this.given.set(uuid, say.n);
+    this.child.say(text, uuid, photos);
   }
 }

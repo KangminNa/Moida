@@ -243,6 +243,11 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     return ChatPlace.of(this.row);
   }
 
+  /** 이 대화에 정한 모델 · 생각 강도. 빈 글은 대표의 설정 */
+  get tuning(): { model: string; effort: string } {
+    return { model: this.row.model ?? '', effort: this.row.effort ?? '' };
+  }
+
   /**
    * 대화의 모델 · 생각 강도 (2026-11-15 B). 비우면 대표의 설정. tool: 대표의 AI 도구 (강도는 그 도구가 받는 것만).
    * 상대의 회차에만 쓴다 (팀원은 각자의 설정)
@@ -321,8 +326,13 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     const { turn, nth, text } = said;
     const chat = ChatRequest.reply(this.id, said, ChatHistory.of(previous));
     const title = `대화 · ${ChatHistory.firstLine(text, Chat.TASK_TITLE)}`;
-    const fields = { agent_id: agentId, title, instruction: text, payload: { chat } };
-    return this.task(`${ChatRequest.turn(this.id, turn)}:reply:${nth}`, fields, now);
+    const fields = { agent_id: agentId, title, instruction: text };
+    const payload = { chat, ...said.refs.payload };
+    return this.task(
+      `${ChatRequest.turn(this.id, turn)}:reply:${nth}`,
+      { ...fields, payload },
+      now,
+    );
   }
 
   /**

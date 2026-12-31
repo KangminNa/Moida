@@ -1,6 +1,7 @@
 import type { Sql } from '../../platform';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
+import { type TaskRef, TaskRefs } from '../task/task-refs.policy';
 import type { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
 import type { ChatTurnRow } from './chat-history.policy';
@@ -14,6 +15,9 @@ export interface SayRow {
   nth: number;
   text: string;
   device: string | null;
+  hear: 'now' | 'start';
+  /** 함께 붙인 사진 (TaskRef 줄). 없으면 null */
+  refs: readonly TaskRef[] | null;
 }
 
 /**
@@ -46,14 +50,25 @@ export class ChatSays {
     return says;
   }
 
-  /** 진행 보고: 읽은 말을 적고 아직 읽지 않은 말을 준다 */
-  async reported(task: Task, heard: readonly number[], now: Date): Promise<readonly SayRow[]> {
+  /**
+   * 진행 보고: 읽은 말을 적고 아직 읽지 않은 말을 준다.
+   * photos: 그 러너가 도중에 온 사진을 받는가. 아니면 사진이 붙은 말은 따로 답하는 작업이 맡는다 (글만 읽고 사진을 놓치지 않게)
+   */
+  async reported(
+    task: Task,
+    { heard, photos }: { heard: readonly number[]; photos: boolean },
+    now: Date,
+  ): Promise<readonly SayRow[]> {
     if (ChatSays.turnOf(task) === null) return [];
     const waiting = await this.chats.unheard(task.id);
     const read = waiting.filter((s) => heard.includes(s.n));
     await this.mark(task, 'read', read, now);
     const left = waiting.filter((s) => !heard.includes(s.n));
-    if (task.status === Task.RUNNING) return left;
+    if (task.status === Task.RUNNING) {
+      const blind = (s: SayRow) => !photos && s.hear === 'now' && s.refs !== null;
+      await this.leave(task, left.filter(blind), now);
+      return left.filter((s) => !blind(s));
+    }
     if (task.status === Task.WAITING) await this.leave(task, left, now);
     return [];
   }
@@ -74,8 +89,9 @@ export class ChatSays {
     if (!chat) return;
     const turns = await this.chats.previousTurns(chat, chat.spaceId);
     const tasks = new TaskRepository(this.tx);
-    for (const { nth, n, text, device } of says) {
-      const said = { ...at, nth, text, requestId: `say:${n}`, deviceId: device, late: task.ended };
+    for (const { nth, n, text, device, refs } of says) {
+      const from = { requestId: `say:${n}`, deviceId: device, refs: TaskRefs.of({ refs }) };
+      const said = { ...at, nth, text, ...from, late: task.ended };
       // 이 말과 그 뒤의 말은 기록에 싣지 않는다 (이 작업의 지시가 이 말이다)
       const before = turns.map((t) =>
         t.id === task.id ? { ...t, said: t.said?.slice(0, nth - 1) } : t,

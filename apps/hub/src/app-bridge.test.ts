@@ -61,7 +61,9 @@ function commands(log: string[]): AppCommands {
     siteApiOff: (id) => log.push(`siteApiOff:${id}`),
     siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),
     shareMark: (at) => log.push(`shareMark:${Object.values(at).join(':')}`),
-    ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
+    ask: (text, redirect, { photos }) =>
+      log.push(`ask:${text}${redirect ? ':redirect' : ''}${photos.length ? `:${photos}` : ''}`),
+    photo: (p) => log.push(`photo:${p.do}:${p.id}`),
     askNew: () => log.push('askNew'),
     halt: (reason) => log.push(`halt:${reason}`),
     preview: (on) => log.push(`preview:${on}`),
@@ -405,6 +407,7 @@ test('작업 화면에서 누른 것(5d-2)도 고른 모양만 받는다', () =>
         said: null,
         redirect: false,
         place: { kind: 'code', folder: '/src/app', copy: true, rivals: [] },
+        more: { photos: [], tune: null },
       },
       { do: 'look', folder: '/src/app' },
       { do: 'folder', chatId },

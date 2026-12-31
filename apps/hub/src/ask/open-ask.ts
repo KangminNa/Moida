@@ -7,12 +7,14 @@ import { WorkShips } from '../ship/work-ships';
 import type { PageShots } from '../shot/page-shots';
 import type { Workspaces } from '../workspace/workspaces';
 import { HubJobs } from './hub-jobs';
+import { HubOptions } from './hub-options';
 import { HubRivals, type RivalChange } from './hub-rivals';
 import { HubTalk } from './hub-talk';
 import { HubTodos } from './hub-todos';
 import { HubWorks, type WorksView } from './hub-works';
 import type { JobPress } from './job-press';
 import type { LiveLine } from './live-line';
+import { type ByteSender, PhotoBox } from './photo-box';
 import { RecentAsks } from './recent-asks';
 
 type RivalFile = { readonly plus: number | null; readonly minus: number | null };
@@ -27,13 +29,16 @@ export interface OpenAsk {
   readonly ships: Pick<WorkShips, 'plea'>;
   /** 로그아웃 */
   stop(): void;
-  readonly commands: Pick<AppCommands, 'ask' | 'askNew' | 'works' | 'workStop' | 'todo' | 'job'>;
+  readonly commands: Pick<
+    AppCommands,
+    'ask' | 'askNew' | 'photo' | 'works' | 'workStop' | 'todo' | 'job'
+  >;
 }
 
 /** 앱에서 Moda에게 맡기기 한 벌 (T7 · 5d-2): O.D의 대화, 화면에 연 작업, 작업 목록, 할 일 카드 */
 export function openAsk(
   hubHome: string,
-  mcp: PushCaller & HubRest,
+  mcp: PushCaller & HubRest & ByteSender,
   loggedIn: () => boolean,
   bridge: AppBridge,
   workspaces: Pick<Workspaces, 'canCopy' | 'seeCode' | 'copyAt' | 'ship'>,
@@ -74,6 +79,8 @@ export function openAsk(
       rivals: (view) => bridge.tell('rivals', view),
     },
   );
+  const options = new HubOptions(mcp, loggedIn, (view) => bridge.tell('options', view));
+  const photos = new PhotoBox(mcp, (view) => bridge.tell('photo', view));
   const ships = new WorkShips({
     git: (dir, ask) => workspaces.ship(dir, ask),
     pulls: new AppPulls(mcp),
@@ -84,7 +91,7 @@ export function openAsk(
   });
   /** 보냈다: 최근에 시킨 말에 두고, 커밋 · PR을 시켰는지 사람이 쓴 글(said)에서만 읽어 둔다 */
   const sent = (talk: HubTalk, text: string, redirect: boolean, said: string | null = null) => {
-    if (said === null) recent.add(text);
+    if (said === null && text) recent.add(text);
     const { chatId } = talk.view();
     if (chatId) ships.said(chatId, said ?? text, redirect);
   };
@@ -92,7 +99,8 @@ export function openAsk(
     if (p.do === 'open') jobs.open(p.chatId);
     if (p.do === 'send') {
       const { talk } = jobs;
-      if (await jobs.send(p.text, p.redirect, p.place)) sent(talk, p.text, p.redirect, p.said);
+      if (await jobs.send(p.text, p.redirect, p.place, p.more))
+        sent(talk, p.text, p.redirect, p.said);
     }
     if (p.do === 'shipLook') void ships.look(p.chatId);
     if (p.do === 'ship') void ships.go(p.chatId, p.wish);
@@ -104,6 +112,7 @@ export function openAsk(
       else shots.look(p.chatId, p.path);
     }
     if (p.do === 'engines') void rivals.engines();
+    if (p.do === 'options') void options.read(p.chatId);
     if (p.do === 'rivals') rivals.look(p.chatId);
     if (p.do === 'pick') void rivals.pick(p);
     if (p.do !== 'folder' && p.do !== 'code') return;
@@ -138,13 +147,15 @@ export function openAsk(
       works.clear();
       todos.clear();
       rivals.clear();
+      photos.clear();
       ships.clear();
     },
     commands: {
-      ask: (text, redirect) =>
-        void quick.send(text, redirect, QUICK).then(() => {
+      ask: (text, redirect, more) =>
+        void quick.send(text, redirect, QUICK, more).then(() => {
           if (quick.view().error === null) sent(quick, text, redirect);
         }),
+      photo: (p) => void photos.press(p),
       askNew: () => {
         // 화면이 같은 대화를 보고 있으면 화면은 그 대화를 그대로 둔다
         const { chatId } = quick.view();

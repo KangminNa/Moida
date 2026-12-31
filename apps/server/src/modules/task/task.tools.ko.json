@@ -49,13 +49,23 @@
       "kind": "새 대화의 종류: code(폴더나 사본에서 하는 일) · desktop(화면에서 하는 일). Moida 앱이 적는다",
       "rivals": "새 대화의 첫 일을 똑같이 맡길 후보 2~3개 ({ engine, model? }). 후보마다 자기 사본에서 따로 하고 사람이 하나를 고른다. copy와 함께, Moida 앱의 화면에서 사람이 고른 것만",
       "rivals[].engine": "후보의 엔진 이름 (chat_rivals의 engines에 있는 것)",
-      "rivals[].model": "그 엔진의 모델. 비우면 에이전트 설정대로"
+      "rivals[].model": "그 엔진의 모델. 비우면 에이전트 설정대로",
+      "images": "함께 보낼 사진. Moida 앱이 먼저 올리고 그 id를 준다. 있으면 message를 비워도 된다",
+      "images[].id": "올린 사진의 id",
+      "model": "이 대화가 이 메시지부터 쓸 모델 (chat_options의 models). 빈 글이면 에이전트 설정대로, 주지 않으면 그대로. 앱에서 사람이 고른 것만",
+      "effort": "이 대화가 이 메시지부터 쓸 생각 정도 (chat_options의 efforts). model과 함께 정한다"
     }
   },
   "stop_agent": {
     "description": "맡긴 대화 하나의 도는 일을 멈춘다. 이 기기가 연 대화만, Moida 앱이면 그 컴퓨터를 향한 대화도. 기다리던 승인도 함께 거둔다. 대화는 남아 ask_agent로 이어서 말할 수 있다. 사용자가 멈추라고 할 때만 부른다.",
     "input": {
       "chat_id": "멈출 대화의 id"
+    }
+  },
+  "chat_options": {
+    "description": "Moida 앱의 입력 칸이 쓴다: 이 대화를 할 AI에서 고를 수 있는 모델과 생각 정도, 지금 고른 것. chat_id를 주지 않으면 이 컴퓨터에서 여는 새 대화의 것.",
+    "input": {
+      "chat_id": "대화의 id"
     }
   },
   "chat_rivals": {
@@ -276,7 +286,7 @@
     }
   },
   "report_progress": {
-    "description": "실행 기록을 모아 남기고 임대를 늘린다. 임대가 끝나기 전에 부르고, 남길 기록이 없으면 events를 비워 부른다. AI CLI가 알려 준 구독 사용률이 있으면 plan_usage로 함께 보낸다. 어느 도구의 값인지는 서버가 작업의 에이전트로 정한다. 답의 cancelled가 true면 작업을 멈춘다. paused가 true면 에이전트가 멈춘 것이니 release_job으로 돌려줄 수 있다. over가 true면 이 실행의 몫이 끝나고 다른 실행이 맡은 것이니 AI를 끄고 submit_result · release_job을 부르지 않는다. status가 waiting이면 결재를 기다리는 중이니 이 실행을 끝낸다. submit_result는 부르지 않는다. say는 일하는 중에 사람이 보낸 말({ n, text })이다: 하나씩 한 번만 AI에게 넣고, AI가 읽으면 heard로 알린다. 알릴 때까지 답마다 다시 온다.",
+    "description": "실행 기록을 모아 남기고 임대를 늘린다. 임대가 끝나기 전에 부르고, 남길 기록이 없으면 events를 비워 부른다. AI CLI가 알려 준 구독 사용률이 있으면 plan_usage로 함께 보낸다. 어느 도구의 값인지는 서버가 작업의 에이전트로 정한다. 답의 cancelled가 true면 작업을 멈춘다. paused가 true면 에이전트가 멈춘 것이니 release_job으로 돌려줄 수 있다. over가 true면 이 실행의 몫이 끝나고 다른 실행이 맡은 것이니 AI를 끄고 submit_result · release_job을 부르지 않는다. status가 waiting이면 결재를 기다리는 중이니 이 실행을 끝낸다. submit_result는 부르지 않는다. say는 일하는 중에 사람이 보낸 말({ n, text, photos? })이다: 하나씩 한 번만 AI에게 넣고, AI가 읽으면 heard로 알린다. 알릴 때까지 답마다 다시 온다.",
     "input": {
       "task_id": "작업 id",
       "run_id": "next_jobs가 준 이번 실행의 id. 보내지 않으면 러너만 견준다",
@@ -292,6 +302,7 @@
       "work_to": "AI가 끝났을 때 작업 폴더의 커밋 id. 결과를 제출하지 않고 끝난 실행(승인 · 하위 작업을 기다림, 멈춤, 돌려줌)이 마지막 보고에 싣는다",
       "heard": "AI가 읽은 말. 읽지 못하고 끝난 말은 알리지 않는다: 서버가 따로 답하게 한다",
       "heard[].n": "답의 say에서 받은 번호",
+      "photos": "say에 붙은 사진(photos)도 받아 AI에게 보일 수 있으면 true. 아니면 서버가 그 말을 따로 답하게 한다",
       "plan_usage": "구독 사용률 창들. 없어도 된다. five_hour · seven_day만 저장하고 모르는 창은 넘어간다",
       "plan_usage[].window": "창 이름",
       "plan_usage[].percent": "사용률. 초과 사용이면 100을 넘는다",

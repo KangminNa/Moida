@@ -25,6 +25,8 @@ const ICONS = {
   plug: '<path d="M4.5 4.5h6v6h-6zM13.5 13.5h6v6h-6zM4.5 13.5h6v6h-6zM16.5 4.5v6M13.5 7.5h6"/>',
   gear: '<path d="M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8"/><circle cx="15" cy="7.5" r="2.8"/><circle cx="9" cy="16.5" r="2.8"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
+  photo:
+    '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17l4.7-4.2 3.3 2.9 3-2.7 4 3.6"/>',
   plus: '<path d="M12 5.5v13M5.5 12h13"/>',
   sidel: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M9.5 5v14"/>',
   sider: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M14.5 5v14"/>',
@@ -218,6 +220,7 @@ function take(line) {
       CODE_BOOKS.clear();
       noteClear();
       ADD.open = false;
+      tuneClear();
       rivalReset();
     }
     state.login = msg;
@@ -269,6 +272,8 @@ function take(line) {
   if (msg.type === 'github') addTake(msg);
   if (msg.type === 'engines') rivalEngines(msg);
   if (msg.type === 'rivals') rivalTake(msg);
+  if (msg.type === 'options') tuneTake(msg);
+  if (msg.type === 'photo') photoTake(msg);
   if (msg.type === 'works') {
     state.works = msg;
     tabSync();
@@ -907,6 +912,7 @@ function watchWorks(out) {
 
 /** core가 새로 떴다: 앞의 core가 하던 것은 없다. 보고 있는 목록과 작업을 다시 청한다 */
 function coreUp() {
+  photoLost();
   state.run = null;
   worksOpen = false;
   send({ type: 'watch', open: document.visibilityState === 'visible' });

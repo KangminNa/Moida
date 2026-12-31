@@ -83,3 +83,18 @@ test('커밋 · PR: 고른 파일과 제목이 있어야 하고, 어디까지인
     on: false,
   });
 });
+
+test('사진 · 모델: 사진만으로도 보내고, 모양이 틀리면 버린다', () => {
+  const send = (more: object) => press({ do: 'send', kind: 'desktop', ...more });
+  const more = (p?: JobPress) => (p?.do === 'send' ? p.more : null);
+  assert.deepEqual(more(send({ photos: [ID] })), { photos: [ID], tune: null });
+  assert.deepEqual(more(send({ text: '봐줘', model: '', effort: 'high' })), {
+    photos: [],
+    tune: { model: '', effort: 'high' },
+  });
+  assert.equal(send({}), undefined);
+  assert.equal(send({ text: '봐줘', photos: ['../x'] }), undefined);
+  assert.equal(send({ text: '봐줘', photos: [ID, ID, ID, ID, ID] }), undefined);
+  assert.equal(send({ text: '봐줘', model: 'a'.repeat(81), effort: '' }), undefined);
+  assert.deepEqual(press({ do: 'options' }), { do: 'options', chatId: null });
+});

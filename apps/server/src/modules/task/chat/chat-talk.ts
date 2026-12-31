@@ -31,8 +31,9 @@ type Said = {
  */
 export class ChatTalk {
   private static readonly APPEND = 'chat_append';
-  /** 참조는 새 회차에만 (덧붙인 말은 회차가 아니다) */
-  private static readonly REFS_WAIT = '일하는 중에는 참조를 넣지 못해요. 답이 온 뒤에 보내요';
+  /** 사진 밖의 참조는 새 회차에만 (덧붙인 말은 회차가 아니다) */
+  private static readonly REFS_WAIT =
+    '일하는 중에는 사진만 넣어요. 다른 파일 · 주소는 답이 온 뒤에 보내요';
   private static readonly RIVALS_WAIT = '일하는 중에는 여럿에게 맡기지 못해요. 답이 온 뒤에 보내요';
   private static readonly PICK_FIRST = '후보를 고른 뒤에 보내 주세요';
   /** 지시 바꾸기가 잇달아 몇 번까지 (맴도는 바꾸기를 막는다, H4h) */
@@ -95,21 +96,23 @@ export class ChatTalk {
       throw new Conflict(ChatTalk.PICK_FIRST).because('pick_first');
     if (redirect && current && ChatHistory.waiting(current))
       return {
-        chat: await this.redirect(chat, agent, requestId, message, deviceId, now),
+        chat: await this.redirect(chat, agent, { requestId, message, refs }, deviceId, now),
         appended: false,
       };
     if (current && ChatHistory.waiting(current)) {
       if (rivals) throw new RuleViolation(ChatTalk.RIVALS_WAIT);
-      if (!refs.empty) throw new RuleViolation(ChatTalk.REFS_WAIT);
+      if (!refs.onlyPhotos) throw new RuleViolation(ChatTalk.REFS_WAIT);
       const appended = await chats.countUpdates(current.id, [ChatUpdates.APPENDED]);
       const text = message.trim();
       const hear = await new ChatSays(this.tx).hearing(current);
-      const data = hear && ({ hear, device: deviceId } as const);
-      chat.append(agent, current.id, text, appended, data, now);
+      const data = { ...(hear ? { hear, device: deviceId } : {}), ...refs.payload };
+      const kept = hear || !refs.empty ? data : null;
+      chat.append(agent, current.id, text, appended, kept, now);
       await chats.save(chat);
       // 도는 AI가 듣지 못하면 (하위 작업 · 승인을 기다림, 옛 러너, Codex) 따로 답한다
-      const said = { turn: chat.turns, nth: appended + 1, text, requestId, deviceId, late: false };
-      if (!hear) await tasks.insertOnce(chat.reply(agent.id, said, previous, now));
+      const said = { turn: chat.turns, nth: appended + 1, text, requestId, deviceId, refs };
+      if (!hear)
+        await tasks.insertOnce(chat.reply(agent.id, { ...said, late: false }, previous, now));
       await once.remember({ chatId: chat.id });
       return { chat, appended: true };
     }
@@ -128,8 +131,7 @@ export class ChatTalk {
   private async redirect(
     chat: Chat,
     agent: Agent,
-    requestId: string,
-    message: string,
+    { requestId, message, refs }: Said,
     deviceId: string | null,
     now: Date,
   ): Promise<Chat> {
@@ -150,7 +152,8 @@ export class ChatTalk {
           before: ChatHistory.firstLine(current.instruction, ChatHistory.REDIRECT_BEFORE),
         }
       : undefined;
-    const task = chat.send(agent, requestId, message, previous, now, { deviceId, redirect });
+    const extra = { deviceId, redirect, refs };
+    const task = chat.send(agent, requestId, message, previous, now, extra);
     await chats.save(chat);
     await new TaskRepository(this.tx).insertOnce(task);
     return chat;

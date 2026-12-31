@@ -4,17 +4,15 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useRef } from 'react';
 import { useMe } from '../../_account/live';
 import { useTeam } from '../../_account/team';
-import { api, uploadFile } from '../../_lib/client-api';
-import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
+import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import type { DraftRef } from '../../_task/chat-draft';
 import { useProjects } from '../../_task/live';
-import type { Chat, OutputSaved } from '../../_task/types';
+import type { Chat } from '../../_task/types';
 import { ModaFace } from '../../_ui/ModaFace';
 import { CHAT_HREF } from '../menu';
 import { ChatForm, type ChatMessageBody, type SlashItem } from './ChatForm';
-import type { RefChoice } from './ChatRefs';
-import { PHOTO_TYPES } from './chat-photos';
+import { useChatUpload } from './chat-upload';
 import type { RivalWish } from './rival-wish';
 import type { TakeFrom } from './take-place';
 
@@ -79,7 +77,7 @@ export function ChatNewPanel({
   const me = useMe();
   const { admin } = useTeam();
   const action = useAction();
-  const uploading = useAction();
+  const uploading = useChatUpload();
   const router = useRouter();
   /** 응답을 못 받아 다시 보내도 대화가 하나만 생기게 */
   const requestId = useRef('');
@@ -95,29 +93,6 @@ export function ChatNewPanel({
   const project = projectId
     ? (projects.data?.items.find((p) => p.id === projectId)?.name ?? null)
     : null;
-
-  /** 파일을 올려 결과물로 만들고 참조로 넣는다 (올린 파일은 보관함의 결과물이 된다) */
-  async function upload(picked: File): Promise<RefChoice | null> {
-    // 사진이면 줄여서 올린다 (긴 변 2048px · WebP, 위치 정보 빠짐). 사진이 아닌 파일은 그대로
-    const file = await shrinkImage(picked, SHRINK.photo);
-    const reply = await uploading.run('upload', () =>
-      uploadFile<OutputSaved>(
-        `/api/outputs/files?name=${encodeURIComponent(file.name)}`,
-        file,
-        'application/octet-stream',
-      ),
-    );
-    if (!reply?.ok) return null;
-    return {
-      kind: 'output',
-      id: reply.data.id,
-      title: file.name,
-      url: null,
-      browser: false,
-      // 사진은 서버가 앞부분으로 알아본 그림만 (이름으로 정한 SVG는 아니다)
-      image: PHOTO_TYPES.includes(reply.data.mime),
-    };
-  }
 
   async function start(typed: ChatMessageBody) {
     const body = prepare ? await prepare(typed) : typed;
@@ -145,7 +120,8 @@ export function ChatNewPanel({
       blocked={null}
       rows={bare ? 1 : 3}
       refsEnabled
-      onUpload={admin ? upload : null}
+      onUpload={uploading.upload}
+      photoOnly={!admin}
       onSubmit={start}
       placeholder={placeholder}
       onTyped={onTyped}

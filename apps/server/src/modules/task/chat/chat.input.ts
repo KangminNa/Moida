@@ -106,10 +106,20 @@ function notesOf(f: RequestFields): readonly CodeNote[] {
   }));
 }
 
-/** 보낼 말. 줄 메모가 있으면 말은 비워도 되고, 묶은 글이 한도를 넘으면 받지 않는다 */
-function saidOf(f: RequestFields): string {
+/** 글 없이 사진만 보낼 때의 말 (지시가 비지 않게) */
+export const PHOTOS_ONLY = '사진을 보냈어요';
+
+/** 보낼 말. 사진을 붙였으면 비워도 된다 */
+function textOf(f: RequestFields, refs: readonly RefPick[]): string {
+  const typed = f.optionalText('message', Chat.MESSAGE_MAX)?.trim();
+  if (!typed && refs.some((r) => r.kind === 'output')) return PHOTOS_ONLY;
+  return f.text('message', Chat.MESSAGE_MAX);
+}
+
+/** 이어서 보낼 말. 줄 메모가 있으면 말은 비워도 되고, 묶은 글이 한도를 넘으면 받지 않는다 */
+function saidOf(f: RequestFields, refs: readonly RefPick[]): string {
   const notes = notesOf(f);
-  if (notes.length === 0) return f.text('message', Chat.MESSAGE_MAX);
+  if (notes.length === 0) return textOf(f, refs);
   const said = ChatNotes.join(f.optionalText('message', Chat.MESSAGE_MAX), notes);
   if (said.length > Chat.MESSAGE_MAX)
     f.reject('notes', `메모와 코드를 더해 ${Chat.MESSAGE_MAX}자까지예요. 나눠서 보내 주세요`);
@@ -147,24 +157,23 @@ export class CreateChatInput extends BaseRequest {
 
   static from(raw: unknown): CreateChatInput {
     const body = (raw ?? {}) as Record<string, unknown>;
-    return BaseRequest.read(
-      raw,
-      (f) =>
-        new CreateChatInput(
-          f.requestId(),
-          f.text('message', Chat.MESSAGE_MAX),
-          f.optionalText('goal', Chat.GOAL_MAX),
-          f.optionalText('project', 400),
-          f.optionalText('deliver', 20),
-          refsOf(f, body),
-          body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
-          targetOf(f, f.optionalText('target', 36)) ?? null,
-          workDirOf(f, body) ?? null,
-          copyOf(f, body),
-          rivalsOf(f),
-          TakeoverInput.of(f, body),
-        ),
-    );
+    return BaseRequest.read(raw, (f) => {
+      const refs = refsOf(f, body);
+      return new CreateChatInput(
+        f.requestId(),
+        textOf(f, refs),
+        f.optionalText('goal', Chat.GOAL_MAX),
+        f.optionalText('project', 400),
+        f.optionalText('deliver', 20),
+        refs,
+        body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
+        targetOf(f, f.optionalText('target', 36)) ?? null,
+        workDirOf(f, body) ?? null,
+        copyOf(f, body),
+        rivalsOf(f),
+        TakeoverInput.of(f, body),
+      );
+    });
   }
 }
 
@@ -239,19 +248,20 @@ export class SendChatInput extends BaseRequest {
 
   static from(id: string, raw: unknown, redirect = false): SendChatInput {
     const body = (raw ?? {}) as Record<string, unknown>;
-    return BaseRequest.read(
-      { ...(raw as object), id },
-      (f) =>
-        new SendChatInput(
-          f.uuid('id'),
-          f.requestId(),
-          f.version(),
-          saidOf(f),
-          redirect ? [] : refsOf(f, body),
-          redirect,
-          redirect ? [] : rivalsOf(f),
-        ),
-    );
+    return BaseRequest.read({ ...(raw as object), id }, (f) => {
+      const refs = refsOf(f, body);
+      const said = saidOf(f, refs);
+      const rivals = redirect ? [] : rivalsOf(f);
+      return new SendChatInput(
+        f.uuid('id'),
+        f.requestId(),
+        f.version(),
+        said,
+        refs,
+        redirect,
+        rivals,
+      );
+    });
   }
 }
 

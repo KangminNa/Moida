@@ -5,14 +5,12 @@ import {
   Conflict,
   Database,
   Idempotency,
-  LibraryQuery,
   SystemActor,
   type VersionInput,
 } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
-import { OutputQuery } from '../output/output.query';
 import { ProjectQuery } from '../project/project.query';
 import { ProjectStart } from '../project/project-start';
 import { ScheduleRepository } from '../schedule/schedule.repository';
@@ -27,6 +25,7 @@ import { ChatFolderQuery } from './chat-folder.query';
 import { ChatHistory } from './chat-history.policy';
 import { ChatMine } from './chat-mine';
 import { ChatProject } from './chat-project.policy';
+import { ChatRefsQuery } from './chat-refs.query';
 import { ChatResult } from './chat-result.policy';
 import { ChatTakeoverQuery } from './chat-takeover.query';
 import { ChatTalk } from './chat-talk';
@@ -45,8 +44,7 @@ export class ChatService extends BaseService {
   constructor(
     db: Database,
     private readonly skills: SkillQuery,
-    private readonly library: LibraryQuery,
-    private readonly outputs: OutputQuery,
+    private readonly refs: ChatRefsQuery,
     private readonly projects: ProjectQuery,
     private readonly folders: ChatFolderQuery,
     private readonly takeovers: ChatTakeoverQuery,
@@ -58,7 +56,7 @@ export class ChatService extends BaseService {
   async create(actor: Actor, req: CreateChatInput): Promise<Chat> {
     actor.assertPerson();
     const spaceId = actor.requireSpace();
-    const refs = await this.refsOf(actor, req.refs);
+    const refs = await this.refs.resolve(actor, req.refs);
     // 대화의 프로젝트 (docs/운영.md 13.2): 고른 것은 이 공간의 보관하지 않은 프로젝트여야 한다
     if (req.projectId !== null) await this.projects.assertLive(actor, req.projectId);
     const now = new Date();
@@ -91,7 +89,7 @@ export class ChatService extends BaseService {
     actor.assertPerson();
     const spaceId = actor.requireSpace();
     const now = new Date();
-    const refs = await this.refsOf(actor, req.refs);
+    const refs = await this.refs.resolve(actor, req.refs);
     const rivals = await this.folders.rivalsFor(actor, req);
     return this.transaction(async (tx) => {
       const chat = await ChatMine.lock(tx, actor, req.id);
@@ -288,15 +286,5 @@ export class ChatService extends BaseService {
       }
       await once.remember({ chatId: chat.id, taskId: turn?.id ?? null });
     });
-  }
-
-  /** 고른 참조를 보관함으로 확인하고 사진인 결과물을 적는다 (트랜잭션 밖에서, 관리자만). 없으면 빈 참조 */
-  private async refsOf(actor: Actor, picks: readonly RefPick[]): Promise<TaskRefs> {
-    if (picks.length === 0) return TaskRefs.of(null);
-    const [found, images] = await Promise.all([
-      this.library.describe(actor, TaskRefs.idsOf(picks)),
-      this.outputs.imageIds(actor, TaskRefs.outputIdsOf(picks)),
-    ]);
-    return TaskRefs.resolve(picks, found, images);
   }
 }

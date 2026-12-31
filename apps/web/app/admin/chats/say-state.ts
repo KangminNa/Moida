@@ -1,9 +1,14 @@
 import type { ChatNews } from '../../_task/types';
+import type { RefChoice } from './ChatRefs';
 
 /** 일하는 중에 보낸 말의 상태 (이어서 말하기, docs/허브.md 5g-2장). done이면 초록 점 */
 export type SayState = { label: string; done: boolean };
 
-type SayData = { hear?: string; says?: number[] } | null;
+type SayData = { hear?: string; says?: number[]; refs?: RefChoice[] } | null;
+
+/** 덧붙인 말과 함께 보낸 사진 */
+export const sentWith = (said: Pick<ChatNews, 'data'>): readonly RefChoice[] =>
+  (said.data as SayData)?.refs ?? [];
 
 /**
  * appended 소식 하나를 AI가 읽었나: heard 소식이 그 번호를 적었으면 그대로, 아니면 도는 동안 기다리는 중.

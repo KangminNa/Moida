@@ -280,8 +280,9 @@ export class ChatUpdateQuery extends BaseQuery {
   private async said(spaceId: string, device: DeviceScope | null, chatId: string | null) {
     if (chatId === null) return null;
     const sql = this.sql;
-    const rows = await sql<{ text: string; at: Date }[]>`
-      SELECT m.instruction AS text, m.created_at AS at
+    const rows = await sql<{ text: string; at: Date; photos: number }[]>`
+      SELECT m.instruction AS text, m.created_at AS at,
+        jsonb_array_length(jsonb_path_query_array(m.payload, '$.refs[*] ? (@.image == true)')) AS photos
       FROM task.chats c JOIN task.tasks m ON m.space_id = c.space_id
         AND m.request_id LIKE ${`${ChatRequest.TURN_PREFIX}${chatId}:%`} AND m.request_id ~ ':[0-9]+$'
       WHERE c.space_id = ${spaceId} AND c.id = ${chatId} AND c.deleted_at IS NULL

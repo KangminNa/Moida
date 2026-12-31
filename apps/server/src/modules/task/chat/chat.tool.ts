@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
+import { TaskRefs } from '../task/task-refs.policy';
 import { CHAT_KIND } from '../task.tables';
 import { Chat } from './chat';
 import { AskAgentInput, StopAgentInput } from './chat-ask.input';
@@ -51,6 +52,17 @@ export class AskAgentTool extends BaseTool {
           required: ['engine'],
         },
       },
+      images: {
+        type: 'array',
+        maxItems: TaskRefs.PHOTOS_MAX,
+        items: {
+          type: 'object',
+          properties: { id: { type: 'string', format: 'uuid' } },
+          required: ['id'],
+        },
+      },
+      model: { type: 'string', maxLength: 80 },
+      effort: { type: 'string', maxLength: 20 },
     },
     required: ['request_id', 'message'],
   };

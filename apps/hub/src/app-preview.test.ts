@@ -47,6 +47,7 @@ const commands: AppCommands = {
   siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),
   shareMark: (at) => log.push(`shareMark:${at.mark}`),
   ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
+  photo: (p) => log.push(`photo:${p.do}:${p.id}`),
   askNew: () => log.push('askNew'),
   halt: (reason) => log.push(`halt:${reason}`),
   preview: (on) => log.push(`preview:${on}`),
@@ -402,7 +403,8 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
     await input.fill('로그인 고쳐줘');
     await page.getByRole('button', { name: '보내기' }).click();
     const sent = { do: 'send', text: '로그인 고쳐줘', said: null, redirect: false };
-    await pressed({ ...sent, place: { kind: 'code', folder: '/src/app', copy: true, rivals: [] } });
+    const there = { kind: 'code', folder: '/src/app', copy: true, rivals: [] };
+    await pressed({ ...sent, place: there, more: { photos: [], tune: null } });
 
     // 셸을 주지 않은 폴더는 시작하기 전에 알린다
     await page.getByLabel('작업할 폴더').selectOption('/doc');

@@ -198,7 +198,7 @@ export class JobRun {
       this.reporter.noteStream(stream, stream.resumed ?? job.lineage?.resumed ?? false);
       if (stream.breach !== null || stream.stuck !== null) wake.abort();
     });
-    this.reporter.inbox.attach(child, (text) => prompts.fill('chat-say', { text }));
+    this.reporter.inbox.attach(child, (say) => this.inputs.word(say, place, prompts, this.note));
     void child.exited.then(() => wake.abort());
     const decided = await this.watch(stream, wake.signal);
     if (decided) await child.kill();

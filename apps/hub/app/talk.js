@@ -1,5 +1,5 @@
 // 가운데 칸: 연 작업의 대화 (docs/허브.md 5d-2 · 8d장). core의 job{chatId, state, lines, error, message, live{doing, text}, spent}를 그리고
-// 입력은 job{do: 'send', text, said?(메모를 붙였으면 사람이 쓴 글만), redirect?, kind, folder, copy, rivals?} · 멈춤은 workStop{chatId}로 보낸다. 승인과 아주 긴 결과는 웹에서 본다.
+// 입력은 job{do: 'send', text, said?(메모를 붙였으면 사람이 쓴 글만), redirect?, kind, folder, copy, rivals?, photos?, model?, effort?} · 멈춤은 workStop{chatId}로 보낸다. 승인과 아주 긴 결과는 웹에서 본다.
 // O.D · 빠른 입력의 대화(talk)는 따로다 (buddy-chat.js).
 // 글은 h()의 글 자식(textContent)으로만 넣는다 (Moda · 서버에서 온 글이 섞인다). app.js보다 먼저 읽힌다
 /** 이보다 긴 답은 앞부분만 보이고 나머지는 웹에서 */
@@ -33,18 +33,23 @@ const SAY = {
 let talkUnpasted = '';
 /** 지금 넘치는가 (바뀔 때만 다시 그린다) */
 let talkOver = false;
-/** 작업마다 쓰다 만 글 */
+/** 작업마다 쓰다 만 글과 붙인 사진 */
 const talkDrafts = new Map();
+const talkPhotoDrafts = new Map();
+/** 지금 붙여 둔 사진들 (photos.js) */
+let talkPhotos = [];
 
 const talkKey = (chatId, kind) => chatId ?? kind;
 /** 다른 작업으로 넘어가기 전에 쓰던 글을 적어 둔다 */
 // biome-ignore lint/correctness/noUnusedVariables: tabs.js가 부른다
 function talkKeep() {
   if (talkInput) talkDrafts.set(talkKey(state.on.chatId, state.kind), talkInput.value);
+  talkPhotoDrafts.set(talkKey(state.on.chatId, state.kind), talkPhotos);
 }
 // biome-ignore lint/correctness/noUnusedVariables: tabs.js가 부른다
 function talkRestore(chatId, kind) {
   talkField().value = talkDrafts.get(talkKey(chatId, kind)) ?? '';
+  talkPhotos = talkPhotoDrafts.get(talkKey(chatId, kind)) ?? [];
   talkUnpasted = '';
 }
 
@@ -54,7 +59,8 @@ const talkSay = () => noteFields(talkInput.value.trim(), noteFresh(noteReady()))
 const talkLong = () => talkInput.value.length > ASK_MAX || talkSay().text.length > ASK_MAX;
 /** 지금 보낼 수 있나 */
 const talkCan = () =>
-  (talkInput.value.trim() !== '' || noteReady().length > 0) &&
+  (talkInput.value.trim() !== '' || noteReady().length > 0 || talkPhotos.length > 0) &&
+  talkPhotos.every((p) => p.output) &&
   !talkLong() &&
   state.job?.state !== 'sending' &&
   !rivalOpen() &&
@@ -65,9 +71,19 @@ function talkGo(redirect = false) {
   if (!talkCan()) return;
   const notes = noteReady();
   const more = redirect && talkBusy() ? { redirect: true } : {};
-  send({ type: 'job', do: 'send', ...talkSay(), ...more, ...placeWish() });
+  const photos = talkPhotos.length > 0 ? { photos: talkPhotos.map((p) => p.output) } : {};
+  send({
+    type: 'job',
+    do: 'send',
+    ...talkSay(),
+    ...more,
+    ...placeWish(),
+    ...photos,
+    ...tuneWish(),
+  });
   noteSent(notes);
   talkInput.value = '';
+  talkPhotos = [];
   talkDrafts.delete(talkKey(state.on.chatId, state.kind));
   state.follow = true;
   render();
@@ -77,6 +93,14 @@ function talkGrow() {
   talkInput.style.height = 'auto';
   talkInput.style.height = `${Math.min(talkInput.scrollHeight, 200)}px`;
 }
+
+/** 붙이지 못한 까닭을 입력 칸 위에. 빈 글이면 지운다 */
+function talkWhy(why) {
+  if (why === '' && talkUnpasted === '') return;
+  talkUnpasted = why;
+  render();
+}
+const talkAddPhotos = (files) => photoAdd(talkPhotos, files, render);
 
 function talkField() {
   if (!talkInput) {
@@ -100,10 +124,7 @@ function talkField() {
         talkGo(e.altKey);
       },
     });
-    pasteOn(talkInput, (why) => {
-      talkUnpasted = why;
-      if (why) render();
-    });
+    pasteOn(talkInput, talkWhy, talkAddPhotos);
   }
   const t = state.job;
   talkInput.placeholder = rivalOpen()
@@ -120,11 +141,23 @@ function talkField() {
   return talkInput;
 }
 
+/** 사진 고르기. 붙여 넣기 · 끌어다 놓기와 같은 데로 간다. 옛 서버면 없다 */
+function talkPhotoButton() {
+  if (!TUNE.can) return null;
+  return iconButton('photo', '사진 붙이기', () => {
+    const input = h('input', { type: 'file', accept: 'image/*', multiple: true });
+    input.addEventListener('change', () => talkAddPhotos([...input.files]).then(talkWhy));
+    input.click();
+  });
+}
+
 /** 보내기 하나. 일하는 중이면 도는 Moda가 읽고 더할지 바꿀지 스스로 정한다 (5g-2장). 멈춤은 위 머리에 */
 function talkActs() {
   return h(
     'div',
     { class: 'acts' },
+    talkPhotoButton(),
+    tuneChip(),
     h(
       'button',
       {
@@ -205,6 +238,7 @@ function talkLine(l, chatId) {
   // 메모에 붙은 코드는 코드로 보인다. 그 밖의 글은 쓴 그대로
   if (l.kind === 'me')
     return [
+      photoSaid(l),
       h(
         'div',
         { class: 'me' },
@@ -390,7 +424,9 @@ function talkView() {
       ? h(
           'div',
           { class: 'box' },
+          tuneMenu(),
           noteBar(),
+          talkPhotos.length > 0 && h('div', { class: 'pics' }, photoRow(talkPhotos, render)),
           talkField(),
           h('div', { class: 'box-ft' }, h('div', { class: 'chips' }, placeChips()), talkActs()),
         )

@@ -1,6 +1,7 @@
 import type { HubTalk } from './hub-talk';
 import type { WorkItem } from './hub-works';
 import type { JobPlace } from './job-press';
+import type { TalkMore } from './talk-more';
 
 // 앱의 코드 · 데스크톱 화면이 지금 열어 둔 작업 하나 (docs/허브.md 5d-2장). 작업의 목록은 HubWorks가, 대화는 HubTalk이 한다.
 // O.D · 빠른 입력의 대화(quick)는 따로다: 화면에서 다른 작업을 열어도 거기서 하던 말이 바뀌지 않는다.
@@ -38,9 +39,9 @@ export class HubJobs {
   }
 
   /** 말하기. 보냈으면 true. 보내는 사이 다른 작업을 열어도 보낸 것은 그대로 간다 */
-  async send(text: string, redirect: boolean, wish: JobPlace): Promise<boolean> {
+  async send(text: string, redirect: boolean, wish: JobPlace, more?: TalkMore): Promise<boolean> {
     const talk = this.now;
-    if (talk.view().chatId !== null) await talk.send(text, redirect);
+    if (talk.view().chatId !== null) await talk.send(text, redirect, undefined, more);
     else {
       const copy = wish.folder === null ? false : await this.needs.canCopy(wish.folder);
       // 저장소인지 모르고 시작하면 원본을 바로 고치게 될 수 있다
@@ -52,7 +53,7 @@ export class HubJobs {
       if (wish.rivals?.length && !copy)
         return talk.refuse('저장소인 폴더에서만 후보를 여럿 둘 수 있어요');
       const inCopy = copy && (wish.copy || Boolean(wish.rivals?.length));
-      await talk.send(text, false, { ...wish, copy: inCopy });
+      await talk.send(text, false, { ...wish, copy: inCopy }, more);
     }
     return talk.view().error === null;
   }

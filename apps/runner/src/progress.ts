@@ -195,7 +195,11 @@ export class ProgressState {
       raw.flag('paused'),
       lease === null ? null : new Date(lease),
       raw.flag('over'),
-      raw.list('say').map((s) => ({ n: s.number('n'), text: s.text('text') })),
+      raw.list('say').map((s) => ({
+        n: s.number('n'),
+        text: s.text('text'),
+        photos: s.list('photos').map((p) => ({ id: p.text('id'), title: p.text('title') })),
+      })),
     );
   }
 

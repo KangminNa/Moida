@@ -32,8 +32,8 @@ export interface AiChild {
   readonly open: boolean;
   /** 표준 오류의 끝부분 */
   readonly stderrTail: string;
-  /** 사람의 말 하나. uuid는 AI가 읽을 때 AiStream.takeRead로 되돌아온다 */
-  say(text: string, uuid: string): void;
+  /** 사람의 말 하나. uuid는 AI가 읽을 때 AiStream.takeRead로 되돌아온다. photos: 함께 붙일 사진의 절대 경로 (Codex) */
+  say(text: string, uuid: string, photos?: readonly string[]): void;
   /** 더 줄 말이 없다: 하던 차례를 끝내면 CLI가 끝난다 */
   endInput(): void;
   kill(): Promise<void>;

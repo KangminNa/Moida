@@ -137,20 +137,15 @@ export function ChatThreadPanel({
       ? '후보를 고르면 이어서 보낼 수 있어요'
       : null;
 
-  // 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 받지 않는다 (서버 ChatHistory.waiting과 같은 규칙)
+  // 사진이 아닌 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 사진만 받는다 (서버 ChatHistory.waiting과 같은 규칙)
   const refsEnabled = !!partner && !TURN_OPEN.includes(d.turns.at(-1)?.status ?? '');
   // 후보는 사본에서 일하는 세션의 새 회차에만
   const rivalsOn = steer && refsEnabled && d.chat.copy?.ready === true;
   const asRivals = rivalsOn ? rivals : null;
 
-  /** redirect (H4h): 하던 회차를 멈추고 이 말로 새 회차를 연다. 참조는 싣지 않는다 */
+  /** redirect (H4h): 하던 회차를 멈추고 이 말로 새 회차를 연다 */
   async function send(typed: ChatMessageBody, redirect = false): Promise<boolean> {
-    // 참조는 새 회차에만 (일하는 중의 덧붙인 말은 서버가 422)
-    const body = redirect
-      ? { message: typed.message }
-      : prepare
-        ? await prepare(typed, refsEnabled)
-        : typed;
+    const body = prepare && !redirect ? await prepare(typed, refsEnabled) : typed;
     if (!body || (asRivals && rivalProblem(asRivals))) return false;
     const path = redirect ? 'redirect' : 'messages';
     const reply = await sending.run(
@@ -301,7 +296,8 @@ export function ChatThreadPanel({
               problem={sending.problem ?? uploading.problem ?? (asRivals && rivalProblem(asRivals))}
               blocked={blocked}
               refsEnabled={refsEnabled}
-              onUpload={team.admin ? uploading.upload : null}
+              onUpload={uploading.upload}
+              photoOnly={!team.admin || !refsEnabled}
               onSubmit={send}
               onRedirect={d.state === 'working' ? (body) => send(body, true) : null}
               slash={slash}
