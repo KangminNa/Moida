@@ -72,7 +72,7 @@ export class PageFlight {
     private readonly map: PageMap | null = null,
   ) {
     this.learn = new PageTrail(run, view);
-    this.proof = new PageProof(view, run.routine, run.said, wait);
+    this.proof = new PageProof(view, run.routine, run.said, wait, ctx.signal);
   }
 
   async fly(): Promise<PageEnd> {
@@ -119,7 +119,11 @@ export class PageFlight {
           continue;
         }
         if (plan.done && plan.acts.length === 0) {
-          return plan.see ? this.end(SEE) : this.finished();
+          const unsure = this.proof.unsure();
+          if (unsure?.stuck) return this.end(unsure.stuck);
+          if (!unsure?.more) return plan.see ? this.end(SEE) : this.finished();
+          text = unsure.more;
+          continue;
         }
       }
       const before = this.view.lines;
@@ -141,7 +145,8 @@ export class PageFlight {
         continue;
       }
       const map = did.failed ? this.map?.lines() : '';
-      text = [did.text + this.acts.picked(), notes.more(), map, this.learn.lines()]
+      const got = this.proof.reply();
+      text = [did.text + this.acts.picked(), got, notes.more(), map, this.learn.lines()]
         .filter(Boolean)
         .join('\n');
     }
@@ -174,7 +179,8 @@ export class PageFlight {
           throw new HandError('stale_target', '확인 창의 글을 보고 답합니다');
         const before = PageFlight.presses(act) ? reach.look() : null;
         const was = act.kind === 'press' ? this.map?.before() : undefined;
-        held = act.kind === 'press' ? await this.proof.before(this.called(act.at)) : null;
+        held = i > 0 ? this.proof.halt() : null;
+        if (act.kind === 'press') held ??= await this.proof.before(this.called(act.at));
         if (held) throw new HandError('stale_target', held);
         const { text, name, sent } = await this.acts.one(act);
         this.proof.did(act, name, this.acts.item);
@@ -272,6 +278,7 @@ export class PageFlight {
   /** 멈춘 페이지. 여기서 눌러 새 탭이 열렸으면 그 탭으로 옮긴다 */
   private async settled(ms: number): Promise<void> {
     await this.view.settled(ms, this.ctx.signal);
+    if (await this.proof.answered()) await this.view.settled(ms, this.ctx.signal);
     if (this.view.tab.dialog) return;
     const tab = await this.view.tab.opened(this.known);
     if (!tab) return;

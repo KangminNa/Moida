@@ -17,6 +17,21 @@ const VALUE = `function () {
   return 'value' in this ? String(this.value) : this.innerText;
 }`;
 
+/** 이 칸이 든 양식에서 꼭 채워야 하는데 빈 칸의 이름. 브라우저가 띄우는 "이 입력란을 작성하세요"는 페이지의 글에 없다 */
+const EMPTY = `function () {
+  const all = (this.closest('form, dialog, [role=dialog]') || document).querySelectorAll('input, select, textarea, [aria-required=true]');
+  const out = [];
+  for (const el of all) {
+    if (el.disabled || el.readOnly || !el.checkVisibility()) continue;
+    const asks = el.required || el.getAttribute('aria-required') === 'true';
+    const empty = el.validity ? el.validity.valueMissing || !el.value : !el.innerText.trim();
+    if (!asks || !empty) continue;
+    const label = el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.placeholder || el.name || '';
+    out.push(label.trim().split('\\n')[0].slice(0, 40));
+  }
+  return JSON.stringify([...new Set(out)].slice(0, 8));
+}`;
+
 interface Field {
   readonly id: number;
   readonly frame: string;
@@ -69,7 +84,11 @@ export class PageCheck {
     if (!PageCheck.saves(save)) return null;
     const off = await this.moved();
     const names = new Set(off.map((o) => o.name));
-    const rest = [...(await this.skipped(save)), ...(await this.unlike())].filter((o) => {
+    const rest = [
+      ...(await this.skipped(save)),
+      ...(await this.unlike()),
+      ...(await this.empty()),
+    ].filter((o) => {
       const fresh = !names.has(o.name) && !this.told.has(o.name);
       names.add(o.name);
       return fresh;
@@ -140,6 +159,18 @@ export class PageCheck {
       });
     }
     return off;
+  }
+
+  /** 쓰던 양식에 꼭 채워야 하는데 빈 칸이 있다 */
+  private async empty(): Promise<{ name: string; say: string }[]> {
+    const last = this.fields.at(-1);
+    if (!last) return [];
+    const got = await this.view.tab.call(last.id, last.frame, EMPTY, []).catch(() => null);
+    const names = typeof got === 'string' ? (JSON.parse(got) as string[]) : [];
+    return names.map((n) => ({
+      name: n || '이름 없는 칸',
+      say: `"${n || '이름 없는 칸'}"은(는) 꼭 채워야 하는 칸인데 비어 있습니다. 할 일에서 알 수 없는 값이면 지어내지 말고 stuck에 적습니다`,
+    }));
   }
 
   private said(text: string): boolean {

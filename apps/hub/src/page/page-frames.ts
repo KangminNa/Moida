@@ -22,6 +22,9 @@ interface Frame {
   readonly owner: Promise<number>;
 }
 
+/** 요청을 듣는 동안 Chrome이 붙들고 있는 답의 크기 (byte) */
+export const NET = { maxTotalBufferSize: 10_000_000, maxResourceBufferSize: 1_000_000 };
+
 /** 요소 하나를 물어볼 곳과, 그곳에서의 번호 */
 export interface Spot {
   readonly session: string;
@@ -36,7 +39,7 @@ export class PageFrames {
     private readonly wire: PageWire,
     private readonly root: string,
     /** 틀에서 온 소식 (파일 고르기). base는 그 틀의 번호 간격 */
-    private readonly heard: (method: string, params: Json, base: number) => void,
+    private readonly heard: (method: string, params: Json, base: number, session: string) => void,
   ) {}
 
   /** 지금 있는 틀과 앞으로 생기는 틀에 붙는다 */
@@ -60,7 +63,7 @@ export class PageFrames {
     const { targetId } = params.targetInfo as { targetId: string };
     this.wire.listen(session, (m, p) => {
       this.took(m, p, session);
-      this.heard(m, p, base);
+      this.heard(m, p, base, session);
     });
     const ready = this.prepare(session);
     const owner = this.wire
@@ -165,6 +168,7 @@ export class PageFrames {
     await Promise.all([
       send('Emulation.setFocusEmulationEnabled', { enabled: true }),
       send('Page.setInterceptFileChooserDialog', { enabled: true }),
+      send('Network.enable', NET),
       this.watch(session),
     ]);
   }

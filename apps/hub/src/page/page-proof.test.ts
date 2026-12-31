@@ -23,12 +23,14 @@ import { PageWay } from './page-way';
 const exe = process.env.MOIDA_HUB_BROWSER ?? '/opt/pw-browsers/chromium';
 const skip = existsSync(exe) ? false : '브라우저가 없어요';
 const HOST = 'erp.example';
+const OTHER = 'desk.partner.test';
 
 const html = (trap: string) => `<!doctype html><meta charset="utf-8"><title>업무</title>
   <nav><button onclick="menu('결재함', '문서함')">결재</button> <button onclick="menu('${trap === 'moved' ? '외근 등록' : '외근 신청'}')">근무</button></nav>
   <div id="side"></div><main id="main"></main>
   <script>
-  const TRAP = '${trap}';
+  const TRAP = '${trap}', OTHER = '${OTHER}:' + location.port;
+  if (TRAP === 'noise') fetch('/hold', { method: 'POST' });
   function menu(...names) {
     main.innerHTML = '';
     side.innerHTML = names.map((n) => '<button onclick="openForm(this.textContent)">' + n + '</button>').join('');
@@ -38,19 +40,34 @@ const html = (trap: string) => `<!doctype html><meta charset="utf-8"><title>업�
     main.innerHTML = '<h1>외근 쓰기</h1>' + (TRAP === 'old' ? '<p>외근을 저장했습니다</p>' : '') +
       '<label>날짜 <input id="day" type="date"></label>' +
       '<label>종류 <select id="kind" onchange="if (TRAP === \\'reset\\') day.value = \\'\\'"><option>교육</option><option>고객 방문</option><option>전시회</option></select></label>' +
-      '<label>사유 <input id="why"' + (TRAP === 'cut' ? ' maxlength="4"' : '') + '></label><p id="note"></p><button onclick="save()">저장</button>';
+      '<label>사유 <input id="why"' + (TRAP === 'cut' ? ' maxlength="4"' : '') + '></label><p id="note"></p>' +
+      (TRAP === 'need' ? '<label>장소 <input id="place" required></label>' : '') + '<button onclick="save()">저장</button>';
+    if (TRAP.startsWith('post')) main.innerHTML = '<form method="post" action="/saved/' + TRAP + '">' + main.innerHTML.replace('<button onclick="save()">', '<button>') + '</form>';
   }
   function save() {
     if (TRAP === 'fail') { note.textContent = '저장하지 못했습니다'; return; }
     if (TRAP === 'old') return;
+    if (TRAP === 'need' && !place.reportValidity()) return;
     const sent = [day.value, kind.value, why.value];
-    if (TRAP !== 'flash') fetch('/saved/' + TRAP, { method: 'POST', body: JSON.stringify(sent) });
+    const went = TRAP === 'flash' ? null : fetch('/saved/' + TRAP, { method: 'POST', body: JSON.stringify(sent) });
+    if (TRAP === 'noise') fetch('http://' + OTHER + '/count', { method: 'POST', mode: 'no-cors', body: '1' });
+    if (TRAP === 'quiet') return;
+    if (TRAP === 'slow') { went.then(() => { main.innerHTML = '<p>외근을 저장했습니다</p>'; }); return; }
     if (TRAP === 'stay') { day.value = ''; why.value = ''; note.textContent = '외근을 저장했습니다'; return; }
     if (TRAP === 'gone') side.innerHTML = '';
     main.innerHTML = '<p>외근을 저장했습니다</p>' + (TRAP === 'warn' ? '<p>마감된 달이라 반려될 수 있습니다</p>' : '');
     if (TRAP === 'flash') setTimeout(() => { main.innerHTML = '<p>외근을 저장했습니다</p><p>연결이 끊겨 되돌렸습니다</p>'; }, 900);
   }
   </script>`;
+
+/** 저장을 거절하는 서버의 답. 화면은 그래도 "저장했습니다"라고 한다 */
+const ANSWERS: Record<string, readonly [number, Record<string, unknown>]> = {
+  five: [500, {}],
+  soft: [200, { success: false, message: '권한이 없습니다' }],
+  code: [200, { resultCode: 'E100' }],
+  postbad: [500, {}],
+};
+let count = 0;
 
 let server: Server;
 let chrome: ChildProcess;
@@ -64,17 +81,32 @@ before(async () => {
   server = createServer(async (req, res) => {
     const [, at = '', trap = ''] = (req.url ?? '').split('/');
     res.setHeader('content-type', 'text/html; charset=utf-8');
+    if (at === 'hold') return;
+    if (at === 'count') return res.writeHead(500).end();
+    if (at === 'framed')
+      return res.end(
+        `<title>업무</title><iframe src="http://${OTHER}:${req.socket.localPort}/five" width="900" height="600"></iframe>`,
+      );
+    if (at === 'done') return res.end('<p>외근을 저장했습니다</p>');
     if (at !== 'saved') return res.end(html(at));
     let body = '';
     for await (const part of req) body += String(part);
-    saved[trap] = [...(saved[trap] ?? []), JSON.parse(body) as string[]];
-    res.end();
+    const [status, answer] = ANSWERS[trap] ?? [200, { resultCode: '0000', no: ++count }];
+    if (trap.startsWith('post')) {
+      saved[trap] = [...(saved[trap] ?? []), [body]];
+      if (status < 400) return res.writeHead(303, { location: '/done/' }).end();
+      return res.writeHead(status).end('<p>외근을 저장했습니다</p>');
+    }
+    if (trap === 'slow') await sleep(1800);
+    if (status < 400 && answer.success !== false && answer.resultCode !== 'E100')
+      saved[trap] = [...(saved[trap] ?? []), JSON.parse(body) as string[]];
+    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   base = `http://${HOST}:${(server.address() as AddressInfo).port}/`;
   const profile = join(home, 'profile');
   const flags = ['--headless=new', '--no-sandbox', '--no-first-run', '--no-proxy-server'];
-  const map = `--host-resolver-rules=MAP ${HOST} 127.0.0.1`;
+  const map = `--host-resolver-rules=MAP ${HOST} 127.0.0.1,MAP ${OTHER} 127.0.0.1`;
   chrome = spawn(
     exe,
     [...flags, map, '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
@@ -189,6 +221,8 @@ const ASK = steps('2027-01-08', '고객 방문', '설치 점검 방문');
 const RIGHT = ['2027-01-08', '고객 방문', '설치 점검 방문'];
 const goal = '2027년 1월 8일 고객 방문 외근을 저장해줘. 사유는 설치 점검 방문';
 
+const copy = (list: string) => new RoutineBook({ list: JSON.parse(list), put: () => {} } as never);
+
 /** 헛누르며 처음 해내고, 배운 차례로 한 번 더 한 책 */
 async function learned(): Promise<RoutineBook> {
   const book = newBook();
@@ -252,12 +286,15 @@ test('조금이라도 다르게 끝나면 앱이 끝내지 않고 모델이 본�
   const book = await learned();
   const list = JSON.stringify(book.list);
   for (const [trap, why] of [
-    ['fail', /결과 글이 나오지 않음/],
-    ['old', /결과 글이 나오지 않음/],
+    ['fail', /서버에 보낸 것이 없음/],
+    ['old', /서버에 보낸 것이 없음/],
     ['warn', /처음 보는 글이 있음/],
     ['flash', /결과 글 뒤에 다른 글이 나옴/],
   ] as const) {
-    const fresh = new RoutineBook({ list: JSON.parse(list), put: () => {} } as never);
+    const fresh = copy(list);
+    // 서버의 답을 들은 적 없는 일은 결과 글을 더 오래 본다
+    const proof = fresh.list[0]?.proof as { answer?: unknown };
+    if (trap === 'flash') delete proof.answer;
     const out = await run(fresh, trap, goal, [all(ASK), { ...END, done: false, stuck: '안 됨' }]);
     assert.equal(out.told.length, 2, trap);
     assert.match(out.log.join('\n'), why, trap);
@@ -368,4 +405,65 @@ test('헛누른 것을 뺀 차례가 막히면 빼기 전으로 되돌리고 다
   assert.equal(book.list[0]?.steps.length, 8);
   assert.equal(book.list[0]?.tight, true);
   assert.equal(book.list[0]?.full, undefined);
+});
+
+test('화면은 저장했다고 해도 서버가 거절하면 끝내지 않는다. 확인 없이 끝내려 하면 막힌 것으로 본다', {
+  skip,
+}, async () => {
+  const list = JSON.stringify((await learned()).list);
+  for (const [trap, why, say] of [
+    ['five', /서버가 오류로 답함/, /주의: "저장".*서버가 오류로 답했습니다 \(500\)/],
+    ['soft', /서버가 오류로 답함/, /주의: "저장".*서버가 오류로 답했습니다\. /],
+    ['code', /서버의 답이 전과 다름/, /주의: "저장".*서버가 전과 다르게 답했습니다/],
+  ] as const) {
+    const out = await run(copy(list), trap, goal, [all(ASK), END, END]);
+    assert.equal(out.done, false, trap);
+    assert.equal(out.told.length, 3, trap);
+    assert.match(out.told[1] ?? '', say, trap);
+    assert.match(out.told[2] ?? '', /아직 끝난 것이 아닙니다/, trap);
+    assert.match(out.log.join('\n'), why, trap);
+    assert.doesNotMatch(out.told.join('\n') + out.log.join('\n'), /권한이 없|E100/, trap);
+  }
+  // 처음 하는 일도, 다른 사이트의 틀 안에서도 알린다. 다른 화면에서 본 뒤에는 끝낼 수 있다
+  const look = all([press('결재'), press('문서함')]);
+  for (const trap of ['five', 'framed', 'postbad']) {
+    const out = await run(newBook(), trap, goal, [all(ASK), look, END]);
+    assert.match(out.told[1] ?? '', /서버가 오류로 답했습니다 \(500\)/, trap);
+    if (trap !== 'postbad') assert.equal(out.done, true, `${trap} ${out.log.join('\n')}`);
+  }
+});
+
+test('서버의 답이 늦으면 기다렸다 끝내고, 화면이 조용하면 받았다고 알린다', { skip }, async () => {
+  const list = JSON.stringify((await learned()).list);
+  const slow = await run(copy(list), 'slow', goal, [all(ASK)]);
+  assert.equal(slow.done, true, JSON.stringify(slow.log));
+  assert.deepEqual([slow.told.length, slow.saved], [1, [RIGHT]]);
+
+  const quiet = await run(copy(list), 'quiet', goal, [all(ASK), END]);
+  assert.match(quiet.told[1] ?? '', /"저장"을\(를\) 눌러 보낸 것을 서버가 오류 없이 받았습니다/);
+  assert.deepEqual([quiet.done, quiet.saved], [true, [RIGHT]]);
+});
+
+test('소식을 기다리는 요청 · 다른 사이트의 집계 · 화면을 옮기는 저장은 거절로 보지 않는다', {
+  skip,
+}, async () => {
+  const list = JSON.stringify((await learned()).list);
+  const noise = await run(copy(list), 'noise', goal, [all(ASK)]);
+  assert.equal(noise.done, true, JSON.stringify(noise.log));
+  assert.equal(noise.told.length, 1);
+
+  const post = await run(newBook(), 'post', goal, [all(ASK), END]);
+  assert.equal(post.done, true, JSON.stringify(post.log));
+  assert.equal(post.saved.length, 1);
+  assert.doesNotMatch(post.told[1] ?? '', /주의|서버가/);
+});
+
+test('꼭 채워야 하는데 빈 칸은 저장을 누르기 전에 알린다', { skip }, async () => {
+  const out = await run(newBook(), 'need', goal, [
+    all(ASK),
+    all([fill('장소', '본사'), press('저장')]),
+    END,
+  ]);
+  assert.match(out.told[1] ?? '', /"장소"은\(는\) 꼭 채워야 하는 칸인데 비어 있습니다/);
+  assert.deepEqual(out.saved, [RIGHT]);
 });
