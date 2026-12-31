@@ -181,9 +181,28 @@ describe('Moda의 판단 기록 · 요청 끝내기', () => {
 
   test('요청 하나의 한도를 넘으면 멈추고 까닭이 답 자리에 보인다. 사람이 멈춘 것에는 까닭이 없다', async () => {
     const { chat, job } = await openChat('글 열 편 써 줘');
-    await db.sql`
-      INSERT INTO task.task_events (task_id, kind, tokens) VALUES (${job.task.id}, 'read', 1032000)`;
+    const spend = (method: string) =>
+      tool(runner, 'report_progress', {
+        task_id: job.task.id,
+        events: [{ kind: 'read', body: '', tokens: 1032000 }],
+        run_usage: {
+          method,
+          input_tokens: 1000000,
+          output_tokens: 30000,
+          cache_read_tokens: 9000000,
+          cache_write_tokens: 2000,
+        },
+      });
+    await spend('subscription');
     await api.service(TurnBudgetJob).run(new Date());
+    const going = await detail(chat.id);
+    assert.equal(going.turns.at(-1).status, 'running', '구독으로 쓴 토큰은 세지 않는다');
+    assert.ok(going.usage.budget < 80, `예산 ${going.usage.budget}%`);
+
+    await spend('api_key');
+    await api.service(TurnBudgetJob).run(new Date());
+    // 이번 달 비용을 세는 다른 테스트에 섞이지 않게
+    await db.sql`DELETE FROM task.run_usage WHERE task_id = ${job.task.id}`;
     const over = (await detail(chat.id)).turns.at(-1);
     assert.equal(over.status, 'cancelled');
     assert.match(over.error, /한도를 넘어 멈췄어요 \(토큰 1,032,000\/1,000,000\)/);

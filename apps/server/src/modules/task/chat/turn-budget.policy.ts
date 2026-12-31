@@ -5,7 +5,7 @@ import type { AgentRow } from '../task.tables';
 export type TurnUsage = {
   /** 첫 회차부터 지금까지의 분 (사람 승인을 기다린 시간은 뺐다) */
   minutes: number;
-  /** 회차들과 그 아래 하위 작업의 토큰 합 (task_events.tokens) */
+  /** 회차들과 그 아래 하위 작업이 API 키로 쓴 토큰 합 (캐시에서 읽은 것은 뺀다). 구독으로 쓴 것은 세지 않는다 */
   tokens: number;
   /** 실행 수 (task_runs) */
   runs: number;

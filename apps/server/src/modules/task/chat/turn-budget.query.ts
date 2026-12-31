@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, AgentActor, BaseQuery } from '../../platform';
+import { AiLogin } from '../ai/ai-login';
 import { Task } from '../task/task';
 import type { AgentRow, ChatRow, TaskRow } from '../task.tables';
 import { ChatRequest } from './chat-request.policy';
@@ -19,7 +20,8 @@ export type StuckRow = Pick<TaskRow, 'id' | 'space_id' | 'kind' | 'title'>;
 
 // 요청 예산 읽기 (2026-12-08, TurnBudgetJob · split가 쓴다). 요청 = 관리자가 보낸 회차와 그 뒤 검토 루프가 연
 // 고치는 회차들, 그 아래 일 전부. 끝까지 모드가 연 회차(fixBy run, 2026-12-11)는 새 요청이다 (끝까지 모드는 자기 예산이 따로).
-// 쓴 것은 기록에서 센다: 토큰은 task_events.tokens, 실행 수는 task_runs,
+// 쓴 것은 기록에서 센다: 토큰은 API 키로 돈 실행만(run_usage, 2026-12-31. 구독은 더 내는 돈이 없어 시간 · 실행 수와
+// 구독 멈춤값이 지킨다), 실행 수는 task_runs,
 // 시간은 첫 회차부터 지금까지에서 그 대화의 사람 승인을 기다린 시간을 뺀다 (approvals.created_at ~ decided_at)
 @Injectable()
 export class TurnBudgetQuery extends BaseQuery {
@@ -139,8 +141,9 @@ export class TurnBudgetQuery extends BaseQuery {
         SELECT t.id FROM task.tasks t JOIN tree ON t.parent_id = tree.id
       )
       SELECT
-        (SELECT coalesce(sum(e.tokens), 0)::bigint FROM task.task_events e
-          WHERE e.task_id IN (SELECT id FROM tree))::float8 AS tokens,
+        (SELECT coalesce(sum(u.input_tokens + u.cache_write_tokens + u.output_tokens), 0)
+          FROM task.run_usage u
+          WHERE u.task_id IN (SELECT id FROM tree) AND u.method = ${AiLogin.API_KEY})::float8 AS tokens,
         (SELECT count(*)::int FROM task.task_runs r WHERE r.task_id IN (SELECT id FROM tree)) AS runs,
         (SELECT coalesce(sum(extract(epoch FROM (coalesce(p.decided_at, ${now}) - p.created_at))), 0)
           FROM task.approvals p
