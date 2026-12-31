@@ -343,7 +343,10 @@ test('보내기를 해내면 정답지로 남기고 다음에 보여 준다. 이
       second.told[0] ?? '',
       /정답지 \(메시지 보내기, 전에 해낸 차례\): 1\. "메신저" 누르기/,
     );
-    assert.match(second.told[0] ?? '', /번호로 누르고/);
+    assert.match(
+      second.told[0] ?? '',
+      /끝까지 한 번에 적으세요.*\[받는 사람\]은 찾아 쓴 데서 끊고/,
+    );
     assert.equal(book.routines.list.length, 1);
     assert.equal(book.routines.list[0]?.ok, 1);
   } finally {
