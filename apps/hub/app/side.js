@@ -153,6 +153,7 @@ function sideBranch() {
   const sum = (key) => files.reduce((n, f) => n + (f[key] ?? 0), 0);
   const { commits } = value ?? {};
   return [
+    liveSide(),
     h(
       'div',
       { class: 'row-h' },

@@ -14,6 +14,7 @@ import type { DirectView } from './direct/open-direct';
 import type { GithubView } from './github/add-project';
 import type { WebAddView } from './github/web-consent';
 import type { HandoffView } from './handoff/handoff';
+import type { LiveView } from './live/live-view';
 import type { OverlapView } from './overlap/overlap-desk';
 import type { PageScreen } from './page/open-page';
 import type { MaskView } from './share/mask-switch';
@@ -58,6 +59,8 @@ export interface Told {
   rivals: RivalsView;
   /** 보고 있는 작업의 전후 사진 (5d-3) */
   jobShots: ShotsView;
+  /** 보고 있는 작업의 개발 서버 화면과 찾은 문제 (5d-10) */
+  jobLive: LiveView;
   /** 보고 있는 작업의 커밋 · 올리기 · PR (5d-4) */
   jobShip: ShipView;
   works: WorksView;

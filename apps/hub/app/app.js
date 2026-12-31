@@ -14,6 +14,7 @@ const ICONS = {
   check: '<path d="M5.5 12.5l4 4 9-9"/>',
   chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/>',
   x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  back: '<path d="M19 12H5.5M11 6l-6 6 6 6"/>',
   pause: '<path d="M9 6.5v11M15 6.5v11"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
   sync: '<path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M17.5 3.5v3.3h-3.3M6.5 20.5v-3.3h3.3"/>',
@@ -197,6 +198,8 @@ function take(line) {
   } catch {
     return;
   }
+  // 화면 한 장마다 다 다시 그리지 않는다
+  if (msg.type === 'liveShot') return liveFrame(msg);
   if (msg.type === 'up') coreUp();
   if (msg.type === 'status') {
     if (msg.paused !== state.status?.paused) placeStale();
@@ -222,6 +225,7 @@ function take(line) {
       ADD.open = false;
       tuneClear();
       rivalReset();
+      liveLost();
     }
     state.login = msg;
   }
@@ -269,6 +273,7 @@ function take(line) {
   if (msg.type === 'jobCode') codeTake(msg);
   if (msg.type === 'jobShip') shipTake(msg);
   if (msg.type === 'jobShots') state.shots = msg;
+  if (msg.type === 'jobLive') state.live = msg;
   if (msg.type === 'jobPlace') placeTake(msg);
   if (msg.type === 'github') addTake(msg);
   if (msg.type === 'engines') rivalEngines(msg);
@@ -911,6 +916,7 @@ function render() {
   if (reading && app.contains(reading)) reading.focus({ preventScroll: true });
   addSettle();
   for (const box of app.querySelectorAll('.talk-lines')) box.scrollTop = box.scrollHeight;
+  liveLook();
   watchWorks(out);
 }
 
@@ -926,6 +932,7 @@ function watchWorks(out) {
 /** core가 새로 떴다: 앞의 core가 하던 것은 없다. 보고 있는 목록과 작업을 다시 청한다 */
 function coreUp() {
   photoLost();
+  liveLost();
   state.run = null;
   worksOpen = false;
   send({ type: 'watch', open: document.visibilityState === 'visible' });

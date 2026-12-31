@@ -1,6 +1,7 @@
 import { STEPS_MAX } from '../desktop/pilot-steps';
 import type { SiteFlows } from '../flow/site-flows';
 import { HandError } from '../hands';
+import type { LiveDesk } from '../live/live-desk';
 import type { IconTeach } from '../page/icon-teach';
 import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
@@ -10,6 +11,7 @@ import type { ReplyWatches } from '../watch/reply-watches';
 import { LocalRefusal, type LocalScripts } from './local-scripts';
 import { API_TOOLS, apiScript } from './pc-api-script';
 import { PcFlowTool } from './pc-flow-tool';
+import { PcPageTool } from './pc-page-tool';
 import { PcShipTool } from './pc-ship-tool';
 import { PcShotTool } from './pc-shot-tool';
 import { PcTeachTool } from './pc-teach-tool';
@@ -34,6 +36,7 @@ export class PcTools {
   private readonly watch: PcWatchTools | null;
   private readonly flow: PcFlowTool | null;
   private readonly shot: PcShotTool | null;
+  private readonly page: PcPageTool | null;
   private readonly ship: PcShipTool | null;
   private readonly teach: PcTeachTool | null;
 
@@ -44,7 +47,9 @@ export class PcTools {
     shots?: PageShots,
     ships?: Pick<WorkShips, 'plea'>,
     icons?: Pick<IconTeach, 'taken'>,
+    live?: Pick<LiveDesk, 'taken' | 'folderOf'>,
   ) {
+    this.page = live ? new PcPageTool(scripts, live) : null;
     this.teach = icons ? new PcTeachTool(scripts, icons) : null;
     this.ship = ships ? new PcShipTool(ships) : null;
     this.shot = shots ? new PcShotTool(scripts, shots) : null;
@@ -59,6 +64,7 @@ export class PcTools {
         (this.watch !== null || !PcWatchTools.NAMES.has(name)) &&
         PcFlowTool.shown(name, this.flow !== null) &&
         (this.shot !== null || name !== PcShotTool.NAME) &&
+        (this.page !== null || !PcPageTool.NAMES.has(name)) &&
         (this.ship !== null || name !== PcShipTool.NAME) &&
         (this.teach !== null || name !== PcTeachTool.NAME) &&
         (read !== 'arrive' || PcFlowTool.readable(name)) &&
@@ -82,6 +88,7 @@ export class PcTools {
       if (this.ship && name === PcShipTool.NAME)
         return textResult(await this.ship.call(taskId, args));
       if (this.shot && name === PcShotTool.NAME) return await this.shot.call(taskId, args);
+      if (this.page && PcPageTool.NAMES.has(name)) return await this.page.call(taskId, name, args);
       if (this.teach && name === PcTeachTool.NAME) return await this.teach.call(taskId, args);
       return await this.dispatch(taskId, name, args);
     } catch (error) {

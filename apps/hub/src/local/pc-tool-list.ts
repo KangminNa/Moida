@@ -1,5 +1,6 @@
 // 앱의 로컬 MCP가 여는 도구 목록 (tools/list, docs/허브.md 5j · 5m). 하는 일은 pc-tools.ts
 
+import { PC_PAGE_TOOLS } from './pc-page-list';
 import { PC_SITE_TOOLS } from './pc-site-list';
 
 const step = {
@@ -154,6 +155,7 @@ export const PC_TOOLS = [
       required: ['proc_id'],
     },
   },
+  ...PC_PAGE_TOOLS,
   {
     name: 'pc_ship',
     description:

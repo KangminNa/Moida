@@ -33,7 +33,15 @@ export class StepLabel {
               ? '도는 명령 끄기'
               : step.verb === 'shot'
                 ? StepLabel.cut(`화면 찍기 · ${String(args.path ?? '/')}`)
-                : `shell.${step.verb}`;
+                : step.verb === 'page'
+                  ? StepLabel.cut(
+                      `개발 화면 ${args.path ? `열기 · ${String(args.path)}` : '누르기'}`,
+                    )
+                  : step.verb === 'problems'
+                    ? args.again === true
+                      ? '고친 뒤 다시 눌러 보기'
+                      : '찾은 문제 보기'
+                    : `shell.${step.verb}`;
     if (step.hand === 'desktop') return StepLabel.desktop(step.verb, args);
     if (step.hand !== 'browser') return `${step.hand}.${step.verb}`;
     const name = StepLabel.target(args);
