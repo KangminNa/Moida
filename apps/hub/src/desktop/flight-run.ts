@@ -40,6 +40,11 @@ export class FlightRun {
     this.routine = notes.routine(task.feature, task.goal);
   }
 
+  /** 할 일의 글 */
+  get said(): string {
+    return [this.task.goal, ...this.task.steps.map((s) => s.do)].join('\n');
+  }
+
   get late(): boolean {
     return this.out.used() > this.task.seconds * 1000;
   }

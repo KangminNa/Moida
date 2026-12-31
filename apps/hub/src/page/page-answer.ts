@@ -46,6 +46,8 @@ export type PageKey = keyof typeof PAGE_KEYS;
 
 export interface PageAnswer extends Pick<PilotAnswer, 'say' | 'stuck' | 'read' | 'step' | 'done'> {
   readonly acts: readonly PageAct[];
+  /** 이 답의 명령을 다 하면 할 일에 남는 것이 없다 */
+  readonly last: boolean;
   /** 끝난 모습이 크기 · 색 · 자리처럼 글로는 보이지 않는다: 화면으로 확인한다 */
   readonly see: boolean;
   /** 이 일의 이름. 정답지를 이 이름으로 남긴다 */
@@ -74,6 +76,7 @@ export function readPage(text: string): PageAnswer | null {
     // 지도를 보고 먼저 판단한 말(map-book.ts)은 사람에게 보이지 않는다
     say: said.say.replace(/^지도에 (있|없)음[:.,]?\s*/, ''),
     acts: acts as PageAct[],
+    last: /^(없음|없습니다|none)\.?$/i.test(word(raw.rest, 40)),
     done: raw.done === true,
     see: raw.see === true,
     name: NAME.test(word(raw.name, 40)) ? word(raw.name, 40) : null,

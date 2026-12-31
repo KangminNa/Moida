@@ -1,0 +1,172 @@
+import { FlightRoutine } from '../desktop/flight-routine';
+import type { PageAct } from './page-answer';
+import { callName, findNamed } from './page-find';
+import type { PageItem } from './page-shapes';
+import type { PageView } from './page-view';
+
+// 저장을 누르기 바로 앞의 확인 (docs/허브.md 8n-7장). 여러 동작을 한 번에 하면 모델은 저장한 뒤의 화면만 본다:
+// 쓴 값이 지워졌거나 잘렸거나, 고를 것을 빠뜨린 채 저장해도 "저장했습니다"만 보인다. 앱이 먼저 보고 모델에게 고치게 한다.
+// 사람에게 묻지 않는다. 같은 것은 한 번만 알리고, 그래도 누르면 누른다
+
+/** 저장을 뜻하지만 순서(flight-routine.ts)에서는 멈추지 않는 이름 */
+const SAVES = /보관|상신|확인/;
+/** 이보다 짧은 것은 할 일의 다른 글과 겹친다 */
+const SURE = 2;
+const VALUE = `function () {
+  if (this.tagName === 'SELECT') return this.options[this.selectedIndex]?.text ?? '';
+  return 'value' in this ? String(this.value) : this.innerText;
+}`;
+
+interface Field {
+  readonly id: number;
+  readonly frame: string;
+  readonly name: string;
+  readonly text: string;
+}
+
+export class PageCheck {
+  private fields: Field[] = [];
+  /** 이번 저장에 알린 칸 · 지난 저장 뒤에 값을 넣은 칸. 한 번에 여럿을 시킨 일은 저장마다 다시 본다 */
+  private readonly told = new Set<string>();
+  private readonly touched = new Set<number>();
+  /** 누른 뒤에 값이 바뀐 칸이 있다: 앱이 스스로 끝내지 않는다 */
+  odd = false;
+
+  constructor(
+    private readonly view: PageView,
+    private readonly routine: FlightRoutine,
+    private readonly goal: string,
+  ) {}
+
+  static saves(name: string): boolean {
+    return SAVES.test(name) || FlightRoutine.commit(name);
+  }
+
+  /** 칸에 쓰거나 목록에서 골랐다 */
+  put(item: PageItem, name: string, text: string): void {
+    this.fields = this.fields.filter((f) => f.id !== item.id);
+    this.fields.push({ id: item.id, frame: item.frame, name, text: text.trim() });
+    this.touched.add(item.id);
+  }
+
+  /** 누른 뒤의 페이지. 눌러서 다른 값이 된 칸은 일부러 바꾼 것이다 (달력에서 고른 날, 고른 사람).
+   *  저장한 뒤에 비워진 칸은 이미 저장된 것이다 */
+  async pressed(save: boolean): Promise<void> {
+    if (this.fields.length === 0) return;
+    const kept: Field[] = [];
+    for (const f of this.fields) {
+      const now = await this.value(f);
+      const changed = now !== null && !PageCheck.same(f.text, now);
+      if (changed && save) continue;
+      if (changed && (now !== '' || this.shows(f.text))) this.odd = true;
+      else kept.push(f);
+    }
+    this.fields = kept;
+  }
+
+  /** 저장을 누르기 앞. 고칠 것이 있으면 모델에게 할 말 (첫 줄은 기록에 남으니 값을 적지 않는다) */
+  async before(save: string): Promise<string | null> {
+    if (!PageCheck.saves(save)) return null;
+    const off = await this.moved();
+    const names = new Set(off.map((o) => o.name));
+    const rest = [...(await this.skipped(save)), ...(await this.unlike())].filter((o) => {
+      const fresh = !names.has(o.name) && !this.told.has(o.name);
+      names.add(o.name);
+      return fresh;
+    });
+    for (const o of rest) this.told.add(o.name);
+    const all = [...off, ...rest];
+    if (all.length === 0) {
+      this.told.clear();
+      this.touched.clear();
+      return null;
+    }
+    const list = all.map((o) => `"${o.name}"`).join(' · ');
+    const why = all.map((o) => `- ${o.say}`).join('\n');
+    return `${list} 칸을 확인해야 해서 "${save}"은(는) 아직 누르지 않았습니다\n${why}\n할 일과 다르면 고친 뒤, 맞으면 그대로 "${save}"을(를) 누릅니다`;
+  }
+
+  /** 쓴 값이 지금은 다르다 */
+  private async moved(): Promise<{ name: string; say: string }[]> {
+    const off: { name: string; say: string }[] = [];
+    for (const f of [...this.fields]) {
+      const now = await this.value(f);
+      if (now === null || PageCheck.same(f.text, now)) continue;
+      this.odd = true;
+      // 다시 쓰지 않고 누르면 그 값이 맞는 것이다
+      this.fields = this.fields.filter((x) => x !== f);
+      off.push({ name: f.name, say: `"${f.name}"에 "${f.text}"을(를) 썼는데 지금은 "${now}"` });
+    }
+    return off;
+  }
+
+  /** 전에 이 일을 할 때는 쓰거나 골랐는데 이번에는 하지 않은 칸 */
+  private async skipped(save: string): Promise<{ name: string; say: string }[]> {
+    const off: { name: string; say: string }[] = [];
+    for (const { name, choose } of this.routine.skipped(save)) {
+      const item = this.view.page && findNamed(this.view.page, name, choose ? 'select' : 'field');
+      const one = item?.length === 1 ? item[0] : null;
+      const now = one && !one.secret ? await this.value(one) : null;
+      if (now === null) continue;
+      // 처음 값이 이번 할 일의 값이다: 고른 것과 같다
+      if (this.said(now)) this.routine.agree(name);
+      else {
+        const did = choose ? '골랐는데 이번에는 고르지' : '썼는데 이번에는 쓰지';
+        off.push({ name, say: `전에는 "${name}"도 ${did} 않았습니다. 지금은 "${now}"` });
+      }
+    }
+    return off;
+  }
+
+  /** 할 일에 적힌 것이 고를 것에 있는데 고르지 않아 다른 것이 골라져 있다. 할 일이 여럿을 말하면 지금 것이 그 가운데
+   *  하나여도 알린다: 둘째 일의 것일 수 있다. 이 화면에 쓴 것이 있을 때만: 목록 화면의 거르개가 아니다 */
+  private async unlike(): Promise<{ name: string; say: string }[]> {
+    const { page } = this.view;
+    if (!page || this.fields.length === 0) return [];
+    const off: { name: string; say: string }[] = [];
+    for (const item of page.items.values()) {
+      if (item.kind !== 'select' || item.secret || this.touched.has(item.id)) continue;
+      const said = item.options.filter((o) => this.said(o));
+      if (said.length === 0) continue;
+      const now = await this.value(item);
+      // "팀 회의"가 골라져 있으면 "회의"는 다른 것이 아니다
+      const want = said.filter((o) => now !== null && !now.includes(o.trim()));
+      if (now === null || want.length === 0) continue;
+      const name = callName(page, item) || '목록';
+      const list = want.map((w) => `"${w}"`).join(' · ');
+      off.push({
+        name,
+        say: `할 일에 ${list}이(가) 있는데 "${name}"은(는) 고르지 않아 지금 "${now}"`,
+      });
+    }
+    return off;
+  }
+
+  private said(text: string): boolean {
+    return text.trim().length >= SURE && this.goal.includes(text.trim());
+  }
+
+  /** 칸이 아닌 자리에 그 글이 보인다 (고른 사람이 아래에 붙는 칸) */
+  private shows(text: string): boolean {
+    return this.view.lines.some((l) => l.replace(/ 값="[^"]*"/g, '').includes(text));
+  }
+
+  /** 지금 값. 페이지가 다시 그려져 그 칸이 없으면 null */
+  private async value({ id, frame }: Pick<Field, 'id' | 'frame'>): Promise<string | null> {
+    const got = await this.view.tab.call(id, frame, VALUE, []).catch(() => null);
+    return typeof got === 'string' ? got.trim() : null;
+  }
+
+  /** 쉼표 · 하이픈 · 단위가 붙은 것은 같은 값이다. 수는 자리까지 같아야 한다 (1000과 10000) */
+  static same(text: string, now: string): boolean {
+    const digits = (t: string) => t.replace(/\.0+(?!\d)/, '').replace(/\D/g, '');
+    if (/\d/.test(text) && !/\p{L}/u.test(text)) return digits(now) === digits(text);
+    const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    return text === '' ? now === '' : plain(now).includes(plain(text));
+  }
+
+  /** 이 동작으로 값이 들어간다 */
+  static puts(act: PageAct): act is Extract<PageAct, { kind: 'fill' | 'choose' }> {
+    return act.kind === 'fill' || act.kind === 'choose';
+  }
+}
