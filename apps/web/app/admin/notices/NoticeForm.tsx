@@ -141,7 +141,10 @@ export function NoticeForm({
           <li key={k.kind} className="list-cell schedule-row">
             <div className="item-main">
               <b>{k.label}</b>
-              <small>{SEVERITY_LABELS[k.severity] ?? k.severity}</small>
+              <small>
+                {SEVERITY_LABELS[k.severity] ?? k.severity}
+                {k.hint && ` · ${k.hint}`}
+              </small>
             </div>
             <select
               className="input"

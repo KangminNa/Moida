@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind, type NoticeNew, Notices, type Sql } from '../platform';
 import type { Hub } from './computer/hub';
+import type { DirectHubRow, DirectSession } from './direct/hub-direct.view';
 import type { SiteFlow } from './flow/site-flow';
 import type { HubRow, ShareRequestRow } from './hub.tables';
 import type { Script } from './script/script';
@@ -20,6 +21,13 @@ export class HubNotices implements OnModuleInit {
   static readonly CONFIRM = 'hub.confirm';
   static readonly SHARE = 'hub.share';
   static readonly FLOW = 'hub.flow';
+  static readonly DIRECT_WAIT = 'hub.direct.wait';
+  static readonly DIRECT_DONE = 'hub.direct.done';
+  /** 직접 연 세션의 도구 이름 (웹의 direct-rail TOOL과 같다) */
+  private static readonly TOOLS: Readonly<Record<string, string>> = {
+    claude_code: 'Claude Code',
+    codex: 'Codex',
+  };
 
   constructor(private readonly catalog: NoticeCatalog) {}
 
@@ -31,6 +39,22 @@ export class HubNotices implements OnModuleInit {
       new NoticeKind(HubNotices.FLOW, '새것 확인이 쉼 · 멈춤', NoticeKind.IMMEDIATE),
     );
     this.catalog.define(new NoticeKind(HubNotices.SHARE, '컴퓨터 허락 요청', NoticeKind.IMMEDIATE));
+    this.catalog.define(
+      new NoticeKind(
+        HubNotices.DIRECT_WAIT,
+        '터미널 세션이 답을 기다림',
+        NoticeKind.IMMEDIATE,
+        '컴퓨터를 3분 동안 쓰지 않을 때만',
+      ),
+    );
+    this.catalog.define(
+      new NoticeKind(
+        HubNotices.DIRECT_DONE,
+        '터미널 세션이 끝남',
+        NoticeKind.IMMEDIATE,
+        '자리를 비운 사이 끝난 것만',
+      ),
+    );
   }
 
   /** 허브가 확인 창을 띄웠다 (사건 confirm.wait) */
@@ -102,6 +126,41 @@ export class HubNotices implements OnModuleInit {
       group_key: group,
       data: { hubId: hub.id, flowId: flow.id },
     });
+  }
+
+  /**
+   * 자리를 비운 사이 터미널의 세션이 답을 기다리거나 끝났다 (docs/허브.md 5p-8). 잠금 화면에 뜨므로 대화의 글은 싣지 않는다.
+   * 같은 상태는 읽은 뒤에도 다시 알리지 않는다 (서버가 다시 떠서 같은 목록을 또 들었을 때)
+   */
+  static away(tx: Sql, spaceId: string, hub: DirectHubRow, s: DirectSession): Promise<void> {
+    const tool = HubNotices.TOOLS[s.tool] ?? s.tool;
+    const waits = s.state === 'wait';
+    const did = waits ? '답을 기다려요' : s.state === 'fail' ? '오류로 멈췄어요' : '답을 마쳤어요';
+    return new Notices(tx).once({
+      space_id: spaceId,
+      kind: waits ? HubNotices.DIRECT_WAIT : HubNotices.DIRECT_DONE,
+      severity: NoticeKind.IMMEDIATE,
+      title: `${tool}가 ${did}`,
+      body: s.folder ? `${hub.name} · ${s.folder} 폴더` : hub.name,
+      link: `/admin?direct=${encodeURIComponent(`${s.tool}:${s.session}`)}`,
+      group_key: HubNotices.directGroup(hub.id, s),
+      data: HubNotices.directData(hub.id, s),
+    });
+  }
+
+  /** 그 세션의 상태가 바뀌었다 (터미널에서 답함): 앞 상태의 알림을 읽음으로 */
+  static moved(tx: Sql, spaceId: string, hubId: string, s: DirectSession): Promise<void> {
+    const group = HubNotices.directGroup(hubId, s);
+    return new Notices(tx).settle(spaceId, group, new Date(), HubNotices.directData(hubId, s));
+  }
+
+  private static directGroup(hubId: string, s: DirectSession): string {
+    return `direct:${hubId}:${s.tool}:${s.session}`;
+  }
+
+  private static directData(hubId: string, s: DirectSession): Record<string, string> {
+    const { tool, session, state } = s;
+    return { hubId, tool, session, state, at: s.at.toISOString() };
   }
 
   /** 확인이 끝났거나 스크립트가 끝났다: 그 알림을 읽음으로 */

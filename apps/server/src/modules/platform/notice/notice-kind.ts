@@ -32,6 +32,8 @@ export class NoticeKind {
     /** 설정 화면에 보이는 이름 */
     readonly label: string,
     readonly severity: NotificationSeverity,
+    /** 언제 오는지 한 줄 (설정 화면의 이름 아래) */
+    readonly hint: string | null = null,
   ) {
     if (!ValueList.has(NOTIFICATION_SEVERITY, severity))
       throw new Error(`알림 등급이 틀렸어요: ${severity}`);

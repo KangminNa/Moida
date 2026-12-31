@@ -10,6 +10,14 @@ const TOOL: Readonly<Record<string, string>> = {
   moda: 'Moda 작업',
 };
 
+export const toolName = (tool: string): string => TOOL[tool] ?? tool;
+
+/** 휴대폰 알림의 주소 ?direct=<도구>:<세션> (허브.md 5p-8). 모양이 다르면 null */
+export function directLink(value: string | undefined): { tool: string; session: string } | null {
+  const [, tool, session] = /^([a-z_]{1,40}):(.{1,200})$/.exec(value ?? '') ?? [];
+  return tool && session ? { tool, session } : null;
+}
+
 /** 상태의 문구 (앱의 작업 목록과 같은 말) */
 export const DIRECT_TEXT: Readonly<Record<DirectSession['state'], string>> = {
   wait: '답을 기다려요',
@@ -21,7 +29,7 @@ export const DIRECT_TEXT: Readonly<Record<DirectSession['state'], string>> = {
 };
 
 export function directTitle(s: Pick<DirectSession, 'tool' | 'folder'>): string {
-  const tool = TOOL[s.tool] ?? s.tool;
+  const tool = toolName(s.tool);
   return s.folder ? `${tool} · ${s.folder}` : tool;
 }
 
@@ -34,7 +42,7 @@ export function overlapText(
   if (!first) return null;
   const files = [...new Set(overlaps.flatMap((o) => o.files))];
   const owner = ownerOf(first.ownerId);
-  const who = `${owner ? `${owner}의` : '내'} ${TOOL[first.tool] ?? first.tool}`;
+  const who = `${owner ? `${owner}의` : '내'} ${toolName(first.tool)}`;
   const others = overlaps.length > 1 ? `${who} 외 ${overlaps.length - 1}개 세션과` : withAnd(who);
   const names = files.slice(0, 2).map((f) => f.split('/').at(-1));
   return `${others} 같은 파일 ${files.length}개 · ${names.join(', ')}`;

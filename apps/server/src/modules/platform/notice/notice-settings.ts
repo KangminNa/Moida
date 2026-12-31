@@ -147,6 +147,7 @@ export class NoticeSettings extends TableEntity<
       kinds.map((k) => ({
         kind: k.kind,
         label: k.label,
+        hint: k.hint,
         severity: k.severity,
         route: this.routeOf(k),
       })),
