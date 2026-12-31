@@ -1,6 +1,7 @@
 import type { VerbContext } from '../hands';
 import type { DeskNotes, FlightNotes } from './desk-notes';
 import { FlightReport } from './flight-report';
+import type { FlightRoutine } from './flight-routine';
 import { PilotReading } from './pilot-reading';
 import { PilotSteps } from './pilot-steps';
 import type { PilotTask } from './pilot-task';
@@ -20,6 +21,8 @@ export class FlightRun {
   readonly notes: FlightNotes;
   readonly steps: PilotSteps;
   readonly reading = new PilotReading();
+  /** 배운 순서와 정답지: 글로 하다가 화면으로 바꿔도 한 차례로 남는다 */
+  readonly routine: FlightRoutine;
   /** 모델이 답한 차례 */
   turns = 0;
   /** Chrome 직접 연결로 한 것. 하지 않았으면 null */
@@ -34,6 +37,7 @@ export class FlightRun {
     this.out = new FlightReport(now);
     this.notes = notes.open(ctx, task.feature);
     this.steps = new PilotSteps(task.steps);
+    this.routine = notes.routine(task.feature, task.goal);
   }
 
   get late(): boolean {

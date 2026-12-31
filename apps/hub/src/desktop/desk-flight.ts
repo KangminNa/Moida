@@ -60,7 +60,7 @@ export class DeskFlight {
     this.notes = run.notes;
     this.reading = run.reading;
     this.task = run.task;
-    this.routine = p.notes.routine(run.task.feature, run.task.goal);
+    this.routine = run.routine;
     this.ctx = {
       ...ctx,
       ask: async (what) => {
@@ -86,7 +86,7 @@ export class DeskFlight {
     for (const model of this.eyes.models) {
       const talk = this.eyes.open(model);
       try {
-        const learned = this.routine.begin(this.notes.here, stuck !== null);
+        const learned = this.routine.begin(this.notes.here, stuck !== null || page !== null);
         const around = [
           ...(await this.p.shelf.lines(task.app, ctx)),
           ...this.notes.begin(),

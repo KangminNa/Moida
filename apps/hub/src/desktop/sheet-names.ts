@@ -54,8 +54,9 @@ export class SheetNames {
       case 'type': {
         if (this.isText(act.text)) return { type: TEXT };
         if (this.isTo(act.text.trim())) return { type: TO };
+        // 글로 보는 길은 칸의 이름을 안다. 화면을 보는 길은 앞에 누른 것이 그 칸이다
         const field = before.findLast((s) => 'press' in s);
-        return { type: field && 'press' in field ? field.press : '' };
+        return { type: this.label(name) ?? (field && 'press' in field ? field.press : '') };
       }
       case 'key':
         return act.key.length > 1 ? { key: act.key, why: this.label(act.why) ?? '' } : null;

@@ -53,7 +53,7 @@ export class FlightSheet {
   }
 
   /** 이 자리에 남긴 정답지와 막힌 곳. 이름으로 누르는 순서는 flight-routine.ts가 알린다 */
-  lines(place: NotePlace | null): string {
+  lines(place: NotePlace | null, follow = FOLLOW): string {
     const saved = place && this.key ? this.book?.find(place, this.key) : null;
     if (!saved) return '';
     const sheet = FlightSheet.is(saved.steps);
@@ -61,7 +61,7 @@ export class FlightSheet {
     const stuck = (saved.stuck ?? []).filter((b) => b.why !== 'gave_up').map(FlightSheet.trouble);
     return [
       ...(sheet
-        ? [`정답지 (${this.key}, 전에 해낸 차례): ${FlightSheet.words(saved.steps)}. ${FOLLOW}`]
+        ? [`정답지 (${this.key}, 전에 해낸 차례): ${FlightSheet.words(saved.steps)}. ${follow}`]
         : []),
       ...(stuck.length > 0
         ? [`전에 막힌 곳: ${stuck.join(' / ')}. 여기서는 다른 길로 합니다.`]

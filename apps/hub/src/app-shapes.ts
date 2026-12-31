@@ -7,6 +7,7 @@ import type { PhotoView } from './ask/photo-box';
 import type { RecentView } from './ask/recent-asks';
 import type { CodeLook } from './code/code-look';
 import type { Rect } from './desktop/desk-seat';
+import type { LabelsView } from './desktop/open-labels';
 import type { SeatView } from './desktop/open-seat';
 import type { SheetsView } from './desktop/open-sheets';
 import type { DirectView } from './direct/open-direct';
@@ -77,5 +78,7 @@ export interface Told {
   /** 지금 다루는 창의 자리. 껍데기가 그 모니터에 테두리를 두른다. 끝나면 null */
   workAt: { readonly box: Rect | null; readonly behind: boolean };
   sheets: SheetsView;
+  /** 알려 준 아이콘 이름 (8n-2장) */
+  labels: LabelsView;
   asks: RecentView;
 }

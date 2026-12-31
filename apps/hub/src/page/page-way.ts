@@ -2,6 +2,7 @@ import type { DeskBrowser } from '../desktop/desk-browser';
 import type { DeskWindow } from '../desktop/desk-watch';
 import type { FlightRun, PageEnd } from '../desktop/flight-run';
 import { HandError, type VerbContext } from '../hands';
+import type { IconLabel } from '../label-book';
 import type { ChromeLink } from './chrome-link';
 import { PageActs } from './page-acts';
 import { PageFlight, type PageTalk } from './page-flight';
@@ -22,6 +23,9 @@ export interface PageMind {
 }
 
 export class PageWay {
+  /** 그 주소에서 사람이 알려 준 아이콘 이름 (icon-teach.ts) */
+  labels: (url: string) => readonly IconLabel[] = () => [];
+
   constructor(
     private readonly link: ChromeLink,
     private readonly mind: PageMind,
@@ -61,7 +65,7 @@ export class PageWay {
     if (!wire) return null;
     const tab = await PageTab.find(wire, url, w.title).catch(() => null);
     if (!tab) return null;
-    const view = new PageView(tab, wait, run.now);
+    const view = new PageView(tab, wait, run.now, this.labels);
     const asks: VerbContext = {
       ...ctx,
       ask: (what) => run.out.timed('person', () => ctx.ask(what)),

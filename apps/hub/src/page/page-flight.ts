@@ -5,6 +5,7 @@ import { ACTS_MAX } from '../desktop/trail-mask';
 import { HandError, type VerbContext } from '../hands';
 import type { PageActs } from './page-acts';
 import { type PageAct, type PageAnswer, readPage, trailOf } from './page-answer';
+import { PageTrail } from './page-trail';
 import type { PageView } from './page-view';
 
 // 페이지를 글로 보며 하는 일 하나 (docs/허브.md 8n장): 페이지의 글 → 모델 → 동작 → 바뀐 줄을 끝날 때까지.
@@ -32,6 +33,7 @@ const SEE = '글로는 보이지 않는 모습(크기 · 색 · 자리)을 화�
 interface Did {
   readonly text: string;
   readonly failed: boolean;
+  readonly code: string | null;
 }
 
 export class PageFlight {
@@ -41,6 +43,8 @@ export class PageFlight {
   private last = '';
   /** 앞에서 본 탭들. 그 뒤에 여기서 열린 탭으로 옮긴다 */
   private known: ReadonlySet<string> = new Set();
+  /** 배운 순서와 정답지 (8n-2장) */
+  private readonly learn: PageTrail;
 
   constructor(
     private readonly view: PageView,
@@ -49,7 +53,9 @@ export class PageFlight {
     private readonly run: FlightRun,
     private readonly model: string,
     private readonly ctx: VerbContext,
-  ) {}
+  ) {
+    this.learn = new PageTrail(run, view);
+  }
 
   async fly(): Promise<PageEnd> {
     const { out, notes, reading, steps, task } = this.run;
@@ -57,7 +63,8 @@ export class PageFlight {
     // 범위 밖의 페이지를 모델에게 보내지 않는다
     await this.acts.site();
     this.known = await this.view.tab.others();
-    let text = pilotBrief(task, notes.begin(), out.log, null, steps.lines(false));
+    const known = [...notes.begin(), this.learn.lines()].filter(Boolean);
+    let text = pilotBrief(task, known, out.log, null, steps.lines(false));
     for (;;) {
       if (this.run.late) return this.end(TIME_UP);
       if (this.run.turns >= TURNS_MAX) return this.end('차례를 다 썼어요');
@@ -81,28 +88,29 @@ export class PageFlight {
       const before = this.view.lines;
       const did = plan
         ? await out.timed('act', () => this.perform(plan))
-        : { text: UNREADABLE.text, failed: true };
+        : { text: UNREADABLE.text, failed: true, code: null };
       await out.timed('look', () => this.settled(TURN_MS));
       await this.acts.site();
       const same = !this.view.tab.dialog && before.join('\n') === this.view.lines.join('\n');
+      if (plan) this.learn.turned(!same, did.code);
       const stuck = this.pace(plan?.acts ?? [], did, same);
       if (stuck) return this.end(stuck);
-      const more = notes.more();
-      text = more ? `${did.text}\n${more}` : did.text;
+      text = [did.text, notes.more(), this.learn.lines()].filter(Boolean).join('\n');
     }
   }
 
   /** 명령들을 차례로. 못 한 것이 있으면 거기서 멈추고 까닭을 모델에게 알린다 */
   private async perform(plan: PageAnswer): Promise<Did> {
     const { acts } = plan;
-    if (acts.length === 0) return { text: '할 일도 done도 없었습니다.', failed: true };
+    if (acts.length === 0) return { text: '할 일도 done도 없었습니다.', failed: true, code: null };
     const did: string[] = [];
     const names: string[] = [];
     let failed: string | null = null;
     for (const [i, act] of acts.entries()) {
       this.ctx.signal.throwIfAborted();
       try {
-        const { text, name } = await this.acts.one(act);
+        const { text, name, sent } = await this.acts.one(act);
+        this.learn.did(act, name, sent);
         did.push(text);
         names.push(name);
         if (i < acts.length - 1 && PageFlight.changes(act)) await this.settled(STEP_MS);
@@ -111,6 +119,7 @@ export class PageFlight {
         if (!(error instanceof HandError)) throw error;
         if (error.code === 'declined' || error.code === 'secure') throw error;
         failed = error.code;
+        this.learn.failed(act);
         names.push('');
         did.push(`못 함: ${error.message}. 뒤의 명령은 하지 않았습니다`);
         break;
@@ -118,7 +127,7 @@ export class PageFlight {
     }
     this.run.out.add(`${plan.say || '…'} (${did.map(PageFlight.line).join(' · ')})`);
     this.trail(plan.say, acts.slice(0, did.length), names, failed);
-    return { text: `한 것: ${did.join(' · ')}`, failed: failed !== null };
+    return { text: `한 것: ${did.join(' · ')}`, failed: failed !== null, code: failed };
   }
 
   /** 멈춘 페이지. 여기서 눌러 새 탭이 열렸으면 그 탭으로 옮긴다 */

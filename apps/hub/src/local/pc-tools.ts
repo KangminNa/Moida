@@ -1,6 +1,7 @@
 import { STEPS_MAX } from '../desktop/pilot-steps';
 import type { SiteFlows } from '../flow/site-flows';
 import { HandError } from '../hands';
+import type { IconTeach } from '../page/icon-teach';
 import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
 import type { WorkShips } from '../ship/work-ships';
@@ -11,6 +12,7 @@ import { API_TOOLS, apiScript } from './pc-api-script';
 import { PcFlowTool } from './pc-flow-tool';
 import { PcShipTool } from './pc-ship-tool';
 import { PcShotTool } from './pc-shot-tool';
+import { PcTeachTool } from './pc-teach-tool';
 import { PC_TOOLS } from './pc-tool-list';
 import { scriptResult, type ToolResult, textResult } from './pc-view';
 import { PcWatchTools } from './pc-watch-tools';
@@ -33,6 +35,7 @@ export class PcTools {
   private readonly flow: PcFlowTool | null;
   private readonly shot: PcShotTool | null;
   private readonly ship: PcShipTool | null;
+  private readonly teach: PcTeachTool | null;
 
   constructor(
     private readonly scripts: LocalScripts,
@@ -40,7 +43,9 @@ export class PcTools {
     flows?: SiteFlows,
     shots?: PageShots,
     ships?: Pick<WorkShips, 'plea'>,
+    icons?: Pick<IconTeach, 'taken'>,
   ) {
+    this.teach = icons ? new PcTeachTool(scripts, icons) : null;
     this.ship = ships ? new PcShipTool(ships) : null;
     this.shot = shots ? new PcShotTool(scripts, shots) : null;
     this.flow = flows ? new PcFlowTool(flows) : null;
@@ -55,6 +60,7 @@ export class PcTools {
         PcFlowTool.shown(name, this.flow !== null) &&
         (this.shot !== null || name !== PcShotTool.NAME) &&
         (this.ship !== null || name !== PcShipTool.NAME) &&
+        (this.teach !== null || name !== PcTeachTool.NAME) &&
         (read !== 'arrive' || PcFlowTool.readable(name)) &&
         (read !== 'reply' || PcWatchTools.HEARD.has(name)),
     );
@@ -76,6 +82,7 @@ export class PcTools {
       if (this.ship && name === PcShipTool.NAME)
         return textResult(await this.ship.call(taskId, args));
       if (this.shot && name === PcShotTool.NAME) return await this.shot.call(taskId, args);
+      if (this.teach && name === PcTeachTool.NAME) return await this.teach.call(taskId, args);
       return await this.dispatch(taskId, name, args);
     } catch (error) {
       if (!(error instanceof LocalRefusal || error instanceof HandError)) throw error;

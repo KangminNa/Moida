@@ -1,3 +1,4 @@
+import type { IconLabel } from '../label-book';
 import type { AxNode } from './page-shapes';
 import { PageNumbers, PageSnap } from './page-snap';
 import type { PageTab } from './page-tab';
@@ -24,6 +25,8 @@ export class PageView {
     public tab: PageTab,
     private readonly wait: (ms: number) => Promise<unknown>,
     private readonly now: () => number,
+    /** 그 주소에서 사람이 알려 준 아이콘 이름 */
+    private readonly labels: (url: string) => readonly IconLabel[] = () => [],
   ) {}
 
   get page(): PageSnap | null {
@@ -70,7 +73,8 @@ export class PageView {
         if (!node.ignored && node.backendDOMNodeId !== undefined)
           ax.set(node.backendDOMNodeId, node);
     if (this.tab.dialog) return false;
-    this.snap = new PageSnap(snap, ax, this.numbers);
+    const url = snap.strings[snap.documents[0]?.documentURL ?? -1] ?? '';
+    this.snap = new PageSnap(snap, ax, this.numbers, this.labels(url));
     return true;
   }
 

@@ -296,11 +296,11 @@ function talkLines(lines, t) {
     if (did.length > 0) out.push(talkDid(did, t.chatId, last));
     did = [];
   };
-  for (const l of lines) {
+  for (const [i, l] of lines.entries()) {
     if (l.kind === 'progress') did.push(l);
     else {
       flush();
-      out.push(talkLine(l, t.chatId));
+      out.push(talkLine(l, t.chatId), labelCards(lines, i, t));
     }
   }
   flush(t.state === 'working');
