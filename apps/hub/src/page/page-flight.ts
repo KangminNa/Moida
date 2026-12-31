@@ -6,8 +6,10 @@ import { HandError, type VerbContext } from '../hands';
 import type { IconGuess, PageTalk } from './icon-guess';
 import type { PageActs } from './page-acts';
 import { type PageAct, type PageAnswer, readPage, trailOf } from './page-answer';
+import { asChoose } from './page-find';
 import type { PageMap } from './page-map';
 import { PagePlan, type PlanStep } from './page-plan';
+import { PageProof } from './page-proof';
 import { PageTrail } from './page-trail';
 import type { PageView } from './page-view';
 
@@ -52,6 +54,8 @@ export class PageFlight {
   private known: ReadonlySet<string> = new Set();
   /** 배운 순서와 정답지 (8n-2장) */
   private readonly learn: PageTrail;
+  /** 저장 앞의 확인과 결과 글 (8n-7장) */
+  private readonly proof: PageProof;
 
   constructor(
     private readonly view: PageView,
@@ -61,12 +65,14 @@ export class PageFlight {
     private readonly model: string,
     private readonly ctx: VerbContext,
     private readonly icons: IconGuess,
+    wait: (ms: number) => Promise<unknown>,
     /** 이어서 할 동작을 이 컴퓨터의 앱 화면에 (page-plan.ts) */
     private readonly planned: (steps: readonly PlanStep[]) => void = () => {},
     /** 누르면 무엇이 나오는지 (page-map.ts) */
     private readonly map: PageMap | null = null,
   ) {
     this.learn = new PageTrail(run, view);
+    this.proof = new PageProof(view, run.routine, run.said, wait);
   }
 
   async fly(): Promise<PageEnd> {
@@ -75,6 +81,7 @@ export class PageFlight {
     // 범위 밖의 페이지를 모델에게 보내지 않는다
     await this.acts.site();
     this.known = await this.view.tab.others();
+    this.proof.start();
     const begun = notes.begin();
     const learned = this.learn.lines();
     // 이 일의 차례를 이미 알면 지도까지 읽히지 않는다. 그 차례가 막히면 그때 준다
@@ -112,8 +119,7 @@ export class PageFlight {
           continue;
         }
         if (plan.done && plan.acts.length === 0) {
-          if (!plan.see) this.acts.icons.kept();
-          return this.end(plan.see ? SEE : null);
+          return plan.see ? this.end(SEE) : this.finished();
         }
       }
       const before = this.view.lines;
@@ -125,6 +131,8 @@ export class PageFlight {
       this.map?.look();
       const same = !this.view.tab.dialog && before.join('\n') === this.view.lines.join('\n');
       if (plan) this.learn.turned(!same, did.code);
+      await this.proof.after();
+      if (plan?.last && !did.failed && (await this.sure(plan))) return this.finished();
       const stuck = this.pace(plan?.acts ?? [], did, same);
       if (stuck) {
         const more = await this.named();
@@ -141,7 +149,7 @@ export class PageFlight {
 
   /** 명령들을 차례로. 못 한 것이 있으면 거기서 멈추고 까닭을 모델에게 알린다 */
   private async perform(plan: PageAnswer): Promise<Did> {
-    const { acts } = plan;
+    const acts = [...plan.acts];
     if (acts.length === 0) return { text: '할 일도 done도 없었습니다.', ...NOTHING };
     const did: string[] = [];
     const names: string[] = [];
@@ -149,16 +157,27 @@ export class PageFlight {
     let missed: PageAct | null = null;
     const { reach } = this.acts;
     reach.begin();
-    const shown = new PagePlan(this.view, acts, this.planned);
-    for (const [i, act] of acts.entries()) {
+    const shown = new PagePlan(this.view, plan.acts, this.planned);
+    for (let i = 0; i < acts.length; i++) {
       this.ctx.signal.throwIfAborted();
+      const pick = asChoose(this.view.page, acts[i], acts[i + 1]);
+      if (pick) {
+        acts.splice(i, 2, pick);
+        shown.done();
+      }
+      const act = acts[i];
+      if (!act) break;
+      let held: string | null = null;
       try {
         // 아직 보지 못한 확인 창에는 답하지 않는다: 글을 본 뒤에 답한다
         if (i > 0 && act.kind === 'dialog')
           throw new HandError('stale_target', '확인 창의 글을 보고 답합니다');
         const before = PageFlight.presses(act) ? reach.look() : null;
         const was = act.kind === 'press' ? this.map?.before() : undefined;
+        held = act.kind === 'press' ? await this.proof.before(this.called(act.at)) : null;
+        if (held) throw new HandError('stale_target', held);
         const { text, name, sent } = await this.acts.one(act);
+        this.proof.did(act, name, this.acts.item);
         reach.did(before);
         this.map?.did(act, name, sent, was);
         shown.done();
@@ -166,7 +185,10 @@ export class PageFlight {
         this.drew ||= act.kind === 'type';
         did.push(text);
         names.push(name);
-        if (i < acts.length - 1 && PageFlight.changes(act)) await this.settled(STEP_MS);
+        if (i < acts.length - 1 && PageFlight.changes(act)) {
+          await this.settled(STEP_MS);
+          await this.proof.after();
+        }
       } catch (error) {
         // 거절 · 비밀 칸은 사람의 일이라 스크립트가 끝난다. 나머지는 모델이 다시 본다
         if (!(error instanceof HandError)) throw error;
@@ -175,12 +197,16 @@ export class PageFlight {
         missed = act;
         shown.fail();
         // 앞의 것을 하고 나서 못 한 것은 막힌 길이 아니라 아직 안 뜬 것일 때가 많다: 막힌 곳으로 남기지 않는다
-        if (i === 0) this.learn.failed(act);
-        if (error.code === 'not_found' && act.kind === 'press' && typeof act.at === 'string')
+        if (i === 0 && !held) this.learn.failed(act);
+        this.run.routine.proof.failed(error.code);
+        let hint = '';
+        if (error.code === 'not_found' && act.kind === 'press' && typeof act.at === 'string') {
           this.map?.missed(act.at);
+          hint = this.proof.lost(act.at);
+        }
         names.push('');
         did.push(
-          `못 함: ${error.message}. ${i > 0 ? '앞의 것은 이미 했으니 되풀이하지 않습니다. ' : ''}뒤의 명령은 하지 않았습니다`,
+          `못 함: ${error.message}. ${i > 0 ? '앞의 것은 이미 했으니 되풀이하지 않습니다. ' : ''}뒤의 명령은 하지 않았습니다${hint}`,
         );
         break;
       }
@@ -195,6 +221,30 @@ export class PageFlight {
       missed,
       some,
     };
+  }
+
+  /** 해 본 일이 전과 똑같이 끝났다: 모델에게 한 번 더 묻지 않는다 */
+  private async sure(plan: PageAnswer): Promise<boolean> {
+    const { out, task } = this.run;
+    if (plan.see || plan.read || plan.stuck || task.steps.length > 0) return false;
+    const text = await out.timed('look', () => this.proof.result());
+    if (text) {
+      this.ctx.turn?.({ say: `결과 글 확인함: ${text}`, steps: 0 });
+      out.add(`결과 글 확인함: ${text}`);
+    } else if (this.proof.why) out.add(`끝난 화면을 AI가 확인함 (${this.proof.why})`);
+    return text !== null;
+  }
+
+  private finished(): PageEnd {
+    this.acts.icons.kept();
+    this.proof.kept();
+    return this.end(null);
+  }
+
+  private called(at: number | string): string {
+    if (typeof at === 'string') return at;
+    const item = this.view.page?.items.get(at);
+    return item?.taught || item?.name || item?.text || '';
   }
 
   /** 이름 없는 아이콘의 이름을 짐작한다. 새로 알게 된 것이 없으면 null */

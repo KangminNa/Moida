@@ -105,10 +105,8 @@ export class PageWay {
     const talk = this.mind.open();
     const map = new PageMap(this.maps, view, () => run.notes.here !== null);
     let refused: ReadonlySet<string> = new Set();
-    const { goal, steps } = run.task;
-    const said = [goal, ...steps.map((s) => s.do)].join('\n');
     try {
-      const acts = new PageActs(view, w.app, browser, asks, wait, this.guessed, said);
+      const acts = new PageActs(view, w.app, browser, asks, wait, this.guessed, run.said);
       refused = acts.icons.no;
       return await new PageFlight(
         view,
@@ -118,6 +116,7 @@ export class PageWay {
         this.mind.model,
         asks,
         new IconGuess(this.eyes, view),
+        wait,
         (list) => this.planned(ctx.scriptId, list),
         map,
       ).fly();

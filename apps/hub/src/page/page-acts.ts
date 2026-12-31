@@ -71,6 +71,8 @@ export class PageActs {
     this.icons = new IconTrust(ctx, guessed);
   }
 
+  /** 방금 값을 넣은 칸 */
+  item: PageItem | null = null;
   /** 방금 한 동작으로 나갔을 글. 보내기가 아니면 null */
   private out: string | null = null;
 
@@ -175,6 +177,7 @@ export class PageActs {
 
   private async fill(at: PageSpot, text: string) {
     const item = await this.rules.spot(at, 'field');
+    this.item = item;
     const name = callName(this.view.page, item);
     if (item.secret)
       throw new HandError('secure', '비밀번호 · 인증 번호 · 카드 칸은 사람이 직접 넣어요');
@@ -208,6 +211,7 @@ export class PageActs {
     const want = text.trim();
     const item = await this.rules.spot(spot, 'select', (i) => i.options.includes(want));
     const { n } = item;
+    this.item = item;
     if (item.kind !== 'select')
       throw new HandError(
         'not_found',

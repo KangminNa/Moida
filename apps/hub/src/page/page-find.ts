@@ -1,3 +1,4 @@
+import type { PageAct } from './page-answer';
 import type { PageItem } from './page-shapes';
 import type { PageSnap } from './page-snap';
 
@@ -58,6 +59,22 @@ export function around(page: PageSnap | null, item: PageItem): readonly string[]
   if (!page || item.n > 0) return [];
   const over = [...page.items.values()].filter((x) => page.covers(x.id, item.id));
   return over.filter((x) => x.button).flatMap((x) => [x.name, x.text].filter(Boolean));
+}
+
+/** 고르는 목록을 누르고 고를 것을 누르라고 적었다: 고르기다 */
+export function asChoose(
+  page: PageSnap | null,
+  act: PageAct | undefined,
+  next: PageAct | undefined,
+): PageAct | null {
+  if (!page || act?.kind !== 'press' || next?.kind !== 'press') return null;
+  const text = next.at;
+  if (typeof text !== 'string') return null;
+  const found =
+    typeof act.at === 'number' ? [page.items.get(act.at)] : findNamed(page, act.at, 'select');
+  const item = found.length === 1 ? found[0] : undefined;
+  const has = item?.kind === 'select' && item.options.includes(text.trim());
+  return has ? { kind: 'choose', at: act.at, text } : null;
 }
 
 /** 번호가 붙은 것과 번호 없는 글. 누를 수 있는 것이 있으면 제목처럼 글뿐인 것은 뺀다 */

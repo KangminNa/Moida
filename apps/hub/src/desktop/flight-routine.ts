@@ -1,6 +1,7 @@
 import type { NotePlace } from '../note-book';
-import type { Routine, RoutineBook, RoutineStep } from '../routine-book';
+import type { Proof, Routine, RoutineBook, RoutineStep } from '../routine-book';
 import { DeskPolicy } from './desk-policy';
+import { FlightProof, type Skipped } from './flight-proof';
 import { FlightSheet } from './flight-sheet';
 import { actLabel, type PilotAct, type PilotAnswer } from './pilot-answer';
 import type { PilotReading } from './pilot-reading';
@@ -23,7 +24,7 @@ const USE_IT =
 
 /** 글로 보는 모델에게 (Chrome 직접 연결, 8n-2장): 누를 것을 이름과 번호로 받으니 play 없이 그대로 따라 한다 */
 const BY_NUMBER =
-  '이번 답의 do에 이 차례를 이번 할 일의 값으로 바꿔 끝까지 한 번에 적으세요. 목록에 있는 것은 번호로, 아직 없는 것은 이 이름 그대로 적습니다: 앱이 나올 때까지 기다립니다. [받는 사람]은 찾아 쓴 데서 끊고, 뜬 것을 본 다음 답에서 고릅니다. 목록이 이 차례와 다르면 목록을 따릅니다.';
+  '이번 답의 do에 이 차례를 이번 할 일의 값으로 바꿔 끝까지 한 번에 적으세요. 목록에 있는 것은 번호로, 아직 없는 것은 이 이름 그대로 적습니다: 앱이 나올 때까지 기다립니다. 쓰기와 고르기는 화면의 처음 값이 이미 맞아 보여도 하나도 빠뜨리지 않습니다. [받는 사람]은 찾아 쓴 데서 끊고, 뜬 것을 본 다음 답에서 고릅니다. 목록이 이 차례와 다르면 목록을 따릅니다.';
 
 /** 할 일의 이름을 모를 때 보여 주는 해낸 일의 수와, 한 줄의 길이 */
 const KNOWN_MAX = 12;
@@ -60,6 +61,10 @@ export class FlightRoutine {
   private readonly count = { all: 0, named: 0, routine: 0 };
   /** 이름으로 이어 누를 수 없는 일(보내기 · 두 번 누르기)과 막힌 곳 */
   private readonly sheet: FlightSheet;
+  /** 결과 글과 헛누른 것 (글로 보는 길) */
+  readonly proof: FlightProof;
+  /** Moda가 기능을 골라 줬다 */
+  private readonly given: boolean;
 
   constructor(
     private readonly book: RoutineBook | null,
@@ -67,6 +72,8 @@ export class FlightRoutine {
     goal = '',
   ) {
     this.sheet = new FlightSheet(book, feature, goal);
+    this.proof = new FlightProof(book);
+    this.given = feature !== null;
   }
 
   /** 새 모델이 처음 읽는다. 앞 모델이 막혔으면 헛누른 것이 섞였다: 배우지 않는다 */
@@ -191,8 +198,49 @@ export class FlightRoutine {
     return ` 다음은 ${actLabel(next)}입니다. 화면에 들어간 값(날짜 · 이름 · 수 · 글)을 할 일과 하나씩 견주세요. 모두 같으면 "play":"go", 하나라도 다르거나 확인할 수 없으면 do로 고칩니다. 남은 것: ${rest}.`;
   }
 
+  /** 지금까지 배운 칸 수 */
+  get length(): number {
+    return this.steps.length;
+  }
+
+  /** 전의 순서를 그대로 따라 했으면 앱이 믿는 결과 글 */
+  result(): Proof | null {
+    if (!this.learnable) return null;
+    this.adopt();
+    return this.shown && this.followed ? this.proof.result(this.shown, this.steps) : null;
+  }
+
+  /** 전에는 채웠는데 이번에는 아직인 칸 */
+  skipped(save: string): readonly Skipped[] {
+    return this.proof.skipped(this.shown, this.place, this.steps, save);
+  }
+
+  agree(name: string): void {
+    this.proof.agree(name);
+  }
+
+  /** 모델이 이름을 조금 다르게 붙였어도 차례가 같으면 그 일이다 */
+  private adopt(): void {
+    if (this.shown || this.given || !this.place) return;
+    const same = this.proof.same(this.place, this.steps);
+    if (!same || FlightSheet.is(same.steps)) return;
+    this.feature = same.feature;
+    this.sheet.call(same.feature, same);
+    this.shown = same;
+    this.followed = true;
+  }
+
   /** 일이 끝났다 */
   end(done: boolean, sent: PilotReading['delivered'] = null): void {
+    if (done && this.learnable && this.proof.seen) this.adopt();
+    const was = this.shown;
+    this.finish(done, sent);
+    const now = this.place && this.feature ? this.book?.find(this.place, this.feature) : null;
+    if (now && this.learnable && !sent && !this.delivered)
+      this.proof.settle(was, now, this.steps, done);
+  }
+
+  private finish(done: boolean, sent: PilotReading['delivered']): void {
     this.stop();
     if (this.sheet.end(done, sent ?? this.delivered)) return;
     const again = done && this.learnable && this.steps.length > 0 ? this.steps : null;
@@ -200,8 +248,10 @@ export class FlightRoutine {
     if (!this.shown) {
       if (again && this.place) this.book.learn(this.place, this.feature, again);
     } else if (done && this.followed) {
-      // 따라 하다가 더 짧은 차례를 찾았으면 그것으로 바꾼다
-      if (again && this.place && again.length < this.shown.steps.length)
+      // 따라 하다가 더 짧은 차례를 찾았으면 그것으로 바꾼다. 칸을 빠뜨려 짧아진 것은 아니다
+      const put = FlightProof.fields(again ?? []);
+      const whole = [...FlightProof.fields(this.shown.steps)].every((f) => put.has(f));
+      if (again && whole && this.place && again.length < this.shown.steps.length)
         this.book.learn(this.place, this.feature, again, this.shown.ok + 1);
       else this.book.hit(this.shown);
     } else if (done && this.played && !this.missed) this.book.hit(this.shown);
@@ -242,7 +292,7 @@ export class FlightRoutine {
     return presses.at(-1)?.i === at && !presses.some(({ a }) => FlightRoutine.commit(a.on));
   }
 
-  private static commit(name: string): boolean {
+  static commit(name: string): boolean {
     return COMMIT.test(name) || DeskPolicy.riskyName(name);
   }
 

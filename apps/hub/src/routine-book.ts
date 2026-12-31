@@ -22,6 +22,13 @@ export interface Blocked {
   readonly why: string;
 }
 
+/** 해낸 뒤 새로 나온 글 (docs/허브.md 8n-7장). lines는 됐다는 글, seen은 그때 함께 나온 줄들의 표시, n은 똑같이 본 수 */
+export interface Proof {
+  readonly lines: readonly string[];
+  readonly seen: readonly string[];
+  readonly n: number;
+}
+
 /** 앱이나 사이트의 기능 하나를 해낸 순서 (D1c-2) */
 export interface Routine extends NotePlace {
   readonly feature: string;
@@ -31,6 +38,11 @@ export interface Routine extends NotePlace {
   readonly miss: number;
   /** 최근에 막힌 곳. 해낸 적이 없으면 steps는 비어 있다 */
   readonly stuck?: readonly Blocked[];
+  readonly proof?: Proof;
+  /** 헛누른 것을 빼기 전의 차례. 뺀 것으로 한 번 해내면 지운다 */
+  readonly full?: readonly RoutineStep[];
+  /** 뺐다가 막혔다: 다시 빼지 않는다 */
+  readonly tight?: boolean;
 }
 
 /** 이 컴퓨터에 두는 순서의 수. 넘으면 오래 쓰지 않은 것부터 버린다 */
@@ -64,14 +76,17 @@ export class RoutineBook {
   miss(r: Routine, again: readonly RoutineStep[] | null): void {
     const miss = r.miss + 1;
     if (miss < MISS_MAX) this.put(r, { ...r, miss });
-    else if (again) this.put(r, { ...r, steps: again, ok: 0, miss: 0 });
-    else this.put(r, r.stuck?.length ? { ...r, steps: [], ok: 0, miss: 0 } : null);
+    else if (again) this.put(r, { ...RoutineBook.bare(r), steps: again, ok: 0, miss: 0 });
+    else {
+      const left = { ...RoutineBook.bare(r), steps: [], ok: 0, miss: 0 };
+      this.put(r, r.stuck?.length ? left : null);
+    }
   }
 
   learn(place: NotePlace, feature: string, steps: readonly RoutineStep[], ok = 0): void {
     const { app, site } = place;
     const was = this.find(place, feature);
-    const fresh = { ...was, app, site, feature, steps, ok, miss: 0 };
+    const fresh = { ...(was && RoutineBook.bare(was)), app, site, feature, steps, ok, miss: 0 };
     this.put(fresh, fresh);
   }
 
@@ -91,6 +106,18 @@ export class RoutineBook {
     if (stuck.length === 0 && !was?.stuck?.length) return;
     const now = { steps: [], ok: 0, miss: 0, ...was, app, site, feature, stuck };
     this.put(now, stuck.length > 0 || now.steps.length > 0 ? now : null);
+  }
+
+  /** 순서에 붙은 것을 고친다. undefined는 지운다 */
+  keep(r: Routine, more: { [K in keyof Routine]?: Routine[K] | undefined }): Routine {
+    const now = JSON.parse(JSON.stringify({ ...r, ...more })) as Routine;
+    this.put(r, now);
+    return now;
+  }
+
+  /** 차례가 바뀌면 그 차례로 본 결과 글과 빼기 전의 차례는 맞지 않는다 */
+  private static bare({ proof: _proof, full: _full, ...rest }: Routine): Routine {
+    return rest;
   }
 
   /** 앱 화면에서 사람이 지운다 */
