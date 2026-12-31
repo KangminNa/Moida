@@ -286,10 +286,15 @@ describe('일하는 중에 이어서 말하기', () => {
       job,
       say.map((s) => s.n),
     );
-    const { news } = await tool(mac, 'agent_updates', { chat_id: chat.id });
-    const shown = news.filter((n: Json) => ['appended', 'heard'].includes(n.kind));
-    assert.deepEqual(shown[0].say, { hear: 'now', says: [] });
-    assert.deepEqual(shown.at(-1).say, { hear: 'read', says: say.map((s) => s.n) });
+    // 소식은 도는 트랜잭션이 끝난 뒤에 보인다 (ChatUpdateQuery의 커서). 함께 도는 다른 테스트의 것도 기다린다
+    let news: Json[] = [];
+    for (let i = 0; i < 100 && !news.some((n) => n.kind === 'heard'); i++) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 50));
+      ({ news } = await tool(mac, 'agent_updates', { chat_id: chat.id }));
+    }
+    const shown = news.filter((n) => ['appended', 'heard'].includes(n.kind));
+    assert.deepEqual(shown[0]?.say, { hear: 'now', says: [] });
+    assert.deepEqual(shown.at(-1)?.say, { hear: 'read', says: say.map((s) => s.n) });
     assert.ok(!JSON.stringify(news).includes(d.id), '기기 id를 싣지 않는다');
     const [space] = await db.sql`SELECT space_id FROM task.tasks WHERE id = ${job.task.id}`;
     const actor = new AgentActor(String(space?.space_id), job.agent.id, job.task.id, new Set());

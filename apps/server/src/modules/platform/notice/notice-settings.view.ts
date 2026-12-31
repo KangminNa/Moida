@@ -9,6 +9,7 @@ export class NoticeSettingsView {
     private readonly kinds: readonly {
       kind: string;
       label: string;
+      hint: string | null;
       severity: string;
       route: string;
     }[],

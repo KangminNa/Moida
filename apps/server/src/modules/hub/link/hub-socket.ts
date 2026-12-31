@@ -6,6 +6,7 @@ import { CodeStateInput } from '../code/code.input';
 import type { CommandQuery } from '../command/command.query';
 import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import type { HubService } from '../computer/hub.service';
+import type { DirectAlertService } from '../direct/direct-alert.service';
 import { HubDirectInput } from '../direct/hub-direct.input';
 import type { HubDirectService } from '../direct/hub-direct.service';
 import { FlowNewInput, FlowStateInput } from '../flow/site-flow.input';
@@ -50,6 +51,7 @@ export interface HubSocketServices {
   readonly commands: CommandQuery;
   readonly sessions: HubSessionsService;
   readonly direct: HubDirectService;
+  readonly alerts: DirectAlertService;
   readonly github: HubGithubService;
   readonly workspaces: WorkspaceService;
   readonly notes: AppNoteService;
@@ -107,6 +109,7 @@ export class HubSocket implements SocketChannel {
     if (hubId === null) return;
     this.services.links.detach(hubId, this.link);
     this.services.github.left(hubId);
+    this.services.alerts.left(hubId);
     this.services.hubs.left(this.link.actor, hubId).catch((error: Error) => {
       this.log.warn(`허브 끊김을 적지 못했어요: ${error.message}`);
     });
@@ -177,6 +180,11 @@ export class HubSocket implements SocketChannel {
     await this.services.flows.resend(this.link.actor, hubId);
   }
 
+  private async told(hubId: string, input: HubDirectInput): Promise<void> {
+    await this.services.direct.note(this.link.actor, hubId, input);
+    this.services.alerts.heard(this.link.actor, hubId, input.items);
+  }
+
   private async dispatch(hubId: string, msg: HubMessageInput): Promise<void> {
     const actor = this.link.actor;
     const { hubs, grants, scripts } = this.services;
@@ -203,13 +211,16 @@ export class HubSocket implements SocketChannel {
         return this.services.shares.localOff(actor, hubId, ShareIdInput.fromHub(msg.data));
       case 'state': {
         const state = HubStateInput.from(msg.data);
-        if (state.userIdleS !== null) this.services.links.noteIdle(hubId, state.userIdleS);
+        if (state.userIdleS !== null) {
+          this.services.links.noteIdle(hubId, state.userIdleS);
+          this.services.alerts.touched(actor, hubId, state.userIdleS);
+        }
         return hubs.state(actor, hubId, state);
       }
       case 'sessions.state':
         return this.services.sessions.note(actor, hubId, HubSessionsStateInput.from(msg.data));
       case 'direct.state':
-        return this.services.direct.note(actor, hubId, HubDirectInput.from(msg.data));
+        return this.told(hubId, HubDirectInput.from(msg.data));
       case 'github.state':
         return this.services.github.note(actor, hubId, HubGithubStateInput.from(msg.data));
       case 'repo.state': {

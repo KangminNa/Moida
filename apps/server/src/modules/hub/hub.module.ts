@@ -29,6 +29,7 @@ import { Hub } from './computer/hub';
 import { HubController } from './computer/hub.api';
 import { HubQuery } from './computer/hub.query';
 import { HubService } from './computer/hub.service';
+import { DirectAlertService } from './direct/direct-alert.service';
 import { HubDirectController } from './direct/hub-direct.api';
 import { HubDirectQuery } from './direct/hub-direct.query';
 import { HubDirectService } from './direct/hub-direct.service';
@@ -122,6 +123,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     HubSessionsService,
     HubSessionsQuery,
     HubDirectService,
+    DirectAlertService,
     HubDirectQuery,
     GithubBoard,
     HubGithubService,
@@ -199,6 +201,7 @@ export class HubModule implements OnModuleInit {
     private readonly commands: CommandQuery,
     private readonly sessions: HubSessionsService,
     private readonly direct: HubDirectService,
+    private readonly alerts: DirectAlertService,
     private readonly github: HubGithubService,
     private readonly workspaces: WorkspaceService,
     private readonly copies: WorkspaceQuery,
@@ -280,6 +283,7 @@ export class HubModule implements OnModuleInit {
       commands: this.commands,
       sessions: this.sessions,
       direct: this.direct,
+      alerts: this.alerts,
       github: this.github,
       workspaces: this.workspaces,
       notes: this.notes,

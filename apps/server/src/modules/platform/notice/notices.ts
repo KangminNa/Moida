@@ -44,11 +44,29 @@ export class Notices {
     await new Outbox(this.tx).wake(Notices.PUSH_JOB);
   }
 
-  /** 끝난 일의 알림을 읽음으로 (예: 결재가 끝남). 그 묶음 키의 안 읽은 알림이 없으면 아무 일도 없다 */
-  async settle(spaceId: string, groupKey: string, now: Date): Promise<void> {
+  /** 같은 묶음 키 · 같은 data의 알림을 남긴 적이 있으면 (읽었어도) 다시 남기지 않는다 */
+  async once(notice: NoticeNew): Promise<void> {
+    const [before] = await this.tx`
+      SELECT 1 FROM platform.notifications
+      WHERE space_id = ${notice.space_id} AND group_key = ${notice.group_key ?? null}
+        AND data = ${this.tx.json((notice.data ?? {}) as never)} LIMIT 1`;
+    if (!before) await this.post(notice);
+  }
+
+  /**
+   * 끝난 일의 알림을 읽음으로 (예: 결재가 끝남). 그 묶음 키의 안 읽은 알림이 없으면 아무 일도 없다.
+   * keep을 주면 data가 그것과 같은 알림은 둔다 (아직 그 상태다)
+   */
+  async settle(
+    spaceId: string,
+    groupKey: string,
+    now: Date,
+    keep: Readonly<Record<string, string>> | null = null,
+  ): Promise<void> {
     const rows = await this.tx<{ id: string }[]>`
       UPDATE platform.notifications SET read_at = ${now}
       WHERE space_id = ${spaceId} AND group_key = ${groupKey} AND read_at IS NULL
+        ${keep === null ? this.tx`` : this.tx`AND data <> ${this.tx.json(keep as never)}`}
       RETURNING id`;
     if (rows.length > 0)
       await ChangeSignal.send(this.tx, [

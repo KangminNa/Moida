@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { directShown, directState, directTitle, overlapText, withDirect } from './direct-rail.ts';
+import {
+  directLink,
+  directShown,
+  directState,
+  directTitle,
+  overlapText,
+  withDirect,
+} from './direct-rail.ts';
 
 const row = (hubId: string, state: 'work' | 'wait' | 'done' | 'fail' | 'halt' | 'quiet') => ({
   hubId,
@@ -12,6 +19,12 @@ const row = (hubId: string, state: 'work' | 'wait' | 'done' | 'fail' | 'halt' | 
   state,
   at: '2026-12-28T09:00:00.000Z',
   overlaps: [],
+});
+
+test('휴대폰 알림의 주소에서 도구와 세션 번호를 읽는다', () => {
+  assert.deepEqual(directLink('claude_code:ab-1:2'), { tool: 'claude_code', session: 'ab-1:2' });
+  for (const bad of [undefined, '', 'codex', 'codex:', '../x:1'])
+    assert.equal(directLink(bad), null);
 });
 
 test('직접 연 세션의 칸: 답을 기다림 · 일하는 중 · 끝남. 소식이 없는 것은 두지 않는다', () => {

@@ -43,6 +43,7 @@
   - `HubModule.onModuleInit`이 platform `SocketGate.channel('/api/hub', 'bearer', …)`로 등록하고, 허브 프로필이 아닌 기기는 연결을 열 때 막는다 (`refused` + 4003)
 - 세션 탭 (`sessions/`, L1 2026-12-20, docs/허브.md 5k): `HubSessionsService`(앱이 `sessions.state`로 알린 세션 탭 상태를 이 프로세스 메모리에만, 웹 신호 `hub`는 일하는 동안 1.5초에 한 번까지 · `auto` · `importNow`는 앱에 `sessions.set` · `sessions.import`를 보내기만, 연결 없으면 409 `offline`) · `api/hubs/:id/sessions`(관리자)
 - 직접 연 세션 (`direct/`, 2026-12-28, docs/허브.md 5p-4): 앱의 `direct.state`(목록 전체, 30개)를 `HubLinks`에만 둔다. 끊기면 버린다 · `GET api/direct-sessions`(팀원 모두, 도구 · 폴더 이름 · 상태 · 때만) · 웹 신호 `hub.direct`. 경로나 말이 섞이면 받지 않는다. 모인 세션은 웹이 session의 `GET api/sessions/source`로 찾는다
+  - 자리를 비웠을 때 알리기 (2026-12-31, docs/허브.md 5p-8): `DirectAlertService`가 `HubSocket`에서 목록 · 쉰 초 · 끊김을 듣고 `AwayPolicy`가 정한 때에 `HubNotices.away`를 남긴다. 관리자의 컴퓨터만, 메모리와 타이머 하나, 표와 API는 없다
 - 같은 파일을 고치는 세션 (`direct/overlap.policy.ts`, 2026-12-29, docs/허브.md 5p-6): `direct.state`의 `edits` · `works`에서 찾아 바뀐 때만 `direct.overlap`으로 보낸다(`HubLinks.sendOverlaps`, `works`를 보낸 앱에만). 저장소 이름 · 겹치지 않은 파일은 밖에 내지 않는다. 일의 대화는 `ChatTargets.hostOf`로 찾고 그 컴퓨터에서 도는 일만 받는다
 - 답하는 중인 직접 연 세션의 번호는 platform `HubDevices.working`으로 task가 묻는다 (이어서 하기, 2026-12-30, docs/허브.md 5p-7)
 - 작업 폴더 (L1): platform `HubFolders`를 등록해 task가 "이 허브의 이 폴더에 파일 쓰기 권한이 있나 · 권한 준 폴더들"을 묻는다 (`HubQuery`)
