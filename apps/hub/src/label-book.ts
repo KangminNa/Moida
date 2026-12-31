@@ -23,6 +23,17 @@ export interface IconLabel {
   readonly at: string;
   /** 알려 준 대화. 그 대화에 카드로 보인다 */
   readonly chatId: string | null;
+  /** 빠른 모델이 그림을 보고 알아낸 이름 (page/icon-guess.ts). 없으면 사람이 알려 준 것 */
+  readonly guess?: Guess;
+}
+
+export interface Guess {
+  /** 다른 것과 헷갈리지 않는 그림 */
+  readonly sure: boolean;
+  /** 다른 화면을 여는 메뉴로 보인다 */
+  readonly menu: boolean;
+  /** 사람이 누르기 전에 맞다고 했다 */
+  readonly yes?: boolean;
 }
 
 /** 넘으면 오래된 것부터 버린다 */
@@ -49,6 +60,15 @@ export class LabelBook {
       (l) => l.site !== label.site || (l.name !== label.name && l.mark.all !== label.mark.all),
     );
     this.put([label, ...rest]);
+  }
+
+  /** 알아낸 이름. 사람이 알려 준 것은 덮지 않는다 */
+  guess(label: IconLabel): void {
+    const same = this.of(label.site).filter(
+      (l) => l.name === label.name || l.mark.all === label.mark.all,
+    );
+    const known = same.some((l) => !l.guess || l.guess.yes || !label.guess?.yes);
+    if (!known) this.learn(label);
   }
 
   forget(id: string): void {

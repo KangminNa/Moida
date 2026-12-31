@@ -137,6 +137,8 @@ export interface HandDriver {
 export interface ConfirmDetail {
   readonly title: string;
   readonly fields: readonly { readonly label: string; readonly value: string }[];
+  /** 맞는지 묻는 아이콘만 찍은 JPEG (base64). 있으면 답이 아니요 · 맞아요가 된다 */
+  readonly icon?: string;
 }
 
 /**

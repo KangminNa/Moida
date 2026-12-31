@@ -32,7 +32,7 @@ interface Did {
 }
 
 export class FlightSheet {
-  private readonly key: string | null;
+  private key: string | null;
   private readonly steps: Did[] = [];
   private turn: Did[] = [];
   /** 이번 차례에 못 한 동작 */
@@ -50,6 +50,16 @@ export class FlightSheet {
     goal: string,
   ) {
     this.key = feature ?? (SENDS.test(goal) ? SEND : null);
+  }
+
+  get named(): boolean {
+    return this.key !== null;
+  }
+
+  /** 일하는 모델이 이름을 붙였다. 전에 해낸 일이면 그것을 따라 한 것이다 */
+  call(name: string, saved: Routine | null): void {
+    this.key = name;
+    if (saved && FlightSheet.is(saved.steps)) this.shown = saved;
   }
 
   /** 이 자리에 남긴 정답지와 막힌 곳. 이름으로 누르는 순서는 flight-routine.ts가 알린다 */

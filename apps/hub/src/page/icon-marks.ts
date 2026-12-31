@@ -49,14 +49,14 @@ export class IconMarks {
     };
   }
 
-  /** 지금 문서에서 이름을 아는 것들: 요소의 번호 → 이름 */
-  names(labels: readonly IconLabel[]): ReadonlyMap<number, string> {
-    const out = new Map<number, string>();
+  /** 지금 문서에서 이름을 아는 것들. 앞의 것이 먼저다 */
+  names(labels: readonly IconLabel[]): ReadonlyMap<number, IconLabel> {
+    const out = new Map<number, IconLabel>();
     if (labels.length === 0) return out;
     const all = this.n.all().filter((i) => this.icon(i));
     const marks = all.map((i) => [i, this.mark(i)] as const);
-    for (const { mark, name } of labels)
-      for (const i of IconMarks.find(mark, marks)) if (!out.has(i)) out.set(i, name);
+    for (const label of labels)
+      for (const i of IconMarks.find(label.mark, marks)) if (!out.has(i)) out.set(i, label);
     return out;
   }
 

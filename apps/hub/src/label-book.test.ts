@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { BookFile } from './book-file';
-import { type IconMark, LabelBook } from './label-book';
+import { type IconLabel, type IconMark, LabelBook } from './label-book';
 import { IconMarks } from './page/icon-marks';
 
 const mark = (over: Partial<IconMark> = {}): IconMark => ({
@@ -38,6 +38,37 @@ test('같은 이름이나 같은 아이콘을 다시 알려 주면 바꾸고, �
   assert.equal(told, 5);
   assert.equal(LabelBook.site('https://www.a.com/x'), 'a.com');
   assert.equal(LabelBook.site('about:blank'), '');
+});
+
+test('알아낸 이름은 사람이 알려 준 이름과 맞다고 한 이름을 덮지 않는다', () => {
+  let list: readonly IconLabel[] = [];
+  const file = {
+    get list() {
+      return list;
+    },
+    put: (_: string, next: readonly IconLabel[]) => {
+      list = next;
+    },
+  };
+  const book = new LabelBook(file as unknown as BookFile<IconLabel>);
+  const base = { site: 'a.com', photo: '', at: '', chatId: null };
+  const guess = { sure: true, menu: true };
+  book.learn({ ...base, name: '메신저', mark: mark() });
+  book.guess({ ...base, name: '쪽지', mark: mark(), guess });
+  book.guess({ ...base, name: '메신저', mark: mark({ all: '2' }), guess });
+  assert.deepEqual(
+    list.map((l) => [l.name, l.mark.all]),
+    [['메신저', '1']],
+  );
+  book.guess({ ...base, name: '일정', mark: mark({ all: '3' }), guess });
+  book.guess({ ...base, name: '달력', mark: mark({ all: '3' }), guess: { ...guess, yes: true } });
+  book.guess({ ...base, name: '예약', mark: mark({ all: '3' }), guess: { ...guess, yes: true } });
+  assert.deepEqual(
+    list.map((l) => l.name),
+    ['달력', '메신저'],
+  );
+  book.learn({ ...base, name: '근태', mark: mark({ all: '3' }) });
+  assert.deepEqual([list[0]?.name, list[0]?.guess], ['근태', undefined]);
 });
 
 test('똑같은 것, 이름표가 같은 하나, 셋 가운데 둘이 같은 하나를 찾고 헷갈리면 찾지 않는다', () => {

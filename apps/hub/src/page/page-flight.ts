@@ -3,6 +3,7 @@ import { NO_ANSWER, TIME_UP, UNREADABLE } from '../desktop/pilot-answer';
 import { pilotBrief } from '../desktop/pilot-task';
 import { ACTS_MAX } from '../desktop/trail-mask';
 import { HandError, type VerbContext } from '../hands';
+import type { IconGuess, PageTalk } from './icon-guess';
 import type { PageActs } from './page-acts';
 import { type PageAct, type PageAnswer, readPage, trailOf } from './page-answer';
 import { PageTrail } from './page-trail';
@@ -10,12 +11,6 @@ import type { PageView } from './page-view';
 
 // 페이지를 글로 보며 하는 일 하나 (docs/허브.md 8n장): 페이지의 글 → 모델 → 동작 → 바뀐 줄을 끝날 때까지.
 // 사진을 찍지 않아 한 차례가 짧고, 보이는 것을 한 번에 이어서 한다. 막히면 여기서 더 애쓰지 않고 화면을 보는 길로 넘긴다
-
-/** 떠 있는 빠른 모델 하나 (ClaudeTalk) */
-export interface PageTalk {
-  ask(text: string, signal: AbortSignal): Promise<string | null>;
-  close(): void;
-}
 
 const TURNS_MAX = 40;
 /** 잇달아 이만큼 못 하거나 그대로면 막힌 것 */
@@ -53,6 +48,7 @@ export class PageFlight {
     private readonly run: FlightRun,
     private readonly model: string,
     private readonly ctx: VerbContext,
+    private readonly icons: IconGuess,
   ) {
     this.learn = new PageTrail(run, view);
   }
@@ -82,8 +78,23 @@ export class PageFlight {
         reading.add(said);
         steps.add(plan.acts.length === 0 ? said : { ...said, done: false });
         this.ctx.turn?.({ say: plan.say, steps: plan.acts.length });
-        if (plan.stuck) return this.end(plan.stuck);
-        if (plan.done && plan.acts.length === 0) return this.end(plan.see ? SEE : null);
+        if (plan.name) this.learn.call(plan.name);
+        // 이름 없는 것을 누르려 하면 사람에게 묻기 전에 그림부터 본다
+        const named = plan.acts.some((a) => this.blind(a)) ? await this.named() : null;
+        if (named) {
+          text = named;
+          continue;
+        }
+        if (plan.stuck) {
+          const more = await this.named();
+          if (more === null) return this.end(plan.stuck);
+          text = more;
+          continue;
+        }
+        if (plan.done && plan.acts.length === 0) {
+          if (!plan.see) this.acts.icons.kept();
+          return this.end(plan.see ? SEE : null);
+        }
       }
       const before = this.view.lines;
       const did = plan
@@ -94,7 +105,12 @@ export class PageFlight {
       const same = !this.view.tab.dialog && before.join('\n') === this.view.lines.join('\n');
       if (plan) this.learn.turned(!same, did.code);
       const stuck = this.pace(plan?.acts ?? [], did, same);
-      if (stuck) return this.end(stuck);
+      if (stuck) {
+        const more = await this.named();
+        if (more === null) return this.end(stuck);
+        text = more;
+        continue;
+      }
       text = [did.text, notes.more(), this.learn.lines()].filter(Boolean).join('\n');
     }
   }
@@ -128,6 +144,28 @@ export class PageFlight {
     this.run.out.add(`${plan.say || '…'} (${did.map(PageFlight.line).join(' · ')})`);
     this.trail(plan.say, acts.slice(0, did.length), names, failed);
     return { text: `한 것: ${did.join(' · ')}`, failed: failed !== null, code: failed };
+  }
+
+  /** 이름 없는 아이콘의 이름을 짐작한다. 새로 알게 된 것이 없으면 null */
+  private async named(): Promise<string | null> {
+    const { out } = this.run;
+    if (!(await out.timed('think', () => this.icons.look(this.ctx.signal)))) return null;
+    await this.view.read();
+    this.rested();
+    out.add('이름 없는 아이콘을 보고 이름을 짐작함');
+    return '아직 아무것도 누르지 않았습니다. 이름 없는 아이콘을 사진으로 보고 이름을 붙였습니다("(짐작)"). 할 일에 맞는 것부터 눌러 봅니다.';
+  }
+
+  private blind(act: PageAct): boolean {
+    if (act.kind !== 'press' || typeof act.at !== 'number') return false;
+    const item = this.view.page?.items.get(act.at);
+    return item?.kind === 'press' && !item.name && !item.text;
+  }
+
+  private rested(): void {
+    this.idle = 0;
+    this.waited = 0;
+    this.repeated = 0;
   }
 
   /** 멈춘 페이지. 여기서 눌러 새 탭이 열렸으면 그 탭으로 옮긴다 */

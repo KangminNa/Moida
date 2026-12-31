@@ -87,6 +87,8 @@ export function openPage(
   const way = new PageWay(link, { model, open });
   const icons = new IconTeach(link);
   way.labels = (url) => icons.labels(url);
+  way.guessed = (label) => icons.guessed(label);
+  way.eyes = { model, open: talk('icons-prompt.md', 'prompts-hub-icons.md', 'hub-icons') };
   desktop.whole.direct(way, apis, icons);
   const set = async (on: boolean | null, busy: boolean) => {
     if (on !== null) await link.set(on);

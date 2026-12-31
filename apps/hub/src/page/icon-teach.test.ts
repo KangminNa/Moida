@@ -12,7 +12,7 @@ import type { DeskClient } from '../desktop/desk-client';
 import type { Eyes } from '../desktop/desk-eyes';
 import { DesktopHand } from '../desktop/desktop-hand';
 import { FlightSheet } from '../desktop/flight-sheet';
-import { HandError, type VerbContext } from '../hands';
+import { type ConfirmDetail, HandError, type VerbContext } from '../hands';
 import { LabelBook } from '../label-book';
 import { NoteBook } from '../note-book';
 import { RoutineBook } from '../routine-book';
@@ -99,7 +99,7 @@ after(async () => {
   chrome.kill('SIGKILL');
   await gone;
   server.close();
-  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(home, { recursive: true, force: true, maxRetries: 20 });
 });
 
 type Reply = object | ((text: string) => object);
@@ -130,7 +130,11 @@ const books = (name: string) => ({
 });
 
 /** 연습용 메신저를 열고 정한 답을 내는 모델로 다룬다 */
-async function setup(book: ReturnType<typeof books>, page: Reply[]) {
+async function setup(
+  book: ReturnType<typeof books>,
+  page: Reply[],
+  { guess, say = true }: { guess?: (content: string) => object; say?: boolean } = {},
+) {
   const { port } = new URL(address);
   const made = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURI(base)}`, {
     method: 'PUT',
@@ -139,6 +143,7 @@ async function setup(book: ReturnType<typeof books>, page: Reply[]) {
   await sleep(400);
   const told: string[] = [];
   const asked: string[] = [];
+  const details: (ConfirmDetail | undefined)[] = [];
   const eyes: Eyes = {
     ready: true,
     models: ['fast'],
@@ -168,15 +173,25 @@ async function setup(book: ReturnType<typeof books>, page: Reply[]) {
   icons.use(book.labels);
   const way = new PageWay(link, { model: 'words', open: () => talk });
   way.labels = (url) => icons.labels(url);
+  way.guessed = (label) => icons.guessed(label);
+  if (guess)
+    way.eyes = {
+      model: 'fast',
+      open: () => ({
+        ask: async (content) => JSON.stringify(guess(JSON.stringify(content))),
+        close: () => {},
+      }),
+    };
   hand.whole.direct(way, null, icons);
   const empty = <T>(key: string) => new BookFile<T>(join(home, `${id}-${key}.json`), key);
   hand.whole.notes.use(new NoteBook(empty('notes'), empty('features'), book.routines));
   const ctx: VerbContext = {
     ...{ scriptId: 's', chat: 'chat-1', signal: new AbortController().signal },
     ...{ allows: () => true, site: () => true },
-    ask: async (what) => {
+    ask: async (what, detail) => {
       asked.push(what);
-      return true;
+      details.push(detail);
+      return say;
     },
   };
   const verb = async (name: string, args: Readonly<Record<string, unknown>>) => {
@@ -188,7 +203,7 @@ async function setup(book: ReturnType<typeof books>, page: Reply[]) {
     link.close();
     await fetch(`http://127.0.0.1:${port}/json/close/${id}`);
   };
-  return { verb, close, told, asked, icons };
+  return { verb, close, told, asked, details, icons, notes: hand.whole.notes, ctx };
 }
 
 const n = (text: string, name: string): number => {
@@ -333,5 +348,111 @@ test('보내기를 해내면 정답지로 남기고 다음에 보여 준다. 이
     assert.equal(book.routines.list[0]?.ok, 1);
   } finally {
     await second.close();
+  }
+});
+
+/** 셋째 아이콘에만 이름을 붙이는 모델. 사진을 번호와 함께 받았는지도 본다 */
+const third = (name: string, sure: boolean) => (content: string) => {
+  const ns = [...content.matchAll(/"\[(\d+)\]"/g)].map((m) => Number(m[1]));
+  assert.equal(ns.length, 5);
+  assert.equal(content.match(/\/9j\//g)?.length, 5, '아이콘마다 사진 하나');
+  return { icons: [{ n: ns[2], name, sure, menu: true }] };
+};
+const blind: Reply = { say: '눌러 봄', do: [{ press: 1 }] };
+const open = (t: string) => ({ say: '열기', do: [{ press: n(t, '메신저 \\(짐작') }] });
+const named = (name: string): Reply => ({ say: '확인', do: [], done: true, name });
+
+test('이름 없는 아이콘은 누르기 전에 그림을 보고, 뻔한 메뉴면 묻지 않는다. 해낸 일은 이름과 차례로 남는다', {
+  skip,
+}, async () => {
+  const book = books('guess');
+  const first = await setup(book, [blind, open, named('메신저 열기')], {
+    guess: third('메신저', true),
+  });
+  try {
+    const out = await first.verb('do', { goal: '메신저를 열어줘' });
+    assert.equal(out.done, true, JSON.stringify(out));
+    assert.deepEqual(first.asked, []);
+    assert.doesNotMatch(first.told[0] ?? '', /여기서 전에 해낸 일/);
+    assert.match(first.told[2] ?? '', /이름 검색/);
+    assert.doesNotMatch(JSON.stringify(out), /\/9j\//, '결과(서버의 기록)에는 사진이 없다');
+    const about = await first.notes.about(
+      'chrome',
+      [{ id: 'w1', app: 'chrome', title: '업무', front: true, hidden: false }],
+      first.ctx,
+    );
+    assert.deepEqual(about?.done, ['메신저 열기'], 'Moda도 해낸 일의 이름을 본다');
+  } finally {
+    await first.close();
+  }
+  const [label] = book.labels.list;
+  assert.deepEqual(
+    [book.labels.list.length, label?.name, label?.chatId, label?.guess],
+    [1, '메신저', 'chat-1', { sure: true, menu: true }],
+  );
+  assert.deepEqual(book.routines.list[0]?.feature, '메신저 열기');
+
+  const next = await setup(book, [open, named('메신저 열기')], {
+    guess: () => assert.fail('아는 아이콘만 누르면 그림을 보지 않는다'),
+  });
+  try {
+    assert.equal((await next.verb('do', { goal: '메신저 좀 켜줘' })).done, true);
+    assert.match(next.told[0] ?? '', /여기서 전에 해낸 일:\n- 메신저 열기: .*"메신저"/);
+    assert.deepEqual(next.asked, []);
+  } finally {
+    await next.close();
+  }
+  assert.equal(book.routines.list.length, 1);
+});
+
+test('헷갈리는 아이콘은 그 사진과 함께 한 번 묻는다. 맞다고 하면 기억하고, 아니라고 하면 다시 묻지 않고 다른 길을 찾는다', {
+  skip,
+}, async () => {
+  for (const say of [false, true]) {
+    const book = books(`unsure-${say}`);
+    let at = 0;
+    const open = (t: string) => {
+      at = n(t, '메신저 \\(짐작');
+      return { say: '열기', do: [{ press: at }] };
+    };
+    const again = () => ({ say: '한 번 더', do: [{ press: at }] });
+    const end: Reply = say ? DONE : { say: '못 함', do: [], stuck: '길이 없어요' };
+    const { verb, close, told, asked, details } = await setup(
+      book,
+      say ? [blind, open, end] : [blind, open, again, end],
+      {
+        ...{ guess: third('메신저', false), say },
+      },
+    );
+    try {
+      await verb('do', { goal: '메신저를 열어줘' });
+      assert.deepEqual(asked, ['"메신저" 아이콘 누르기']);
+      if (!say) assert.match(told[2] ?? '', /"메신저" 아이콘이 아니라고 했습니다/);
+      assert.equal(details[0]?.title, '"메신저" 아이콘이 맞나요?');
+      assert.equal(Buffer.from(details[0]?.icon ?? '', 'base64').readUInt16BE(0), 0xffd8);
+    } finally {
+      await close();
+    }
+    assert.deepEqual(
+      book.labels.list.map((l) => l.guess),
+      say ? [{ sure: false, menu: true, yes: true }] : [],
+    );
+  }
+});
+
+test('지우기로 알아낸 아이콘은 뻔해 보여도 묻는다', { skip }, async () => {
+  const steps = [
+    blind,
+    (t: string) => ({ say: '지움', do: [{ press: n(t, '휴지통 비우기') }] }),
+    DONE,
+  ];
+  const { verb, close, asked } = await setup(books('danger'), steps, {
+    guess: third('휴지통 비우기', true),
+  });
+  try {
+    await verb('do', { goal: '첫 화면을 열어줘' });
+    assert.deepEqual(asked, ['"휴지통 비우기" 누르기']);
+  } finally {
+    await close();
   }
 });

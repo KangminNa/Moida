@@ -1,4 +1,4 @@
-// 알려 준 아이콘 이름 (docs/허브.md 8n-2장). core의 labels{items[{id, site, name, photo, at, chatId}]}.
+// 알려 주거나 알아낸 아이콘 이름 (docs/허브.md 8n-2 · 8n-3장). core의 labels{items[{id, site, name, photo, at, chatId, found}]}.
 // 권한 탭의 목록과 알려 준 대화의 카드. app.js의 h · send · state를 쓴다 (함께 읽힌다)
 
 const labelItems = () => (Array.isArray(state.labels?.items) ? state.labels.items : []);
@@ -8,7 +8,7 @@ function labelsView() {
   const items = labelItems();
   if (items.length === 0) return null;
   return [
-    h('div', { class: 'lab' }, '알려 준 이름'),
+    h('div', { class: 'lab' }, '아이콘 이름'),
     h('div', { class: 'card grants' }, items.map(labelRow)),
     h('div', { class: 'hint' }, icon('lock', 14), '아이콘 사진과 이름은 이 컴퓨터에만 저장해요'),
   ];
@@ -29,7 +29,7 @@ function labelRow(l) {
       'div',
       { class: 'w' },
       h('div', null, l.name),
-      h('div', null, `${l.site} · 직접 알려 준 이름`),
+      h('div', null, `${l.site} · ${l.found ? 'Moda가 알아낸 이름' : '직접 알려 준 이름'}`),
     ),
     h(
       'button',

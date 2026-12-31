@@ -27,6 +27,11 @@ export class PageTrail {
     return this.run.routine.page(this.place());
   }
 
+  /** 모델이 붙인 이 일의 이름 */
+  call(name: string): void {
+    this.run.routine.call(name, this.place());
+  }
+
   did(act: PageAct, name: string, sent: string | null): void {
     const { routine } = this.run;
     const place = this.place();

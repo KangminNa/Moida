@@ -52,8 +52,8 @@ export class PageSnap {
   private readonly parents = new Map<number, number>();
   /** 라벨 요소 → 라벨이 가리키는 칸 */
   private readonly labels = new Map<number, number>();
-  /** 알려 준 이름 (요소의 번호 → 이름) */
-  private readonly taught = new Map<number, string>();
+  /** 알려 주거나 짐작한 이름 (요소의 번호 → 이름) */
+  private readonly taught = new Map<number, IconLabel>();
   private readonly nodes: { n: SnapNodes; i: number; item: PageItem }[] = [];
   private cur: string[] = [];
 
@@ -160,12 +160,13 @@ export class PageSnap {
     if (!hit || !n.reachable(i)) return false;
     const own = inner && point ? n.inline(i) : '';
     const said = String(a?.name?.value || own || n.text(i) || n.attr(i, 'placeholder'));
-    const taught = this.taught.get(n.id(i));
+    const label = this.taught.get(n.id(i));
+    const taught = label?.name;
     const name = said || taught || '';
     const number = this.numbers.number(n.frame, n.id(i));
     const item: PageItem = {
       ...this.item(n, i, kind, name.replace(/\s+/g, ' ').trim(), number),
-      ...(taught ? { taught } : {}),
+      ...(taught ? { taught, ...(label?.guess ? { guess: label } : {}) } : {}),
     };
     this.items.set(item.n, item);
     this.nodes.push({ n, i, item });
@@ -253,8 +254,9 @@ export class PageSnap {
   }
 
   /** 알려 준 이름은 그렇다고 적는다: 화면의 글이 아니다 */
-  private static shown({ name, taught }: PageItem): string {
+  private static shown({ name, taught, guess }: PageItem): string {
     if (!taught) return name;
+    if (guess) return `${taught} (짐작${guess.guess?.sure ? '' : ', 확실하지 않음'})`;
     return name === taught ? `${name} (알려 준 이름)` : `${name} (알려 준 이름: ${taught})`;
   }
 

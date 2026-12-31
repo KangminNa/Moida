@@ -20,6 +20,8 @@ export class PageView {
   private told: readonly string[] = [];
   private readonly numbers = new PageNumbers();
   private moves = 0;
+  /** 이 일을 하며 짐작한 아이콘 이름 (icon-guess.ts) */
+  guesses: readonly IconLabel[] = [];
 
   constructor(
     public tab: PageTab,
@@ -74,7 +76,7 @@ export class PageView {
           ax.set(node.backendDOMNodeId, node);
     if (this.tab.dialog) return false;
     const url = snap.strings[snap.documents[0]?.documentURL ?? -1] ?? '';
-    this.snap = new PageSnap(snap, ax, this.numbers, this.labels(url));
+    this.snap = new PageSnap(snap, ax, this.numbers, [...this.labels(url), ...this.guesses]);
     return true;
   }
 

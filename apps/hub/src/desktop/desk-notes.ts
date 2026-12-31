@@ -17,16 +17,20 @@ import { ACTS_MAX, TrailMask } from './trail-mask';
 
 /** 자취에 싣는 차례의 수 (서버의 한도와 같다) */
 const TURNS_MAX = 40;
+/** hub_look에 싣는 해낸 일의 수 */
+const DONE_MAX = 20;
 /** 이만큼 헛디뎠으면 끝내 해냈어도 막혔던 일 */
 const SLIPS = 2;
 /** 고르지 않았을 때 카드에 쓰는 글자 수. 넘는 카드는 이름과 언제 쓰는지만 */
 const CARDS_MAX = 2500;
 const HOST = /^(?=.{4,253}$)([a-z0-9-]+\.)+([a-z]{2,63}|xn--[a-z0-9-]+)$/;
 
-/** hub_look의 note: 사용법의 줄과 고를 기능의 이름 */
+/** hub_look의 note: 사용법의 줄, 고를 기능의 이름, 정답지가 있는 일의 이름 */
 export interface LookNote extends NotePlace {
   readonly lines: readonly string[];
   readonly features: readonly Pick<AppFeature, 'name' | 'when'>[];
+  /** 카드는 없어도 여기서 해낸 적이 있어 정답지가 있는 일 */
+  readonly done: readonly string[];
 }
 
 export class DeskNotes {
@@ -71,8 +75,13 @@ export class DeskNotes {
   private noteOf({ app, site }: NotePlace): LookNote | null {
     const lines = this.book?.find({ app, site })?.lines ?? [];
     const cards = this.book?.cards({ app, site }) ?? [];
-    if (lines.length === 0 && cards.length === 0) return null;
-    return { app, site, lines, features: cards.map(({ name, when }) => ({ name, when })) };
+    const features = cards.map(({ name, when }) => ({ name, when }));
+    const done = (this.book?.routines.at({ app, site }) ?? [])
+      .map((r) => r.feature)
+      .filter((name) => !features.some((f) => f.name === name))
+      .slice(0, DONE_MAX);
+    if (lines.length + features.length + done.length === 0) return null;
+    return { app, site, lines, features, done };
   }
 
   /** 창의 자리: 앱 이름이나 사이트. was와 같은 사이트면 시크릿인지 다시 보지 않는다 */

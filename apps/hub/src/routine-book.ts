@@ -47,6 +47,11 @@ export class RoutineBook {
     return this.file.list.find((r) => RoutineBook.same(r, { ...place, feature })) ?? null;
   }
 
+  /** 그 자리에서 해낸 적이 있는 것들. 최근 것부터 */
+  at({ app, site }: NotePlace): readonly Routine[] {
+    return this.file.list.filter((r) => r.app === app && r.site === site && r.steps.length > 0);
+  }
+
   /** 끝까지 눌러 해냈다 */
   hit(r: Routine): void {
     this.put(r, { ...r, ok: r.ok + 1, miss: 0 });

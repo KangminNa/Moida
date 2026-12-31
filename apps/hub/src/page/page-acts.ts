@@ -2,6 +2,8 @@ import type { DeskBrowser } from '../desktop/desk-browser';
 import { DeskPolicy } from '../desktop/desk-policy';
 import { DeskTouch } from '../desktop/desk-touch';
 import { HandError, type VerbContext } from '../hands';
+import type { IconLabel } from '../label-book';
+import { IconTrust } from './icon-trust';
 import { PAGE_KEYS, type PageAct, type PageKey, type PageSpot } from './page-answer';
 import type { PageItem } from './page-shapes';
 import type { PageView } from './page-view';
@@ -45,6 +47,8 @@ export class PageActs {
   /** 이 페이지에서 쓴 칸과 글. 보내기 · Enter를 물을 때 사람에게 보인다 */
   private readonly written = new Map<string, string>();
   private moves = 0;
+  /** 알아낸 아이콘 이름을 믿고 누를지, 묻고 기억할지 */
+  readonly icons: IconTrust;
 
   constructor(
     private readonly view: PageView,
@@ -52,7 +56,10 @@ export class PageActs {
     private readonly browser: DeskBrowser,
     private readonly ctx: VerbContext,
     private readonly wait: (ms: number) => Promise<unknown>,
-  ) {}
+    guessed: (label: IconLabel) => void = () => {},
+  ) {
+    this.icons = new IconTrust(ctx, guessed);
+  }
 
   /** 방금 한 동작으로 나갔을 글. 보내기가 아니면 null */
   private out: string | null = null;
@@ -108,7 +115,7 @@ export class PageActs {
       throw new HandError('not_found', `${PageActs.label(item)}은 choose로 고릅니다`);
     await this.site(item.url);
     const wrote = this.wrote();
-    const { taught = '' } = item;
+    const { taught = '', guess } = item;
     const typed = typeof at === 'string' ? at : '';
     const said = [item.name, item.text, typed, taught].filter(Boolean);
     const short = (n: string) => n.length <= NAME_MAX || item.button;
@@ -118,11 +125,13 @@ export class PageActs {
         : said.find(
             (n) => short(n) && (DeskPolicy.riskyName(n) || (!!wrote && DeskPolicy.outgoing(n))),
           );
-    if (risky) {
-      await this.ask(`"${risky}" 누르기${wrote}`, risky);
-      await this.again(item);
-    }
+    // 알아낸 이름: 흔한 메뉴 그림이고 쓴 글이 없으면 눌러 본다. 아니면 사람에게 한 번 묻고 답을 기억한다
+    const doubt = !risky && guess && !this.icons.trusts(guess, wrote);
+    if (risky) await this.ask(`"${risky}" 누르기${wrote}`, risky);
+    else if (doubt) await this.icons.ask(guess, wrote);
+    if (risky || doubt) await this.again(item);
     await this.click(item);
+    if (guess) this.icons.pressed(guess);
     if (risky) {
       if (said.some((n) => SENDS.test(n) || DeskPolicy.outgoing(n))) this.out = this.last();
       this.written.clear();

@@ -31,6 +31,11 @@ cpSync(
   join(root, '../../skills/moida-runner/references/prompts-hub-page.md'),
   join(dist, 'page-prompt.md'),
 );
+// 이름 없는 아이콘의 이름을 짐작하는 모델의 지시문 (docs/허브.md 8n-3장)
+cpSync(
+  join(root, '../../skills/moida-runner/references/prompts-hub-icons.md'),
+  join(dist, 'icons-prompt.md'),
+);
 // 사이트의 요청이 읽기만 하는지 보는 모델의 지시문 (docs/허브.md 8o장)
 cpSync(
   join(root, '../../skills/moida-runner/references/prompts-hub-api.md'),

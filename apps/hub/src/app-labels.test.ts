@@ -65,8 +65,8 @@ test('알려 준 이름은 그 답 아래에 카드로, 권한 탭에 목록으�
   const label = { site: 'erp.example', photo };
   bridge.tell('labels', {
     items: [
-      { ...label, id: 'aa', name: '메신저', at: time(2), chatId: CHAT },
-      { ...label, id: 'bb', name: '게시판', at: time(2), chatId: null },
+      { ...label, id: 'aa', name: '메신저', at: time(2), chatId: CHAT, found: false },
+      { ...label, id: 'bb', name: '게시판', at: time(2), chatId: null, found: true },
     ],
   });
   await page.goto(url);
@@ -96,11 +96,28 @@ test('알려 준 이름은 그 답 아래에 카드로, 권한 탭에 목록으�
   await shoot(page, 'teach-card');
   await card.getByRole('button', { name: 'erp.example 메신저 이름 지우기' }).click();
   await page.getByRole('button', { name: '설정', exact: true }).click();
-  await page.getByText('알려 준 이름', { exact: true }).waitFor();
+  await page.getByText('아이콘 이름', { exact: true }).waitFor();
+  await page.getByText('erp.example · Moda가 알아낸 이름').waitFor();
   await page.getByRole('button', { name: 'erp.example 게시판 이름 지우기' }).click();
   await shoot(page, 'teach-list');
   assert.deepEqual(offs, ['aa', 'bb']);
   bridge.tell('labels', { items: [] });
-  await page.getByText('알려 준 이름', { exact: true }).waitFor({ state: 'detached' });
+  await page.getByText('아이콘 이름', { exact: true }).waitFor({ state: 'detached' });
+
+  // 알아낸 이름이 맞는지 묻는 창: 그 아이콘의 사진과 아니요 · 맞아요
+  const what = '"메신저" 아이콘 누르기';
+  const detail = {
+    ...{ title: '"메신저" 아이콘이 맞나요?', icon: photo },
+    fields: [],
+  };
+  const answer = bridge.ask({
+    ...{ hand: 'desktop', verb: 'do', what, detail, target: null, goal: '메신저 열기' },
+  });
+  await page.getByText('"메신저" 아이콘이 맞나요?').waitFor();
+  assert.equal(await page.getByRole('alertdialog').locator('.labpic img').count(), 1);
+  await page.getByRole('button', { name: '아니요', exact: true }).waitFor();
+  await shoot(page, 'icon-ask');
+  await page.getByRole('button', { name: '맞아요', exact: true }).click();
+  assert.equal(await answer, true);
   assert.deepEqual(errors, []);
 });

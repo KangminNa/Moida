@@ -2,17 +2,16 @@ import { HandError, type VerbContext } from '../hands';
 import { type IconLabel, type IconMark, LabelBook } from '../label-book';
 import type { ChromeLink } from './chrome-link';
 import { IconMarks } from './icon-marks';
+import { shootIcon } from './icon-shot';
 import { openWire } from './open-wire';
 import type { PageItem } from './page-shapes';
 import { PageTab } from './page-tab';
 import { PageView } from './page-view';
-import { PageLost } from './page-wire';
 
 // 사람이 알려 준 아이콘을 이름으로 저장한다 (docs/허브.md 8n-2장). 아이콘마다 작게 찍어 Moda에게만 보이고,
 // Moda가 사람이 준 사진과 같은 것을 골라 이름을 붙인다. 사진은 서버의 기록에 가지 않는다
 
 type Args = Readonly<Record<string, unknown>>;
-type Quad = readonly number[];
 
 interface Shown {
   readonly item: PageItem;
@@ -26,9 +25,6 @@ export interface IconPhoto {
 }
 
 const SHOWN_MAX = 40;
-/** 찍은 사진의 긴 변 (px) */
-const PHOTO_SIDE = 96;
-const PHOTO_ZOOM = 4;
 const READ_MS = 3000;
 const KEPT = 20;
 /** 이름은 페이지를 읽은 글에 그대로 들어간다: 따옴표 · 줄바꿈이 없게 */
@@ -62,6 +58,11 @@ export class IconTeach {
   /** 그 주소에서 알려 준 이름들 (PageWay) */
   labels(url: string): readonly IconLabel[] {
     return this.book?.of(LabelBook.site(url)) ?? [];
+  }
+
+  /** 일을 해내며 알아낸 이름 (icon-guess.ts) */
+  guessed(label: IconLabel): void {
+    this.book?.guess(label);
   }
 
   /** 그 스크립트가 찍은 아이콘들. 한 번 읽으면 비운다 */
@@ -106,7 +107,7 @@ export class IconTeach {
       for (const { item, mark } of order) {
         if (icons.length >= SHOWN_MAX) break;
         ctx.signal.throwIfAborted();
-        const photo = await IconTeach.shoot(tab, item);
+        const photo = await shootIcon(tab, item);
         if (photo) icons.push({ item, mark, photo });
       }
       this.looked = { site, icons, marks: all.map(({ mark }) => mark) };
@@ -151,42 +152,5 @@ export class IconTeach {
   private static said({ name, taught }: PageItem): object {
     if (taught) return { taught };
     return name ? { name: name.slice(0, 40) } : {};
-  }
-
-  /** 아이콘 하나만. 화면 밖이거나 사라졌으면 null */
-  private static async shoot(tab: PageTab, item: PageItem): Promise<string | null> {
-    try {
-      const { quads } = await tab.send<{ quads: Quad[] }>('DOM.getContentQuads', {
-        backendNodeId: item.id,
-      });
-      const [q] = quads;
-      if (!q) return null;
-      const xs = [q[0], q[2], q[4], q[6]].map(Number);
-      const ys = [q[1], q[3], q[5], q[7]].map(Number);
-      const [x, y] = [Math.min(...xs), Math.min(...ys)];
-      const [width, height] = [Math.max(...xs) - x, Math.max(...ys) - y];
-      const { cssVisualViewport: at } = await tab.send<{
-        cssVisualViewport: {
-          pageX: number;
-          pageY: number;
-          clientWidth: number;
-          clientHeight: number;
-        };
-      }>('Page.getLayoutMetrics');
-      if (width < 4 || height < 4 || x < 0 || y < 0) return null;
-      if (x + width > at.clientWidth || y + height > at.clientHeight) return null;
-      const { data } = await tab.send<{ data: string }>('Page.captureScreenshot', {
-        format: 'jpeg',
-        quality: 80,
-        clip: {
-          ...{ x: x + at.pageX, y: y + at.pageY, width, height },
-          scale: Math.min(PHOTO_ZOOM, PHOTO_SIDE / Math.max(width, height)),
-        },
-      });
-      return data;
-    } catch (error) {
-      if (error instanceof PageLost) throw error;
-      return null;
-    }
   }
 }
