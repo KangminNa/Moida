@@ -1,7 +1,7 @@
 import { laneOf } from './acting-lane';
 import { ActingLock } from './acting-lock';
 import type { Guest } from './guest';
-import type { Confirm, Hands } from './hands';
+import { type Confirm, type Hands, modeOf } from './hands';
 import { type L2, NO_L2 } from './l2';
 import type { CopyFolder, Permits } from './permits';
 import type { PreviewMode } from './preview-mode';
@@ -193,7 +193,8 @@ export class HubRuns {
       lock: this.lock,
       lane: (steps) => {
         const copies = deps.copies?.() ?? [];
-        const lane = laneOf(steps, script.scope, deps.hands, copies, owner);
+        const once = opts.owner === undefined && this.closes(steps);
+        const lane = { ...laneOf(steps, script.scope, deps.hands, copies, owner), once };
         return opts.sends ? { ...lane, now: true } : lane;
       },
       permits: guest ? () => guest.permits : (opts.permits ?? deps.permits),
@@ -232,6 +233,17 @@ export class HubRuns {
         this.guests.delete(id);
         deps.notify();
       });
+  }
+
+  /**
+   * 무언가를 하고 끝나는 스크립트인가. 서버가 맡긴 것은 언제 작업이 끝나는지 모른다: 보고 끝났으면 본 것을 이어서 누르고,
+   * 하고 끝났으면(hub_do · 명령) 바로 넘겨도 된다. 붙들고 있으면 같은 말을 이어받은 이 컴퓨터의 Moda가 1분을 기다린다
+   */
+  private closes(steps: readonly StepSpec[]): boolean {
+    const last = steps.at(-1);
+    if (last?.kind !== 'exact') return false;
+    const verb = this.deps.hands.verb(last.hand, last.verb);
+    return verb !== null && modeOf(verb, last.args ?? {}) !== 'read';
   }
 
   private remember(id: string, end: Readonly<Record<string, unknown>>): void {

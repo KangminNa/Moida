@@ -171,7 +171,9 @@ const send = connect();
 function connect() {
   const tauri = window.__TAURI__;
   if (tauri?.event && tauri?.core) {
-    const send = (msg) => tauri.core.invoke('hub_send', { line: JSON.stringify(msg) });
+    // core가 아직 안 떴으면 거절된다: 뜨면 up을 받고 다시 청한다
+    const send = (msg) =>
+      tauri.core.invoke('hub_send', { line: JSON.stringify(msg) }).catch(() => {});
     tauri.event.listen('hub', (e) => take(String(e.payload))).then(() => send({ type: 'hello' }));
     return send;
   }
@@ -193,6 +195,7 @@ function take(line) {
   } catch {
     return;
   }
+  if (msg.type === 'up') coreUp();
   if (msg.type === 'status') {
     if (msg.paused !== state.status?.paused) placeStale();
     state.status = msg;
@@ -900,6 +903,14 @@ function watchWorks(out) {
   if (open === worksOpen) return;
   worksOpen = open;
   send({ type: 'works', open });
+}
+
+/** core가 새로 떴다: 앞의 core가 하던 것은 없다. 보고 있는 목록과 작업을 다시 청한다 */
+function coreUp() {
+  state.run = null;
+  worksOpen = false;
+  send({ type: 'watch', open: document.visibilityState === 'visible' });
+  if (state.on.chatId) send({ type: 'job', do: 'open', chatId: state.on.chatId });
 }
 
 /** 창이 보이는 동안만 core가 화면을 찍는다 */

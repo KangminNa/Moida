@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Hands, NO_CONFIRM } from '../hands';
+import { type HandDriver, Hands, NO_CONFIRM } from '../hands';
 import { HubLink } from '../hub-link';
 import type { Socket } from '../hub-link-options';
 import { NO_L2 } from '../l2';
@@ -57,13 +57,13 @@ const SCRIPT = {
   limits: { seconds: 5, retries: 0, l2_turns: 1 },
 };
 
-async function setup(opts: { welcome?: boolean } = {}) {
+async function setup(opts: { welcome?: boolean; hands?: Hands } = {}) {
   const sockets: FakeSocket[] = [];
   const link = new HubLink({
     server: 'https://moida.example.com',
     token: 'tok',
     identity: { name: '노트북', os: 'linux', arch: 'x64', appVersion: '0.1.0' },
-    hands: new Hands(),
+    hands: opts.hands ?? new Hands(),
     l2: NO_L2,
     confirm: NO_CONFIRM,
     socket: () => {
@@ -291,4 +291,50 @@ test('앱이 쥐지 않은 로컬 스크립트를 서버가 다시 보내면 돌
     summary: '앱이 다시 켜져 이어 하지 않았어요',
   });
   assert.equal(socket.sent.filter((m) => m.data.kind === 'step.start').length, 0);
+});
+
+test('서버가 맡긴 화면 일이 끝나면 이어받은 Moda가 바로 한다. 보기만 했으면 이어서 누를 때까지 붙든다', async (t) => {
+  const verb = (mode: 'read' | 'write') => ({
+    mode,
+    target: () => null,
+    confirm: () => false,
+    run: async () => ({}),
+  });
+  const desktop = {
+    name: 'desktop',
+    verbs: { do: verb('write'), screen: verb('read') },
+    matches: async () => false,
+    glance: async () => '',
+  } as unknown as HandDriver;
+  const { link, mcp, socket, tool } = await setup({ hands: new Hands([desktop]) });
+  t.after(() => mcp.stop());
+  socket.deliver('grants', { paused: false, grants: [{ ...GRANT, hand: 'desktop' }] });
+  /** 서버가 맡긴 한 단계를 끝까지 */
+  const serve = async (step: string) => {
+    const id = crypto.randomUUID();
+    socket.deliver('script', {
+      id,
+      dryRun: false,
+      script: {
+        goal: '민준에게 안녕 보내기',
+        scope: { hands: ['desktop'] },
+        steps: [{ kind: 'exact', hand: 'desktop', verb: step, args: {} }],
+        limits: { seconds: 5, retries: 0, l2_turns: 0 },
+      },
+    });
+    const ended = () =>
+      socket.sent.find((m) => m.data.scriptId === id && m.data.kind === 'script.end');
+    for (let i = 0; i < 100 && !ended(); i++) await new Promise((r) => setTimeout(r, 10));
+    const end = ended()?.data.data as { status: string } | undefined;
+    assert.equal(end?.status, 'done');
+  };
+  const act = { why: '이어서', steps: [{ verb: 'do' }], look: 'none', wait_seconds: 1 };
+  await serve('do');
+  const next = await tool('pc_act', act);
+  assert.equal(next.status, 'done', JSON.stringify(next.waiting));
+  link.local.left(TASK);
+  await serve('screen');
+  const held = await tool('pc_act', act, OTHER);
+  assert.deepEqual([held.status, held.waiting], ['running', { for: 'queue', ahead: 1 }]);
+  await tool('pc_stop', { script_id: held.id }, OTHER);
 });

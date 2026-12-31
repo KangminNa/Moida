@@ -2,7 +2,7 @@
 //   사본 안의 파일 · 셸(copy)    → 사본마다 하나씩
 //   데스크톱(screen)             → 컴퓨터에 하나. 스크립트가 아니라 작업(owner)이 빌린다
 //   그 밖(all)                   → 모두와 차례대로 (셸이 다른 일이 쓰는 폴더를 건드리는 교차를 막는다)
-// 화면을 빌린 작업이 끝나거나(leave) 1분 동안 화면을 쓰지 않으면 다음 작업에 넘긴다. 넘길 때마다 handover로 알려
+// 화면을 빌린 작업이 끝나거나(leave) 1분 동안 화면을 쓰지 않으면 다음 작업에 넘긴다. 이을 것이 없는 스크립트(once)는 끝나자마자 넘긴다. 넘길 때마다 handover로 알려
 // 앞의 화면을 보고 정한 자리를 버리게 한다.
 // 미리 보기(dry_run)는 손을 대지 않아 줄을 서지 않는다. 기다리는 동안 앞에 몇 개가 있는지 알리고(queued), 멈추면 줄에서 빠진다
 
@@ -15,6 +15,8 @@ export interface Lane {
   readonly all: boolean;
   /** 사람이 방금 눌러 보낸 것: 빌린 작업을 기다리지 않고 스크립트 사이에 끼어든다 */
   readonly now?: boolean;
+  /** 이을 스크립트가 없다: 끝나면 화면을 붙들지 않는다 */
+  readonly once?: boolean;
 }
 
 export const ALONE: Lane = { copy: null, screen: null, all: true };
@@ -76,7 +78,10 @@ export class ActingLock {
     const lane = this.running.get(id);
     if (!lane) return;
     this.running.delete(id);
-    if (lane.screen !== null && lane.screen === this.seat) this.rest(lane.screen);
+    if (lane.screen !== null && lane.screen === this.seat) {
+      if (lane.once) this.leave(lane.screen);
+      else this.rest(lane.screen);
+    }
     this.pump();
   }
 
