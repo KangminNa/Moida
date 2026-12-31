@@ -15,7 +15,7 @@ import { computerName, railShown, type WorkPlace } from './work-rail';
 /** 세션이 없는 프로젝트는 이만큼만 편다 */
 const IDLE_SHOWN = 4;
 
-// 왼쪽 목록의 기본 모양 (2026-12-30, 앱의 작업 목록과 같게): 데스크톱 작업, 그 아래 프로젝트마다 코드 작업, 끝에 서버의 대화.
+// 왼쪽 목록의 기본 모양 (2026-12-30, 앱의 작업 목록과 같게): 폴더 없이 하는 작업, 그 아래 프로젝트마다 코드 작업, 끝에 서버의 대화.
 // 앱은 그 컴퓨터 하나를 보고 여기는 모든 컴퓨터를 보므로 줄마다 컴퓨터 이름을 적는다. 묶는 규칙은 work-list.ts
 export function WorkList({
   chats,
@@ -85,7 +85,7 @@ export function WorkList({
   return (
     <>
       <section className="work-list">
-        <ListHead name="데스크톱 작업" label="새 데스크톱 작업" onNew={() => onNew('desk')} />
+        <ListHead name="작업" label="새 작업" onNew={() => onNew('desk')} />
         {lists.desk.length > 0 ? (
           rows('desk', lists.desk, 'desk')
         ) : (

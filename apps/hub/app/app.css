@@ -1893,6 +1893,77 @@ button.code-job:hover {
   font-size: 12px;
   color: var(--faint);
 }
+/* 화면과 코드를 오간 순서 (trail.js) */
+.trail {
+  display: grid;
+  gap: 2px;
+}
+.did + .trail-i,
+.tree + .trail-i {
+  margin-top: 6px;
+}
+.trail-i {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+  padding: 5px 0;
+}
+.trail-i svg {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.trail-i b {
+  display: block;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.trail-i small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.trail-i.now b {
+  color: var(--run);
+}
+.trail-i.fail small {
+  color: var(--danger);
+}
+.did-at {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.both-t {
+  color: var(--ink);
+}
+.pane-h > .both-t + span {
+  flex: 1;
+  text-align: right;
+}
+.both-f {
+  flex: 1;
+  max-width: none;
+  min-width: 0;
+}
+.both-s {
+  flex: 1.15 1 0;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+  background: var(--panel);
+}
+.both-s .shot {
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0 auto;
+  border-radius: 9px;
+}
 /* 바뀐 줄 · 파일 */
 .pane-h {
   display: flex;

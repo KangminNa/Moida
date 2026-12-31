@@ -23,25 +23,18 @@ import { pickComputer, readSlash, WORK_SLASH } from './work-slash';
 /** 고르기의 특별한 값: 사본을 원본의 지금 커밋에서 */
 const NOW = '';
 
-/** 무엇을 할지 묻는 말과 눌러 채우는 예 (앞의 둘은 앱의 새 작업과 같다, apps/hub/app/talk.js) */
+/** 눌러 채우는 예. 컴퓨터에서 하는 일은 앱의 새 작업과 같다 (apps/hub/app/talk.js) */
 const HELLO = {
-  code: {
-    title: '어떤 코드를 고칠까요?',
-    placeholder: '이 프로젝트에서 할 일',
+  pc: {
+    placeholder: '할 일을 적어 주세요',
     tries: [
-      '이 폴더가 어떤 프로젝트인지 설명해줘',
+      '이 화면에서 나는 오류를 찾아 고쳐줘',
       '테스트 돌려보고 깨진 것 고쳐줘',
-      'README를 지금 코드에 맞게 고쳐줘',
+      '메일로 온 수정 요청을 코드에 반영해줘',
     ],
   },
-  desk: {
-    title: '화면에서 무엇을 할까요?',
-    placeholder: '이 컴퓨터에서 할 일',
-    tries: ['다운로드 폴더 정리해줘', '크롬에서 메일 열어줘', '다운로드에서 제일 큰 파일 뭐야?'],
-  },
   talk: {
-    title: '무엇을 할까요?',
-    placeholder: '무엇을 할까요?',
+    placeholder: '할 일을 적어 주세요',
     tries: ['이번 주에 한 일 정리해줘', '지난번에 하던 일 이어서 해줘', '무엇을 맡길 수 있어?'],
   },
 } as const;
@@ -83,7 +76,7 @@ export function WorkFresh({
   const lead = useLead().data?.lead?.tool ?? null;
   const [projectId, setProjectId] = useState(seat.projectId);
   const project = useProjects().data?.items.find((p) => p.id === projectId) ?? null;
-  const hello = HELLO[place.workDir || projectId ? 'code' : hubId ? 'desk' : 'talk'];
+  const hello = HELLO[hubId ? 'pc' : 'talk'];
   /** 예를 누르면 입력 칸을 그 글로 새로 그린다. 쓰기 시작하면 예를 거둔다 */
   const [draft, setDraft] = useState({ text: '', n: 0 });
   const [typed, setTyped] = useState('');
@@ -132,7 +125,7 @@ export function WorkFresh({
     <div className="work-fresh">
       <div className="work-hello">
         <ModaFace size={60} />
-        <h1>{hello.title}</h1>
+        <h1>무엇을 할까요?</h1>
         {typed === '' && (
           <div className="work-tries">
             {hello.tries.map((text) => (
@@ -197,6 +190,7 @@ export function WorkFresh({
                 key={hubId}
                 hubId={hubId}
                 value={place.workDir}
+                none="폴더는 필요하면 Moda가 골라요"
                 onPick={(workDir) => {
                   setPlace({ ...NO_PLACE, workDir });
                   return true;

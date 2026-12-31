@@ -71,9 +71,9 @@ function run(preview: boolean): void {
   const moda = new AppModa(
     (line) => {
       tools.overlap.heard(line);
+      ask.heard(line);
       if (!line) return od.buddy.clear();
       od.buddy.heard(line);
-      ask.heard(line);
     },
     new OwnClaude(join(hubHome, 'hub-claude.json')),
     new OwnCodex(join(hubHome, 'hub-codex.json')),
@@ -163,7 +163,11 @@ function run(preview: boolean): void {
   screen.open();
   const board = new RunBoard({
     thumb: () => hands.thumb(),
-    changed: (what) => (what === 'run' ? od.ran(board.run) : bridge.today(board.today)),
+    changed: (what) => {
+      if (what === 'today') return bridge.today(board.today);
+      od.ran(board.run);
+      ask.trail.ran(board.run);
+    },
   });
   // 오래 도는 명령 · 되돌리기 목록 (H3b): 바뀌면 앱 화면과 서버에
   opened.show(bridge, () => link?.procsChanged());
@@ -215,7 +219,7 @@ function run(preview: boolean): void {
         moda.useFolders(workspaces.folders(status.paused, status.grants));
         ready();
       },
-      observer: board,
+      observer: ask.trail.beside(board),
       procs: shell.procs,
       onL2Answer: (re, body) => serverL2.answered(re, body),
       books,

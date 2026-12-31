@@ -340,7 +340,7 @@
   font-size: 0.75rem;
 }
 
-/* 앱과 같은 묶음 (WorkList): 데스크톱 작업 · 프로젝트 · 대화 */
+/* 앱과 같은 묶음 (WorkList): 작업 · 프로젝트 · 대화 */
 .work-list {
   padding-top: 6px;
 }
@@ -506,7 +506,7 @@
   color: var(--muted);
 }
 
-/* 데스크톱 작업 · 대화: 왼쪽에 그림 하나, 오른쪽에 두 줄 */
+/* 작업 · 대화: 왼쪽에 그림 하나, 오른쪽에 두 줄 */
 .work-row:is([data-as="desk"], [data-as="talk"]) {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);

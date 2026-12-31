@@ -37,9 +37,8 @@ function addClose() {
 
 /** 받은 폴더에서 새 작업 */
 function addEnter(folder) {
-  PLACE.folder = folder;
   addClose();
-  tabOpen(null, 'code');
+  tabFresh(folder);
 }
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js의 take가 부른다

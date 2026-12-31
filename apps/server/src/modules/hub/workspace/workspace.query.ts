@@ -125,6 +125,13 @@ export class WorkspaceQuery extends BaseQuery {
     return seen.map((s) => s?.same === true);
   }
 
+  /** 폴더마다 사본을 만들 수 없는 까닭 (platform HubRepos, 5d-11장). 내 컴퓨터만 */
+  async reasonsOf(actor: Actor, hubId: string, paths: readonly string[]) {
+    await this.hubs.gateOf(actor, hubId);
+    if (!this.links.takes(hubId)) return paths.map(() => null);
+    return Promise.all(paths.map((path) => this.look(hubId, path, null, { brief: true })));
+  }
+
   /** wish: 앱이 더 볼 것 (O5c). repo면 그 저장소인지만 빨리 보고, ship이면 원격에 올라간 만큼을 센다 */
   private look(
     hubId: string,

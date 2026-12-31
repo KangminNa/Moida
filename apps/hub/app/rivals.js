@@ -153,7 +153,7 @@ function rivalRow(row, at) {
 /** 입력 칸 위의 후보 칸 */
 // biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function rivalPick() {
-  if (!RIVAL.rows || state.on.chatId || state.kind !== 'code' || !placeFolder()) return null;
+  if (!RIVAL.rows || state.on.chatId || !placeFolder()) return null;
   const problem = rivalProblem();
   const items = RIVAL.engines?.items ?? [];
   const next = items.length > 0 && RIVAL.rows.length < RIVALS_MAX && rivalNext(RIVAL.rows);

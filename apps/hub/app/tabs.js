@@ -1,4 +1,5 @@
 // 열어 둔 작업들의 탭 (docs/허브.md 8d장). 탭 하나 = {kind, chatId, files, show, pane, side}이고 chatId가 null이면 새 작업이다.
+// 새 작업은 종류를 고르지 않는다 (5d-11장): 시작할 때는 화면 일이고, 폴더가 붙으면 목록의 kind를 따라 코드 일이 된다.
 // core는 지금 보는 작업 하나의 대화만 보낸다(job). app.js보다 먼저 읽힌다
 const tabNew = (kind, chatId = null) => ({
   kind,
@@ -11,6 +12,9 @@ const tabNew = (kind, chatId = null) => ({
   rival: null,
   /** 오른쪽 칸에서 고른 것. null이면 종류의 처음 것 */
   side: null,
+  /** 화면과 코드 탭에서 고른 위의 화면 · 아래의 파일 */
+  top: null,
+  both: null,
 });
 
 /** 닫은 작업. 그 작업의 늦은 소식이 새 작업 탭을 차지하지 않게 */
@@ -19,16 +23,14 @@ const tabClosed = new Set();
 function tabTitle(tab) {
   const item = jobAll().find((i) => i.chatId === tab.chatId);
   if (item) return item.title;
-  if (tab.chatId === null) return tab.kind === 'code' ? '새 코드 작업' : '새 데스크톱 작업';
+  if (tab.chatId === null) return '새 작업';
   const first = tab === state.on ? state.job?.lines?.find((l) => l.kind === 'me')?.text : '';
   return first?.split('\n')[0].slice(0, 60) || '작업';
 }
 
 /** 작업을 연다. null이면 새 작업. 쓰던 글은 작업마다 둔다 */
-function tabOpen(chatId, kind) {
-  let tab = state.tabs.find((t) =>
-    chatId === null ? t.chatId === null && t.kind === kind : t.chatId === chatId,
-  );
+function tabOpen(chatId, kind = 'desktop') {
+  let tab = state.tabs.find((t) => t.chatId === chatId);
   talkKeep();
   tabClosed.delete(chatId);
   if (!tab) {
@@ -42,6 +44,12 @@ function tabOpen(chatId, kind) {
   if (!chatId) talkInput?.focus();
 }
 
+/** 새 작업. 폴더를 고르지 않았으면 필요할 때 Moda가 고른다 */
+function tabFresh(folder = null) {
+  PLACE.folder = folder;
+  tabOpen(null);
+}
+
 function tabShow(tab) {
   state.view = 'job';
   state.front = 'talk';
@@ -53,7 +61,7 @@ function tabShow(tab) {
     state.job = tab.chatId && { chatId: tab.chatId, state: 'idle', lines: [], error: null };
   send({ type: 'job', do: 'open', ...(tab.chatId ? { chatId: tab.chatId } : {}) });
   tuneFresh();
-  talkRestore(tab.chatId, tab.kind);
+  talkRestore(tab.chatId);
   render();
 }
 
@@ -66,7 +74,10 @@ function tabClose(tab) {
     codeForget(tab.chatId);
     SHIPS.delete(tab.chatId);
   }
-  if (state.tabs.length === 0) state.tabs.push(tabNew(tab.kind));
+  if (state.tabs.length === 0) {
+    PLACE.folder = null;
+    state.tabs.push(tabNew('desktop'));
+  }
   if (tab === state.on) tabShow(state.tabs[Math.min(at, state.tabs.length - 1)]);
   else render();
 }
@@ -78,6 +89,7 @@ function tabTake({ chatId }) {
   const known = tabClosed.has(chatId) || tabs.some((t) => t.chatId === chatId);
   if (on.chatId === null && chatId && !known) {
     on.chatId = chatId;
+    on.kind = PLACE.folder ? 'code' : 'desktop';
     rivalReset();
     tabSync();
   }
@@ -123,6 +135,7 @@ const iconButton = (name, label, onclick, more = {}) =>
 function tabMark(tab) {
   const item = jobAll().find((i) => i.chatId === tab.chatId);
   if (item && (jobRuns(item) || jobWaits(item))) return OdPixel.face(0.8);
+  if (tab.chatId === null) return icon('plus', 14);
   return icon(tab.kind === 'code' ? 'branch' : 'desktop', 14);
 }
 
@@ -148,7 +161,7 @@ function tabBar() {
         }),
       ),
     ),
-    iconButton('plus', '새 탭', () => tabOpen(null, state.kind)),
+    iconButton('plus', '새 탭', () => tabFresh()),
     h(
       'div',
       { class: 'tabs-r' },

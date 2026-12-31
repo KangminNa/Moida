@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   chmodSync,
@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -18,6 +19,7 @@ import { after, before, beforeEach, describe, mock, test } from 'node:test';
 import { ServerRunnerPolicy } from '../../server/src/modules/account/device/server-runner.policy';
 import { Database, OutboxWorker, PluginRegistry } from '../../server/src/modules/platform';
 import { ApiClient, type ApiResult, type TestUser } from '../../server/src/testing/api-client';
+import { TestHub } from '../../server/src/testing/hub-app';
 import { FakeForgeApi } from '../src/testing/fake-forge-api';
 import { GitServer } from '../src/testing/git-server';
 import { TestChromium } from '../src/testing/test-chromium';
@@ -81,9 +83,14 @@ class RunnerProcess {
           MOIDA_SHOT_CHROMIUM: 'off',
           ...env,
         } as NodeJS.ProcessEnv,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        // 앱 안의 러너는 표준 입력으로 토큰과 폴더를 받는다 (tell)
+        stdio: [env.MOIDA_RUNNER_TOKEN_STDIN ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       }),
     );
+  }
+
+  tell(line: string): void {
+    this.child.stdin?.write(`${line}\n`);
   }
 
   get logs(): string {
@@ -932,6 +939,90 @@ describe('러너가 일을 처리한다', () => {
     await gone(seen.pid);
     const bodies = events(task).map((e) => e.body);
     assert.ok(bodies.includes('돌려줌: 에이전트가 멈췄어요'), JSON.stringify(bodies));
+  });
+});
+
+// 앱 안의 러너 (docs/허브.md 5h · 5d-11장): 앱의 웹소켓과 사본 만들기만 시험이 대신한다
+describe('화면과 코드를 한 작업에서', () => {
+  test('화면에서 시작한 회차가 폴더를 골라 사본에서 같은 세션으로 이어지고, 답은 하나다', async () => {
+    const root = realpathSync(mkdtempSync(join(spyDir, 'shop-')));
+    const source = join(root, 'shop');
+    const copy = join(root, 'copy');
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.com', ...args], {
+        stdio: 'pipe',
+      })
+        .toString()
+        .trim();
+    git('init', '-q', '-b', 'main', source);
+    writeFileSync(join(source, 'export.ts'), '처음\n');
+    git('-C', source, 'add', '.');
+    git('-C', source, 'commit', '-qm', '처음');
+
+    const app = await TestHub.device(api, owner, 'e2e 한 작업 노트북');
+    const hub = await TestHub.ready(api, app, { name: 'e2e 한 작업 노트북', takes: true });
+    const { hubs } = ok(await api.get('/api/hubs', owner)) as { hubs: Json[] };
+    const hubId = hubs.find((h) => h.name === 'e2e 한 작업 노트북')?.id;
+    const grant = { hand: 'files', target: source, mode: 'write' };
+    ok(await api.request('POST', `/api/hubs/${hubId}/grants`, owner, grant), 201);
+    const runner = RunnerProcess.start(api.baseUrl, {
+      MOIDA_RUNNER_TOKEN: '',
+      MOIDA_RUNNER_TOKEN_STDIN: '1',
+      MOIDA_RUNNER_LINEAGES_DIR: join(root, 'lineages'),
+    });
+    runner.tell(`folders ${JSON.stringify([source, copy])}`);
+    runner.tell(`token ${app}`);
+    // 사본 만들기 · 준비됨은 이벤트로 이어진다
+    let over = false;
+    const ticking = (async () => {
+      while (!over) {
+        await api.service(OutboxWorker).tick();
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    })();
+    try {
+      await runner.logged('러너를 시작했어요');
+      const spy = new Spy();
+      const message = `주문 엑셀이 안 받아져. 고쳐줘\n${spy.mark} [fake:enter=${source}] [fake:edit=fixed.ts]`;
+      const body = { requestId: randomUUID(), message, target: hubId };
+      const chat = ok(await api.request('POST', '/api/chats', owner, body), 201);
+      const first = await spy.seen();
+      assert.match(String(first.prompt), /# 화면과 코드를 함께/);
+
+      const looked = await hub.next('repo.look', 20_000);
+      const seen = { git: true, reason: null, branch: 'main', branches: [], changed: 0, ahead: 0 };
+      hub.send('repo.state', { re: looked.id, ...seen });
+      const { data } = await hub.next('workspace.make', 20_000);
+      assert.equal(data.source, source);
+      await gone(first.pid);
+      git('-C', source, 'worktree', 'add', '-q', '-b', 'moida/e2e', copy);
+      hub.send('workspace.state', {
+        ...{ workspaceId: data.workspaceId, re: null, state: 'ready', path: copy },
+        ...{ base: git('-C', source, 'rev-parse', 'HEAD'), error: null, refused: null },
+      });
+
+      const second = await until('사본에서 이어진 실행', async () => {
+        const now = await spy.seen();
+        return now.pid === first.pid ? null : now;
+      });
+      assert.equal(second.cwd, copy);
+      const argv = second.argv as string[];
+      assert.ok(argv[argv.indexOf('--resume') + 1], '앞의 기억을 잇는다');
+      assert.ok(argv.includes('--resume'));
+      assert.match(String(second.prompt), /배송일이 빈 주문에서 멈춘다/);
+      const { turns } = await until('회차가 끝남', async () => {
+        const room = ok(await api.get(`/api/chats/${chat.id}`, owner)) as { turns: Json[] };
+        return room.turns[0]?.status === 'done' ? room : null;
+      });
+      assert.equal(turns.length, 1, '회차는 하나');
+      assert.ok(existsSync(join(copy, 'fixed.ts')));
+      assert.ok(!existsSync(join(source, 'fixed.ts')), '원본은 그대로');
+    } finally {
+      await runner.stop('SIGKILL');
+      over = true;
+      await ticking;
+      hub.close();
+    }
   });
 });
 

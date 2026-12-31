@@ -38,6 +38,8 @@
 
 팀원의 대화 (O5a 2026-12-23, docs/팀.md): `chats.owner_id` · `tasks.owner_id`(트리거가 물려준다, 코드에서 넣지 않는다). 읽기는 팀 전체, 쓰기는 `assertOwns`. 컴퓨터는 자기 것만(`ChatFolderQuery.assertAim`)이고 서버 러너는 팀원의 일을 빌리지 않는다. 검토 루프 · 후보 견주기 · 승인은 관리자의 대화에만 있다. 팀원의 앱이 쓰는 MCP 도구는 `team = true`를 단 것뿐이다
 
+하던 회차에 폴더 붙이기 (2026-12-31, docs/허브.md 5d-11장): 도구 `work_in_folder`(`chat/work-folder.service.ts`)가 대화에 폴더 · 사본을 붙이고 같은 일을 `paused`로 되돌려 다시 빌려준다. 새 일이나 새 회차를 만들지 않는다. 그 회차를 맡은 에이전트만 부르고 `TaskKinds.outside`의 일에는 없다
+
 이어받은 대화 (O5c 2026-12-23, docs/팀.md 8장): `chats.taken_*`가 원본(대화나 세션)과 그 회차. 앞 이야기는 베끼지 않고 `JobContextQuery`가 일을 빌려줄 때 `ChatTakenQuery.payloadOf`로 붙인다(`ChatTaken`: 5단계까지 거슬러, 줄의 `from`은 `taken*`라 관리자의 말이 아니다). 원본의 것(권한 · 승인 · 모델 · 폴더)은 아무것도 옮기지 않는다. 카드 · 관계는 `ChatTakeoverQuery`, 원본의 컴퓨터에는 platform `HubRepos`로 수만 묻는다.
 
 코드와 표를 함께 지운 것 (2026-12-16, 새 방향 R1~R3, 마이그레이션 `20261216110000_drop_retired_tools`): 골든 `golden/` · 설정 견주기 `config-trial/` · 프로젝트 도구 `project-tool/` · 끝까지 모드 `project-run/` · 바깥 에이전트 `outside-agent/` · 웹에서 찾기 `web-find/` · Moda 고치기 `self-fix/` · 바깥 연결 키 `service/`, 일 종류 make · outside · room_review · room_retro · code_review · web_find · self_fix, 캘린더 창구. 남아 있던 그 종류의 열린 일 · 승인은 마이그레이션이 취소했다.

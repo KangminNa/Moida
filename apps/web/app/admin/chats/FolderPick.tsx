@@ -20,6 +20,7 @@ export function FolderPick({
   value,
   busy = false,
   problem = null,
+  none = '폴더 없음',
   onPick,
 }: {
   hubId: string;
@@ -28,6 +29,8 @@ export function FolderPick({
   value: string | null;
   busy?: boolean;
   problem?: string | null;
+  /** 고르지 않았을 때의 글 */
+  none?: string;
   /** 고른 폴더 (null이면 폴더 없음). false면 받지 않았다: 적던 경로를 그대로 둔다 */
   onPick: (path: string | null) => boolean | Promise<boolean>;
 }) {
@@ -93,7 +96,7 @@ export function FolderPick({
         disabled={busy}
         onChange={(e) => pick(e.target.value)}
       >
-        <option value={NONE}>폴더 없음</option>
+        <option value={NONE}>{none}</option>
         {same.length > 0 && (
           <optgroup label="같은 저장소">
             {same.map((f) => (

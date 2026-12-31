@@ -43,6 +43,7 @@
         "app/shots.js",
         "app/live.js",
         "app/pane.js",
+        "app/trail.js",
         "app/frame.js",
         "app/theme.js",
         "app/place.js",

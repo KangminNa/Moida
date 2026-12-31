@@ -1,4 +1,4 @@
-// 코드 작업의 "브라우저" 탭 (docs/허브.md 5d-10장): 위는 개발 서버의 화면, 아래는 오류가 난 줄. 오른쪽 칸에는 찾은 문제. app.js보다 먼저 읽힌다.
+// 폴더가 있는 작업의 "화면과 코드" 탭에서 개발 서버를 볼 때 (docs/허브.md 5d-10장, 컴퓨터의 화면은 trail.js): 위는 개발 서버의 화면, 아래는 오류가 난 줄. 오른쪽 칸에는 찾은 문제. app.js보다 먼저 읽힌다.
 // 앱 → core job{do: 'live', act: look · open · back · mouse · wheel · key · text · ime · dialog · again · drop · drawn},
 // core → 앱 jobLive{chatId, copy, ready, open, url, size, busy, error, dialog, problems}, 화면 한 장마다 liveShot{n, jpeg, width, height, at}
 const LIVE = 'live';
@@ -219,6 +219,7 @@ function liveBar(v) {
   return h(
     'div',
     { class: 'pane-h live-h' },
+    bothPick(),
     rivalSelect(),
     iconButton('back', '뒤로', () => liveSend('back'), { disabled: off || !v.open }),
     iconButton('sync', '새로 고침', () => liveSend('open'), { disabled: off }),
@@ -359,12 +360,13 @@ function liveView() {
   const v = liveNow();
   const p = livePick(v);
   const error = v?.open && v.error;
+  const below = p ? liveBelow(v, p) : bothCode();
   return [
     liveBar(v),
     error && h('div', { class: 'note bad pad', role: 'alert' }, error),
     h(
       'div',
-      { class: p ? 'live-g two' : 'live-g' },
+      { class: below ? 'live-g two' : 'live-g' },
       h(
         'div',
         { class: v?.open ? `live-p ${v.size}` : 'live-p off' },
@@ -373,7 +375,7 @@ function liveView() {
         v?.open && v.busy && h('span', { class: 'live-b', role: 'status' }, LIVE_BUSY[v.busy]),
         v?.dialog && liveDialog(v.dialog),
       ),
-      p && liveBelow(v, p),
+      below,
     ),
   ];
 }

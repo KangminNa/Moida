@@ -5,6 +5,7 @@ import type { TodosView } from './ask/hub-todos';
 import type { WorksView } from './ask/hub-works';
 import type { PhotoView } from './ask/photo-box';
 import type { RecentView } from './ask/recent-asks';
+import type { TrailView } from './ask/work-trail';
 import type { CodeLook } from './code/code-look';
 import type { Rect } from './desktop/desk-seat';
 import type { LabelsView } from './desktop/open-labels';
@@ -64,6 +65,8 @@ export interface Told {
   /** 보고 있는 작업의 커밋 · 올리기 · PR (5d-4) */
   jobShip: ShipView;
   works: WorksView;
+  /** 보고 있는 작업이 화면과 코드를 오간 순서 (5d-11) */
+  trail: TrailView;
   /** 프로젝트 추가 창 (5d-7) */
   github: GithubView;
   /** 웹에서 고른 저장소를 받아도 되는지 (5d-8) */

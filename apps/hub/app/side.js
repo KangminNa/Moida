@@ -92,7 +92,7 @@ function sideTree(path, deep = 0) {
 function sideFiles() {
   const { chatId } = state.on;
   const place = jobItem()?.place;
-  if (!chatId) return state.kind === 'code' ? sideFolders() : sideNone();
+  if (!chatId) return sideFolders();
   if (!place) return sideNone();
   const text = sideFinding?.value.trim() ?? '';
   const found = text ? codeSee('find', text) : null;
@@ -116,7 +116,8 @@ function sideFiles() {
   ];
 }
 
-const sideNone = () => h('div', { class: 'empty' }, '폴더 없이 하는 일이에요');
+const sideNone = () =>
+  h('div', { class: 'empty' }, '폴더 없이 하는 일이에요. 코드를 고쳐야 하면 Moda가 폴더를 골라요');
 
 const SIDE_KIND = { added: ['A', '새 파일'], modified: ['M', '고침'], deleted: ['D', '지움'] };
 
@@ -146,14 +147,16 @@ function sideChange(f) {
 function sideBranch() {
   const { chatId } = state.on;
   const place = jobItem()?.place;
-  if (!chatId) return state.kind === 'code' ? sideFolders() : sideNone();
-  if (!place) return sideNone();
+  if (!chatId) return sideFolders();
+  if (!place) return [trailSide(), sideNone()];
   const { value, why } = codeSee('changes');
   const files = shipFiles(value?.files ?? []);
   const sum = (key) => files.reduce((n, f) => n + (f[key] ?? 0), 0);
   const { commits } = value ?? {};
   return [
     liveSide(),
+    trailSide(),
+    sideHead('쓰는 곳'),
     h(
       'div',
       { class: 'row-h' },
@@ -166,6 +169,7 @@ function sideBranch() {
         ? `${folderName(place.dir)}의 사본 · 원본은 그대로예요`
         : `${folderName(place.dir)}의 파일을 바로 고쳐요`,
     ),
+    trailApps(),
     why ? sideNote(why, true) : shipCard(),
     sideHead('바뀐 파일', value ? files.length : null),
     files.map(sideChange),
@@ -185,9 +189,23 @@ function sideActs() {
     : h('div', { class: 'empty' }, '오늘 이 컴퓨터에서 한 동작이 없어요');
 }
 
+/** 고르지 않았을 때: 폴더가 있으면 브랜치, 새 작업에서는 지금 쓰는 화면이 있을 때만 화면 */
+function sideFirst() {
+  if (state.on.chatId) return state.kind === 'code' ? 'branch' : 'screen';
+  return state.run ? 'screen' : 'branch';
+}
+
+const SIDE_SEAT = {
+  right: '화면 오른쪽',
+  left: '화면 왼쪽',
+  second: '둘째 모니터',
+  off: '쓰지 않음',
+};
+
 function sideScreen() {
   const { run } = state;
-  const next = jobItems('desktop').filter((i) => i.queued);
+  const seat = SIDE_SEAT[state.seat?.side];
+  const next = jobAll().filter((i) => i.queued);
   const apps = state.grants.filter((g) => g.hand === 'desktop' && !g.localOff);
   return [
     run ? runSteps(run) : h('div', { class: 'empty' }, '지금 화면을 쓰는 일이 없어요'),
@@ -201,6 +219,14 @@ function sideScreen() {
         },
         icon('stop', 15, 2),
         '이 컴퓨터에서 손 떼기',
+      ),
+    trailSide(),
+    seat &&
+      h(
+        'div',
+        { class: 'fact seat-at' },
+        h('b', null, `Moda 자리 · ${seat}`),
+        setupButton('바꾸기', () => settingsOpen('권한')),
       ),
     next.length > 0 && [
       sideHead('다음 차례', next.length),
@@ -228,7 +254,7 @@ function sideScreen() {
 // biome-ignore lint/correctness/noUnusedVariables: app.js의 render가 부른다
 function sideView() {
   const views = { files: sideFiles, branch: sideBranch, acts: sideActs, screen: sideScreen };
-  const at = state.on.side ?? (state.kind === 'code' ? 'branch' : 'screen');
+  const at = state.on.side ?? sideFirst();
   return h(
     'aside',
     { class: 'r', 'aria-label': '작업의 자리' },
