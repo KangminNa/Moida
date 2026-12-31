@@ -59,6 +59,7 @@ export function ChatTop({
   const trashing = useAction();
   const router = useRouter();
   const id = d.chat.id;
+  const stopped = d.state === 'failed' && d.turns.at(-1)?.status === 'cancelled';
 
   // 결과 카드가 기다리는 중이면 멈추기가 그 카드까지 취소한다: 고르기 전의 결과를 한 번에 잃지 않게 묻는다
   const stop = () =>
@@ -89,7 +90,7 @@ export function ChatTop({
       <header className="chat-top">
         <ChatHead
           chat={d.chat}
-          state={asksMe(d) ? 'asking' : d.state}
+          state={asksMe(d) ? 'asking' : stopped ? 'stopped' : d.state}
           since={d.turns.at(-1)?.createdAt ?? null}
           onChanged={reload}
           readOnly={readOnly}

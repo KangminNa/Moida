@@ -62,11 +62,12 @@ export function codeTaskRequested(
     continues?: { taskId: string; branch: string } | null;
   } = {},
 ): DomainEvent {
-  const first =
-    instruction
-      .split('\n')
-      .find((l) => l.trim())
-      ?.trim() ?? '';
+  // 제목은 지시문의 첫 글줄. 틀의 머리("# 할 일")는 무슨 일인지 말해 주지 않아 건너뛴다
+  const lines = instruction
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const first = lines.find((l) => !l.startsWith('#')) ?? lines[0]?.replace(/^#+\s*/, '') ?? '';
   return new DomainEvent('task.task.requested', 1, space, {
     requestId,
     kind: CODE_KIND,

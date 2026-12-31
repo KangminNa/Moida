@@ -5,7 +5,7 @@ import type { AgentRow } from '../task.tables';
 export type TurnUsage = {
   /** 첫 회차부터 지금까지의 분 (사람 승인을 기다린 시간은 뺐다) */
   minutes: number;
-  /** 회차들과 그 아래 하위 작업의 토큰 합 (task_events.tokens) */
+  /** 회차들과 그 아래 하위 작업이 API 키로 쓴 토큰 합 (캐시에서 읽은 것은 뺀다). 구독으로 쓴 것은 세지 않는다 */
   tokens: number;
   /** 실행 수 (task_runs) */
   runs: number;
@@ -80,6 +80,11 @@ export class TurnBudget {
   /** 넘어서 멈출 때 대화에 남기는 한 줄 */
   static stopLine(over: string): string {
     return `요청 예산을 넘어 멈췄어요 (${over}). 지금까지 가장 나은 회차로 결과를 정리해요`;
+  }
+
+  /** 멈춘 회차의 답 자리에 보이는 까닭 */
+  static stopWhy(over: string): string {
+    return `요청 하나의 한도를 넘어 멈췄어요 (${over}). 이어서 해 달라고 하면 새 한도로 다시 시작해요`;
   }
 
   /** 80%를 넘었을 때의 한 줄 */

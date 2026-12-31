@@ -152,7 +152,7 @@ async function leasedJob(repo: Json, paths = ['src'], agent = agentId): Promise<
   const asked = ok(
     await api.request('POST', `${BASE}/repos/${repo.id}/tasks`, owner, {
       requestId: randomUUID(),
-      instruction: `버그를 고쳐 주세요 ${randomUUID()}`,
+      instruction: `# 할 일\n\n버그를 고쳐 주세요 ${randomUUID()}`,
       paths,
       agentId: agent,
     }),

@@ -218,9 +218,9 @@ export function LeadForm({
       />
       <LimitField
         id={`${id}-turn-tokens`}
-        label="요청 하나의 토큰"
+        label="요청 하나의 토큰 (API 키)"
         value={turnTokens}
-        help="100,000~10,000,000. 회차와 그 아래 일을 모두 더한 수"
+        help="100,000~10,000,000. API 키로 쓴 것만 더해요. 구독은 세지 않아요"
         problem={problems.turnTokens}
         onChange={setTurnTokens}
       />
