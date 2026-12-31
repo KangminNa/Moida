@@ -465,6 +465,13 @@ function confirmView(c) {
           'div',
           { class: 'ask' },
           h('div', { class: 'ring' }, ring, num),
+          c.icon
+            ? h(
+                'div',
+                { class: 'ico labpic' },
+                h('img', { src: `data:image/jpeg;base64,${c.icon}`, alt: '' }),
+              )
+            : null,
           h('div', null, h('div', { class: 'h2' }, String(c.title ?? '')), note),
         ),
         h(
@@ -505,11 +512,15 @@ function confirmView(c) {
       h(
         'button',
         { class: 'btn soft', type: 'button', autofocus: true, onclick: answer(false) },
-        '막기',
+        c.icon ? '아니요' : '막기',
       ),
       steady(
         c.id,
-        h('button', { class: 'btn accent', type: 'button', onclick: answer(true) }, '진행'),
+        h(
+          'button',
+          { class: 'btn accent', type: 'button', onclick: answer(true) },
+          c.icon ? '맞아요' : '진행',
+        ),
       ),
     ),
   ];

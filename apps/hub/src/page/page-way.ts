@@ -4,8 +4,9 @@ import type { FlightRun, PageEnd } from '../desktop/flight-run';
 import { HandError, type VerbContext } from '../hands';
 import type { IconLabel } from '../label-book';
 import type { ChromeLink } from './chrome-link';
+import { IconGuess, type PageMind } from './icon-guess';
 import { PageActs } from './page-acts';
-import { PageFlight, type PageTalk } from './page-flight';
+import { PageFlight } from './page-flight';
 import { PageTab } from './page-tab';
 import { PageView } from './page-view';
 import { PageLost, type PageWire } from './page-wire';
@@ -16,15 +17,13 @@ import { PageLost, type PageWire } from './page-wire';
 /** 붙기를 기다리는 시간. 앱이 허용을 누르지 못하면 이 안에 사람이 누른다 (ms) */
 const ALLOW_MS = 60_000;
 
-/** 화면을 보는 모델(Eyes)과 나란한 것: 이 컴퓨터의 claude로 글을 읽는다 */
-export interface PageMind {
-  readonly model: string;
-  open(): PageTalk;
-}
-
 export class PageWay {
   /** 그 주소에서 사람이 알려 준 아이콘 이름 (icon-teach.ts) */
   labels: (url: string) => readonly IconLabel[] = () => [];
+  /** 짐작한 이름으로 눌러 일을 끝냈다: 다음에도 쓴다 */
+  guessed: (label: IconLabel) => void = () => {};
+  /** 이름 없는 아이콘을 보는 모델 (icon-guess.ts) */
+  eyes: PageMind | null = null;
 
   constructor(
     private readonly link: ChromeLink,
@@ -68,12 +67,20 @@ export class PageWay {
     const view = new PageView(tab, wait, run.now, this.labels);
     const asks: VerbContext = {
       ...ctx,
-      ask: (what) => run.out.timed('person', () => ctx.ask(what)),
+      ask: (what, detail) => run.out.timed('person', () => ctx.ask(what, detail)),
     };
     const talk = this.mind.open();
     try {
-      const acts = new PageActs(view, w.app, browser, asks, wait);
-      return await new PageFlight(view, acts, talk, run, this.mind.model, asks).fly();
+      const acts = new PageActs(view, w.app, browser, asks, wait, this.guessed);
+      return await new PageFlight(
+        view,
+        acts,
+        talk,
+        run,
+        this.mind.model,
+        asks,
+        new IconGuess(this.eyes, view),
+      ).fly();
     } catch (error) {
       const stuck = PageWay.lost(error);
       if (stuck === null || ctx.signal.aborted) throw error;

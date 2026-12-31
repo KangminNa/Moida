@@ -31,6 +31,7 @@ function setup(
   tabs = 1,
   feature: string | null = null,
   cards: readonly AppFeature[] = [],
+  done: readonly string[] = [],
 ) {
   const sent: Sent[] = [];
   const book = {
@@ -38,6 +39,7 @@ function setup(
       [KAKAO, MAIL].find((n) => n.app === p.app && n.site === p.site) ?? null,
     cards: (p: { app: string; site: string }) =>
       cards.filter((c) => c.app === p.app && c.site === p.site),
+    routines: { at: () => done.map((name) => ({ feature: name })) },
     send: (trail: Sent) => sent.push(trail),
   };
   const notes = new DeskNotes(
@@ -152,6 +154,18 @@ test('hub_look의 app: 앱이면 그 앱, 브라우저면 보이는 창의 사�
   assert.equal((await notes.about('chrome', windows, ctx))?.lines, MAIL.lines);
   assert.equal(await notes.about('notepad', windows, ctx), null);
   assert.equal(await notes.about(undefined, windows, ctx), null);
+});
+
+test('hub_look의 note에는 해낸 일의 이름도 있다. 카드가 있는 것은 두 번 적지 않는다', async () => {
+  const done = ['쪽지 답장', '읽지 않은 쪽지 보기'];
+  const { notes, ctx } = setup(null, 1, null, [card('쪽지 답장')], done);
+  const look = await notes.about('messenger', [], ctx);
+  assert.deepEqual(
+    look?.features.map((f) => f.name),
+    ['쪽지 답장'],
+  );
+  assert.deepEqual(look?.done, ['읽지 않은 쪽지 보기']);
+  assert.deepEqual((await notes.about('notepad', [], ctx))?.done, done);
 });
 
 const messenger = {

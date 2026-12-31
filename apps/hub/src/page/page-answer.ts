@@ -35,11 +35,15 @@ export interface PageAnswer extends Pick<PilotAnswer, 'say' | 'stuck' | 'read' |
   readonly acts: readonly PageAct[];
   /** 끝난 모습이 크기 · 색 · 자리처럼 글로는 보이지 않는다: 화면으로 확인한다 */
   readonly see: boolean;
+  /** 이 일의 이름. 정답지를 이 이름으로 남긴다 */
+  readonly name: string | null;
 }
 
 const ACTS_MAX = 30;
 const TEXT_MAX = 4000;
 const WAIT_MAX = 3000;
+/** 일의 이름: 따옴표 · 줄바꿈 없이 짧게 */
+const NAME = /^[\p{L}\p{N}][\p{L}\p{N} ()/·-]{1,29}$/u;
 
 export function readPage(text: string): PageAnswer | null {
   const raw = readJson(text);
@@ -53,6 +57,7 @@ export function readPage(text: string): PageAnswer | null {
     acts: acts as PageAct[],
     done: raw.done === true,
     see: raw.see === true,
+    name: NAME.test(word(raw.name, 40)) ? word(raw.name, 40) : null,
   };
 }
 

@@ -17,6 +17,10 @@ test('명령을 읽고, 읽을 수 없는 것이 하나라도 있으면 답 전�
   ]);
   assert.equal(out?.see, true);
   assert.equal(out?.done, false);
+  assert.equal(out?.name, null);
+  const name = (text: unknown) => readPage(JSON.stringify({ do: [], name: text }))?.name;
+  assert.equal(name('휴가 신청'), '휴가 신청');
+  for (const bad of ['', '가', '"따옴표"', '가'.repeat(31), 3]) assert.equal(name(bad), null);
   for (const bad of ['', '{"do":3}', '{"do":[{"press":1},{"eval":"x"}]}', '{"do":[{"key":"F5"}]}'])
     assert.equal(readPage(bad), null, bad);
 });

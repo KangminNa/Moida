@@ -1,3 +1,5 @@
+import type { IconLabel } from '../label-book';
+
 // Chrome이 준 페이지의 모양 (docs/허브.md 8n장). DOMSnapshot.captureSnapshot · Accessibility.getFullAXTree에서 쓰는 칸만
 
 interface Rare<T> {
@@ -67,4 +69,6 @@ export interface PageItem {
   readonly url: string;
   /** 사람이 알려 준 이름 (label-book.ts) */
   readonly taught?: string;
+  /** taught가 짐작한 것이면 그것 */
+  readonly guess?: IconLabel;
 }

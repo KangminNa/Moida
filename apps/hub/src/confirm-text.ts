@@ -7,6 +7,7 @@ export function confirmText(q: ConfirmQuestion) {
     text ? [{ label, value: ShellPolicy.oneLine(text) }] : [];
   return {
     title: q.detail?.title ?? ShellPolicy.visible(q.what),
+    icon: q.detail?.icon ?? null,
     fields: [
       ...(q.detail?.fields ?? []),
       ...line('목적', q.aim),

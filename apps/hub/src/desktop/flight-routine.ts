@@ -25,6 +25,10 @@ const USE_IT =
 const BY_NUMBER =
   '값과 빈칸은 이번 할 일의 것으로 채웁니다. 이름은 받은 목록에서 찾아 번호로 누르고, 목록에 있는 것은 한 답의 do에 이어 냅니다. 목록이 이 차례와 다르면 목록을 따릅니다.';
 
+/** 할 일의 이름을 모를 때 보여 주는 해낸 일의 수와, 한 줄의 길이 */
+const KNOWN_MAX = 12;
+const KNOWN_LINE = 500;
+
 /** 배우는 순서의 길이. 넘으면 배우지 않는다 */
 const STEPS_MAX = 40;
 /** 이보다 긴 이름은 단추가 아니라 줄의 글이다 */
@@ -59,7 +63,7 @@ export class FlightRoutine {
 
   constructor(
     private readonly book: RoutineBook | null,
-    private readonly feature: string | null,
+    private feature: string | null,
     goal = '',
   ) {
     this.sheet = new FlightSheet(book, feature, goal);
@@ -81,7 +85,30 @@ export class FlightRoutine {
   page(place: NotePlace | null): string {
     const text = this.more(place, BY_NUMBER);
     if (text && this.shown) this.followed = true;
-    return text;
+    if (this.told || this.sheet.named) return text;
+    const known = this.known(place);
+    this.told = known !== '';
+    return known;
+  }
+
+  /** 그 자리에서 전에 해낸 일들. 어느 것인지는 일하는 모델이 고른다 (8n-3장) */
+  private known(place: NotePlace | null): string {
+    const list = (place && this.book?.at(place)) || [];
+    if (list.length === 0) return '';
+    const line = (r: Routine) =>
+      `- ${r.feature}: ${FlightRoutine.words(r.steps)}`.slice(0, KNOWN_LINE);
+    return ['여기서 전에 해낸 일:', ...list.slice(0, KNOWN_MAX).map(line)].join('\n');
+  }
+
+  /** 일하는 모델이 이 일에 이름을 붙였다 (Moda가 기능을 고르지 않았을 때). 이 이름으로 배우고, 다음에 찾는다 */
+  call(name: string, place: NotePlace | null): void {
+    if (this.sheet.named) return;
+    const saved = (place && this.book?.find(place, name)) || null;
+    this.feature = name;
+    this.sheet.call(name, saved);
+    if (!saved || saved.steps.length === 0 || FlightSheet.is(saved.steps)) return;
+    this.shown = saved;
+    this.followed = true;
   }
 
   /** 지금 자리의 순서. 이 모델에게 아직 알리지 않았을 때만 */
