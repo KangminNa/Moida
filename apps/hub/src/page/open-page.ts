@@ -10,6 +10,7 @@ import { SiteApis } from '../site/site-apis';
 import { ChromeDoor } from './chrome-door';
 import { DeskChromeHelp } from './chrome-help';
 import { ChromeLink, type PageView } from './chrome-link';
+import { IconTeach } from './icon-teach';
 import { PageWay } from './page-way';
 
 /** 사람이 앱에서 눌러 붙을 때 기다리는 시간 (ms) */
@@ -83,7 +84,10 @@ export function openPage(
   });
   flows = watching;
   const open = talk('page-prompt.md', 'prompts-hub-page.md', 'hub-page');
-  desktop.whole.direct(new PageWay(link, { model, open }), apis);
+  const way = new PageWay(link, { model, open });
+  const icons = new IconTeach(link);
+  way.labels = (url) => icons.labels(url);
+  desktop.whole.direct(way, apis, icons);
   const set = async (on: boolean | null, busy: boolean) => {
     if (on !== null) await link.set(on);
     if (on !== false && !busy) await link.connect(ALLOW_MS, true);
@@ -97,6 +101,8 @@ export function openPage(
     },
     use: (books) => {
       books.flows = watching;
+      books.icons = icons;
+      icons.use(books.labels);
       const book = books.sites;
       book.changed = () => show(link.view());
       apis.use(book);

@@ -62,6 +62,32 @@ export class SnapNodes {
     return this.doc.nodes.backendNodeId[i] ?? -1;
   }
 
+  /** 문서의 모든 요소와 글의 번호 */
+  all(): readonly number[] {
+    return [...this.children.keys()];
+  }
+
+  parent(i: number): number {
+    return this.doc.nodes.parentIndex[i] ?? -1;
+  }
+
+  attrs(i: number): readonly (readonly [string, string])[] {
+    const list = this.doc.nodes.attributes[i] ?? [];
+    return list.flatMap((key, at) =>
+      at % 2 === 0 ? [[this.str(key), this.str(list[at + 1])] as const] : [],
+    );
+  }
+
+  inSvg(i: number): boolean {
+    for (let at = i; at >= 0; at = this.parent(at)) if (this.tag(at) === 'SVG') return true;
+    return false;
+  }
+
+  /** 문서에서의 자리와 크기 [x, y, w, h] */
+  box(i: number): readonly number[] {
+    return this.doc.layout.bounds[this.layout.get(i) ?? -1] ?? [];
+  }
+
   tag(i: number): string {
     return this.str(this.doc.nodes.nodeName[i]).toUpperCase();
   }
@@ -267,10 +293,6 @@ export class SnapNodes {
       .filter((k) => this.isText(k))
       .map((k) => this.value(k));
     return SnapNodes.tidy(this.attr(option, 'label') || text.join(' '));
-  }
-
-  private box(i: number): readonly number[] {
-    return this.doc.layout.bounds[this.layout.get(i) ?? -1] ?? [];
   }
 
   /** 함께 받은 모양: 0 커서 · 1 visibility */

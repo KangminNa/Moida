@@ -338,3 +338,33 @@ test('서버가 맡긴 화면 일이 끝나면 이어받은 Moda가 바로 한�
   assert.deepEqual([held.status, held.waiting], ['running', { for: 'queue', ahead: 1 }]);
   await tool('pc_stop', { script_id: held.id }, OTHER);
 });
+
+test('pc_teach: 아이콘 사진은 Moda의 답에만 붙고, Chrome 직접 연결이 없으면 도구가 없다', async () => {
+  const ran: ScriptSpec[] = [];
+  const scripts = {
+    run: (_: string, script: ScriptSpec) => {
+      ran.push(script);
+      return 's1';
+    },
+    wait: async () => ({ id: 's1', status: 'done', result: { icons: [{ icon: 7 }] } }),
+  } as unknown as LocalScripts;
+  const icons = { taken: (id: string) => (id === 's1' ? [{ icon: 7, photo: 'QUJD' }] : []) };
+  const tools = new PcTools(scripts, undefined, undefined, undefined, undefined, icons);
+  assert.ok(tools.list(null).some((x) => x.name === 'pc_teach'));
+  assert.ok(!tools.list('arrive').some((x) => x.name === 'pc_teach'));
+  assert.ok(!new PcTools(scripts).list(null).some((x) => x.name === 'pc_teach'));
+  const args = { site: 'erp.example', step: 'save', icon: 7, name: '메신저', more: 1 };
+  const { content } = await tools.call('t1', 'pc_teach', args, null);
+  assert.deepEqual(content.slice(1), [
+    { type: 'text', text: 'icon 7' },
+    { type: 'image', data: 'QUJD', mimeType: 'image/jpeg' },
+  ]);
+  const [step] = ran[0]?.steps ?? [];
+  assert.deepEqual(step, {
+    ...{ kind: 'exact', hand: 'desktop', verb: 'site.teach' },
+    args: { site: 'erp.example', step: 'save', icon: 7, name: '메신저' },
+  });
+  const read = await tools.call('t1', 'pc_teach', args, 'reply');
+  assert.equal(read.isError, true);
+  assert.equal(ran.length, 1);
+});

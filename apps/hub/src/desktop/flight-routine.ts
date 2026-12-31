@@ -21,6 +21,10 @@ const MAYBE = /수정|확인|\b(edit|ok|confirm)\b/i;
 const USE_IT =
   '이번 답은 do를 비우고 play에 이 차례를 이번 할 일의 값으로 바꿔 끝까지 적으세요. 아직 화면에 없는 것도 적습니다: 앱이 차례로 나올 때까지 기다립니다.';
 
+/** 글로 보는 모델에게 (Chrome 직접 연결, 8n-2장): 누를 것을 이름과 번호로 받으니 play 없이 그대로 따라 한다 */
+const BY_NUMBER =
+  '값과 빈칸은 이번 할 일의 것으로 채웁니다. 이름은 받은 목록에서 찾아 번호로 누르고, 목록에 있는 것은 한 답의 do에 이어 냅니다. 목록이 이 차례와 다르면 목록을 따릅니다.';
+
 /** 배우는 순서의 길이. 넘으면 배우지 않는다 */
 const STEPS_MAX = 40;
 /** 이보다 긴 이름은 단추가 아니라 줄의 글이다 */
@@ -45,6 +49,10 @@ export class FlightRoutine {
   private playing = false;
   private played = false;
   private missed = false;
+  /** 글로 보는 모델이 순서를 받고 끝까지 했다 */
+  private followed = false;
+  /** 글로 보는 길에서 보낸 것 (page-trail.ts) */
+  delivered: PilotReading['delivered'] = null;
   private readonly count = { all: 0, named: 0, routine: 0 };
   /** 이름으로 이어 누를 수 없는 일(보내기 · 두 번 누르기)과 막힌 곳 */
   private readonly sheet: FlightSheet;
@@ -60,6 +68,8 @@ export class FlightRoutine {
   /** 새 모델이 처음 읽는다. 앞 모델이 막혔으면 헛누른 것이 섞였다: 배우지 않는다 */
   begin(place: NotePlace | null, again: boolean): string {
     this.told = false;
+    // 글로 하던 길이 막혀 화면으로 넘어왔다
+    this.followed = false;
     if (again) {
       this.learnable = false;
       this.stop();
@@ -67,15 +77,22 @@ export class FlightRoutine {
     return this.more(place);
   }
 
+  /** 글로 보는 모델에게 줄 순서 */
+  page(place: NotePlace | null): string {
+    const text = this.more(place, BY_NUMBER);
+    if (text && this.shown) this.followed = true;
+    return text;
+  }
+
   /** 지금 자리의 순서. 이 모델에게 아직 알리지 않았을 때만 */
-  more(place: NotePlace | null): string {
+  more(place: NotePlace | null, how: string | null = null): string {
     if (this.told) return '';
-    const sheet = this.sheet.lines(place);
+    const sheet = this.sheet.lines(place, how ?? undefined);
     const saved = place && this.feature ? this.book?.find(place, this.feature) : null;
     this.told = sheet !== '' || !!saved;
     if (!saved || saved.steps.length === 0 || FlightSheet.is(saved.steps)) return sheet;
     this.shown = saved;
-    return `${sheet}${sheet && '\n'}순서 (${this.feature}, 전에 해낸 차례): ${FlightRoutine.words(saved.steps)}. ${USE_IT}`;
+    return `${sheet}${sheet && '\n'}순서 (${this.feature}, 전에 해낸 차례): ${FlightRoutine.words(saved.steps)}. ${how ?? USE_IT}`;
   }
 
   /** 이번 차례에 할 동작. play면 확인할 곳의 바로 앞까지 */
@@ -150,11 +167,16 @@ export class FlightRoutine {
   /** 일이 끝났다 */
   end(done: boolean, sent: PilotReading['delivered'] = null): void {
     this.stop();
-    if (this.sheet.end(done, sent)) return;
+    if (this.sheet.end(done, sent ?? this.delivered)) return;
     const again = done && this.learnable && this.steps.length > 0 ? this.steps : null;
     if (!this.book || !this.feature) return;
     if (!this.shown) {
       if (again && this.place) this.book.learn(this.place, this.feature, again);
+    } else if (done && this.followed) {
+      // 따라 하다가 더 짧은 차례를 찾았으면 그것으로 바꾼다
+      if (again && this.place && again.length < this.shown.steps.length)
+        this.book.learn(this.place, this.feature, again, this.shown.ok + 1);
+      else this.book.hit(this.shown);
     } else if (done && this.played && !this.missed) this.book.hit(this.shown);
     // 순서를 보고도 쓰지 않고 해냈으면 순서가 화면과 맞지 않는 것이다
     else if (done || this.played) this.book.miss(this.shown, again);
@@ -212,7 +234,7 @@ export class FlightRoutine {
       }
       case 'type': {
         const field = steps.findLast((s) => 'press' in s);
-        return { type: field && 'press' in field ? field.press : '' };
+        return { type: name || (field && 'press' in field ? field.press : '') };
       }
       case 'key':
         // 글자 하나는 친 글이다

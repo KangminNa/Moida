@@ -8,6 +8,7 @@ import { type FindFork, ModaRunner, type RunnerFiles, type RunnerSpawn } from '.
 import { OverlapMail } from './overlap/overlap-mail';
 import type { OwnClaude, OwnClaudeView } from './own-claude';
 import type { OwnCodex } from './own-codex';
+import type { IconTeach } from './page/icon-teach';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
 import type { WorkShips } from './ship/work-ships';
 import type { PageShots } from './shot/page-shots';
@@ -77,12 +78,13 @@ export class AppModa {
     flows?: SiteFlows,
     shots?: PageShots,
     ships?: Pick<WorkShips, 'plea'>,
+    icons?: Pick<IconTeach, 'taken'>,
   ): void {
     this.stop();
     watches?.attach(scripts);
     this.again = () => {
       const { joined } = this;
-      this.start(site, token, scripts, watches, flows, shots, ships);
+      this.start(site, token, scripts, watches, flows, shots, ships, icons);
       if (joined) this.join();
     };
     const runner = new ModaRunner(
@@ -99,7 +101,7 @@ export class AppModa {
     runner.useForks((session, tool) => this.forkFiles(session, tool));
     this.runner = runner;
     if (this.files) {
-      const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships));
+      const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships, icons));
       this.pc = pc;
       pc.start().then(
         (url) => runner.useLocal(url, pc.secret),

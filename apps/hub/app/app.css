@@ -1703,6 +1703,19 @@ button.code-job:hover {
   height: 60px;
   background: none;
 }
+/* 알려 준 아이콘 이름 (8n-2) */
+.ico.labpic {
+  background: #fff;
+  overflow: hidden;
+}
+.labpic img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.log > .labcards {
+  align-self: stretch;
+  margin: 2px 0 0;
+}
 /* 붙인 사진 · 모델 고르기 (5d-9) */
 .pics,
 .me-pics {

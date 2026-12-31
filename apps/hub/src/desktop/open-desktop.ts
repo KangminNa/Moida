@@ -8,6 +8,7 @@ import type { DeskClient } from './desk-client';
 import { ClaudeEyes, type Eyes } from './desk-eyes';
 import { DeskWays } from './desk-ways';
 import { DesktopHand } from './desktop-hand';
+import { labelsView } from './open-labels';
 import { SeatChoice } from './open-seat';
 import { sheetsView } from './open-sheets';
 
@@ -25,7 +26,7 @@ export interface OpenDesktop {
   /** 앱 화면에서 누른 것들. busy는 일하는 중인가 */
   commands(
     busy: () => boolean,
-  ): ReturnType<typeof pageCommands> & Pick<AppCommands, 'seat' | 'sheetOff'>;
+  ): ReturnType<typeof pageCommands> & Pick<AppCommands, 'seat' | 'sheetOff' | 'labelOff'>;
   /** Moda 자리에 옮겨 둔 창을 바로 돌려놓는다 (5i-2장) */
   leave(): Promise<void>;
 }
@@ -69,7 +70,11 @@ export function openDesktop(
       hand?.whole.notes.use(books.notes);
       page?.use(books);
       routines.changed = () => bridge().tell('sheets', sheetsView(routines));
-      if (hand) routines.changed();
+      const { labels } = books;
+      labels.changed = () => bridge().tell('labels', labelsView(labels));
+      if (!hand) return;
+      routines.changed();
+      labels.changed();
     },
     open: () => {
       page?.open();
@@ -80,6 +85,7 @@ export function openDesktop(
       ...pageCommands(page, busy),
       seat: (side) => hand && seat.set(side, hand.seat),
       sheetOff: (id) => used?.notes.routines.forget(id),
+      labelOff: (id) => used?.labels.forget(id),
     }),
     leave: async () => hand?.seat.leaveAll(),
   };

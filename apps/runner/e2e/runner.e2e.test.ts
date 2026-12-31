@@ -1602,11 +1602,12 @@ describe('코드 작업 (작업 공간)', () => {
           const { tasks } = ok(await api.get('/api/tasks', owner)) as { tasks: Json[] };
           return tasks.find((t) => String(t.title).includes(uniq)) ?? null;
         });
-        const parent = await until('하위 작업 셋', async () => {
+        // 하위 작업이 생기고 나서 대표의 실행이 끝나야 waiting이 된다
+        const parent = await until('하위 작업 셋을 기다리는 대표', async () => {
           const task = await getTask(leadTask.id);
-          return (task.children as Json[]).length === 3 ? task : null;
+          const three = (task.children as Json[]).length === 3;
+          return three && task.status === 'waiting' ? task : null;
         });
-        assert.equal(parent.status, 'waiting');
         const children = parent.children as Json[];
         for (const child of children) await taskIn(child.id, 'waiting');
 

@@ -235,7 +235,8 @@ function run(preview: boolean): void {
     tools.attach(site, device);
     link.sessionsState(tab.screen());
     link.connect();
-    moda.start(site, token, link.local, watch.watches, books.flows, shots, ask.ships);
+    const { flows, icons } = books;
+    moda.start(site, token, link.local, watch.watches, flows, shots, ask.ships, icons);
   };
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),

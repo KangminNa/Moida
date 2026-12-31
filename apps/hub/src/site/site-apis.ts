@@ -1,6 +1,7 @@
 import { HandError, type VerbContext } from '../hands';
 import { LocalScripts } from '../local/local-scripts';
 import type { ChromeLink } from '../page/chrome-link';
+import { openWire } from '../page/open-wire';
 import { PageLost, type PageWire } from '../page/page-wire';
 import { Protocol } from '../protocol';
 import type { ApiJudge } from './api-judge';
@@ -19,7 +20,6 @@ import { SiteTab } from './site-tab';
 
 type Args = Readonly<Record<string, unknown>>;
 
-const ALLOW_MS = 60_000;
 const READ_MAX = 32_000;
 const PICKS_MAX = 10;
 const FIELDS_MAX = 60;
@@ -113,12 +113,12 @@ export class SiteApis {
     check(api.plan.origin);
     if (!kin(site, new URL(api.plan.origin).host))
       throw new HandError('out_of_scope', '다른 사이트로 보내는 API예요');
-    const wire = await this.wire(signal);
+    const wire = await openWire(this.parts.link, signal);
     return { api, value: await this.ask(wire, site, api.plan, (args.args ?? {}) as Args) };
   }
 
   private async start(site: string, ctx: VerbContext): Promise<object> {
-    const wire = await this.wire(ctx.signal);
+    const wire = await openWire(this.parts.link, ctx.signal);
     await this.ear?.close();
     this.looked = null;
     this.ear = await SiteEar.open(wire, site);
@@ -168,7 +168,7 @@ export class SiteApis {
       .map((p) => ({ name: p.name, why: '무언가를 바꿀 수 있어 저장하지 않음' }));
     if (fine.length === 0) return { site, saved: [], refused };
     ctx.signal.throwIfAborted();
-    const wire = await this.wire(ctx.signal);
+    const wire = await openWire(this.parts.link, ctx.signal);
     const saved: string[] = [];
     for (const { found, name, what, plan } of fine) {
       try {
@@ -238,17 +238,6 @@ export class SiteApis {
     if (r.status !== 200)
       throw new HandError('stale_target', `사이트가 ${r.status}으로 답했어요. ${AGAIN}`);
     return JSON.parse(r.text) as Json;
-  }
-
-  private async wire(signal: AbortSignal): Promise<PageWire> {
-    const { link } = this.parts;
-    if (!link.willing)
-      throw new HandError('no_hand', 'Chrome 직접 연결이 꺼져 있어요. 그 앱의 권한 탭에서 켜요');
-    const wire = link.open ?? (await link.connect(ALLOW_MS, false));
-    signal.throwIfAborted();
-    if (!wire) throw new HandError('no_hand', 'Chrome에 연결하지 못했어요');
-    link.used();
-    return wire;
   }
 
   private static brief(a: SavedApi): object {

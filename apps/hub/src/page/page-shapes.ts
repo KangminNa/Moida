@@ -65,4 +65,6 @@ export interface PageItem {
   readonly frame: string;
   /** 이 요소가 든 문서의 주소 (페이지 안의 틀이면 그 틀의 것) */
   readonly url: string;
+  /** 사람이 알려 준 이름 (label-book.ts) */
+  readonly taught?: string;
 }

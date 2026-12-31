@@ -60,6 +60,8 @@ export interface AppCommands {
   seat(side: string | null): void;
   /** 배운 순서 하나 지우기 (5m-2장) */
   sheetOff(id: string): void;
+  /** 알려 준 아이콘 이름 하나 지우기 (8n-2장) */
+  labelOff(id: string): void;
   /** 배운 읽기 API 하나 지우기 (8o장) */
   siteApiOff(id: string): void;
   /** 새것 확인 켜고 끄기. null이면 지우기 (8p장) */

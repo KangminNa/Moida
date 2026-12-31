@@ -43,6 +43,7 @@ const commands: AppCommands = {
   page: (on) => log.push(`page:${on}`),
   seat: (side: string | null) => log.push(`seat ${side}`),
   sheetOff: (id) => log.push(`sheetOff:${id}`),
+  labelOff: (id) => log.push(`labelOff:${id}`),
   siteApiOff: (id) => log.push(`siteApiOff:${id}`),
   siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),
   shareMark: (at) => log.push(`shareMark:${at.mark}`),

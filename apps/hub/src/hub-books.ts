@@ -3,7 +3,9 @@ import { BookFile } from './book-file';
 import { type BookCommand, CommandBook } from './command-book';
 import type { FlowSend } from './flow/flow-post';
 import type { FlowLine, SiteFlows } from './flow/site-flows';
+import { type IconLabel, LabelBook } from './label-book';
 import { type AppFeature, type AppNote, NoteBook } from './note-book';
+import type { IconTeach } from './page/icon-teach';
 import type { Permits } from './permits';
 import type { Envelope, UpType } from './protocol';
 import { RoutineBook } from './routine-book';
@@ -17,6 +19,10 @@ export class HubBooks {
   readonly sites: SiteBook;
   /** 새것을 확인하는 사이트들 (8p장). Chrome 직접 연결이 없는 컴퓨터에는 없다 */
   flows: SiteFlows | undefined;
+  /** 사람이 알려 준 아이콘 이름 (8n-2장). 배운 순서처럼 이 컴퓨터에만 */
+  readonly labels: LabelBook;
+  /** 아이콘 이름을 알려 주는 길. Chrome 직접 연결이 없는 컴퓨터에는 없다 */
+  icons: IconTeach | undefined;
   private readonly flowBook: BookFile<FlowLine>;
 
   constructor(home: string, mark: string, changed: (commands: readonly BookCommand[]) => void) {
@@ -29,6 +35,9 @@ export class HubBooks {
       new RoutineBook(new BookFile(join(home, `routines-${mark}.json`), 'routines')),
     );
     this.sites = new SiteBook(home, mark);
+    this.labels = new LabelBook(
+      new BookFile<IconLabel>(join(home, `labels-${mark}.json`), 'labels'),
+    );
     this.flowBook = new BookFile(join(home, `flows-${mark}.json`), 'flows');
     changed(this.commands.commands);
   }

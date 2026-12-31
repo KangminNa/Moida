@@ -1,4 +1,5 @@
 import { HandError, type Verb, type VerbContext } from '../hands';
+import type { IconTeach } from '../page/icon-teach';
 import type { PageWay } from '../page/page-way';
 import type { SiteApis } from '../site/site-apis';
 import type { DeskMark } from './desk-aim';
@@ -33,6 +34,7 @@ export class DeskWhole {
   private readonly touch: DeskTouch;
   readonly photos: DeskPhotos;
   private sites: SiteApis | null = null;
+  private icons: IconTeach | null = null;
   /** 앱별 사용법 (V3b): 서버에 붙으면 앱이 책을 준다 */
   readonly notes: DeskNotes;
 
@@ -75,22 +77,24 @@ export class DeskWhole {
     );
   }
 
-  /** Chrome 직접 연결을 쓴다 (8n장). 배운 읽기 API(8o장)도 그 연결로 부른다 */
-  direct(page: PageWay, sites: SiteApis | null = null): void {
+  /** Chrome 직접 연결을 쓴다 (8n장). 배운 읽기 API(8o장) · 아이콘 이름(8n-2장)도 그 연결로 한다 */
+  direct(page: PageWay, sites: SiteApis | null = null, icons: IconTeach | null = null): void {
     this.pilot.page = page;
+    this.icons = icons;
     this.sites = sites;
   }
 
-  /** 배운 읽기 API (8o장): 그 사람의 로그인으로 부르므로 남이 시킨 일에는 없다 */
-  private site(run: (sites: SiteApis, ...rest: Asked) => Promise<unknown>): Verb {
+  /** 배운 읽기 API (8o장) · 아이콘 이름 (8n-2장): 그 사람의 로그인 · 책을 쓰므로 남이 시킨 일에는 없다 */
+  private owned<T>(part: () => T | null, run: (part: T, ...rest: Asked) => Promise<unknown>): Verb {
     return {
       mode: 'read',
       ownerOnly: true,
       target: () => null,
       confirm: () => false,
       run: (args, ctx) => {
-        if (!this.sites) throw new HandError('no_hand', '이 컴퓨터에는 Chrome 직접 연결이 없어요');
-        return run(this.sites, args, ctx, (url) => this.parts.browser.check(url, ctx));
+        const one = part();
+        if (!one) throw new HandError('no_hand', '이 컴퓨터에는 Chrome 직접 연결이 없어요');
+        return run(one, args, ctx, (url) => this.parts.browser.check(url, ctx));
       },
     };
   }
@@ -142,8 +146,18 @@ export class DeskWhole {
         },
       ),
       apps: whole((args, ctx) => overview.apps(args, ctx)),
-      'site.learn': this.site((sites, ...rest) => sites.learn(...rest)),
-      'site.call': this.site((sites, ...rest) => sites.call(...rest)),
+      'site.learn': this.owned(
+        () => this.sites,
+        (sites, ...rest) => sites.learn(...rest),
+      ),
+      'site.call': this.owned(
+        () => this.sites,
+        (sites, ...rest) => sites.call(...rest),
+      ),
+      'site.teach': this.owned(
+        () => this.icons,
+        (icons, ...rest) => icons.teach(...rest),
+      ),
       desktop: whole(async (args, ctx) => {
         if (await quiet.on(ctx)) throw DeskQuiet.front('데스크톱 옮기기');
         const out = await overview.go(args, ctx);

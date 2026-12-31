@@ -59,6 +59,20 @@ export class PageTab {
     return mine ?? null;
   }
 
+  /** 주소가 맞고 지금 보이는 탭. 하나가 아니면 null */
+  static async shown(wire: PageWire, fits: (url: string) => boolean): Promise<PageTab | null> {
+    const seen: PageTab[] = [];
+    for (const page of (await PageTab.targets(wire)).filter((t) => fits(t.url))) {
+      const tab = await PageTab.open(wire, page.targetId);
+      if (await tab.visible()) seen.push(tab);
+      else await tab.close();
+    }
+    const [one] = seen;
+    if (one && seen.length === 1) return one;
+    for (const tab of seen) await tab.close();
+    return null;
+  }
+
   private static async open(wire: PageWire, targetId: string): Promise<PageTab> {
     const { sessionId } = await wire.send<{ sessionId: string }>('Target.attachToTarget', {
       targetId,

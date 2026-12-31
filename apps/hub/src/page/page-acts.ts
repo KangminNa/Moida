@@ -13,6 +13,8 @@ import { PageLost } from './page-wire';
 
 /** 이보다 긴 이름은 단추가 아니라 목록의 줄 · 글이다 (desk-touch.ts와 같다) */
 const NAME_MAX = 40;
+/** 글을 내보내는 단추 */
+const SENDS = /보내|전송|\b(send|post|submit)\b/i;
 /** 값을 통째로 넣는 칸 (날짜 · 시간 · 색). 사람이 바꾼 것과 같은 소식을 페이지에 준다 */
 const SET_VALUE = `function (value) {
   this.value = value;
@@ -26,6 +28,12 @@ const CHOOSE = `function (at) {
   this.dispatchEvent(new Event('change', { bubbles: true }));
   return this.selectedIndex;
 }`;
+
+export interface PageDid {
+  readonly text: string;
+  readonly name: string;
+  readonly sent: string | null;
+}
 
 type Quad = readonly [number, number, number, number, number, number, number, number];
 
@@ -46,8 +54,17 @@ export class PageActs {
     private readonly wait: (ms: number) => Promise<unknown>,
   ) {}
 
-  /** 동작 하나. 돌려주는 것은 모델에게 할 말과 누른 것의 이름 */
-  async one(act: PageAct): Promise<{ readonly text: string; readonly name: string }> {
+  /** 방금 한 동작으로 나갔을 글. 보내기가 아니면 null */
+  private out: string | null = null;
+
+  /** 동작 하나. 돌려주는 것은 모델에게 할 말 · 누른 것의 이름 · 나갔을 글 */
+  async one(act: PageAct): Promise<PageDid> {
+    this.out = null;
+    const did = await this.run(act);
+    return { ...did, sent: this.out };
+  }
+
+  private async run(act: PageAct): Promise<Omit<PageDid, 'sent'>> {
     if (this.view.tab.dialog && act.kind !== 'dialog')
       throw new HandError('stale_target', '페이지의 확인 창에 먼저 답해야 합니다');
     switch (act.kind) {
@@ -91,7 +108,9 @@ export class PageActs {
       throw new HandError('not_found', `${PageActs.label(item)}은 choose로 고릅니다`);
     await this.site(item.url);
     const wrote = this.wrote();
-    const said = [item.name, item.text, typeof at === 'string' ? at : ''].filter(Boolean);
+    const { taught = '' } = item;
+    const typed = typeof at === 'string' ? at : '';
+    const said = [item.name, item.text, typed, taught].filter(Boolean);
     const short = (n: string) => n.length <= NAME_MAX || item.button;
     const risky =
       said.length === 0
@@ -104,8 +123,11 @@ export class PageActs {
       await this.again(item);
     }
     await this.click(item);
-    if (risky) this.written.clear();
-    return item.name || item.text;
+    if (risky) {
+      if (said.some((n) => SENDS.test(n) || DeskPolicy.outgoing(n))) this.out = this.last();
+      this.written.clear();
+    }
+    return taught || item.name || item.text;
   }
 
   private async fill(n: number, text: string) {
@@ -179,6 +201,7 @@ export class PageActs {
     await tab.act('Input.dispatchKeyEvent', { type: 'keyDown', ...code, ...text });
     await tab.act('Input.dispatchKeyEvent', { type: 'keyUp', ...code });
     if (key !== 'Enter') return;
+    if (!this.search) this.out = this.last();
     this.typed = '';
     this.written.clear();
   }
@@ -253,6 +276,11 @@ export class PageActs {
   private async ask(what: string, name: string): Promise<void> {
     if (!(await this.ctx.ask(what))) throw new HandError('declined', `"${name}"를 거절했어요`);
     this.ctx.signal.throwIfAborted();
+  }
+
+  /** 마지막으로 쓴 글. 쓴 것이 없으면 null */
+  private last(): string | null {
+    return [...this.written.values()].at(-1) || null;
   }
 
   /** 확인 창에 붙이는 쓴 글. 다른 페이지로 갔으면 앞 페이지의 것은 잊는다 */

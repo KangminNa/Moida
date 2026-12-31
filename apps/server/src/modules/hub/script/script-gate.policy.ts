@@ -44,6 +44,7 @@ export class ScriptGate {
     'files.receive',
     'desktop.site.learn',
     'desktop.site.call',
+    'desktop.site.teach',
   ];
 
   /**

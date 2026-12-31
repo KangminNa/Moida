@@ -1,3 +1,5 @@
+import type { IconLabel, IconMark } from '../label-book';
+import { IconMarks } from './icon-marks';
 import type { AxNode, ItemKind, PageItem, SnapDocument, Snapshot } from './page-shapes';
 import { SnapNodes } from './snap-nodes';
 
@@ -50,20 +52,32 @@ export class PageSnap {
   private readonly parents = new Map<number, number>();
   /** 라벨 요소 → 라벨이 가리키는 칸 */
   private readonly labels = new Map<number, number>();
+  /** 알려 준 이름 (요소의 번호 → 이름) */
+  private readonly taught = new Map<number, string>();
+  private readonly nodes: { n: SnapNodes; i: number; item: PageItem }[] = [];
   private cur: string[] = [];
 
   constructor(
     private readonly snap: Snapshot,
     private readonly ax: ReadonlyMap<number, AxNode>,
     private readonly numbers: PageNumbers,
+    /** 이 사이트에서 사람이 알려 준 아이콘 이름 */
+    private readonly known: readonly IconLabel[] = [],
   ) {
     if (snap.documents[0]) this.document(snap.documents[0], false);
     this.flush();
   }
 
+  /** 지금 페이지의 주소 */
+  get url(): string {
+    return this.snap.strings[this.snap.documents[0]?.documentURL ?? -1] ?? '';
+  }
+
   /** 글이 똑같은 자리들 (번호가 없는 것을 누를 때) */
   named(text: string): readonly PageItem[] {
-    return this.texts.get(text.replace(/\s+/g, ' ').trim()) ?? [];
+    const said = text.replace(/\s+/g, ' ').trim();
+    const taught = [...this.items.values()].filter((item) => item.taught === said);
+    return this.texts.get(said) ?? taught;
   }
 
   /** 요소 하나를 지금 페이지에서 다시 찾는다 */
@@ -83,6 +97,8 @@ export class PageSnap {
     const n = new SnapNodes(doc, this.snap.strings);
     for (const [child, parent] of n.links()) this.parents.set(child, parent);
     for (const [label, input] of n.labels) this.labels.set(n.id(label), n.id(input));
+    const marks = new IconMarks(n);
+    for (const [i, name] of marks.names(this.known)) this.taught.set(n.id(i), name);
     for (const [text, at] of n.visible()) {
       const list = this.texts.get(text) ?? [];
       list.push(this.item(n, at, 'press', text, 0));
@@ -143,12 +159,20 @@ export class PageSnap {
       (n.clickable(i) && !inner && n.tag(i) !== 'BODY');
     if (!hit || !n.reachable(i)) return false;
     const own = inner && point ? n.inline(i) : '';
-    const name = String(a?.name?.value || own || n.text(i) || n.attr(i, 'placeholder'));
+    const said = String(a?.name?.value || own || n.text(i) || n.attr(i, 'placeholder'));
+    const taught = this.taught.get(n.id(i));
+    const name = said || taught || '';
     const number = this.numbers.number(n.frame, n.id(i));
-    const item = this.item(n, i, kind, name.replace(/\s+/g, ' ').trim(), number);
+    const item: PageItem = {
+      ...this.item(n, i, kind, name.replace(/\s+/g, ' ').trim(), number),
+      ...(taught ? { taught } : {}),
+    };
     this.items.set(item.n, item);
+    this.nodes.push({ n, i, item });
     const word = proxy !== null ? '체크' : PageSnap.word(kind, role);
-    this.cur.push(`[${item.n}]${word} "${item.name}"${this.state(n, i, item, a, proxy)}`);
+    this.cur.push(
+      `[${item.n}]${word} "${PageSnap.shown(item)}"${this.state(n, i, item, a, proxy)}`,
+    );
     if (n.tag(i) === 'TR' || (n.block(i) && !inCell)) this.flush();
     if (inner) this.inside(n, i, inCell, listed, point);
     return true;
@@ -226,6 +250,20 @@ export class PageSnap {
     const line = this.cur.join(' ').replace(/\s+/g, ' ').trim();
     if (line) this.lines.push(line);
     this.cur = [];
+  }
+
+  /** 알려 준 이름은 그렇다고 적는다: 화면의 글이 아니다 */
+  private static shown({ name, taught }: PageItem): string {
+    if (!taught) return name;
+    return name === taught ? `${name} (알려 준 이름)` : `${name} (알려 준 이름: ${taught})`;
+  }
+
+  /** 누를 것 가운데 아이콘들 (이름을 알려 줄 때) */
+  icons(): readonly { readonly item: PageItem; readonly mark: IconMark }[] {
+    return this.nodes.flatMap(({ n, i, item }) => {
+      const marks = new IconMarks(n);
+      return item.kind === 'press' && marks.icon(i) ? [{ item, mark: marks.mark(i) }] : [];
+    });
   }
 
   private static word(kind: ItemKind, role: string): string {
