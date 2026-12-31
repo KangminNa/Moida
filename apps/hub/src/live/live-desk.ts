@@ -1,5 +1,5 @@
-import { realpathSync } from 'node:fs';
 import { relative, sep } from 'node:path';
+import { realPath } from '../files/real-path';
 import { HandError, type VerbContext } from '../hands';
 import { readPage } from '../page/page-answer';
 import type { SecretMask } from '../secret-mask';
@@ -40,13 +40,6 @@ const within = (folder: string, path: string): boolean => {
     inner === '' ||
     (!inner.startsWith(`..${sep}`) && inner !== '..' && !/^([A-Za-z]:|[\\/])/.test(inner))
   );
-};
-const real = (path: string): string => {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
 };
 
 // 브라우저와 코드를 함께 보며 문제 찾기 (docs/허브.md 5d-10장). 작업이 켠 개발 서버의 화면을 창 없는 브라우저로 열어 두고
@@ -138,7 +131,7 @@ export class LiveDesk {
   async press(p: LivePress, dir: string | null): Promise<void> {
     if (p.act === 'look') {
       this.watching(false);
-      this.seen = { chatId: p.chatId, copy: p.copy, dir: dir && real(dir), show: p.show };
+      this.seen = { chatId: p.chatId, copy: p.copy, dir: dir && realPath(dir), show: p.show };
       const work = this.here();
       if (work) this.watching(p.show);
       this.tell();
@@ -262,7 +255,7 @@ export class LiveDesk {
   private here(): LiveWork | null {
     const dir = this.seen?.dir;
     if (!dir) return null;
-    const mine = this.works.filter((w) => within(dir, real(w.cwd)));
+    const mine = this.works.filter((w) => within(dir, realPath(w.cwd)));
     return mine.sort((a, b) => b.used - a.used)[0] ?? null;
   }
 

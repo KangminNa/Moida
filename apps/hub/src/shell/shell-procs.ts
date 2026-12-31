@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { realpathSync } from 'node:fs';
 import { sep } from 'node:path';
+import { realPath } from '../files/real-path';
 import { HandError } from '../hands';
 import { killTree, OWN_GROUP } from '../process-tree';
 import type { SecretMask } from '../secret-mask';
@@ -70,7 +70,7 @@ export class ShellProcs {
   /** 그 폴더(실제 경로) 안에서 도는 명령들. 나중에 켠 것부터 */
   under(folder: string): string[] {
     return [...this.procs.values()]
-      .filter((p) => p.running && `${realpathSync(p.cwd)}${sep}`.startsWith(`${folder}${sep}`))
+      .filter((p) => p.running && `${realPath(p.cwd)}${sep}`.startsWith(`${folder}${sep}`))
       .map((p) => p.id)
       .reverse();
   }

@@ -1,7 +1,8 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { SourceMap } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { realPath } from '../files/real-path';
 import type { CallFrame, Json, Stack } from './cdp-shapes';
 import type { Place } from './problem';
 
@@ -37,7 +38,7 @@ export class SourceFinder {
     private readonly cwd: string,
     private readonly origin: string,
   ) {
-    this.root = realpathSync(repoOf(cwd));
+    this.root = realPath(repoOf(cwd));
   }
 
   /** Debugger.scriptParsed */
@@ -69,7 +70,7 @@ export class SourceFinder {
     const tries = isAbsolute(path) ? [path, join(this.cwd, tail)] : [join(this.cwd, tail)];
     for (const at of [...tries, join(this.root, tail)]) {
       if (!existsSync(at)) continue;
-      const real = realpathSync(at);
+      const real = realPath(at);
       const inner = relative(this.root, real);
       if (inner && !inner.startsWith(`..${sep}`) && !isAbsolute(inner) && !BUILT.test(inner))
         return real;
