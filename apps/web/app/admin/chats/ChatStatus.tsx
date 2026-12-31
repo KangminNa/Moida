@@ -9,6 +9,8 @@ const SHOWN: Record<string, { mood: ModaMood; text: string }> = {
   waiting_approval: { mood: 'wait', text: '승인 기다리는 중' },
   done: { mood: 'idle', text: '다 했어요' },
   failed: { mood: 'fail', text: '막혔어요' },
+  /** 사람 · 한도 · Moda가 멈춘 것 (서버의 state는 failed, 마지막 회차가 cancelled) */
+  stopped: { mood: 'idle', text: '멈췄어요' },
   asking: { mood: 'wait', text: '답 기다리는 중' },
 };
 

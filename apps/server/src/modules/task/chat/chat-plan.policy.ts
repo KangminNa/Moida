@@ -42,7 +42,7 @@ export class ChatPlan {
     if (plan.length <= noted) return null;
     const chosen = plan
       .slice(0, ChatPlan.SHOWN)
-      .map((p) => `${p.title} → ${p.agent ?? '-'}${p.after ? ' (앞 단계 뒤)' : ''}`)
+      .map((p) => `${p.title}${p.agent ? ` → ${p.agent}` : ''}${p.after ? ' (앞 단계 뒤)' : ''}`)
       .join(' · ');
     return {
       text: `일 ${plan.length}개를 나눠 맡김`,

@@ -82,6 +82,11 @@ export class TurnBudget {
     return `요청 예산을 넘어 멈췄어요 (${over}). 지금까지 가장 나은 회차로 결과를 정리해요`;
   }
 
+  /** 멈춘 회차의 답 자리에 보이는 까닭 */
+  static stopWhy(over: string): string {
+    return `요청 하나의 한도를 넘어 멈췄어요 (${over}). 이어서 해 달라고 하면 새 한도로 다시 시작해요`;
+  }
+
   /** 80%를 넘었을 때의 한 줄 */
   static warnLine(percent: number): string {
     return `요청 예산의 ${percent}%를 썼어요. 넘으면 멈추고 지금까지 가장 나은 회차로 정리해요`;

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { Database, OutboxWorker } from '../../platform';
+import { TurnBudgetJob } from './turn-budget.job';
 
 // 잠깐 멈추기 · 이어서 하기 (2026-12-09, 사용자 "작업을 중간에 멈출 수 있게"). 관리자만.
 // 멈추면 임대를 쥔 일은 waiting paused, 그 대화의 일은 빌려 주지 않는다. 이으면 대기열로 돌아간다.
@@ -175,6 +176,28 @@ describe('Moda의 판단 기록 · 요청 끝내기', () => {
       room.news.some((n: Json) => /Moda가 요청을 끝냈어요/.test(n.text)),
       '대화에 한 줄',
     );
+    assert.equal(room.turns.at(-1).error, 'Moda가 요청을 끝냈어요: 받을 것이 이미 됐어요');
+  });
+
+  test('요청 하나의 한도를 넘으면 멈추고 까닭이 답 자리에 보인다. 사람이 멈춘 것에는 까닭이 없다', async () => {
+    const { chat, job } = await openChat('글 열 편 써 줘');
+    await db.sql`
+      INSERT INTO task.task_events (task_id, kind, tokens) VALUES (${job.task.id}, 'read', 1032000)`;
+    await api.service(TurnBudgetJob).run(new Date());
+    const over = (await detail(chat.id)).turns.at(-1);
+    assert.equal(over.status, 'cancelled');
+    assert.match(over.error, /한도를 넘어 멈췄어요 \(토큰 1,032,000\/1,000,000\)/);
+
+    const mine = await openChat('내가 멈출 일');
+    const now = await detail(mine.chat.id);
+    ok(await press(mine.chat.id, 'stop', now.chat.version));
+    const last = (await detail(mine.chat.id)).turns.at(-1);
+    assert.deepEqual([last.status, last.error], ['cancelled', null]);
+  });
+
+  test('turn_stop의 판단은 이름과 함께 남는다', async () => {
+    const { chat, job } = await openChat('끝낼 요청 둘');
+    await tool(job.run_token, 'turn_stop', { reason: '다 했어요', code: 'done_early' });
     const rows = await db.sql`
       SELECT kind, code FROM task.decisions WHERE chat_id = ${chat.id} AND kind = 'stop'`;
     assert.deepEqual(

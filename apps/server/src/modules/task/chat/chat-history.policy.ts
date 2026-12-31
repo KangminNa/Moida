@@ -118,8 +118,9 @@ export class ChatHistory {
   static answerOf(turn: ChatTurnRow): string {
     const result = (turn.result ?? {}) as { text?: unknown; error?: unknown };
     if (typeof result.text === 'string' && result.text.trim()) return result.text;
-    if (typeof result.error === 'string') return `(실패: ${result.error})`;
-    return turn.status === Task.CANCELLED ? '(취소됨)' : '(답 없음)';
+    const stopped = turn.status === Task.CANCELLED;
+    if (typeof result.error === 'string') return `(${stopped ? '멈춤' : '실패'}: ${result.error})`;
+    return stopped ? '(취소됨)' : '(답 없음)';
   }
 
   static cut(text: string): string {

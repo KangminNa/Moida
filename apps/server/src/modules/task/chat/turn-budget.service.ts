@@ -36,7 +36,8 @@ export class TurnBudgetService extends BaseService {
       const chat = await chats.lock(row.space_id, row.chat_id);
       const once = TurnBudgetService.once(tx, row, TurnBudgetService.STOP);
       if (await once.previous()) return;
-      const how = { approvals: 'pending', card: false } as const;
+      const why = TurnBudget.stopWhy(over);
+      const how = { approvals: 'pending', card: false, why } as const;
       await new ChatWithdraw(tx).openWork(row.space_id, row.chat_id, how, now);
       chat.note(ChatUpdates.REVIEW, TurnBudget.stopLine(over), null, chat.partnerId, now);
       await chats.save(chat);
@@ -61,9 +62,10 @@ export class TurnBudgetService extends BaseService {
         ).because('lead_only');
       const chats = new ChatRepository(tx);
       const chat = await chats.lock(spaceId, chatId);
-      const how = { approvals: 'pending', card: false } as const;
+      const why = `Moda가 요청을 끝냈어요: ${req.reason}`;
+      const how = { approvals: 'pending', card: false, why } as const;
       await new ChatWithdraw(tx).openWork(spaceId, chatId, how, now);
-      chat.note(ChatUpdates.REVIEW, `Moda가 요청을 끝냈어요: ${req.reason}`, taskId, agentId, now);
+      chat.note(ChatUpdates.REVIEW, why, taskId, agentId, now);
       await chats.save(chat);
       const at = { spaceId, chatId, taskId, agentId };
       const what = { reason: req.reason };

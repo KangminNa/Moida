@@ -475,12 +475,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     return true;
   }
 
-  /** 주인이 멈춘다. 임대를 쥔 러너는 다음 보고의 응답으로 안다 */
-  cancel(now: Date): void {
+  /** 주인이 멈춘다. 임대를 쥔 러너는 다음 보고의 응답으로 안다. why: 사람이 누르지 않고 멈춘 까닭 (대화의 답 자리에 보인다) */
+  cancel(now: Date, why: string | null = null): void {
     this.move([Task.QUEUED, Task.RUNNING, Task.WAITING], Task.CANCELLED);
     this.put('lease_until', null);
-    this.put('finished_at', now);
-    this.forgetSignin();
+    this.close(why === null ? this.row.result : { error: why }, now);
   }
 
   /**
@@ -652,7 +651,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     this.put('lease_until', until);
   }
 
-  private close(result: Readonly<Record<string, unknown>>, now: Date): void {
+  private close(result: unknown, now: Date): void {
     this.put('result', result);
     this.put('finished_at', now);
     this.forgetSignin();
