@@ -22,11 +22,13 @@ export interface Blocked {
   readonly why: string;
 }
 
-/** 해낸 뒤 새로 나온 글 (docs/허브.md 8n-7장). lines는 됐다는 글, seen은 그때 함께 나온 줄들의 표시, n은 똑같이 본 수 */
+/** 해낸 뒤 새로 나온 글 (docs/허브.md 8n-7장). lines는 됐다는 글, seen은 그때 함께 나온 줄들의 표시, n은 똑같이 본 수.
+ *  answer는 저장에 서버가 됐다고 답한 표시들 (8n-8장). 없으면 서버에 보낸 것을 보지 못했다 */
 export interface Proof {
   readonly lines: readonly string[];
   readonly seen: readonly string[];
   readonly n: number;
+  readonly answer?: readonly string[];
 }
 
 /** 앱이나 사이트의 기능 하나를 해낸 순서 (D1c-2) */

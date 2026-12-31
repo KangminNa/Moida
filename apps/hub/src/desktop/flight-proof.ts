@@ -99,6 +99,9 @@ export class FlightProof {
             lines: again,
             seen: [...new Set([...proof.seen, ...seen.seen])].slice(0, SEEN_MAX),
             n: proof.n + 1,
+            answer: proof.answer
+              ? seen.answer && proof.answer.filter((m) => seen.answer?.includes(m))
+              : seen.answer,
           }
         : { ...seen, n: 1 };
     book.keep(r, { proof: next });

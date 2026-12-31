@@ -1,4 +1,4 @@
-import { PageFrames } from './page-frames';
+import { NET, PageFrames } from './page-frames';
 import type { PagePart } from './page-shapes';
 import { PageLost, type PageWire } from './page-wire';
 
@@ -34,6 +34,8 @@ export class PageTab {
   moves = 0;
   /** 누른 자리를 함께 보는 화면 (5d-10장) */
   saw: ((method: string, params: Readonly<Record<string, unknown>>) => void) | null = null;
+  /** 페이지가 보낸 요청과 답 (page-sent.ts) */
+  net: ((method: string, params: Json, session: string) => void) | null = null;
   /** 끌기를 Chrome이 넘겨주었다: 놓을 때까지의 자료 */
   dragged: unknown = null;
   /** 페이지가 파일 고르는 창을 열려고 했다: 파일을 넣을 칸. 창은 뜨지 않는다 */
@@ -50,10 +52,14 @@ export class PageTab {
     private readonly session: string,
   ) {
     this.typing = session;
-    this.frames = new PageFrames(wire, session, (m, p, base) => this.picked(m, p, base));
+    this.frames = new PageFrames(wire, session, (m, p, base, from) => {
+      this.picked(m, p, base);
+      this.carried(m, p, from);
+    });
     this.quiet = wire.listen(session, (method, params) => {
       this.heard(method, params);
       this.picked(method, params, 0);
+      this.carried(method, params, session);
       this.frames.took(method, params, session);
     });
   }
@@ -128,6 +134,7 @@ export class PageTab {
     if (inside && !this.framed) {
       this.framed = true;
       await this.send('Page.setInterceptFileChooserDialog', { enabled: true });
+      await this.send('Network.enable', NET);
       await this.frames.watch();
     }
     const top = await PageFrames.read(this.wire, this.session);
@@ -261,6 +268,20 @@ export class PageTab {
       { frameId, worldName: WORLD },
     );
     return executionContextId;
+  }
+
+  private carried(method: string, params: Json, session: string): void {
+    if (method.startsWith('Network.')) this.net?.(method, params, session);
+  }
+
+  /** 요청 하나의 답 */
+  async answer(requestId: string, session: string): Promise<string> {
+    const out = await this.wire.send<{ body: string; base64Encoded: boolean }>(
+      'Network.getResponseBody',
+      { requestId },
+      session,
+    );
+    return out.base64Encoded ? Buffer.from(out.body, 'base64').toString('utf8') : out.body;
   }
 
   private picked(method: string, params: Json, base: number): void {
