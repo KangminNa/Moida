@@ -9,7 +9,7 @@ export class IconTrust {
   private used: IconLabel | null = null;
   /** 사람이 맞다고 한 것 · 아니라고 한 것 (자취) */
   private readonly yes = new Map<string, IconLabel>();
-  private readonly no = new Set<string>();
+  readonly no = new Set<string>();
 
   constructor(
     private readonly ctx: VerbContext,

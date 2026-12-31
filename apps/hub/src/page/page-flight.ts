@@ -6,6 +6,7 @@ import { HandError, type VerbContext } from '../hands';
 import type { IconGuess, PageTalk } from './icon-guess';
 import type { PageActs } from './page-acts';
 import { type PageAct, type PageAnswer, readPage, trailOf } from './page-answer';
+import type { PageMap } from './page-map';
 import { PagePlan, type PlanStep } from './page-plan';
 import { PageTrail } from './page-trail';
 import type { PageView } from './page-view';
@@ -62,6 +63,8 @@ export class PageFlight {
     private readonly icons: IconGuess,
     /** 이어서 할 동작을 이 컴퓨터의 앱 화면에 (page-plan.ts) */
     private readonly planned: (steps: readonly PlanStep[]) => void = () => {},
+    /** 누르면 무엇이 나오는지 (page-map.ts) */
+    private readonly map: PageMap | null = null,
   ) {
     this.learn = new PageTrail(run, view);
   }
@@ -72,7 +75,10 @@ export class PageFlight {
     // 범위 밖의 페이지를 모델에게 보내지 않는다
     await this.acts.site();
     this.known = await this.view.tab.others();
-    const known = [...notes.begin(), this.learn.lines()].filter(Boolean);
+    const begun = notes.begin();
+    const learned = this.learn.lines();
+    // 이 일의 차례를 이미 알면 지도까지 읽히지 않는다. 그 차례가 막히면 그때 준다
+    const known = [...begun, learned ? '' : (this.map?.lines() ?? ''), learned].filter(Boolean);
     let text = pilotBrief(task, known, out.log, null, steps.lines(false));
     for (;;) {
       if (this.run.late) return this.end(TIME_UP);
@@ -116,6 +122,7 @@ export class PageFlight {
         : { text: UNREADABLE.text, ...NOTHING };
       await out.timed('look', () => this.settled(TURN_MS));
       await this.acts.site();
+      this.map?.look();
       const same = !this.view.tab.dialog && before.join('\n') === this.view.lines.join('\n');
       if (plan) this.learn.turned(!same, did.code);
       const stuck = this.pace(plan?.acts ?? [], did, same);
@@ -125,7 +132,8 @@ export class PageFlight {
         text = more;
         continue;
       }
-      text = [did.text + this.acts.picked(), notes.more(), this.learn.lines()]
+      const map = did.failed ? this.map?.lines() : '';
+      text = [did.text + this.acts.picked(), notes.more(), map, this.learn.lines()]
         .filter(Boolean)
         .join('\n');
     }
@@ -149,8 +157,10 @@ export class PageFlight {
         if (i > 0 && act.kind === 'dialog')
           throw new HandError('stale_target', '확인 창의 글을 보고 답합니다');
         const before = PageFlight.presses(act) ? reach.look() : null;
+        const was = act.kind === 'press' ? this.map?.before() : undefined;
         const { text, name, sent } = await this.acts.one(act);
         reach.did(before);
+        this.map?.did(act, name, sent, was);
         shown.done();
         this.learn.did(act, name, sent);
         this.drew ||= act.kind === 'type';
@@ -166,6 +176,8 @@ export class PageFlight {
         shown.fail();
         // 앞의 것을 하고 나서 못 한 것은 막힌 길이 아니라 아직 안 뜬 것일 때가 많다: 막힌 곳으로 남기지 않는다
         if (i === 0) this.learn.failed(act);
+        if (error.code === 'not_found' && act.kind === 'press' && typeof act.at === 'string')
+          this.map?.missed(act.at);
         names.push('');
         did.push(
           `못 함: ${error.message}. ${i > 0 ? '앞의 것은 이미 했으니 되풀이하지 않습니다. ' : ''}뒤의 명령은 하지 않았습니다`,

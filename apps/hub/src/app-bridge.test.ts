@@ -59,6 +59,7 @@ function commands(log: string[]): AppCommands {
     seat: (side: string | null) => log.push(`seat ${side}`),
     sheetOff: (id) => log.push(`sheetOff:${id}`),
     labelOff: (id) => log.push(`labelOff:${id}`),
+    mapOff: (id) => log.push(`mapOff:${id}`),
     siteApiOff: (id) => log.push(`siteApiOff:${id}`),
     siteFlow: (id, on) => log.push(`siteFlow:${id}:${on}`),
     shareMark: (at) => log.push(`shareMark:${Object.values(at).join(':')}`),
@@ -162,6 +163,8 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"sheetOff"}', c);
   bridge.receive('{"type":"labelOff","id":"l1"}', c);
   bridge.receive('{"type":"labelOff"}', c);
+  bridge.receive('{"type":"mapOff","id":"erp.example"}', c);
+  bridge.receive('{"type":"mapOff"}', c);
   bridge.receive('{"type":"siteApiOff","id":"s1"}', c);
   bridge.receive('{"type":"siteApiOff"}', c);
   bridge.receive('{"type":"siteFlow","id":"f1","on":false}', c);
@@ -211,6 +214,7 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'page:null',
     'sheetOff:r1',
     'labelOff:l1',
+    'mapOff:erp.example',
     'siteApiOff:s1',
     'siteFlow:f1:false',
     'siteFlow:f1:null',

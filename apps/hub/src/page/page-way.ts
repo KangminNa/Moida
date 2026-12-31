@@ -2,11 +2,13 @@ import type { DeskBrowser } from '../desktop/desk-browser';
 import type { DeskWindow } from '../desktop/desk-watch';
 import type { FlightRun, PageEnd } from '../desktop/flight-run';
 import { HandError, type VerbContext } from '../hands';
-import type { IconLabel } from '../label-book';
+import { type IconLabel, LabelBook } from '../label-book';
+import type { MapBook } from '../map-book';
 import type { ChromeLink } from './chrome-link';
 import { IconGuess, type PageMind } from './icon-guess';
 import { PageActs } from './page-acts';
 import { PageFlight } from './page-flight';
+import { PageMap } from './page-map';
 import type { PlanStep } from './page-plan';
 import { PageTab } from './page-tab';
 import { PageView } from './page-view';
@@ -25,6 +27,8 @@ export class PageWay {
   guessed: (label: IconLabel) => void = () => {};
   /** 이어서 할 동작을 앱 화면에 (page-plan.ts) */
   planned: (scriptId: string, steps: readonly PlanStep[]) => void = () => {};
+  /** 이 컴퓨터의 사이트 지도 (page-map.ts) */
+  maps: MapBook | null = null;
   /** 이름 없는 아이콘을 보는 모델 (icon-guess.ts) */
   eyes: PageMind | null = null;
 
@@ -80,23 +84,32 @@ export class PageWay {
     if (!wire) return null;
     const tab = await PageTab.find(wire, url, w.title).catch(() => null);
     if (!tab) return null;
-    const view = new PageView(tab, wait, run.now, this.labels, (at) => {
-      try {
-        browser.check(at, ctx);
-        return true;
-      } catch {
-        return false;
-      }
-    });
+    const view = new PageView(
+      tab,
+      wait,
+      run.now,
+      (at) => this.named(at),
+      (at) => {
+        try {
+          browser.check(at, ctx);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    );
     const asks: VerbContext = {
       ...ctx,
       ask: (what, detail) => run.out.timed('person', () => ctx.ask(what, detail)),
     };
     const talk = this.mind.open();
+    const map = new PageMap(this.maps, view, () => run.notes.here !== null);
+    let refused: ReadonlySet<string> = new Set();
     const { goal, steps } = run.task;
     const said = [goal, ...steps.map((s) => s.do)].join('\n');
     try {
       const acts = new PageActs(view, w.app, browser, asks, wait, this.guessed, said);
+      refused = acts.icons.no;
       return await new PageFlight(
         view,
         acts,
@@ -106,6 +119,7 @@ export class PageWay {
         asks,
         new IconGuess(this.eyes, view),
         (list) => this.planned(ctx.scriptId, list),
+        map,
       ).fly();
     } catch (error) {
       const stuck = PageWay.lost(error);
@@ -113,10 +127,19 @@ export class PageWay {
       return { done: false, stuck, model: this.mind.model };
     } finally {
       this.planned(ctx.scriptId, []);
+      map.end(refused);
       talk.close();
       await view.tab.close();
       this.link.used();
     }
+  }
+
+  /** 알려 준 이름이 먼저고, 전에 그림을 보고 붙인 이름은 그다음 */
+  private named(url: string): readonly IconLabel[] {
+    const known = this.labels(url);
+    const seen = this.maps?.icons(LabelBook.site(url)) ?? [];
+    // 같은 이름이 둘이면 이름으로 누를 수 없다
+    return [...known, ...seen.filter((s) => !known.some((k) => k.name === s.name))];
   }
 
   /** 붙기를 기다린다. 멈춤을 누르면 바로 그만둔다 */

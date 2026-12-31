@@ -14,6 +14,7 @@ import { DesktopHand } from '../desktop/desktop-hand';
 import { FlightSheet } from '../desktop/flight-sheet';
 import { type ConfirmDetail, HandError, type VerbContext } from '../hands';
 import { LabelBook } from '../label-book';
+import { MapBook } from '../map-book';
 import { NoteBook } from '../note-book';
 import { RoutineBook } from '../routine-book';
 import { ChromeLink } from './chrome-link';
@@ -127,6 +128,10 @@ class Screen implements DeskClient {
 const books = (name: string) => ({
   labels: new LabelBook(new BookFile(join(home, `${name}-labels.json`), 'labels')),
   routines: new RoutineBook(new BookFile(join(home, `${name}-routines.json`), 'routines')),
+  maps: new MapBook(
+    new BookFile(join(home, `${name}-maps.json`), 'places'),
+    new BookFile(join(home, `${name}-map-icons.json`), 'icons'),
+  ),
 });
 
 /** 연습용 메신저를 열고 정한 답을 내는 모델로 다룬다 */
@@ -174,6 +179,7 @@ async function setup(
   const way = new PageWay(link, { model: 'words', open: () => talk });
   way.labels = (url) => icons.labels(url);
   way.guessed = (label) => icons.guessed(label);
+  way.maps = book.maps;
   if (guess)
     way.eyes = {
       model: 'fast',
@@ -458,4 +464,108 @@ test('지우기로 알아낸 아이콘은 뻔해 보여도 묻는다', { skip },
   } finally {
     await close();
   }
+});
+
+/** 지도만 남기고 배운 순서와 아이콘 이름은 비운 책 */
+const onlyMap = (name: string, maps: MapBook) => ({ ...books(name), maps });
+
+test('일하면서 본 것은 사이트 지도로 남고, 처음 하는 일도 지도의 이름으로 한 번에 적는다', {
+  skip,
+}, async () => {
+  const book = books('map');
+  const find = (t: string) => ({
+    ...{ say: '찾기', do: [{ fill: [{ n: n(t, '이름 검색'), text: '서연' }] }] },
+  });
+  const first = await setup(book, [blind, open, find, named('사람 찾기')], {
+    guess: third('메신저', true),
+  });
+  try {
+    const out = await first.verb('do', { goal: '메신저에서 서연을 찾아줘' });
+    assert.equal(out.done, true, JSON.stringify(out));
+    assert.doesNotMatch(first.told[0] ?? '', /지도/);
+  } finally {
+    await first.close();
+  }
+  assert.deepEqual(
+    book.maps.of(HOST).map(({ path, opens }) => ({ path, opens })),
+    [{ path: ['메신저'], opens: [{ kind: 'field', name: '이름 검색' }] }],
+    '찾아 나온 사람은 남기지 않는다',
+  );
+
+  const next = await setup(
+    onlyMap('map-next', book.maps),
+    [
+      {
+        say: '지도에 있음: 메신저에서 찾기',
+        do: [{ press: '메신저' }, { fill: [{ n: '이름 검색', text: '민준' }] }],
+      },
+      DONE,
+    ],
+    { guess: () => assert.fail('지도에 있는 아이콘은 그림을 다시 보지 않는다') },
+  );
+  try {
+    const out = await next.verb('do', { goal: '민준이 있는지 봐줘' });
+    assert.equal(out.done, true, JSON.stringify(out));
+    assert.match(next.told[0] ?? '', /지도 \(.*\n- "메신저" → 칸 "이름 검색"/);
+    assert.match(next.told[1] ?? '', /김민준/);
+    assert.deepEqual(next.asked, []);
+    assert.doesNotMatch(JSON.stringify(out), /지도에 있음/, '사람에게 보이는 말에는 없다');
+  } finally {
+    await next.close();
+  }
+});
+
+test('지도에 있는데 없어진 이름은 지우고, 사람이 아니라고 한 아이콘은 지도에도 남기지 않는다', {
+  skip,
+}, async () => {
+  const book = books('map-lost');
+  book.maps.saw(HOST, [
+    { path: ['게시판'], opens: [{ kind: 'press', name: '글쓰기' }] },
+    { path: ['메신저'], opens: [{ kind: 'field', name: '이름 검색' }] },
+  ]);
+  const stop: Reply = { say: '못 함', do: [], stuck: '길이 없어요' };
+  const steps: Reply[] = [{ say: '열기', do: [{ press: '게시판' }] }, blind, open, stop];
+  const { verb, close, asked } = await setup(book, steps, {
+    ...{ guess: third('메신저', false), say: false },
+  });
+  try {
+    await verb('do', { goal: '게시판을 열어줘' });
+    assert.deepEqual(asked, ['"메신저" 아이콘 누르기']);
+  } finally {
+    await close();
+  }
+  assert.deepEqual(
+    book.maps.of(HOST).filter((p) => p.path[0] === '게시판'),
+    [],
+  );
+  assert.deepEqual(book.maps.icons(HOST), []);
+});
+
+test('보내는 일에서는 지도를 그리지 않는다', { skip }, async () => {
+  const book = onlyMap('map-send', books('map-send').maps);
+  const { verb, close } = await setup(
+    book,
+    [
+      blind,
+      open,
+      (t) => ({ say: '찾기', do: [{ fill: [{ n: n(t, '이름 검색'), text: '김민준' }] }] }),
+      (t) => ({ say: '대화 열기', do: [{ press: n(t, '김민준') }] }),
+      (t) => ({
+        say: '보내기',
+        do: [{ fill: [{ n: n(t, '메시지 입력'), text: '3시에 봬요' }] }, { press: n(t, '전송') }],
+      }),
+      DONE,
+    ],
+    { guess: third('메신저', true) },
+  );
+  try {
+    assert.equal((await verb('do', { goal: GOAL })).done, true);
+  } finally {
+    await close();
+  }
+  assert.deepEqual(book.maps.list, []);
+  assert.deepEqual(
+    book.maps.icons(HOST).map((l) => l.name),
+    ['메신저'],
+  );
 });
