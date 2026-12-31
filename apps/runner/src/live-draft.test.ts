@@ -73,6 +73,24 @@ describe('LiveDraft', () => {
     assert.equal(draft.snapshot().text, '다 봤어요');
   });
 
+  test('도구의 결과를 다 받으면 생각하는 중이다 (끝난 화면 일이 하는 중으로 남지 않게)', () => {
+    const draft = new LiveDraft(recorder().send, new Redactor([]));
+    const got = (id: string, parent: string | null = null) =>
+      JSON.stringify({
+        type: 'user',
+        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id }] },
+        parent_tool_use_id: parent,
+      });
+    draft.read(start('tool_use', { id: 'a', name: 'mcp__x-pc__pc_do' }), []);
+    draft.read(start('tool_use', { id: 'b', name: 'mcp__x-pc__pc_do' }), []);
+    draft.read(null, [new RunEvent(RunEvent.WRITE, 'mcp__x-pc__pc_do', 0)]);
+    draft.read(got('a'), []);
+    draft.read(got('sub', 'b'), []);
+    assert.equal(draft.snapshot().doing, '화면 보며 일하는 중');
+    draft.read(got('b'), []);
+    assert.equal(draft.snapshot().doing, '생각하는 중');
+  });
+
   test('토큰을 지우고 길면 뒤쪽을 남긴다', () => {
     const draft = new LiveDraft(recorder().send, new Redactor(['secret-token']));
     draft.read(start('text'), []);

@@ -28,9 +28,14 @@ export class AccountNotices implements OnModuleInit {
       ),
     );
     this.catalog.define(
-      new NoticeKind(AccountNotices.LOGIN_NEW_PLACE, '새 곳에서 로그인', NoticeKind.IMMEDIATE).from(
-        ['account.login.succeeded'],
-        (e) =>
+      new NoticeKind(
+        AccountNotices.LOGIN_NEW_PLACE,
+        '새 곳에서 로그인',
+        NoticeKind.IMMEDIATE,
+        '컴퓨터를 쓰는 중이어도 모든 기기로',
+      )
+        .everywhere()
+        .from(['account.login.succeeded'], (e) =>
           e.data.newPlace === true
             ? {
                 title: '새 곳에서 로그인했어요',
@@ -42,7 +47,7 @@ export class AccountNotices implements OnModuleInit {
                 data: {},
               }
             : null,
-      ),
+        ),
     );
     this.catalog.define(
       new NoticeKind(AccountNotices.MEMBER_JOINED, '팀원이 들어옴', NoticeKind.IMMEDIATE).from(
@@ -58,7 +63,12 @@ export class AccountNotices implements OnModuleInit {
     );
     // 이벤트 없이 OwnerService가 남긴다 (틀린 로그인은 저장할 엔티티가 없다). 설정 화면에 보이게 종류만 등록
     this.catalog.define(
-      new NoticeKind(AccountNotices.LOGIN_BLOCKED, '로그인 막힘', NoticeKind.IMMEDIATE),
+      new NoticeKind(
+        AccountNotices.LOGIN_BLOCKED,
+        '로그인 막힘',
+        NoticeKind.IMMEDIATE,
+        '컴퓨터를 쓰는 중이어도 모든 기기로',
+      ).everywhere(),
     );
   }
 }

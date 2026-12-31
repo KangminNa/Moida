@@ -30,6 +30,7 @@ export class PushService extends BaseService {
       req.p256dh,
       req.auth,
       null,
+      req.phone,
       PushSubscription.extraOrigins(process.env),
     );
     await this.transaction((tx) => new PushRepository(tx).upsert(subscription));

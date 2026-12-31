@@ -118,7 +118,7 @@ export class TaskNotices implements OnModuleInit {
         [TaskNotices.CHAT_ANSWERED],
         (e) => ({
           title: `답이 왔어요 · ${String(e.data.title ?? '')}`.slice(0, 200),
-          body: String(e.data.text ?? '').slice(0, TaskNotices.BODY_MAX),
+          // 잠금 화면에 뜨므로 답의 글은 싣지 않는다
           link: `/admin/chats/${e.data.chatId}`,
           group_key: `chat-answer:${e.data.chatId}`,
           data: { chatId: e.data.chatId },

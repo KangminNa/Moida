@@ -4,6 +4,7 @@ import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { TestHub } from '../../../testing/hub-app';
 import { type Computer, computer, sharePair } from '../../../testing/share-pair';
+import { Database, type DeskUse, DeskUses } from '../../platform';
 
 // 자리를 비운 사이의 휴대폰 알림 (docs/허브.md 5p-8): 앱이 알린 세션(direct.state)과 쉰 초(state.user_idle_s)로
 // 알림 센터에 한 줄을 남긴다. 때를 정하는 표는 away.policy.test.ts가 본다
@@ -123,6 +124,41 @@ describe('자리를 비운 사이의 알림', () => {
     say(theirs.link, item(session, 'wait'));
     await pause(400);
     assert.deepEqual(await noticesOf(session), []);
+  });
+});
+
+describe('컴퓨터를 쓰는지 표에 적기 (5p-9)', () => {
+  async function uses(): Promise<DeskUse[]> {
+    const db = api.service(Database);
+    const [row] = await db.sql`SELECT space_id FROM hub.hubs LIMIT 1`;
+    return new DeskUses(db.sql).of(String(row?.space_id));
+  }
+  async function until(fits: (rows: DeskUse[]) => boolean): Promise<void> {
+    let rows = await uses();
+    for (let i = 0; i < 100 && !fits(rows); i += 1) {
+      await pause(50);
+      rows = await uses();
+    }
+    assert.ok(fits(rows), JSON.stringify(rows));
+  }
+  const using = (rows: DeskUse[]) => rows.filter((r) => r.using).length;
+
+  test('관리자의 컴퓨터만 적고, 끊기면 놓은 것이 된다', async () => {
+    const laptop = await computer(api, owner, `관리자 노트북 ${name('u')}`);
+    const before = (await uses()).length;
+    try {
+      idle(theirs.link, 1);
+      idle(laptop.link, 2);
+      await until((rows) => rows.length === before + 1 && using(rows) === 1);
+      idle(laptop.link, 90);
+      await until((rows) => using(rows) === 0);
+      idle(laptop.link, 1);
+      await until((rows) => using(rows) === 1);
+    } finally {
+      laptop.link.close();
+    }
+    const now = Date.now();
+    await until((rows) => using(rows) === 0 && rows.some((r) => +r.at > now - 1000));
   });
 });
 

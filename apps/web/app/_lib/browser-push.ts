@@ -1,6 +1,7 @@
 'use client';
 
-import { type ApiReply, api } from './client-api';
+import type { PushKey } from '../_platform/types';
+import { type ApiReply, api } from './client-api.ts';
 
 // 이 브라우저의 푸시 구독 (7단계, 2026-11-27 알림 칸에서도 켜기). 설정 › 알림의 "이 브라우저"와 독의 알림 칸이 함께 쓴다.
 // 서비스 워커(/sw.js)를 깔고 서버의 공개 키로 구독해 서버에 맡긴다. 서버 키를 바꾸면 공개 키가 달라져 구독이 끊긴다(stale).
@@ -45,6 +46,31 @@ export async function readPush(
   return { state: sameKey(found, key) ? 'on' : 'stale', subscription: found };
 }
 
+/** 휴대폰 · 태블릿인가. iPad는 데스크톱 Safari라고 말해 손가락 수로 가른다 */
+export function isPhone(agent: string, touchPoints: number): boolean {
+  return /Android|iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && touchPoints > 1);
+}
+
+const entrust = (subscription: PushSubscription) =>
+  api('POST', '/api/push/subscriptions', {
+    ...subscription.toJSON(),
+    phone: isPhone(navigator.userAgent, navigator.maxTouchPoints),
+  });
+
+let kept = false;
+
+/** 이미 켜 둔 브라우저를 서버에 다시 맡긴다 (화면을 열 때 한 번): 휴대폰인지 몰랐던 옛 구독도 채워진다 */
+export async function keepPush(): Promise<void> {
+  if (kept || !supported() || Notification.permission !== 'granted') return;
+  kept = true;
+  const registration = await navigator.serviceWorker.getRegistration('/');
+  if (!(await registration?.pushManager.getSubscription())) return;
+  const key = await api<PushKey>('GET', '/api/push/key');
+  if (!key.ok) return;
+  const { state, subscription } = await readPush(key.data.publicKey);
+  if (state === 'on' && subscription) await entrust(subscription);
+}
+
 /** 권한을 묻고 구독해 서버에 맡긴다. 실패는 화면이 그대로 보일 문구로 (useAction의 send) */
 export async function subscribePush(key: string): Promise<ApiReply<unknown>> {
   const fail = (message: string): ApiReply<unknown> => ({
@@ -67,7 +93,7 @@ export async function subscribePush(key: string): Promise<ApiReply<unknown>> {
       userVisibleOnly: true,
       applicationServerKey: bytesOf(key),
     });
-    const reply = await api('POST', '/api/push/subscriptions', made.toJSON());
+    const reply = await entrust(made);
     if (!reply.ok) await made.unsubscribe();
     return reply;
   } catch (error) {

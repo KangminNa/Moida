@@ -36,6 +36,10 @@ export function NoticesPanel() {
         승인 요청 · 작업 실패 같은 일을 알려요. 즉시 알림은 바로, 묶음은 모아서 보내요. 기록만은
         알림 센터(머리줄의 알림)에만 남아요
       </p>
+      <p className="note">
+        Moida 앱이 켜진 컴퓨터를 쓰는 중이면 컴퓨터로만 보내요. 3분 넘게 자리를 비우면 확인하지 않은
+        알림을 휴대폰으로 보내요
+      </p>
       <PushBox />
       {problem && <p className="error">{problem}</p>}
       {settings.data === null ? (

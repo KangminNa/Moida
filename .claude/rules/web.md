@@ -66,6 +66,7 @@ paths:
 ## 브라우저 알림 (2026-11-27)
 
 - 푸시 구독 · 상태는 `_lib/browser-push.ts` 한 곳 (설정 › 알림의 `PushBox`와 독 알림 칸의 `BellPush`가 함께 쓴다). 콘솔이 열려 있는 동안의 새 즉시 알림은 `NotificationBell`이 아래 한 줄(`useNotify`)로 알린다. 창을 닫았을 때는 서비스 워커(`/sw.js`)의 푸시가 맡는다
+- 알림이 가리키는 내용을 그리는 화면은 자기 주소를 `data-shows`로 적는다 (2026-12-31, 대화는 `ChatThreadPanel`): 보고 있는 것은 읽음이 되고 알림 창도 뜨지 않는다 (`admin/notice-seen.ts`)
 
 ## 글 같이 쓰기 (작업장 W2a, 2026-12-05)
 

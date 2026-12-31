@@ -1,7 +1,8 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { keepPush } from '../_lib/browser-push';
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type { Notification, NotificationList } from '../_platform/types';
@@ -9,6 +10,7 @@ import { Icon } from '../_ui/Icon';
 import { useNotify } from '../_ui/notify';
 import { Tick } from '../_ui/Tick';
 import { BellPush } from './BellPush';
+import { isShown, useSeenNotices } from './notice-seen';
 
 /** 알림이 남거나 읽히면 오는 변경 신호 */
 const TOPICS = ['platform.notification'];
@@ -33,8 +35,14 @@ export function NotificationBell() {
   const box = useRef<HTMLDivElement>(null);
   const unread = list.data?.unread ?? 0;
   const notify = useNotify();
-  const pathname = usePathname();
   const seen = useRef<Set<string> | null>(null);
+
+  useSeenNotices(list.data?.notifications, list.reload);
+
+  // 켜 둔 브라우저를 서버가 휴대폰인지 컴퓨터인지 알게 (허브.md 5p-9)
+  useEffect(() => {
+    void keepPush();
+  }, []);
 
   useEffect(() => {
     const items = list.data?.notifications;
@@ -49,12 +57,12 @@ export function NotificationBell() {
         !n.read &&
         n.severity === 'immediate' &&
         !known.has(seenKey(n)) &&
-        n.link !== pathname, // 지금 보고 있는 화면의 알림은 이미 보인다
+        !isShown(n.link), // 지금 보고 있는 화면의 알림은 이미 보인다
     );
     for (const n of items) known.add(seenKey(n));
     if (fresh.length === 1) notify(`알림 · ${fresh[0]?.title}`);
     else if (fresh.length > 1) notify(`새 알림 ${fresh.length}개`);
-  }, [list.data, notify, pathname]);
+  }, [list.data, notify]);
 
   useEffect(() => {
     if (!open) return;

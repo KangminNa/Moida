@@ -37,6 +37,8 @@ export class LiveDraft {
   /** 새 메시지가 시작됐고 아직 그 메시지의 글 · 생각을 받지 않았다 */
   private freshText = true;
   private freshThinking = true;
+  /** 부르고 아직 결과를 받지 않은 도구 */
+  private readonly using = new Set<string>();
   /** 마지막으로 보낸 모습 (같으면 보내지 않는다) */
   private sent = '';
   private lastAt = 0;
@@ -89,6 +91,15 @@ export class LiveDraft {
     if (type === 'stream_event') this.claude(json);
     else if (type === 'item.started') this.codexItem(json.child('item').text('type'));
     else if (type === 'agent_message.delta') this.text += json.text('delta');
+    else if (type === 'user') this.used(json);
+  }
+
+  /** 도구의 결과를 다 받았다: 다음 말까지는 생각하는 중이다. 두지 않으면 끝난 화면 일이 계속 하는 중으로 보인다 */
+  private used(json: Json): void {
+    if (this.using.size === 0) return;
+    for (const part of json.child('message').list('content'))
+      if (part.text('type') === 'tool_result') this.using.delete(part.text('tool_use_id'));
+    if (this.using.size === 0) this.doing = LiveDraft.THINKING;
   }
 
   /** Codex는 답 하나가 항목 하나다. 쓰던 답을 멈추고 다시 쓰면 새 항목이 온다 */
@@ -133,6 +144,8 @@ export class LiveDraft {
       this.freshThinking = false;
       this.doing = LiveDraft.THINKING;
     } else if (type === 'tool_use') {
+      const id = block.text('id');
+      if (id) this.using.add(id);
       this.doing = ToolLabel.doing(block.text('name')) ?? ToolLabel.short(block.text('name'));
     }
   }

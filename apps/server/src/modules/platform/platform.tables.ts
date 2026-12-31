@@ -22,6 +22,16 @@ export interface BlobRow {
 }
 export type BlobNew = Partial<BlobRow> & Pick<BlobRow, 'hash' | 'mime' | 'size_bytes' | 'storage_key'>;
 
+/** platform.desk_uses */
+export interface DeskUseRow {
+  place: string;
+  space_id: string;
+  used_at: Date;
+  in_use: boolean;
+  updated_at: Date;
+}
+export type DeskUseNew = Partial<DeskUseRow> & Pick<DeskUseRow, 'place' | 'space_id' | 'used_at' | 'in_use' | 'updated_at'>;
+
 /** platform.idempotency */
 export interface IdempotencyRow {
   device_id: string;
@@ -66,6 +76,7 @@ export interface NotificationRow {
   created_at: Date;
   read_at: Date | null;
   push_sent_at: Date | null;
+  desk_sent_at: Date | null;
 }
 export type NotificationNew = Partial<NotificationRow> & Pick<NotificationRow, 'id' | 'space_id' | 'kind' | 'severity' | 'title'>;
 
@@ -122,6 +133,7 @@ export interface PushSubscriptionRow {
   last_success_at: Date | null;
   fail_count: number;
   space_id: string;
+  phone: boolean | null;
 }
 export type PushSubscriptionNew = Partial<PushSubscriptionRow> & Pick<PushSubscriptionRow, 'id' | 'user_id' | 'endpoint' | 'p256dh' | 'auth' | 'space_id'>;
 

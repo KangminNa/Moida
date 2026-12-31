@@ -17,7 +17,7 @@ export class PushRepository extends BaseRepository<PushSubscription> {
       INSERT INTO platform.push_subscriptions ${this.sql(row as never)}
       ON CONFLICT (endpoint) DO UPDATE SET
         space_id = EXCLUDED.space_id, user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh,
-        auth = EXCLUDED.auth, user_agent = EXCLUDED.user_agent, fail_count = 0`;
+        auth = EXCLUDED.auth, user_agent = EXCLUDED.user_agent, phone = EXCLUDED.phone, fail_count = 0`;
   }
 
   /** 이 공간의 그 주소를 지운다. 지운 수 */
@@ -32,7 +32,7 @@ export class PushRepository extends BaseRepository<PushSubscription> {
   async targets(spaceId: string, endpoint: string | null = null): Promise<PushTarget[]> {
     return [
       ...(await this.sql<PushTarget[]>`
-        SELECT id, endpoint, p256dh, auth FROM platform.push_subscriptions
+        SELECT id, endpoint, p256dh, auth, phone FROM platform.push_subscriptions
         WHERE space_id = ${spaceId} ${endpoint === null ? this.sql`` : this.sql`AND endpoint = ${endpoint}`}
         ORDER BY id`),
     ];
@@ -65,14 +65,22 @@ export class PushRepository extends BaseRepository<PushSubscription> {
     return rows.map((r) => r.space_id);
   }
 
-  /** 공간의 아직 다루지 않은 알림을 잠근다 (다른 에이전트가 잡은 줄은 건너뛴다) */
+  /** 공간의 아직 다루지 않은 알림을 잠근다 (다른 에이전트가 잡은 줄은 건너뛴다). 휴대폰만 남은 것은 뒤로 */
   async lockPending(spaceId: string, limit: number): Promise<PendingNotice[]> {
     return [
       ...(await this.sql<PendingNotice[]>`
-        SELECT id, kind, severity, title, body, link, created_at FROM platform.notifications
+        SELECT id, kind, severity, title, body, link, created_at, read_at, desk_sent_at
+        FROM platform.notifications
         WHERE space_id = ${spaceId} AND push_sent_at IS NULL AND severity <> 'log'
-        ORDER BY created_at LIMIT ${limit} FOR UPDATE SKIP LOCKED`),
+        ORDER BY desk_sent_at IS NOT NULL, created_at LIMIT ${limit} FOR UPDATE SKIP LOCKED`),
     ];
+  }
+
+  /** 컴퓨터에는 보냈고 휴대폰은 자리를 비울 때까지 미룬 알림 */
+  async markDesk(ids: readonly string[], now: Date): Promise<void> {
+    if (ids.length === 0) return;
+    await this.sql`
+      UPDATE platform.notifications SET desk_sent_at = ${now} WHERE id = ANY(${ids as string[]}::uuid[])`;
   }
 
   /** 다룬 알림 (보냈거나 보내지 않기로 함) */

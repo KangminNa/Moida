@@ -25,6 +25,15 @@ export const blobs = platformSchema.table('blobs', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** platform.desk_uses */
+export const deskUses = platformSchema.table('desk_uses', {
+  place: uuid('place').notNull(),
+  space_id: uuid('space_id').notNull(),
+  used_at: timestamp('used_at', { withTimezone: true }).notNull(),
+  in_use: boolean('in_use').notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
 /** platform.idempotency */
 export const idempotency = platformSchema.table('idempotency', {
   device_id: uuid('device_id').notNull(),
@@ -61,6 +70,7 @@ export const notifications = platformSchema.table('notifications', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   read_at: timestamp('read_at', { withTimezone: true }),
   push_sent_at: timestamp('push_sent_at', { withTimezone: true }),
+  desk_sent_at: timestamp('desk_sent_at', { withTimezone: true }),
 });
 
 /** platform.outbox */
@@ -113,6 +123,7 @@ export const pushSubscriptions = platformSchema.table('push_subscriptions', {
   last_success_at: timestamp('last_success_at', { withTimezone: true }),
   fail_count: integer('fail_count').notNull(),
   space_id: uuid('space_id').notNull(),
+  phone: boolean('phone'),
 });
 
 /** platform.security_events */

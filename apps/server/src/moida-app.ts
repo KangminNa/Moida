@@ -8,6 +8,7 @@ import {
   type HttpRequest,
   HttpSetup,
   LegacyEnv,
+  NoticePushService,
   OutboxWorker,
   type RequestLogSink,
   SocketGate,
@@ -66,8 +67,11 @@ export class MoidaApp {
 
   /** 운영 서버 (main.api.ts): api와, 운영에서만 하는 일 (러너 연결 값 쓰기, 설치 코드 알리기) */
   static async serve(): Promise<void> {
+    const started = new Date();
     const app = await MoidaApp.api();
     console.log(`moida api listening on ${await app.getUrl()}`);
+    // 갑자기 꺼지기 전의 "컴퓨터 쓰는 중"이 휴대폰 알림을 계속 막지 않게
+    await app.get(NoticePushService).restarted(new SystemActor(), started);
 
     // 서버 러너 · 코드 러너 칸이 스스로 연결할 연결 값을 볼륨에 쓴다 (러너가 없는 배포면 하지 않는다)
     try {

@@ -80,9 +80,13 @@ export class AppBridge implements Confirm {
     return () => this.sinks.delete(sink);
   }
 
-  /** 표준 입출력 통로 (Tauri). 앱 화면은 새로 그려질 때마다 hello를 보내 지금 상태를 다시 받는다 (H1b) */
+  /**
+   * 표준 입출력 통로 (Tauri). 앱 화면은 새로 그려질 때마다 hello를 보내 지금 상태를 다시 받는다 (H1b).
+   * core가 뜨기 전에 화면이 보낸 것은 사라지므로, 뜨면(다시 떠도) up으로 알려 보고 있는 것을 다시 청하게 한다
+   */
   stdio(input: NodeJS.ReadableStream, output: NodeJS.WritableStream, commands: AppCommands): void {
     const sink: Sink = (line) => output.write(line);
+    sink(AppBridge.line({ type: 'up' }));
     this.attach(sink);
     this.shell = true;
     createInterface({ input }).on('line', (line) => {
