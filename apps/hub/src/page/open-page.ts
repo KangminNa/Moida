@@ -25,6 +25,8 @@ export interface OpenPage {
   use(books: HubBooks): void;
   /** 배운 API 하나 지우기 (앱의 권한 탭) */
   forget(id: string): void;
+  /** 이어서 할 동작을 보일 곳 (run-board.ts). 이 컴퓨터 안에서만 */
+  planned(show: PageWay['planned']): void;
   /** 새것 확인 켜고 끄기. null이면 지우기 */
   flow(id: string, on: boolean | null): void;
 }
@@ -109,6 +111,9 @@ export function openPage(
       book.changed = () => show(link.view());
       apis.use(book);
       book.changed();
+    },
+    planned: (show) => {
+      way.planned = show;
     },
     forget: (id) => apis.forget(id),
     flow: (id, on) => {

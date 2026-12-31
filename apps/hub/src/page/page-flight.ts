@@ -6,6 +6,7 @@ import { HandError, type VerbContext } from '../hands';
 import type { IconGuess, PageTalk } from './icon-guess';
 import type { PageActs } from './page-acts';
 import { type PageAct, type PageAnswer, readPage, trailOf } from './page-answer';
+import { PagePlan, type PlanStep } from './page-plan';
 import { PageTrail } from './page-trail';
 import type { PageView } from './page-view';
 
@@ -29,13 +30,21 @@ interface Did {
   readonly text: string;
   readonly failed: boolean;
   readonly code: string | null;
+  /** 못 한 명령. 다 했거나 답을 못 읽었으면 null */
+  readonly missed: PageAct | null;
+  /** 하나라도 했다 */
+  readonly some: boolean;
 }
+
+const NOTHING = { failed: true, code: null, missed: null, some: false } as const;
 
 export class PageFlight {
   private idle = 0;
   private waited = 0;
   private repeated = 0;
   private last = '';
+  /** 앞 차례에 못 한 명령 */
+  private missed = '';
   /** 그림으로 그린 화면에 쳤다: 됐는지 글로는 알 수 없다 */
   private drew = false;
   /** 앞에서 본 탭들. 그 뒤에 여기서 열린 탭으로 옮긴다 */
@@ -51,6 +60,8 @@ export class PageFlight {
     private readonly model: string,
     private readonly ctx: VerbContext,
     private readonly icons: IconGuess,
+    /** 이어서 할 동작을 이 컴퓨터의 앱 화면에 (page-plan.ts) */
+    private readonly planned: (steps: readonly PlanStep[]) => void = () => {},
   ) {
     this.learn = new PageTrail(run, view);
   }
@@ -102,7 +113,7 @@ export class PageFlight {
       const before = this.view.lines;
       const did = plan
         ? await out.timed('act', () => this.perform(plan))
-        : { text: UNREADABLE.text, failed: true, code: null };
+        : { text: UNREADABLE.text, ...NOTHING };
       await out.timed('look', () => this.settled(TURN_MS));
       await this.acts.site();
       const same = !this.view.tab.dialog && before.join('\n') === this.view.lines.join('\n');
@@ -123,14 +134,24 @@ export class PageFlight {
   /** 명령들을 차례로. 못 한 것이 있으면 거기서 멈추고 까닭을 모델에게 알린다 */
   private async perform(plan: PageAnswer): Promise<Did> {
     const { acts } = plan;
-    if (acts.length === 0) return { text: '할 일도 done도 없었습니다.', failed: true, code: null };
+    if (acts.length === 0) return { text: '할 일도 done도 없었습니다.', ...NOTHING };
     const did: string[] = [];
     const names: string[] = [];
     let failed: string | null = null;
+    let missed: PageAct | null = null;
+    const { reach } = this.acts;
+    reach.begin();
+    const shown = new PagePlan(this.view, acts, this.planned);
     for (const [i, act] of acts.entries()) {
       this.ctx.signal.throwIfAborted();
       try {
+        // 아직 보지 못한 확인 창에는 답하지 않는다: 글을 본 뒤에 답한다
+        if (i > 0 && act.kind === 'dialog')
+          throw new HandError('stale_target', '확인 창의 글을 보고 답합니다');
+        const before = PageFlight.presses(act) ? reach.look() : null;
         const { text, name, sent } = await this.acts.one(act);
+        reach.did(before);
+        shown.done();
         this.learn.did(act, name, sent);
         this.drew ||= act.kind === 'type';
         did.push(text);
@@ -141,15 +162,27 @@ export class PageFlight {
         if (!(error instanceof HandError)) throw error;
         if (error.code === 'declined' || error.code === 'secure') throw error;
         failed = error.code;
-        this.learn.failed(act);
+        missed = act;
+        shown.fail();
+        // 앞의 것을 하고 나서 못 한 것은 막힌 길이 아니라 아직 안 뜬 것일 때가 많다: 막힌 곳으로 남기지 않는다
+        if (i === 0) this.learn.failed(act);
         names.push('');
-        did.push(`못 함: ${error.message}. 뒤의 명령은 하지 않았습니다`);
+        did.push(
+          `못 함: ${error.message}. ${i > 0 ? '앞의 것은 이미 했으니 되풀이하지 않습니다. ' : ''}뒤의 명령은 하지 않았습니다`,
+        );
         break;
       }
     }
     this.run.out.add(`${plan.say || '…'} (${did.map(PageFlight.line).join(' · ')})`);
     this.trail(plan.say, acts.slice(0, did.length), names, failed);
-    return { text: `한 것: ${did.join(' · ')}`, failed: failed !== null, code: failed };
+    const some = missed !== acts[0];
+    return {
+      text: `한 것: ${did.join(' · ')}`,
+      failed: failed !== null,
+      code: failed,
+      missed,
+      some,
+    };
   }
 
   /** 이름 없는 아이콘의 이름을 짐작한다. 새로 알게 된 것이 없으면 null */
@@ -200,7 +233,11 @@ export class PageFlight {
         ? this.waited +
           acts.reduce((sum, a) => sum + (a.kind === 'wait' ? Math.max(a.ms, 500) : 0), 0)
         : 0;
-    const slipped = did.failed || (same && !waits && !looks);
+    // 여럿을 하다가 뒤에서 멈춘 것은 나아간 것이다. 같은 데서 또 멈추면 막힌 것이다
+    const missed = did.missed ? JSON.stringify(did.missed) : '';
+    const again = missed !== '' && missed === this.missed;
+    this.missed = missed;
+    const slipped = did.failed ? same || !did.some || again : same && !waits && !looks;
     this.idle = slipped ? this.idle + 1 : 0;
     if (slipped) this.run.notes.slip();
     if (this.idle >= IDLE_MAX) return did.failed ? did.text : '눌러도 페이지가 나아가지 않아요';
@@ -225,6 +262,12 @@ export class PageFlight {
   /** 뒤의 명령이 바뀐 페이지를 보아야 하는 것. 칸은 잇달아 채운다 */
   private static changes(act: PageAct): boolean {
     return !['fill', 'find', 'wait'].includes(act.kind);
+  }
+
+  /** 새 화면을 띄울 수 있는 것: 그 뒤에 이름으로 적은 것은 새 화면에서 찾는다 */
+  private static presses(act: PageAct): boolean {
+    if (act.kind === 'key') return act.key === 'Enter' || act.key === 'Escape';
+    return ['press', 'double', 'right', 'drag', 'dialog'].includes(act.kind);
   }
 
   /** 기록 한 마디: 찾은 줄은 싣지 않는다 */

@@ -5,8 +5,8 @@ export type Box = readonly [number, number, number, number];
 
 export type PilotAct =
   | { kind: 'click' | 'double'; x: number; y: number; on: string }
-  /** 이름으로 누르기 (배운 순서, D1c-2). row는 같은 이름이 여럿일 때 그 줄의 글, check는 앞에서 멈춰 확인할 것 */
-  | { kind: 'press'; on: string; row: string; check: boolean }
+  /** 이름으로 누르기 (배운 순서, D1c-2). row는 같은 이름이 여럿일 때 그 줄의 글, from은 고르는 목록의 이름, check는 앞에서 멈춰 확인할 것 */
+  | { kind: 'press'; on: string; row: string; check: boolean; from?: string }
   | { kind: 'scroll'; x: number; y: number; dy: number }
   | { kind: 'type'; text: string }
   | { kind: 'key'; key: string; why: string }

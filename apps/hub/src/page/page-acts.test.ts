@@ -40,6 +40,7 @@ function page(...list: ReturnType<typeof item>[]) {
     covers: () => true,
     where: (id: number) => items.get(id),
     named: () => [],
+    lines: [],
   };
   const ctx = {
     signal: new AbortController().signal,
@@ -49,7 +50,7 @@ function page(...list: ReturnType<typeof item>[]) {
       return true;
     },
   };
-  const view = { tab, page: read, read: async () => {} };
+  const view = { tab, page: read, lines: [], read: async () => {} };
   const guard = { check() {}, console() {} };
   type Made = ConstructorParameters<typeof PageActs>;
   const acts = new PageActs(
@@ -82,9 +83,9 @@ test('이름이 없는 단추와 긴 이름에 든 보내기도 묻는다', asyn
 
 test('쓴 글에 Enter: 찾는 칸이면 그냥, 대화 칸이면 모델이 찾기라고 해도 묻는다', async () => {
   const chat = page(item(1, 'Message #general', { kind: 'text', button: false }));
-  await chat({ kind: 'fill', n: 1, text: '내일 뵐게요' });
+  await chat({ kind: 'fill', at: 1, text: '내일 뵐게요' });
   assert.equal(await chat({ kind: 'key', key: 'Enter', why: 'search' }), 1);
   const find = page(item(1, '찾기', { kind: 'text', button: false, search: true }));
-  await find({ kind: 'fill', n: 1, text: '회의록' });
+  await find({ kind: 'fill', at: 1, text: '회의록' });
   assert.equal(await find({ kind: 'key', key: 'Enter', why: 'search' }), 0);
 });

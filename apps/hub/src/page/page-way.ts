@@ -7,6 +7,7 @@ import type { ChromeLink } from './chrome-link';
 import { IconGuess, type PageMind } from './icon-guess';
 import { PageActs } from './page-acts';
 import { PageFlight } from './page-flight';
+import type { PlanStep } from './page-plan';
 import { PageTab } from './page-tab';
 import { PageView } from './page-view';
 import { PageLost, type PageWire } from './page-wire';
@@ -22,6 +23,8 @@ export class PageWay {
   labels: (url: string) => readonly IconLabel[] = () => [];
   /** 짐작한 이름으로 눌러 일을 끝냈다: 다음에도 쓴다 */
   guessed: (label: IconLabel) => void = () => {};
+  /** 이어서 할 동작을 앱 화면에 (page-plan.ts) */
+  planned: (scriptId: string, steps: readonly PlanStep[]) => void = () => {};
   /** 이름 없는 아이콘을 보는 모델 (icon-guess.ts) */
   eyes: PageMind | null = null;
 
@@ -102,12 +105,14 @@ export class PageWay {
         this.mind.model,
         asks,
         new IconGuess(this.eyes, view),
+        (list) => this.planned(ctx.scriptId, list),
       ).fly();
     } catch (error) {
       const stuck = PageWay.lost(error);
       if (stuck === null || ctx.signal.aborted) throw error;
       return { done: false, stuck, model: this.mind.model };
     } finally {
+      this.planned(ctx.scriptId, []);
       talk.close();
       await view.tab.close();
       this.link.used();

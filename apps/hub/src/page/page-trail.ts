@@ -46,8 +46,9 @@ export class PageTrail {
     const did = trailOf(act, name);
     if (!did) return;
     if (did.kind === 'type' && did.text.trim().length >= SURE) this.filled.push(did.text.trim());
-    if (did.kind === 'press') this.pressed.push(name);
-    routine.did(did, name, place);
+    const on = did.kind === 'press' ? did.on : name;
+    if (did.kind === 'press') this.pressed.push(on);
+    routine.did(did, on, place);
   }
 
   failed(act: PageAct): void {

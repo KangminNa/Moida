@@ -169,6 +169,7 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
       by: null,
       chatId: null,
       where: 'screen',
+      acts: [],
       shot: null,
     });
     bridge.today([

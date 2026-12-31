@@ -169,6 +169,7 @@ function run(preview: boolean): void {
       ask.trail.ran(board.run);
     },
   });
+  page?.planned((id, acts) => board.plan(id, acts));
   // 오래 도는 명령 · 되돌리기 목록 (H3b): 바뀌면 앱 화면과 서버에
   opened.show(bridge, () => link?.procsChanged());
   // macOS 권한 (H4b): 지금 모습만 알리고, 묻는 창은 앱에서 사람이 누를 때만

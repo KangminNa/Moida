@@ -29,7 +29,8 @@ export class PageMoves {
 
   /** 끌어서 옮기기. 지우는 자리로 끄는 것은 묻는다 */
   async drag(at: PageSpot, into: PageSpot) {
-    const [from, to] = [this.rules.spot(at), this.rules.spot(into)];
+    const from = await this.rules.spot(at);
+    const to = await this.rules.spot(into);
     for (const item of [from, to]) await this.rules.site(item.url);
     const names = [from, to].map((item) => item.name || item.text);
     const risky = names.find(
@@ -48,7 +49,7 @@ export class PageMoves {
 
   /** 파일 넣기. 단추면 눌러서 파일 고르는 창이 열리는 칸을 알아낸다 (창은 뜨지 않는다) */
   async file(at: PageSpot, paths: readonly string[]) {
-    const item = this.rules.spot(at);
+    const item = await this.rules.spot(at);
     await this.rules.site(item.url);
     const { tab } = this.view;
     const files = await this.files.checked(paths);
@@ -97,7 +98,7 @@ export class PageMoves {
   }
 
   async scroll(at: PageSpot | null, find: string, up: boolean) {
-    const item = at === null ? null : this.rules.spot(at);
+    const item = at === null ? null : await this.rules.spot(at);
     await this.rules.site(item?.url);
     const { found, end } = await this.hands.wheel(item, find, up);
     const way = up ? '올림' : '내림';

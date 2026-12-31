@@ -44,7 +44,9 @@ export class SheetNames {
       case 'click': {
         const on = this.label(name) ?? this.label(act.on);
         if (!on) return null;
-        return act.kind === 'press' && act.row ? { press: on, row: true } : { press: on };
+        if (act.kind !== 'press') return { press: on };
+        const from = this.label(act.from ?? '');
+        return { press: on, ...(act.row ? { row: true } : {}), ...(from ? { from } : {}) };
       }
       case 'double': {
         // 보내는 일에서 두 번 누르는 것은 받는 사람의 줄이다

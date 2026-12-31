@@ -1929,6 +1929,61 @@ button.code-job:hover {
 .trail-i.fail small {
   color: var(--danger);
 }
+/* 하는 중인 걸음에서 이어서 할 동작들 */
+.trail-p {
+  margin: 4px 0 8px 25px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--fill);
+}
+.trail-p small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.trail-p ol {
+  display: grid;
+  gap: 7px;
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.trail-p li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.trail-p li.next {
+  color: var(--muted);
+}
+.trail-p i {
+  display: grid;
+  place-items: center;
+  height: 1.5em;
+  color: var(--ok);
+}
+.trail-p .now i::before,
+.trail-p .next i::before {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+  content: "";
+}
+.trail-p .now i {
+  color: var(--run);
+}
+.trail-p .now i::before {
+  background: currentColor;
+}
+.trail-p .next i {
+  color: var(--faint);
+}
+.trail-p .fail i {
+  color: var(--danger);
+}
 .did-at {
   display: inline-flex;
   flex: none;
