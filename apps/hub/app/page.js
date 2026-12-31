@@ -11,7 +11,7 @@ const PAGE_NOTE = {
   refused: '연결하지 못해서 화면을 보며 해요',
 };
 const PAGE_RISK =
-  '켜 두면 이 컴퓨터의 다른 프로그램도 Chrome에 연결을 물을 수 있어요. 연결되면 로그인된 탭을 모두 볼 수 있어요. Moda는 자주 읽는 사이트의 읽기 방법을 배워 여기에 저장해요';
+  '켜 두면 이 컴퓨터의 다른 프로그램도 Chrome에 연결을 물을 수 있어요. 연결되면 로그인된 탭을 모두 볼 수 있어요. Moda는 자주 읽는 사이트의 읽기 방법을 배워 이 컴퓨터에 저장해요';
 const API_NOTE =
   'Moda가 배운 읽기 방법이에요. 사이트가 공식으로 준 방법은 아니에요. 부르면 읽음으로 바뀌거나 조회 수가 오를 수 있어요';
 
@@ -28,6 +28,46 @@ const FLOW_REST = {
   changed: '사이트가 바뀌어 멈췄어요. Moda에게 다시 배우라고 해 주세요',
   api_gone: '배운 읽기 방법이 없어져 멈췄어요. Moda에게 다시 배우라고 해 주세요',
 };
+
+/** 꺼진 채 Chrome 일을 한 대화의 켜기 카드 (docs/허브.md 8n-4장). 이 컴퓨터에서 한 번만 보인다 */
+// biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
+function pageOffer(chatId) {
+  const s = state.page;
+  if (!s?.offer || s.offer !== chatId) return null;
+  return h(
+    'div',
+    { class: 'card grants labcards' },
+    h(
+      'div',
+      { class: 'gl' },
+      h('div', { class: 'ico' }, icon('desktop', 16)),
+      h(
+        'div',
+        { class: 'w' },
+        h('div', null, s.on ? 'Chrome 직접 연결을 켰어요' : 'Chrome 일을 화면 사진으로 했어요'),
+        h(
+          'div',
+          { class: 'long', role: 'status' },
+          s.on
+            ? (PAGE_NOTE[s.state] ?? '')
+            : 'Chrome 직접 연결을 켜면 페이지를 글로 읽어 더 빠르고, 파일 올리기 · 긴 목록 · 달력도 할 수 있어요',
+        ),
+      ),
+      !s.on &&
+        h(
+          'button',
+          {
+            class: 'btn small',
+            type: 'button',
+            'aria-label': 'Chrome 직접 연결 켜기',
+            onclick: () => send({ type: 'page', on: true }),
+          },
+          '켜기',
+        ),
+    ),
+    !s.on && h('div', { class: 'pageset' }, PAGE_RISK),
+  );
+}
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js가 부른다
 function pageView() {

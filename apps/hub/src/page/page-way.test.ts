@@ -45,6 +45,11 @@ const PAGES: Readonly<Record<string, string>> = {
     `<h1>새 탭</h1><button onclick="out.textContent='새 탭에서 누름'">여기</button><p id="out"></p>`,
     '다음',
   ),
+  '/sheet': HTML(`<input id="box" aria-label="이름 상자 (⌘ + J)" value="A1">
+    <canvas id="grid" width="700" height="300"></canvas>
+    <div id="cell" contenteditable style="position:absolute;top:80px;left:20px;width:80px;height:18px"></div>
+    <p id="out"></p><script>let at='';box.onkeydown=e=>{if(e.key==='Enter'){at=box.value;cell.focus()}};
+    cell.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();window.saved=at+'='+cell.innerText;cell.textContent=''}</script>`),
   '/frame': HTML(`<iframe src="/form" width="600" height="400"></iframe>`, '틀'),
   '/cover': HTML(`<button>아래 단추</button>
     <div style="position:fixed;inset:0;background:#fff">잠시만요</div>`),
@@ -164,7 +169,8 @@ async function setup(
     eyes,
     () => 'https://moida.example',
   );
-  const link = new ChromeLink(join(home, `${id}.json`), { address: async () => address }, () => {});
+  const file = join(home, `${id}.json`);
+  const link = new ChromeLink(file, { address: async () => address }, () => {});
   await link.set(true);
   const talk = {
     ask: async (text: string) => {
@@ -201,7 +207,7 @@ async function setup(
         if (t.type === 'page') await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`);
     }
   };
-  return { run, told, looked, asked, desk };
+  return { run, told, looked, asked, desk, link, file };
 }
 
 /** 받은 글에서 그 이름의 번호 */
@@ -379,4 +385,47 @@ test('사람이 답하는 사이 바뀐 단추는 누르지 않는다', { skip }
   assert.match(one.told[1] ?? '', /바뀌었습니다/);
   assert.doesNotMatch(one.told[1] ?? '', /지웠어요/);
   assert.equal(out.way, 'both');
+});
+
+test('그림으로 그린 표: 이름 상자로 칸에 가서 치고, 끝은 화면을 보는 모델이 확인한다', {
+  skip,
+}, async () => {
+  const { run, told, looked, asked } = await setup(
+    '/sheet',
+    [
+      (t) => ({
+        say: 'B2로',
+        do: [
+          { fill: [{ n: n(t, '이름 상자'), text: 'B2' }] },
+          { key: 'Enter', for: 'search' },
+          { type: '120\n' },
+        ],
+      }),
+      // see를 빠뜨려도 화면으로 확인한다
+      DONE,
+    ],
+    [DONE],
+  );
+  const out = await run();
+  assert.deepEqual([out.done, out.way, looked.length], [true, 'both', 1], JSON.stringify(out));
+  assert.match(told[0] ?? '', /그림: 글로 읽을 수 없음/);
+  assert.match(told[1] ?? '', /글 4자 침/);
+  assert.equal(asked.length, 1, '그림 속의 Enter는 한 번 묻는다');
+  assert.ok(!JSON.stringify(out.log).includes('120'), '친 글은 기록에 싣지 않는다');
+});
+
+test('직접 연결이 꺼진 채 앱의 대화에서 Chrome 일을 하면 그 대화에 켜기를 권한다', {
+  skip,
+}, async () => {
+  const chat = await setup('/form', [], [DONE], { chat: 'chat-1' });
+  await chat.link.set(false);
+  rmSync(chat.file);
+  assert.equal((await chat.run()).done, true);
+  assert.equal(chat.link.view().offer, 'chat-1');
+  // 대화를 모르는 일(서버가 시킨 스크립트)에서는 한 번뿐인 권하기를 쓰지 않는다
+  const script = await setup('/form', [], [DONE], { chat: 's' });
+  await script.link.set(false);
+  rmSync(script.file);
+  await script.run();
+  assert.equal(script.link.view().offer, undefined);
 });

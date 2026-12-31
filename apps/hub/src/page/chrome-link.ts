@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { Door } from './chrome-door';
 import type { ChromeHelp } from './chrome-help';
 import { PageWire } from './page-wire';
@@ -17,6 +17,8 @@ export interface PageView {
   readonly state: LinkState;
   /** 껐는데 앱이 켠 Chrome 설정을 되돌리지 못했다 */
   readonly left?: true;
+  /** 꺼진 채 Chrome 일을 한 대화: 그 대화에 켜기 카드를 한 번 보인다 (8n-4장) */
+  readonly offer?: string;
 }
 
 const IDLE_MS = 30 * 60_000;
@@ -34,6 +36,8 @@ export class ChromeLink {
   private stuck = false;
   /** 끄거나 다시 켤 때마다 오른다: 늦게 열린 연결을 쓰지 않게 */
   private turn = 0;
+  /** 켜기를 권한 대화 */
+  private offered: string | null = null;
 
   constructor(
     private readonly file: string,
@@ -48,8 +52,25 @@ export class ChromeLink {
   }
 
   view(): PageView {
-    const { state } = this;
-    return { on: state !== 'off', state, ...(state === 'off' && this.mine ? { left: true } : {}) };
+    const { state, offered } = this;
+    return {
+      ...{ on: state !== 'off', state },
+      ...(state === 'off' && this.mine ? { left: true } : {}),
+      ...(offered ? { offer: offered } : {}),
+    };
+  }
+
+  /** 꺼져 있고 켜기를 권한 적이 없다. 한 번이라도 켜거나 권했으면 파일이 있다: 끈 것은 그 사람이 정한 것이다 */
+  get fresh(): boolean {
+    return this.state === 'off' && !existsSync(this.file);
+  }
+
+  /** 이 대화에서 켜기를 권한다. 이 컴퓨터에서 한 번만 */
+  offer(chat: string): void {
+    if (!this.fresh) return;
+    this.offered = chat;
+    this.save();
+    this.changed(this.view());
   }
 
   /** 스위치. 켜면 Chrome이 준비됐는지만 본다 (붙는 것은 connect). 끄면 앱이 켠 Chrome 설정도 끈다 */

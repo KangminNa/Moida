@@ -394,6 +394,7 @@ function talkView() {
           talkLines(lines, t),
           talkLive({ ...t, lines }),
           rivalTalk(),
+          pageOffer(t.chatId),
           t.spent && h('div', { class: 'did spent' }, t.spent),
           t.state === 'approval' && webLinkButton('웹에서 승인하기', t.chatId, true),
         ),

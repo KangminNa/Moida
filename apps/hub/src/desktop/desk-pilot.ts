@@ -126,8 +126,9 @@ export class DeskPilot {
     ctx: VerbContext,
   ): Promise<FlightRun['page']> {
     const { page } = this;
-    if (!page?.willing) return null;
+    if (!page?.willing && !page?.offers(ctx)) return null;
     const w = first ?? ((await this.desk.call('front', {}, ctx.signal)) as DeskWindow | null);
+    if (w && !page.willing) page.offer(w, ctx);
     if (!w || !page.fits(w, ctx)) return null;
     this.attach(w);
     await run.notes.at(w);

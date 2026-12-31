@@ -100,7 +100,7 @@ export class PageWire {
     };
     if (msg.id === undefined) {
       if (msg.method === 'Target.detachedFromTarget') this.drop(String(msg.params?.sessionId));
-      else if (msg.method && msg.sessionId)
+      if (msg.method && msg.sessionId)
         this.listeners.get(msg.sessionId)?.(msg.method, msg.params ?? {});
       return;
     }

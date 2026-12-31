@@ -36,6 +36,14 @@ export interface Snapshot {
   readonly documents: readonly SnapDocument[];
 }
 
+/** 읽은 것 한 덩이: 맨 위 페이지, 또는 따로 붙어 읽은 다른 사이트의 틀 (page-frames.ts) */
+export interface PagePart {
+  readonly snap: Snapshot;
+  readonly ax: ReadonlyMap<number, AxNode>;
+  /** 이 틀을 품은 요소. 맨 위 페이지면 null */
+  readonly owner: number | null;
+}
+
 export interface AxNode {
   readonly ignored?: boolean;
   readonly backendDOMNodeId?: number;
@@ -63,6 +71,8 @@ export interface PageItem {
   /** 단추 (링크 · 목록의 줄이 아니다) */
   readonly button: boolean;
   readonly filled: boolean;
+  /** 누르면 고르는 창이 열리는 칸이나 그림 화면: 이름이 없어도 단추가 아니다 */
+  readonly plain: boolean;
   readonly options: readonly string[];
   readonly frame: string;
   /** 이 요소가 든 문서의 주소 (페이지 안의 틀이면 그 틀의 것) */

@@ -63,6 +63,14 @@ export class Permits {
     return ok ? null : 'no_grant';
   }
 
+  /** 동작에게 주는 물음 둘: 이 사이트가 범위 안인가, 이 파일을 읽을 권한이 있는가. 권한은 물을 때마다 지금 것을 본다 */
+  static reach(scope: ScriptScope, now: () => Permits) {
+    return {
+      site: (url: string | null) => Permits.siteIn(scope, url),
+      file: (path: string) => now().deny({ hands: ['files'] }, 'files', path, 'read') === null,
+    };
+  }
+
   /** 받은 권한 (앱 화면의 권한 탭) */
   get list(): readonly Grant[] {
     return this.grants;

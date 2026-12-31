@@ -1,5 +1,4 @@
 import type { IconLabel } from '../label-book';
-import type { AxNode } from './page-shapes';
 import { PageNumbers, PageSnap } from './page-snap';
 import type { PageTab } from './page-tab';
 import { PageLost } from './page-wire';
@@ -29,6 +28,8 @@ export class PageView {
     private readonly now: () => number,
     /** 그 주소에서 사람이 알려 준 아이콘 이름 */
     private readonly labels: (url: string) => readonly IconLabel[] = () => [],
+    /** 이 일에서 다뤄도 되는 사이트인가. 주면 페이지가 품은 다른 사이트의 틀도 읽는다 */
+    readonly inside: ((url: string) => boolean) | null = null,
   ) {}
 
   get page(): PageSnap | null {
@@ -66,17 +67,12 @@ export class PageView {
       this.moves = this.tab.moves;
       this.fresh();
     }
-    const snap = await this.tab.peek(this.tab.snapshot()).catch(PageView.passing);
-    if (!snap) return false;
-    const ax = new Map<number, AxNode>();
-    for (const doc of snap.documents)
-      for (const node of (await this.tab.peek(this.tab.names(snap.strings[doc.frameId] ?? ''))) ??
-        [])
-        if (!node.ignored && node.backendDOMNodeId !== undefined)
-          ax.set(node.backendDOMNodeId, node);
-    if (this.tab.dialog) return false;
+    const parts = await this.tab.peek(this.tab.parts(this.inside)).catch(PageView.passing);
+    const snap = parts?.[0]?.snap;
+    if (!parts || !snap || this.tab.dialog) return false;
     const url = snap.strings[snap.documents[0]?.documentURL ?? -1] ?? '';
-    this.snap = new PageSnap(snap, ax, this.numbers, [...this.labels(url), ...this.guesses]);
+    const names = [...this.labels(url), ...this.guesses];
+    this.snap = new PageSnap(parts, this.numbers, names, this.inside ?? undefined);
     return true;
   }
 

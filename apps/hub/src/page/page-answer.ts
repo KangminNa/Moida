@@ -14,7 +14,19 @@ import {
 export type PageSpot = number | string;
 
 export type PageAct =
-  | { readonly kind: 'press'; readonly at: PageSpot }
+  | { readonly kind: 'press' | 'double' | 'right'; readonly at: PageSpot }
+  | { readonly kind: 'drag'; readonly at: PageSpot; readonly to: PageSpot }
+  /** 파일 고르는 칸이나, 누르면 파일 고르는 창이 열리는 단추 */
+  | { readonly kind: 'file'; readonly at: PageSpot; readonly paths: readonly string[] }
+  /** 커서가 있는 곳에 한 글자씩 (그림으로 그린 표) */
+  | { readonly kind: 'type'; readonly text: string }
+  /** 그 자리의 목록을 굴린다. at이 null이면 페이지, find가 있으면 그 글이 나올 때까지 */
+  | {
+      readonly kind: 'scroll';
+      readonly at: PageSpot | null;
+      readonly find: string;
+      readonly up: boolean;
+    }
   | { readonly kind: 'fill'; readonly n: number; readonly text: string }
   | { readonly kind: 'choose'; readonly n: number; readonly text: string }
   | { readonly kind: 'key'; readonly key: PageKey; readonly why: string }
@@ -28,6 +40,8 @@ export const PAGE_KEYS = {
   Tab: 9,
   ArrowDown: 40,
   ArrowUp: 38,
+  ArrowLeft: 37,
+  ArrowRight: 39,
 } as const;
 export type PageKey = keyof typeof PAGE_KEYS;
 
@@ -42,6 +56,9 @@ export interface PageAnswer extends Pick<PilotAnswer, 'say' | 'stuck' | 'read' |
 const ACTS_MAX = 30;
 const TEXT_MAX = 4000;
 const WAIT_MAX = 3000;
+const FILES_MAX = 10;
+/** 한 글자씩 치는 것은 느리다 */
+const LETTERS_MAX = 1500;
 /** 일의 이름: 따옴표 · 줄바꿈 없이 짧게 */
 const NAME = /^[\p{L}\p{N}][\p{L}\p{N} ()/·-]{1,29}$/u;
 
@@ -62,9 +79,31 @@ export function readPage(text: string): PageAnswer | null {
 }
 
 function read(raw: Raw): (PageAct | null)[] {
-  if (raw.press !== undefined) {
-    const at = number(raw.press) ?? (word(raw.press, 200) || null);
-    return [at === null ? null : { kind: 'press', at }];
+  for (const kind of ['press', 'double', 'right'] as const) {
+    if (raw[kind] === undefined) continue;
+    const at = spot(raw[kind]);
+    return [at === null ? null : { kind, at }];
+  }
+  if (raw.drag !== undefined) {
+    const at = spot(raw.drag);
+    const to = spot(raw.to);
+    return [at === null || to === null ? null : { kind: 'drag', at, to }];
+  }
+  if (raw.file !== undefined) {
+    const at = spot(raw.file);
+    const paths = [raw.path].flat().map((p) => word(p, 1000));
+    const ok = at !== null && paths.length > 0 && paths.length <= FILES_MAX && paths.every(Boolean);
+    return [ok ? { kind: 'file', at, paths } : null];
+  }
+  if (raw.type !== undefined) {
+    const text = typeof raw.type === 'number' ? String(raw.type) : raw.type;
+    const ok = typeof text === 'string' && text !== '' && text.length <= LETTERS_MAX;
+    return [ok ? { kind: 'type', text } : null];
+  }
+  if (raw.scroll !== undefined) {
+    const at = raw.scroll === 'page' ? null : spot(raw.scroll);
+    if (at === null && raw.scroll !== 'page') return [null];
+    return [{ kind: 'scroll', at, find: word(raw.find, 200), up: raw.up === true }];
   }
   if (Array.isArray(raw.fill)) return raw.fill.map((one) => pair('fill', (one ?? {}) as Raw));
   if (raw.choose !== undefined) return [pair('choose', (raw.choose ?? {}) as Raw)];
@@ -89,9 +128,16 @@ function pair(kind: 'fill' | 'choose', raw: Raw): PageAct | null {
   return { kind, n, text };
 }
 
+function spot(raw: unknown): PageSpot | null {
+  return number(raw) ?? (word(raw, 200) || null);
+}
+
 function number(raw: unknown): number | null {
   return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : null;
 }
+
+/** 끈 것과 놓은 곳의 이름 사이 */
+export const DRAGGED = ' → ';
 
 /** 사용법의 자취에 싣는 모양 (docs/허브.md 5r장). 기다리기 · 찾기는 싣지 않는다 */
 export function trailOf(act: PageAct, name: string): PilotAct | null {
@@ -99,7 +145,17 @@ export function trailOf(act: PageAct, name: string): PilotAct | null {
     case 'press':
     case 'choose':
       return { kind: 'press', on: name, row: '', check: false };
+    case 'double':
+      return { kind: 'double', x: 0, y: 0, on: name };
+    case 'right':
+    case 'file':
+      return { kind: act.kind, on: name };
+    case 'drag': {
+      const [on = '', to = ''] = name.split(DRAGGED);
+      return { kind: 'drag', on, to };
+    }
     case 'fill':
+    case 'type':
       return { kind: 'type', text: act.text };
     case 'key':
       return { kind: 'key', key: act.key.toLowerCase(), why: act.why };

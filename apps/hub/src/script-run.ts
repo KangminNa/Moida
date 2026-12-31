@@ -273,7 +273,7 @@ export class ScriptRun {
         confirmed: must,
         chat,
         allows,
-        site: (url) => Permits.siteIn(this.script.scope, url),
+        ...Permits.reach(this.script.scope, () => this.deps.permits()),
         // 보낼 글도 여기 든다: 사람이 다 보고 누르게 자르지 않는다
         ask,
         sends: this.deps.sends,

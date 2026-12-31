@@ -51,6 +51,16 @@ export class SheetNames {
         const on = this.sends ? TO : this.label(act.on);
         return on ? { double: on } : null;
       }
+      case 'right':
+      case 'file': {
+        const on = this.label(act.on);
+        if (!on) return null;
+        return act.kind === 'file' ? { file: on } : { right: on };
+      }
+      case 'drag': {
+        const [drag, to] = [this.label(act.on), this.label(act.to)];
+        return drag && to ? { drag, to } : null;
+      }
       case 'type': {
         if (this.isText(act.text)) return { type: TEXT };
         if (this.isTo(act.text.trim())) return { type: TO };
