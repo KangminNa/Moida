@@ -41,6 +41,7 @@
         "app/note-view.js",
         "app/code.js",
         "app/shots.js",
+        "app/live.js",
         "app/pane.js",
         "app/frame.js",
         "app/theme.js",

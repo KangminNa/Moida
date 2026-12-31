@@ -29,6 +29,8 @@ export class PageTab {
   loading = false;
   /** 다른 페이지로 간 횟수 */
   moves = 0;
+  /** 누른 자리를 함께 보는 화면 (5d-10장) */
+  saw: ((method: string, params: Readonly<Record<string, unknown>>) => void) | null = null;
   private readonly quiet: () => void;
 
   private constructor(
@@ -73,7 +75,7 @@ export class PageTab {
     return null;
   }
 
-  private static async open(wire: PageWire, targetId: string): Promise<PageTab> {
+  static async open(wire: PageWire, targetId: string): Promise<PageTab> {
     const { sessionId } = await wire.send<{ sessionId: string }>('Target.attachToTarget', {
       targetId,
       flatten: true,
@@ -148,6 +150,7 @@ export class PageTab {
    */
   async act(method: string, params: Readonly<Record<string, unknown>>): Promise<void> {
     if (this.dialog) return;
+    this.saw?.(method, params);
     await this.raced(this.send(method, params));
   }
 

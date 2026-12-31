@@ -10,8 +10,8 @@ import type { OwnClaude, OwnClaudeView } from './own-claude';
 import type { OwnCodex } from './own-codex';
 import type { IconTeach } from './page/icon-teach';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
+import type { DevPages } from './shell/open-shell';
 import type { WorkShips } from './ship/work-ships';
-import type { PageShots } from './shot/page-shots';
 import type { ReplyWatches } from './watch/reply-watches';
 
 // 앱 안의 Moda 한 벌: 러너(M2)와 그 러너가 이 컴퓨터의 손을 부르는 로컬 MCP(M3). 로그인마다 새로 띄운다
@@ -76,7 +76,7 @@ export class AppModa {
     scripts: LocalScripts,
     watches?: ReplyWatches,
     flows?: SiteFlows,
-    shots?: PageShots,
+    pages?: DevPages,
     ships?: Pick<WorkShips, 'plea'>,
     icons?: Pick<IconTeach, 'taken'>,
   ): void {
@@ -84,7 +84,7 @@ export class AppModa {
     watches?.attach(scripts);
     this.again = () => {
       const { joined } = this;
-      this.start(site, token, scripts, watches, flows, shots, ships, icons);
+      this.start(site, token, scripts, watches, flows, pages, ships, icons);
       if (joined) this.join();
     };
     const runner = new ModaRunner(
@@ -101,7 +101,8 @@ export class AppModa {
     runner.useForks((session, tool) => this.forkFiles(session, tool));
     this.runner = runner;
     if (this.files) {
-      const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships, icons));
+      const { shots, live } = pages ?? {};
+      const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships, icons, live));
       this.pc = pc;
       pc.start().then(
         (url) => runner.useLocal(url, pc.secret),

@@ -54,10 +54,11 @@ function paneScreen() {
   ];
 }
 
-/** 보고 있는 탭. 후보를 맡긴 작업이면 비교부터 */
+/** 보고 있는 탭. 후보를 맡긴 작업이면 비교부터, 개발 서버의 화면이 열려 있으면 브라우저부터 */
 function paneAt(tab) {
-  if (tab.show === SHOTS || tab.files.includes(tab.show)) return tab.show;
-  return rivalCan() && (tab.show === null || tab.show === RIVALS) ? RIVALS : 'diff';
+  if ([SHOTS, LIVE].includes(tab.show) || tab.files.includes(tab.show)) return tab.show;
+  if (rivalCan() && (tab.show === null || tab.show === RIVALS)) return RIVALS;
+  return tab.show === null && liveFirst() ? LIVE : 'diff';
 }
 
 function paneTabs(tab) {
@@ -72,6 +73,12 @@ function paneTabs(tab) {
         mark: icon('split', 14),
         pick: () => paneShow(RIVALS),
       }),
+    tabButton({
+      on: at === LIVE,
+      title: '브라우저',
+      mark: icon('browser', 14),
+      pick: () => paneShow(LIVE),
+    }),
     tabButton({
       on: at === 'diff',
       title: '바뀐 줄',
@@ -105,7 +112,7 @@ function paneView() {
   const tab = state.on;
   if (!paneCan() || !tab.pane) return null;
   const at = paneAt(tab);
-  const views = { diff: codeDiffs, [SHOTS]: shotsView, [RIVALS]: rivalsView };
+  const views = { diff: codeDiffs, [LIVE]: liveView, [SHOTS]: shotsView, [RIVALS]: rivalsView };
   const code = () => (views[at] ? views[at]() : codeRead(at));
   return h(
     'section',

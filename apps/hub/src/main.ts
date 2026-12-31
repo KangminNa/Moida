@@ -112,8 +112,8 @@ function run(preview: boolean): void {
   });
   let hubId: string | null = null;
   const at = () => server;
-  const opened = openShell(hubHome, transfers, () => bridge);
-  const { shell, shots } = opened;
+  const opened = openShell(hubHome, transfers, () => bridge, at);
+  const { shell, pages } = opened;
   // 저장소의 사본 (O2, 5n): 새 사본이 준비되면 러너가 일할 폴더도 늘린다
   const tests = new CheckFence(opened.fence, () => bridge);
   const folders = () => {
@@ -144,7 +144,7 @@ function run(preview: boolean): void {
   });
   // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
   const inLine = () => link?.local.inLine ?? [];
-  const ask = openAsk(hubHome, mcp, () => token !== null, bridge, workspaces, inLine, shots);
+  const ask = openAsk(hubHome, mcp, () => token !== null, bridge, workspaces, inLine, pages);
   // 따라다니는 O.D (V2, 5p): 지금 하는 일 · 생각 · 답을 기다리는 세션
   const od = openBuddy(hubHome, mcp, bridge, { server: at, hubId: () => hubId });
   // 답장을 기다리는 대화창 (V5b, 5z-3): 이 컴퓨터의 claude가 있을 때만
@@ -236,7 +236,7 @@ function run(preview: boolean): void {
     link.sessionsState(tab.screen());
     link.connect();
     const { flows, icons } = books;
-    moda.start(site, token, link.local, watch.watches, flows, shots, ask.ships, icons);
+    moda.start(site, token, link.local, watch.watches, flows, pages, ask.ships, icons);
   };
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),

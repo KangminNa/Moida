@@ -1,5 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { sep } from 'node:path';
+import { realPath } from '../files/real-path';
 import { HandError } from '../hands';
 import { killTree, OWN_GROUP } from '../process-tree';
 import type { SecretMask } from '../secret-mask';
@@ -63,6 +65,14 @@ export class ShellProcs {
 
   cwdOf(id: unknown): string | null {
     return typeof id === 'string' ? (this.procs.get(id)?.cwd ?? null) : null;
+  }
+
+  /** 그 폴더(실제 경로) 안에서 도는 명령들. 나중에 켠 것부터 */
+  under(folder: string): string[] {
+    return [...this.procs.values()]
+      .filter((p) => p.running && `${realPath(p.cwd)}${sep}`.startsWith(`${folder}${sep}`))
+      .map((p) => p.id)
+      .reverse();
   }
 
   /** 도는 명령이 처음 낸 출력과 마지막 출력. 끝났거나 없으면 null */

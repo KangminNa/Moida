@@ -8,6 +8,7 @@ import {
   type Verb,
   type VerbContext,
 } from '../hands';
+import type { LiveDesk } from '../live/live-desk';
 import { SecretMask } from '../secret-mask';
 import type { PageShots } from '../shot/page-shots';
 import { type FencedRun, type Fencing, NO_FENCE } from './fence';
@@ -53,6 +54,7 @@ export class ShellHand implements HandDriver {
     private readonly view = new ShellView(),
     private readonly fence: Fencing = NO_FENCE,
     shots: Pick<PageShots, 'take'> | null = null,
+    live: Pick<LiveDesk, 'use' | 'review'> | null = null,
   ) {
     this.gate = new ShellGate(fence);
     const known = (
@@ -93,6 +95,12 @@ export class ShellHand implements HandDriver {
       peek: known('read', (id, args) => this.procs.peek(id, args.since)),
       stop: known('write', (id) => this.procs.stop(id)),
       ...(shots ? { shot: known('read', (_, args, ctx) => shots.take(args, ctx)) } : {}),
+      ...(live
+        ? {
+            page: known('write', (_, args, ctx) => live.use(args, ctx)),
+            problems: known('write', (_, args, ctx) => live.review(args, ctx)),
+          }
+        : {}),
     };
   }
 

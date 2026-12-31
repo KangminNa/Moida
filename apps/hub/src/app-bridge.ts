@@ -16,6 +16,7 @@ import { pressGithub } from './github/github-press';
 import type { HandoffAnswer, HandoffQuestion } from './handoff/handoff-consent';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
 import type { HubStatus } from './hub-status';
+import type { LiveFrame } from './live/live-cast';
 import type { RunView, TodayItem } from './run-board';
 import type { SessionsScreen } from './sessions/session-auto';
 import type { SkipView } from './sessions/session-skip';
@@ -167,6 +168,11 @@ export class AppBridge implements Confirm {
   /** 모습 하나를 그대로: Moda 일의 목록 · 할 일 카드(8q장) · 쓰던 도구에서 맡기기(A2) · Claude Code 비밀값 가리기 · Chrome 직접 연결(8n장) */
   tell<T extends keyof Told>(type: T, view: Told[T]): void {
     this.post({ type, ...view });
+  }
+
+  /** 개발 서버의 화면 한 장 (5d-10장). 지나가는 것이라 남기지 않는다 */
+  frame(frame: LiveFrame): void {
+    this.send({ type: 'liveShot', ...frame });
   }
 
   /** 할 수 있는 일 (명령 책의 이름 · 요약 · 손, T8c) */

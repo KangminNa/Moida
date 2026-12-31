@@ -53,7 +53,7 @@ export class PageActs {
   constructor(
     private readonly view: PageView,
     private readonly app: string,
-    private readonly browser: DeskBrowser,
+    private readonly browser: Pick<DeskBrowser, 'check' | 'console'>,
     private readonly ctx: VerbContext,
     private readonly wait: (ms: number) => Promise<unknown>,
     guessed: (label: IconLabel) => void = () => {},

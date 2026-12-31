@@ -40,6 +40,8 @@ export class ScriptGate {
     'shell.peek',
     'shell.stop',
     'shell.shot',
+    'shell.page',
+    'shell.problems',
     'files.send',
     'files.receive',
     'desktop.site.learn',

@@ -2,9 +2,9 @@ import type { PushCaller } from '@moida/transcript';
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
 import { openFolder } from '../open-folder';
+import type { DevPages } from '../shell/open-shell';
 import { AppPulls, type HubRest } from '../ship/app-pulls';
 import { WorkShips } from '../ship/work-ships';
-import type { PageShots } from '../shot/page-shots';
 import type { Workspaces } from '../workspace/workspaces';
 import { HubJobs } from './hub-jobs';
 import { HubOptions } from './hub-options';
@@ -44,7 +44,7 @@ export function openAsk(
   workspaces: Pick<Workspaces, 'canCopy' | 'seeCode' | 'copyAt' | 'ship'>,
   /** 화면 차례를 기다리는 대화 */
   inLine: () => readonly string[],
-  shots: Pick<PageShots, 'look' | 'again' | 'after'>,
+  { shots, live }: DevPages,
 ): OpenAsk {
   const quick: HubTalk = new HubTalk(mcp, loggedIn, (view) => {
     bridge.talk(view);
@@ -95,6 +95,11 @@ export function openAsk(
     const { chatId } = talk.view();
     if (chatId) ships.said(chatId, said ?? text, redirect);
   };
+  /** 작업이 일하는 폴더. 후보의 것을 보면 그 사본 */
+  const folderOf = (chatId: string, copy: string | null): string | null => {
+    const at = works.view().items.find((i) => i.chatId === chatId)?.place;
+    return (copy === null ? (at?.copy ?? at?.dir) : workspaces.copyAt(copy)) ?? null;
+  };
   const press = async (p: JobPress): Promise<void> => {
     if (p.do === 'open') jobs.open(p.chatId);
     if (p.do === 'send') {
@@ -111,6 +116,7 @@ export function openAsk(
       if (p.again && p.path !== null) await shots.again(p.chatId, p.path);
       else shots.look(p.chatId, p.path);
     }
+    if (p.do === 'live') void live.press(p, p.act === 'look' ? folderOf(p.chatId, p.copy) : null);
     if (p.do === 'engines') void rivals.engines();
     if (p.do === 'options') void options.read(p.chatId);
     if (p.do === 'rivals') rivals.look(p.chatId);
@@ -119,7 +125,7 @@ export function openAsk(
     // 서버가 알려 준 자리라도 이 컴퓨터에서 허락한 폴더만 연다
     const at = works.view().items.find((i) => i.chatId === p.chatId)?.place;
     if (p.do === 'code') {
-      const dir = p.copy === null ? (at?.copy ?? at?.dir) : workspaces.copyAt(p.copy);
+      const dir = folderOf(p.chatId, p.copy);
       const seen = dir ? await workspaces.seeCode(dir, p.look) : NO_FOLDER;
       bridge.tell('jobCode', { chatId: p.chatId, copy: p.copy, ...p.look, ...seen });
       return;

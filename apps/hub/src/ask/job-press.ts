@@ -1,6 +1,7 @@
 import type { AppCommands } from '../app-commands';
 import type { AppMessage } from '../app-message';
 import { CODE_LOOKS, type CodeLook } from '../code/code-look';
+import { type LivePress, readLive } from '../live/live-press';
 import type { ShipWish } from '../ship/ship-run';
 import { SHIP_ACTS } from '../ship/ship-words';
 import { readMore, type TalkMore } from './talk-more';
@@ -26,6 +27,8 @@ export interface RivalWish {
 
 /** 앱의 코드 · 데스크톱 화면에서 사람이 누른 것 */
 export type JobPress =
+  /** 브라우저 탭 (5d-10장) */
+  | LivePress
   /** 지난 작업을 연다. null이면 새 작업 */
   | { readonly do: 'open'; readonly chatId: string | null }
   /** 연 작업에 말하기. 새 작업이면 place의 자리에서 시작 */
@@ -111,6 +114,8 @@ function readJob(got: AppMessage): JobPress | null {
       if (!chatId || (path?.length ?? 0) > PATH_MAX) return null;
       return { do: 'shots', chatId, path, again: got.bool('again') === true };
     }
+    case 'live':
+      return readLive(got);
     case 'shipLook':
       return chatId ? { do: 'shipLook', chatId } : null;
     case 'shipFollow': {
