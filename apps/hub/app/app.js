@@ -34,6 +34,7 @@ const ICONS = {
   split: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M12 5v14"/>',
   docs: '<path d="M8.5 3.5h6l4 4v9h-10zM5.5 7.5v13h9.5"/>',
   doc: '<path d="M6.5 3.5h7l4 4v13h-11zM13 3.8V8h4.2"/>',
+  code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
   branch:
     '<circle cx="7" cy="17.5" r="2.5"/><circle cx="17" cy="6.5" r="2.5"/><path d="M7 4v11M17 9c0 4.5-7 3.5-9.3 6.3"/>',
   checks: '<path d="M4 7.5l1.8 1.8L9 6M4 16.5l1.8 1.8L9 15M13 7.5h7M13 16.5h7"/>',
@@ -82,6 +83,8 @@ const state = {
   direct: null,
   /** 같은 파일을 고치는 다른 세션 (5p-6) */
   overlaps: null,
+  /** 보는 작업이 화면과 코드를 오간 순서 (trail.js) */
+  trail: null,
   page: null,
   /** 최근에 붙인 것에서 펼친 질문 · 빼기를 누른 회차 (F3) */
   shareOpen: null,
@@ -96,7 +99,7 @@ const state = {
   /** 연 작업의 후보들 (rivals.js) */
   rivals: null,
   /** 보고 있는 종류 (연 탭의 것) · 열어 둔 작업들 · 지금 보는 탭 (tabs.js) */
-  kind: 'code',
+  kind: 'desktop',
   tabs: [],
   on: null,
   /** 좁은 창에서 보이는 칸: talk · pane */
@@ -132,7 +135,7 @@ const state = {
   site: '',
 };
 
-state.on = tabNew('code');
+state.on = tabNew('desktop');
 state.tabs.push(state.on);
 
 /** 요소 만들기: 속성(on* 함수는 이벤트)과 자식(글 · 요소) */
@@ -218,8 +221,10 @@ function take(line) {
     if (msg.state === 'waiting') state.step = 2;
     if (msg.state !== 'done') {
       // 다른 사람이 로그인할 수 있다: 열어 둔 작업과 읽은 코드를 비운다
-      state.on = tabNew('code');
-      [state.tabs, state.kind, state.job] = [[state.on], 'code', null];
+      state.on = tabNew('desktop');
+      [state.tabs, state.kind, state.job] = [[state.on], 'desktop', null];
+      state.trail = null;
+      PLACE.folder = null;
       CODE_BOOKS.clear();
       noteClear();
       ADD.open = false;
@@ -275,6 +280,7 @@ function take(line) {
   if (msg.type === 'jobShots') state.shots = msg;
   if (msg.type === 'jobLive') state.live = msg;
   if (msg.type === 'jobPlace') placeTake(msg);
+  if (msg.type === 'trail') state.trail = msg;
   if (msg.type === 'github') addTake(msg);
   if (msg.type === 'engines') rivalEngines(msg);
   if (msg.type === 'rivals') rivalTake(msg);

@@ -28,6 +28,12 @@ export interface HubRepoDesk {
     paths: readonly string[],
     repo: string,
   ): Promise<readonly boolean[]>;
+  /** 폴더마다 사본을 만들 수 없는 까닭 (만들 수 있으면 reason null). 앱이 답하지 않으면 그 줄이 null */
+  reasonsOf(
+    actor: Actor,
+    hubId: string,
+    paths: readonly string[],
+  ): Promise<readonly ({ readonly reason: string | null } | null)[]>;
 }
 
 // 세션 이어받기의 코드 (O5c 2026-12-23, docs/팀.md 8장): 남의 컴퓨터에는 올라간 만큼의 수만 묻고, 코드는 원격으로만 옮긴다.

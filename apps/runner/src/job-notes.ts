@@ -2,6 +2,7 @@ import { JobAfter } from './job-after';
 import { JobBrief } from './job-brief';
 import { JobCopy } from './job-copy';
 import { JobDecided } from './job-decided';
+import { JobEntered } from './job-entered';
 import { JobHere } from './job-here';
 import { JobHooks } from './job-hooks';
 import { JobLeadReplies } from './job-lead-replies';
@@ -41,6 +42,8 @@ export class JobNotes {
       JobHere.from(raw),
       // 작업 폴더가 사본이면 (O2): 원본 · 브랜치
       JobCopy.from(payload),
+      // 화면에서 하다 폴더로 옮긴 회차 (5d-11장): 알아낸 것과 이어서 할 차례
+      JobEntered.from(payload),
       // 같은 일을 맡은 후보 (O4b): 앞 대화와 끝내는 법
       JobRival.from(payload),
       JobBrief.from(payload),

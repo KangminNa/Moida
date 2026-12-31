@@ -17,6 +17,7 @@ import { ChatFolderListView, ChatFolderView } from './chat-folder.view';
 import { type ChatCopy, ChatPlace } from './chat-place.policy';
 import { ChatRival } from './chat-rival.policy';
 import { ChatRivals } from './chat-rivals';
+import { type WorkFolderChoice, WorkFolderView } from './work-folder.view';
 
 /** 기기나 할 일 카드가 고른 자리 */
 type AskedPlace = Pick<AskAgentInput, 'workDir' | 'copy'> & Partial<Pick<AskAgentInput, 'rivals'>>;
@@ -29,6 +30,8 @@ export class ChatFolderQuery extends BaseQuery {
   private static readonly RECENT = 20;
   /** 같은 저장소인지 물어보는 폴더 수 */
   private static readonly SAME = 10;
+  /** 저장소가 아니라 원본과 사본을 나눌 것이 없는 까닭 (RepoLook.reason) */
+  private static readonly PLAIN: readonly string[] = ['not_a_repo', 'no_git'];
 
   constructor(
     db: Database,
@@ -113,6 +116,56 @@ export class ChatFolderQuery extends BaseQuery {
     return { workDir, copy: ChatPlace.copy(ChatPlace.HERE, now), rivals };
   }
 
+  /** Moda가 도는 회차에서 고를 수 있는 폴더 (5d-11장): 쓰기를 받은 것만, 최근에 쓴 것부터 */
+  async choices(actor: Actor, hubId: string): Promise<WorkFolderView> {
+    const granted = await this.folders.granted(actor, hubId);
+    const recent = await this.recent(actor.requireSpace(), hubId);
+    const all = [...recent.map((r) => r.work_dir), ...granted.map((g) => g.path)];
+    const paths = [...new Set(all)]
+      .filter((path) => path !== '' && HubFolders.modeOf(granted, path) === 'write')
+      .slice(0, ChatFolderQuery.SAME);
+    const seen = await this.repos.open.reasonsOf(actor, hubId, paths);
+    const lines = paths.flatMap((path, i): WorkFolderChoice[] => {
+      const look = seen[i];
+      if (look?.reason === 'no_folder') return [];
+      return [{ path, copy: look?.reason === null, reason: look?.reason ?? null }];
+    });
+    const whole = granted.some((g) => g.path === '' && g.mode === 'write');
+    return WorkFolderView.choices(lines, whole);
+  }
+
+  /**
+   * Moda가 고른 폴더를 도는 회차에 붙일 수 있는가와 그 사본 (5d-11장). 저장소면 늘 사본에서 하고, 사본을 만들 수 없는 저장소는
+   * 사람이 원본을 고치라고 한 때(direct)만. 저장소가 아닌 폴더는 그 폴더에서 바로 한다
+   */
+  async enterable(
+    actor: Actor,
+    hubId: string,
+    raw: string,
+    direct: boolean,
+    now: Date,
+  ): Promise<{ workDir: string; copy: ChatCopy | null }> {
+    const workDir = await this.within(actor, hubId, raw);
+    if (workDir === null) throw new RuleViolation('폴더를 적어요').because('work_dir_invalid');
+    this.repos.open.assertTakes(hubId);
+    const [look] = await this.repos.open.reasonsOf(actor, hubId, [workDir]);
+    if (!look) throw new Conflict('컴퓨터가 답하지 않아요. 잠시 뒤 다시 해요').because('offline');
+    const { reason } = look;
+    if (reason === 'no_folder' || reason === 'not_granted')
+      throw new RuleViolation('없거나 볼 수 없는 폴더예요').because(reason);
+    if (reason === null) {
+      await this.folders.assertCopyRoom(actor, hubId);
+      return { workDir, copy: ChatPlace.copy(ChatPlace.HERE, now) };
+    }
+    if (!ChatFolderQuery.PLAIN.includes(reason) && !direct)
+      throw new RuleViolation(
+        reason === 'subfolder'
+          ? '저장소 안의 폴더예요. 저장소의 맨 위 폴더를 골라요'
+          : '사본을 만들 수 없는 저장소예요. 원본을 바로 고쳐도 되는지 관리자에게 물어요',
+      ).because(reason);
+    return { workDir, copy: null };
+  }
+
   private static needsDir(): RuleViolation {
     return new RuleViolation('사본은 작업 폴더를 고른 대화에서만 써요').because('copy_needs_dir');
   }
@@ -164,13 +217,8 @@ export class ChatFolderQuery extends BaseQuery {
     { hubId, repo }: Pick<HubFoldersInput, 'hubId' | 'repo'>,
   ): Promise<ChatFolderListView> {
     actor.assertPerson();
-    const spaceId = actor.requireSpace();
     const granted = await this.folders.granted(actor, hubId);
-    const recent = await this.sql<{ work_dir: string; at: Date }[]>`
-      SELECT work_dir, max(updated_at) AS at FROM task.chats
-       WHERE space_id = ${spaceId} AND target_hub_id = ${hubId} AND work_dir IS NOT NULL
-         AND deleted_at IS NULL
-       GROUP BY work_dir ORDER BY at DESC LIMIT ${ChatFolderQuery.RECENT}`;
+    const recent = await this.recent(actor.requireSpace(), hubId);
     const seen = new Set<string>();
     const lines: ChatFolderView[] = [];
     for (const r of recent) {
@@ -189,6 +237,15 @@ export class ChatFolderQuery extends BaseQuery {
       same === null ? lines : lines.map((l) => l.withSame(same.has(l.path))),
       granted.some((g) => g.path === '' && g.mode === 'write'),
     );
+  }
+
+  /** 그 컴퓨터의 대화가 최근에 쓴 폴더 */
+  private recent(spaceId: string, hubId: string) {
+    return this.sql<{ work_dir: string; at: Date }[]>`
+      SELECT work_dir, max(updated_at) AS at FROM task.chats
+       WHERE space_id = ${spaceId} AND target_hub_id = ${hubId} AND work_dir IS NOT NULL
+         AND deleted_at IS NULL
+       GROUP BY work_dir ORDER BY at DESC LIMIT ${ChatFolderQuery.RECENT}`;
   }
 
   /** 앞의 몇 폴더 가운데 그 저장소인 것 (컴퓨터가 꺼져 있으면 없음) */

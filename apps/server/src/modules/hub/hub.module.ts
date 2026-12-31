@@ -260,6 +260,7 @@ export class HubModule implements OnModuleInit {
       ofDevice: (spaceId, deviceId) => this.query.ofDevice(spaceId, deviceId),
       shipOf: (hubId, path, branch) => this.copies.shipOf(hubId, path, branch),
       sameRepo: (actor, hubId, paths, repo) => this.copies.sameRepo(actor, hubId, paths, repo),
+      reasonsOf: (actor, hubId, paths) => this.copies.reasonsOf(actor, hubId, paths),
     });
     // 작업 공간 (O2): 새 대화가 청한 사본
     this.workers.on(WorkspaceHandler.TOPIC, this.copyAsked);

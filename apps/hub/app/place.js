@@ -1,7 +1,8 @@
-// 새 작업을 어디서 할까 (docs/허브.md 5d-2장): 코드는 폴더와 사본, 데스크톱은 Moda 자리. 입력 칸 아래의 칩이다. app.js보다 먼저 읽힌다.
+// 새 작업을 어디서 할까 (docs/허브.md 5d-2 · 5d-11장): 고르지 않으면 화면에서 시작하고, 코드가 필요해지면 Moda가 폴더를 고른다.
+// 폴더를 고르면 처음부터 그 폴더나 사본에서 한다. 입력 칸 아래의 칩이다. app.js보다 먼저 읽힌다.
 // 폴더는 파일 쓰기를 준 것만 고른다. 새 폴더는 처음 준비와 같은 고르기 창(setup folder)으로 파일 · 명령 실행을 함께 허용한다
 const PLACE = {
-  /** 고른 폴더 */
+  /** 사람이 고른 폴더. null이면 필요할 때 Moda가 고른다 */
   folder: null,
   /** 저장소면 사본에서 (바꾸지 않으면 사본) */
   copy: true,
@@ -24,17 +25,14 @@ const placeUnder = (path, root) =>
 /** 이 폴더에서 명령을 돌릴 수 있나 */
 const placeRuns = (folder) => allowed('shell').some((g) => placeUnder(folder, g.target));
 
-/** 고른 폴더. 없으면 마지막에 일한 폴더, 그것도 없으면 첫 폴더 */
+/** 고른 폴더. 고르지 않았거나 허용이 꺼졌으면 null */
 function placeFolder() {
   const folders = placeFolders();
   if (PLACE.before) {
     const added = folders.find((f) => !PLACE.before.includes(f));
     if (added) [PLACE.folder, PLACE.before] = [added, null];
   }
-  if (!folders.includes(PLACE.folder)) {
-    const last = jobItems('code').find((i) => folders.includes(i.place?.dir));
-    PLACE.folder = last?.place.dir ?? folders[0] ?? null;
-  }
+  if (!folders.includes(PLACE.folder)) PLACE.folder = null;
   const { folder } = PLACE;
   if (folder && !PLACE.can.has(folder)) {
     PLACE.can.set(folder, undefined);
@@ -60,42 +58,47 @@ function placePick() {
 /** 새 작업에 실어 보내는 자리 */
 // biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function placeWish() {
-  if (state.kind === 'desktop') return { kind: 'desktop' };
   const folder = placeFolder();
+  if (!folder) return { kind: 'desktop' };
   const copy = PLACE.copy && PLACE.can.get(folder) === true;
   return { kind: 'code', folder, copy, ...rivalWish() };
 }
 
 // biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
-const placeReady = () => state.kind === 'desktop' || (placeFolder() !== null && rivalReady());
+const placeReady = () => placeFolder() === null || rivalReady();
+
+/** 고르기 칸의 마지막 줄. 폴더의 이름과 겹치지 않는다 */
+const PLACE_OTHER = '?';
 
 const placeChip = (label, title, onclick) =>
   h('button', { class: 'pick-chip', type: 'button', title, onclick }, label);
 
-function placeCode() {
+function placeNew() {
   const folder = placeFolder();
   const busy = state.claude?.first?.busy;
-  if (!folder) {
+  if (placeFolders().length === 0) {
     const b = placeChip(busy ? '고르는 중…' : '폴더 고르기', '작업할 폴더', placePick);
     b.disabled = Boolean(busy);
     return [b, placeChip('GitHub에서 가져오기', '저장소를 골라 가져와요', addOpen)];
   }
-  const can = PLACE.can.get(folder);
+  const can = folder ? PLACE.can.get(folder) : null;
   const select = h(
     'select',
     {
       class: 'pick-chip',
       'aria-label': '작업할 폴더',
-      title: folder,
+      title: folder ?? '코드를 고쳐야 하면 Moda가 허용한 폴더에서 골라요',
       onchange: (e) => {
-        if (e.target.value) PLACE.folder = e.target.value;
-        else placePick();
+        if (e.target.value === PLACE_OTHER) placePick();
+        else PLACE.folder = e.target.value || null;
         render();
       },
     },
+    h('option', { value: '', selected: !folder }, '폴더는 필요하면 Moda가 골라요'),
     placeFolders().map((f) => h('option', { value: f, selected: f === folder }, folderName(f))),
-    h('option', { value: '' }, '다른 폴더 고르기…'),
+    h('option', { value: PLACE_OTHER }, '다른 폴더 고르기…'),
   );
+  if (!folder) return [select];
   return [
     select,
     can === true &&
@@ -122,13 +125,6 @@ function placeCode() {
   ];
 }
 
-const PLACE_SEAT = {
-  right: '오른쪽 자리에서',
-  left: '왼쪽 자리에서',
-  second: '둘째 모니터에서',
-  off: '자리 없이',
-};
-
 /** 입력 칸 아래의 칩들. 이미 시작한 작업이면 어디서 하는지 보이기만 한다 */
 // biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function placeChips() {
@@ -140,15 +136,13 @@ function placeChips() {
       p.copy && h('span', { class: 'pick-note' }, '사본에서'),
     ];
   }
-  if (state.kind === 'code') return placeCode();
-  const seat = PLACE_SEAT[state.seat?.side];
-  return [seat && placeChip(seat, 'Moda 자리 바꾸기', () => settingsOpen('권한'))];
+  return placeNew();
 }
 
 /** 시작하기 전에 알릴 것 */
 // biome-ignore lint/correctness/noUnusedVariables: talk.js가 부른다
 function placeNote() {
-  if (state.on.chatId || state.kind !== 'code') return null;
+  if (state.on.chatId) return null;
   const folder = placeFolder();
   const error = state.claude?.first?.error;
   if (PLACE.before && error) return h('div', { class: 'line bad', role: 'alert' }, error);

@@ -11,14 +11,11 @@ const TALK_ERROR = {
   too_long: '8000자까지 쓸 수 있어요. 긴 글은 웹에서 파일로 붙여 주세요',
   refused: '서버가 받지 않았어요',
 };
-const EXAMPLES = {
-  code: [
-    '이 폴더가 어떤 프로젝트인지 설명해줘',
-    '테스트 돌려보고 깨진 것 고쳐줘',
-    'README를 지금 코드에 맞게 고쳐줘',
-  ],
-  desktop: ['다운로드 폴더 정리해줘', '크롬에서 메일 열어줘', '다운로드에서 제일 큰 파일 뭐야?'],
-};
+const EXAMPLES = [
+  '이 화면에서 나는 오류를 찾아 고쳐줘',
+  '테스트 돌려보고 깨진 것 고쳐줘',
+  '메일로 온 수정 요청을 코드에 반영해줘',
+];
 // 입력 칸은 하나를 계속 쓴다: 소식이 올 때마다 화면을 다시 그려도 쓰던 글 · 커서가 남는다 (render가 포커스를 되돌린다)
 let talkInput = null;
 /** 일하는 중에 보낸 말의 상태 (core의 TalkSays) */
@@ -39,17 +36,17 @@ const talkPhotoDrafts = new Map();
 /** 지금 붙여 둔 사진들 (photos.js) */
 let talkPhotos = [];
 
-const talkKey = (chatId, kind) => chatId ?? kind;
+const talkKey = (chatId) => chatId ?? 'new';
 /** 다른 작업으로 넘어가기 전에 쓰던 글을 적어 둔다 */
 // biome-ignore lint/correctness/noUnusedVariables: tabs.js가 부른다
 function talkKeep() {
-  if (talkInput) talkDrafts.set(talkKey(state.on.chatId, state.kind), talkInput.value);
-  talkPhotoDrafts.set(talkKey(state.on.chatId, state.kind), talkPhotos);
+  if (talkInput) talkDrafts.set(talkKey(state.on.chatId), talkInput.value);
+  talkPhotoDrafts.set(talkKey(state.on.chatId), talkPhotos);
 }
 // biome-ignore lint/correctness/noUnusedVariables: tabs.js가 부른다
-function talkRestore(chatId, kind) {
-  talkField().value = talkDrafts.get(talkKey(chatId, kind)) ?? '';
-  talkPhotos = talkPhotoDrafts.get(talkKey(chatId, kind)) ?? [];
+function talkRestore(chatId) {
+  talkField().value = talkDrafts.get(talkKey(chatId)) ?? '';
+  talkPhotos = talkPhotoDrafts.get(talkKey(chatId)) ?? [];
   talkUnpasted = '';
 }
 
@@ -84,7 +81,7 @@ function talkGo(redirect = false) {
   noteSent(notes);
   talkInput.value = '';
   talkPhotos = [];
-  talkDrafts.delete(talkKey(state.on.chatId, state.kind));
+  talkDrafts.delete(talkKey(state.on.chatId));
   state.follow = true;
   render();
 }
@@ -135,9 +132,7 @@ function talkField() {
         ? '답하기'
         : t?.chatId
           ? '이어서 말하기'
-          : state.kind === 'code'
-            ? '이 폴더에서 할 일'
-            : '이 컴퓨터의 화면에서 할 일';
+          : '할 일을 적어 주세요';
   return talkInput;
 }
 
@@ -250,7 +245,8 @@ function talkLine(l, chatId) {
       ),
       SAY[l.say] && h('div', { class: `me-say ${l.say}`, role: 'status' }, SAY[l.say]),
     ];
-  if (l.kind === 'progress') return h('div', { class: 'did' }, text);
+  if (l.kind === 'progress')
+    return h('div', { class: 'did' }, trailMark(l.at), h('span', null, text));
   const long = l.kind === 'final' && text.length > ANSWER_MAX;
   const shown = long ? `${text.slice(0, ANSWER_MAX).trimEnd()}…` : text;
   return [
@@ -323,15 +319,11 @@ function helloView() {
     'div',
     { class: 'hello' },
     h('div', { class: 'big' }, OdPixel.face(3)),
-    h(
-      'div',
-      { class: 'h1' },
-      state.kind === 'code' ? '어떤 코드를 고칠까요?' : '화면에서 무엇을 할까요?',
-    ),
+    h('div', { class: 'h1' }, '무엇을 할까요?'),
     h(
       'div',
       { class: 'try' },
-      EXAMPLES[state.kind].map((text) =>
+      EXAMPLES.map((text) =>
         h(
           'button',
           {
@@ -346,8 +338,7 @@ function helloView() {
         ),
       ),
     ),
-    state.kind === 'code' &&
-      frameTodos() > 0 &&
+    frameTodos() > 0 &&
       setupButton(`모인 할 일 ${frameTodos()}개 보기`, () => {
         state.view = 'todos';
         render();
@@ -386,7 +377,7 @@ function talkView() {
             ? null
             : h('div', { class: 'empty' }, '불러오는 중…')
           : cards.length === 0 && helloView()),
-      !t?.chatId && state.kind === 'desktop' && commandsCard(),
+      !t?.chatId && commandsCard(),
       lines.length > 0 &&
         h(
           'div',

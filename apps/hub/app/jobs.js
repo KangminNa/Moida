@@ -1,4 +1,4 @@
-// 앱 화면의 왼쪽 목록 (docs/허브.md 5d-2 · 8d장): 데스크톱 작업, 그 아래 프로젝트(폴더)마다 코드 작업. app.js보다 먼저 읽힌다.
+// 앱 화면의 왼쪽 목록 (docs/허브.md 5d-2 · 8d장): 폴더 없이 하는 작업, 그 아래 프로젝트(폴더)마다 코드 작업. app.js보다 먼저 읽힌다.
 // core의 works{items[{chatId, title, from, state, kind, place{dir, copy, branch}, queued, doing, progress, ask, at}]}를 그리고
 // 연 작업은 job{do: 'open', chatId}로 알린다. 연 작업들의 탭은 tabs.js, 대화는 core의 job(talk.js가 그린다)
 /** 끝난 작업을 처음에 보이는 만큼 */
@@ -63,7 +63,7 @@ function jobNote(i, note) {
   );
 }
 
-/** 데스크톱 작업 한 줄: 화면을 쓰는 작업에만 O.D의 얼굴 */
+/** 폴더 없이 하는 작업 한 줄: 화면을 쓰는 작업에만 O.D의 얼굴 */
 function jobDesk(i) {
   const [dot, note] = jobNow(i);
   const face = jobRuns(i) || jobWaits(i);
@@ -182,10 +182,7 @@ function jobProjects() {
             type: 'button',
             'aria-label': `${name}에서 새 작업`,
             title: `${name}에서 새 작업`,
-            onclick: () => {
-              PLACE.folder = folder;
-              tabOpen(null, 'code');
-            },
+            onclick: () => tabFresh(folder),
           },
           icon('plus', 15),
         ),
@@ -219,7 +216,7 @@ function navView() {
         setupButton('다시 켜기', () => send({ type: 'pause', paused: false })),
       ),
     error && h('div', { class: 'note bad', role: 'alert' }, error),
-    jobHead('데스크톱 작업', '새 데스크톱 작업', () => tabOpen(null, 'desktop')),
+    jobHead('작업', '새 작업', () => tabFresh()),
     desk.length > 0 ? jobSome('desktop', desk, jobDesk) : jobEmpty('아직 맡긴 일이 없어요'),
     h('hr'),
     jobHead('프로젝트', '프로젝트 추가', addOpen),

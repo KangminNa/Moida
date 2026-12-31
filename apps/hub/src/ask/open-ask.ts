@@ -9,13 +9,14 @@ import type { Workspaces } from '../workspace/workspaces';
 import { HubJobs } from './hub-jobs';
 import { HubOptions } from './hub-options';
 import { HubRivals, type RivalChange } from './hub-rivals';
-import { HubTalk } from './hub-talk';
+import { HubTalk, type TalkView } from './hub-talk';
 import { HubTodos } from './hub-todos';
 import { HubWorks, type WorksView } from './hub-works';
 import type { JobPress } from './job-press';
 import type { LiveLine } from './live-line';
 import { type ByteSender, PhotoBox } from './photo-box';
 import { RecentAsks } from './recent-asks';
+import { WorkTrail } from './work-trail';
 
 type RivalFile = { readonly plus: number | null; readonly minus: number | null };
 const NO_FOLDER = { refused: 'no_folder', message: null, value: null } as const;
@@ -24,9 +25,12 @@ const QUICK = { kind: 'desktop', folder: null, copy: false } as const;
 
 /** main이 앱의 대화에 닿는 길 */
 export interface OpenAsk {
-  heard(line: LiveLine): void;
+  /** null이면 러너가 꺼졌다 */
+  heard(line: LiveLine | null): void;
   /** Moda의 도구가 커밋 · PR을 청하는 곳 (PcShipTool) */
   readonly ships: Pick<WorkShips, 'plea'>;
+  /** 화면과 코드를 오간 순서. 도는 스크립트를 함께 본다 */
+  readonly trail: Pick<WorkTrail, 'beside' | 'ran'>;
   /** 로그아웃 */
   stop(): void;
   readonly commands: Pick<
@@ -46,15 +50,20 @@ export function openAsk(
   inLine: () => readonly string[],
   { shots, live }: DevPages,
 ): OpenAsk {
+  const trail = new WorkTrail(hubHome, (view) => bridge.tell('trail', view));
+  const showJob = (view: TalkView) => {
+    bridge.tell('job', view);
+    trail.seen(view.chatId);
+  };
   const quick: HubTalk = new HubTalk(mcp, loggedIn, (view) => {
     bridge.talk(view);
-    if (jobs.talk === quick) bridge.tell('job', view);
+    if (jobs.talk === quick) showJob(view);
   });
   const jobs: HubJobs = new HubJobs({
     quick,
-    talk: () => new HubTalk(mcp, loggedIn, (view) => bridge.tell('job', view)),
+    talk: () => new HubTalk(mcp, loggedIn, showJob),
     canCopy: (folder) => workspaces.canCopy(folder),
-    show: (talk) => bridge.tell('job', talk.view()),
+    show: (talk) => showJob(talk.view()),
   });
   const recent = new RecentAsks(hubHome, (view) => bridge.tell('asks', view));
   const showWorks = (view: WorksView) => {
@@ -101,7 +110,10 @@ export function openAsk(
     return (copy === null ? (at?.copy ?? at?.dir) : workspaces.copyAt(copy)) ?? null;
   };
   const press = async (p: JobPress): Promise<void> => {
-    if (p.do === 'open') jobs.open(p.chatId);
+    if (p.do === 'open') {
+      jobs.open(p.chatId);
+      trail.show(p.chatId);
+    }
     if (p.do === 'send') {
       const { talk } = jobs;
       if (await jobs.send(p.text, p.redirect, p.place, p.more))
@@ -140,7 +152,10 @@ export function openAsk(
   );
   return {
     ships,
+    trail,
     heard: (line) => {
+      if (!line) return trail.halt();
+      trail.heard(line);
       quick.heard(line);
       if (jobs.talk !== quick) jobs.talk.heard(line);
       works.heard(line);
@@ -150,6 +165,7 @@ export function openAsk(
       quick.stop();
       jobs.clear();
       recent.clear();
+      trail.clear();
       works.clear();
       todos.clear();
       rivals.clear();

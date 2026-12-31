@@ -22,6 +22,7 @@ import {
 } from './chat/chat-update.tool';
 import { ProjectOfferTool } from './chat/project-offer.tool';
 import { RunLiveTool } from './chat/run-live.tool';
+import { WorkFolderTool } from './chat/work-folder.tool';
 import { DecisionNoteTool, DecisionsTool, TurnStopTool } from './decision/decision.tool';
 import { ProposeToolTool } from './external-tool/external-tool.tool';
 import { RepoHooksSaveTool } from './hook/hook.tool';
@@ -92,6 +93,7 @@ export class TaskTools {
     AskBriefTool,
     OfferDraftsTool,
     ProjectOfferTool,
+    WorkFolderTool,
     NoteProgressTool,
     ProposeToolTool,
     FindToolTool,
@@ -153,6 +155,7 @@ export class TaskTools {
     askBrief: AskBriefTool,
     offerDrafts: OfferDraftsTool,
     projectOffer: ProjectOfferTool,
+    workFolder: WorkFolderTool,
     noteProgress: NoteProgressTool,
     proposeTool: ProposeToolTool,
     findTool: FindToolTool,
@@ -210,6 +213,7 @@ export class TaskTools {
       askBrief,
       offerDrafts,
       projectOffer,
+      workFolder,
       noteProgress,
       proposeTool,
       findTool,

@@ -1,3 +1,4 @@
+import { type TrailWhere, WorkTrail } from './ask/work-trail';
 import type { RunEventKind, ScriptSpec, StepSpec } from './script';
 import { StepLabel } from './step-label';
 
@@ -13,6 +14,9 @@ export interface RunView {
   readonly goal: string;
   /** 허락받아 시킨 사람 (O5b). 주인의 일이면 null */
   readonly by: string | null;
+  /** 이 컴퓨터의 Moda가 시킨 대화. 서버의 Moda가 시켰으면 null */
+  readonly chatId: string | null;
+  readonly where: TrailWhere;
   readonly startedAt: string;
   readonly steps: readonly { readonly label: string; readonly state: StepState }[];
   readonly shot: string | null;
@@ -27,7 +31,14 @@ export interface TodayItem {
 
 /** HubLink가 스크립트 하나의 삶을 알리는 곳 */
 export interface RunObserver {
-  started(id: string, script: ScriptSpec, dryRun: boolean, by: string | null): void;
+  /** chat: 이 컴퓨터의 Moda가 시킨 대화 */
+  started(
+    id: string,
+    script: ScriptSpec,
+    dryRun: boolean,
+    by: string | null,
+    chat?: (() => string) | null,
+  ): void;
   event(id: string, kind: RunEventKind, data: Readonly<Record<string, unknown>>): void;
   replied(id: string, steps: readonly StepSpec[]): void;
 }
@@ -35,6 +46,8 @@ export interface RunObserver {
 interface Track {
   readonly goal: string;
   readonly by: string | null;
+  readonly chat: (() => string) | null;
+  readonly where: TrailWhere;
   readonly startedAt: string;
   steps: { label: string; state: StepState }[];
   escalatedAt: number | null;
@@ -70,6 +83,8 @@ export class RunBoard implements RunObserver {
       scriptId,
       goal: t.goal,
       by: t.by,
+      chatId: t.chat?.() ?? null,
+      where: t.where,
       startedAt: t.startedAt,
       steps: t.steps.map((s) => ({ ...s })),
       shot: t.shot,
@@ -86,11 +101,19 @@ export class RunBoard implements RunObserver {
     if (open) this.snap(true);
   }
 
-  started(id: string, script: ScriptSpec, dryRun: boolean, by: string | null = null): void {
+  started(
+    id: string,
+    script: ScriptSpec,
+    dryRun: boolean,
+    by: string | null = null,
+    chat: (() => string) | null = null,
+  ): void {
     if (dryRun || this.tracks.has(id)) return;
     this.tracks.set(id, {
       goal: script.goal,
       by,
+      chat,
+      where: WorkTrail.where(script),
       startedAt: new Date().toISOString(),
       steps: script.steps.map((s) => ({ label: StepLabel.of(s), state: 'next' })),
       escalatedAt: null,

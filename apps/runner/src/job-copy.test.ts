@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { JobCopy } from './job-copy';
+import { JobEntered } from './job-entered';
 import { Json } from './json';
 import { PromptPack } from './prompt-pack';
 import { SubtaskResult } from './subtask-result';
@@ -38,4 +39,12 @@ test('나눈 일의 결과: 합친 것은 알리고, 충돌은 파일과 푸는 
   assert.match(conflict, /- src\/a\.ts/);
   assert.match(line({ state: 'failed', branch, files: [], error: '비밀 파일' }), /까닭: 비밀 파일/);
   assert.doesNotMatch(line(null), /합치기/);
+});
+
+test('화면에서 폴더로 옮긴 회차: 알아낸 것을 싣고 다시 눌러 확인하라고 알린다', () => {
+  const found = '엑셀 버튼을 누르면 오류가 난다';
+  const part = JobEntered.from(Json.of({ chat: { chatId: 'c', entered: { found } } }))?.part(PACK);
+  assert.match(part ?? '', /엑셀 버튼을 누르면 오류가 난다/);
+  assert.match(part ?? '', /다시 눌러 확인/);
+  assert.equal(JobEntered.from(Json.of({ chat: { chatId: 'c' } })), null);
 });

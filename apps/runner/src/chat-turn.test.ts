@@ -72,3 +72,17 @@ test('멈추고 바꾼 회차는 세션을 이어도 앞 대화를 싣는다 (�
   assert.doesNotMatch(text({}) ?? '', /읽지 못한 말/);
   assert.match(text({ redirect: { turn: 1, before: '앞' } }) ?? '', /읽지 못한 말/);
 });
+
+// 화면과 코드를 한 작업에서 (docs/허브.md 5d-11장)
+test('컴퓨터에서 폴더 없이 시작한 회차에만 폴더로 옮기는 법을 알린다', () => {
+  const turn = (chat: object) =>
+    ChatTurn.from(Json.of({ chat: { chatId: 'c1', turn: 1, ...chat } }));
+  const text = (chat: object) => turn(chat)?.part(pack) ?? '';
+  assert.match(text({ targetHubId: 'h1' }), /work_in_folder/);
+  assert.doesNotMatch(text({}), /work_in_folder/, '서버에서 도는 대화');
+  assert.doesNotMatch(text({ targetHubId: 'h1', reply: true }), /work_in_folder/);
+  assert.doesNotMatch(text({ targetHubId: 'h1', workDir: '/a' }), /work_in_folder/);
+  const entered = turn({ targetHubId: 'h1', workDir: '/a', entered: { found: '버튼 오류' } });
+  assert.equal(entered?.entered, true);
+  assert.doesNotMatch(entered?.part(pack) ?? '', /work_in_folder/);
+});

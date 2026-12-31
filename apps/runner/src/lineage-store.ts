@@ -5,7 +5,8 @@ import { ClaudeStream } from './claude-stream';
 import { CLAUDE_SESSIONS, type CliSessions } from './cli-sessions';
 
 // 세션 키마다 고정 자리 (CLI 세션 재개, 기획서 결정 2026-11-17). Claude Code는 세션 파일을 설정 폴더의
-// projects/<작업 폴더>/<세션 id>.jsonl에 남기고, 재개(--resume)는 같은 설정 폴더 · 같은 작업 폴더에서만 찾는다.
+// projects/<작업 폴더>/<세션 id>.jsonl에 남기고, 재개(--resume)는 같은 설정 폴더에서 찾는다.
+// 작업 폴더는 달라도 된다: 화면에서 하다 폴더로 옮긴 회차도 앞을 기억한다 (2.1.302 · 2.1.358에서 확인, docs/허브.md 5d-11장).
 // Codex는 sessions/<날짜>/rollout-…-<세션 id>.jsonl에 남기고 같은 설정 폴더에서 찾는다 (2026-12-30. 엔진마다의 자리는 CliSessions).
 // 그래서 세션 키마다 폴더 하나를 두고 실행마다 그 자리를 다시 쓴다:
 //   config/projects/  CLI의 세션 파일 (남긴다). Codex는 config/sessions/. 엔진이 바뀌면 앞 엔진의 것은 지운다 (서로 열지 못한다)

@@ -1,4 +1,4 @@
-// 대화 옆의 둘째 칸 (docs/허브.md 8d장): 코드 작업이면 바뀐 줄과 연 파일, 데스크톱 작업이면 지금 화면. app.js보다 먼저 읽힌다
+// 대화 옆의 둘째 칸 (docs/허브.md 8d장): 폴더가 있으면 화면과 코드 · 바뀐 줄 · 연 파일, 폴더 없이 하면 지금 화면. app.js보다 먼저 읽힌다
 const PANE_NARROW = window.matchMedia('(max-width: 900px)');
 const paneNarrow = () => PANE_NARROW.matches;
 PANE_NARROW.addEventListener('change', () => render());
@@ -33,18 +33,20 @@ const PANE_SEAT = {
 };
 
 function paneScreen() {
-  const { run } = state;
+  const other = state.run?.chatId && state.run.chatId !== state.on.chatId;
+  const run = other ? null : state.run;
+  const last = run ? null : trailScreen()?.shot;
   return [
     h(
       'div',
       { class: 'pane-h' },
-      h('span', null, run?.goal ?? '쉬는 중'),
+      h('span', null, run?.goal ?? (last ? '마지막으로 본 화면' : '쉬는 중')),
       run && h('span', null, PANE_SEAT[state.seat?.side] ?? ''),
     ),
     h(
       'div',
       { class: 'pane-b screen', 'data-keep': 'screen' },
-      image(run?.shot, '하는 중인 화면') ??
+      image(run?.shot ?? last, run ? '하는 중인 화면' : '마지막으로 본 화면') ??
         h(
           'div',
           { class: 'empty pad' },
@@ -54,11 +56,11 @@ function paneScreen() {
   ];
 }
 
-/** 보고 있는 탭. 후보를 맡긴 작업이면 비교부터, 개발 서버의 화면이 열려 있으면 브라우저부터 */
+/** 보고 있는 탭. 후보를 맡긴 작업이면 비교부터, 화면을 쓰고 있으면 화면과 코드부터 */
 function paneAt(tab) {
   if ([SHOTS, LIVE].includes(tab.show) || tab.files.includes(tab.show)) return tab.show;
   if (rivalCan() && (tab.show === null || tab.show === RIVALS)) return RIVALS;
-  return tab.show === null && liveFirst() ? LIVE : 'diff';
+  return tab.show === null && bothFirst() ? LIVE : 'diff';
 }
 
 function paneTabs(tab) {
@@ -75,7 +77,7 @@ function paneTabs(tab) {
       }),
     tabButton({
       on: at === LIVE,
-      title: '브라우저',
+      title: '화면과 코드',
       mark: icon('browser', 14),
       pick: () => paneShow(LIVE),
     }),
@@ -87,7 +89,7 @@ function paneTabs(tab) {
     }),
     tabButton({
       on: at === SHOTS,
-      title: '화면',
+      title: '전후 사진',
       mark: icon('desktop', 14),
       pick: () => paneShow(SHOTS),
     }),
@@ -112,7 +114,7 @@ function paneView() {
   const tab = state.on;
   if (!paneCan() || !tab.pane) return null;
   const at = paneAt(tab);
-  const views = { diff: codeDiffs, [LIVE]: liveView, [SHOTS]: shotsView, [RIVALS]: rivalsView };
+  const views = { diff: codeDiffs, [LIVE]: bothView, [SHOTS]: shotsView, [RIVALS]: rivalsView };
   const code = () => (views[at] ? views[at]() : codeRead(at));
   return h(
     'section',

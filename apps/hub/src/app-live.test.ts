@@ -159,7 +159,7 @@ test('앱에서 눌러 찾고 → 줄을 보고 → 고친 뒤 확인한다', {
   say('done');
 
   // 개발 서버가 없으면 켜 달라고 한다
-  await page.getByRole('button', { name: '브라우저', exact: true }).click();
+  await page.getByRole('button', { name: '화면과 코드', exact: true }).click();
   await page.getByRole('button', { name: 'Moda에게 켜 달라고 하기' }).click();
   assert.equal(sends.at(-1)?.text, '개발 서버를 켜고 화면을 열어 줘');
   await shot('empty');

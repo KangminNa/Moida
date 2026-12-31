@@ -89,6 +89,8 @@ test('후보를 고르고 → 견주고 → 하나를 고른다', { skip: !exist
   await page.goto(url);
   const go = page.getByRole('button', { name: '보내기' });
   const folder = page.getByLabel('작업할 폴더');
+  await folder.selectOption('/src/app');
+  await pressed({ do: 'look', folder: '/src/app' });
   bridge.tell('jobPlace', { folder: '/src/app', copy: true });
   await page.getByLabel('Moda에게 할 말').fill('버튼 고쳐줘');
 
@@ -194,7 +196,7 @@ test('후보를 고르고 → 견주고 → 하나를 고른다', { skip: !exist
   await code.getByRole('button', { name: '바뀐 줄' }).click();
   const look = { what: 'changes', path: '' };
   await pressed({ do: 'code', chatId: CHAT, copy: COPY_B, look });
-  await pane.getByRole('button', { name: '화면', exact: true }).click();
+  await pane.getByRole('button', { name: '전후 사진', exact: true }).click();
   await pressed({ do: 'shots', chatId: B, path: null, again: false });
   await pane.getByLabel('볼 후보').selectOption({ label: 'Claude Code' });
   await pressed({ do: 'shots', chatId: A, path: null, again: false });

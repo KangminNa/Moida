@@ -312,6 +312,27 @@ describe('재개 (지시문 · CLI 인자)', () => {
     await lost.close();
   });
 
+  test('폴더로 옮긴 회차는 앞 실행이 자리를 놓을 때까지 기다려 다른 폴더에서 같은 세션을 잇는다', async () => {
+    const store = new LineageStore(join(dir, 'enter'));
+    const before = (await store.claim('chat:c:b', CODEX_SESSIONS)) as LineagePlace;
+    const file = join(before.root, 'config', 'sessions', 'rollout-x-th-9.jsonl');
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, '{}');
+    await before.remember('th-9', true);
+    const run = { lineage: 'chat:c:b', keep: true, resume: { cli_session: 'th-9' } };
+    const chat = { chatId: 'c', turn: 1, workDir: join(dir, 'other') };
+    const turn = (more: object) => job(run, { task: { payload: { chat: { ...chat, ...more } } } });
+    const recorder = () =>
+      new RunRecorder(store, CODEX_SESSIONS, { info: () => {} } as never, null, null);
+    const plain = recorder();
+    assert.equal((await plain.begin(turn({}))).lineage?.resumeFrom, null, '쥔 자리는 새로 시작');
+    const moved = recorder();
+    setTimeout(() => void before.release(), 300);
+    const ready = await moved.begin(turn({ entered: { found: '오류' } }));
+    assert.equal(ready.lineage?.resumeFrom, 'th-9');
+    await moved.close();
+  });
+
   test('세션이 스킬 글을 기억하는지는 세션 파일로 본다. CLI가 대화를 줄인 뒤에는 다시', async () => {
     const place = new LineagePlace(join(dir, 'skill'), CODEX_SESSIONS);
     mkdirSync(join(place.root, 'config', 'sessions'), { recursive: true });

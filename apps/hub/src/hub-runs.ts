@@ -223,7 +223,7 @@ export class HubRuns {
     });
     this.runs.set(id, run);
     if (guest) this.guests.set(id, () => guest.permits.still(script.scope));
-    deps.observer?.started(id, script, dryRun, guest?.name ?? null);
+    deps.observer?.started(id, script, dryRun, guest?.name ?? null, opts.chat ?? null);
     deps.notify();
     run
       .run()

@@ -325,6 +325,15 @@ async function design() {
   });
 }
 
+// 화면에서 하다가 폴더로 옮긴다 (docs/허브.md 5d-11장): 옮기면 이 실행은 러너가 끄고, 같은 회차가 그 폴더에서 이어진다
+const enter = /\[fake:enter=([^\]]+)\]/.exec(prompt)?.[1];
+if (enter && !prompt.includes('# 화면에서 폴더로 옮긴 일')) {
+  const found = '받기를 누르면 배송일이 빈 주문에서 멈춘다';
+  const moved = await callTool('work_in_folder', { folder: enter, found });
+  if (!moved.moved) process.exit(4);
+  await forever();
+}
+
 if (has('delegate') && !prompt.includes('# 맡긴 하위 작업의 결과')) {
   await design();
   const team = [...prompt.matchAll(/^- (.+?) \(agent_id: ([0-9a-f-]+)\)/gm)];

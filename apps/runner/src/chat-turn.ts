@@ -40,6 +40,8 @@ export class ChatTurn {
     private readonly redirect: { turn: number; before: string } | null = null,
     /** 그 말을 읽기 전에 그 회차가 끝났는가 (payload.chat.late, reply와 함께) */
     private readonly late = false,
+    /** 일하는 폴더: 없이 시작했는가(open), 화면에서 하다 붙였는가(entered). 폴더를 고르고 시작했으면 null */
+    private readonly folder: 'open' | 'entered' | null = null,
   ) {}
 
   /** 지시문에 실린 덧붙인 말의 번호 */
@@ -50,6 +52,11 @@ export class ChatTurn {
   /** 관리자가 도는 회차를 멈추고 바꾼 회차인가 */
   get redirected(): boolean {
     return this.redirect !== null;
+  }
+
+  /** 화면에서 하던 회차를 폴더로 옮겨 다시 시작하는가 (work_in_folder, docs/허브.md 5d-11장) */
+  get entered(): boolean {
+    return this.folder === 'entered';
   }
 
   /** 앞 대화의 줄들 [말한 쪽, 글] (chat.history) */
@@ -101,6 +108,7 @@ export class ChatTurn {
           }
         : null,
       chat.flag('late'),
+      chat.child('entered').text('found') ? 'entered' : chat.text('workDir') ? null : 'open',
     );
   }
 
@@ -124,6 +132,8 @@ export class ChatTurn {
       parts.push(prompts.fill('chat-team', { lines: lines.join('\n') }));
     }
     if (this.targetHubId) parts.push(prompts.fill('chat-hub', { hub: this.targetHubId }));
+    if (this.targetHubId && this.folder === 'open' && !reply)
+      parts.push(prompts.fill('chat-folderless', {}));
     if (this.redirect) parts.push(prompts.fill('chat-redirect', this.redirect));
     return parts.join('\n\n');
   }

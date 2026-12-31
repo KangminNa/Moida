@@ -18,6 +18,7 @@ import { ProjectOfferService } from './chat/project-offer.service';
 import { RunLiveQuery } from './chat/run-live.query';
 import { RunLiveService } from './chat/run-live.service';
 import { RunLiveBoard } from './chat/run-live-board';
+import { WorkFolderService } from './chat/work-folder.service';
 import { DecisionQuery } from './decision/decision.query';
 import { DecisionService } from './decision/decision.service';
 
@@ -33,6 +34,7 @@ export class TaskChats {
     ChatUpdateService,
     ChatDraftsService,
     ProjectOfferService,
+    WorkFolderService,
     ChatUpdateQuery,
     ChatResultService,
     ChatPauseService,

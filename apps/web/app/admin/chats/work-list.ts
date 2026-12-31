@@ -2,7 +2,7 @@ import type { DirectSession } from '../../_hub/types';
 import type { ChatSummary } from '../../_task/types';
 import { folderName, railOrder } from './work-rail.ts';
 
-// 왼쪽 목록의 기본 묶음 (2026-12-30, 앱의 작업 목록과 같게, docs/허브.md 5d-2장): 데스크톱 작업 · 프로젝트 · 서버의 대화
+// 왼쪽 목록의 기본 묶음 (2026-12-30, 앱의 작업 목록과 같게, docs/허브.md 5d-2장): 폴더 없이 하는 작업 · 프로젝트 · 서버의 대화
 
 type ListChat = Pick<
   ChatSummary,

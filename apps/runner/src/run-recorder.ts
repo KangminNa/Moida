@@ -62,8 +62,9 @@ export class RunRecorder {
     this.taskId = job.taskId;
     const { sessions } = this;
     const cutOk = job.chat?.redirected ?? false;
+    const waits = cutOk || (job.chat?.entered ?? false);
     if (lineage.keep && sessions)
-      this.place = await this.claim(lineage.key, sessions, cutOk).catch((error) => {
+      this.place = await this.claim(lineage.key, sessions, waits).catch((error) => {
         this.log.info(`${job.taskId}: 세션 키의 자리를 잡지 못해 새로 시작해요: ${error.message}`);
         return null;
       });
@@ -97,13 +98,13 @@ export class RunRecorder {
     return job.withLineage(this.lineage);
   }
 
-  /** 멈추고 바꾼 회차면 앞 실행이 꺼지며 자리를 놓을 때까지 잠깐 기다린다 */
+  /** 멈추고 바꾼 회차나 폴더로 옮긴 회차면 앞 실행이 꺼지며 자리를 놓을 때까지 잠깐 기다린다 */
   private async claim(
     key: string,
     sessions: CliSessions,
-    redirected: boolean,
+    waits: boolean,
   ): Promise<LineagePlace | null> {
-    const until = Date.now() + (redirected ? RunRecorder.HANDOVER_MS : 0);
+    const until = Date.now() + (waits ? RunRecorder.HANDOVER_MS : 0);
     for (;;) {
       const place = await this.store.claim(key, sessions);
       if (place !== null || Date.now() >= until) return place;

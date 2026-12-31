@@ -3,7 +3,7 @@ import { BaseEntity, Conflict, RuleViolation } from '../../platform';
 import type { ChatNew, ChatRow } from '../task.tables';
 
 type PlaceRow = Pick<ChatRow, 'work_dir' | 'work_path' | 'work_branch' | 'workspace_id'>;
-type AimRow = PlaceRow & Pick<ChatRow, 'target_hub_id'>;
+type AimRow = PlaceRow & Pick<ChatRow, 'target_hub_id' | 'kind'>;
 type Payload = Readonly<Record<string, unknown>>;
 /** 새 대화를 열 때 정하는 칸 (Chat.open) */
 export type ChatOpening = Pick<
@@ -49,6 +49,7 @@ export class ChatPlace {
     'workspace_id',
     'work_branch',
     'work_path',
+    'kind',
   ] as const;
 
   /** 컴퓨터 · 폴더를 바꾼 뒤의 자리 (undefined는 그대로). 어느 쪽이든 바꾸면 사본은 copy를 준 때만 */
@@ -66,6 +67,8 @@ export class ChatPlace {
       workspace_id: copy?.id ?? null,
       work_branch: copy?.branch ?? null,
       work_path: null,
+      // 화면에서 시작한 작업도 폴더가 붙으면 코드 작업이다 (5d-11장): 화면 작업의 수 제한에서 빠진다
+      kind: workDir && row.kind === 'desktop' ? 'code' : (row.kind ?? null),
     };
   }
 
@@ -137,6 +140,12 @@ export class ChatPlace {
     if (workDir === place.workDir && same) return null;
     const next = { ...rest, ...place };
     return now === payload ? next : { ...payload, chat: next };
+  }
+
+  /** 폴더 없이 돌던 회차를 폴더로 옮긴 payload (5d-11장). found: 화면에서 알아낸 것 (틀 entered) */
+  static enter(whole: Payload, place: ReturnType<typeof ChatPlace.of>, found: string): Payload {
+    const chat = (whole.chat ?? {}) as Payload;
+    return { ...whole, chat: { ...chat, ...place, entered: { found } } };
   }
 
   /** 맡긴 일의 폴더 (나눈 일이 물려받는다) */

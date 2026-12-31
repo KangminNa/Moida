@@ -167,6 +167,8 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
         { label: "'보내기' 누르기", state: 'now' },
       ],
       by: null,
+      chatId: null,
+      where: 'screen',
       shot: null,
     });
     bridge.today([
@@ -177,7 +179,7 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
     page.on('pageerror', (e) => errors.push(String(e)));
     await page
       .getByRole('navigation', { name: '작업 목록' })
-      .getByRole('button', { name: '새 데스크톱 작업' })
+      .getByRole('button', { name: '새 작업', exact: true })
       .click();
     await page.getByText('경비 보고 보내기').waitFor();
     await page.getByText('일하는 중', { exact: false }).first().waitFor();
@@ -254,7 +256,7 @@ test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }
 
     await page
       .getByRole('navigation', { name: '작업 목록' })
-      .getByRole('button', { name: '새 데스크톱 작업' })
+      .getByRole('button', { name: '새 작업', exact: true })
       .click();
     await page.getByRole('button', { name: '이 컴퓨터에서 손 떼기' }).click();
     for (let i = 0; i < 20 && !log.includes('stop:s1'); i++) await page.waitForTimeout(50);
@@ -341,7 +343,7 @@ test('할 일 카드: 보이는 것 · 시작 · 폴더 적기 · 끝냄 · 되�
   }
 });
 
-test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른 작업 열기 · 쓰던 글 (5d-2장)', {
+test('작업: 고르지 않고 시작 · 폴더와 사본을 골라 시작 · 다른 작업 열기 · 쓰던 글 (5d-2장)', {
   skip: !exe,
 }, async () => {
   const browser = await chromium.launch({ executablePath: exe?.executablePath });
@@ -397,10 +399,22 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
       error: null,
     });
     await page.goto(url);
+    const input = page.getByLabel('Moda에게 할 말');
+    // 고르지 않으면 폴더를 묻지도 보내지도 않는다
+    await page.getByText('폴더는 필요하면 Moda가 골라요').waitFor({ state: 'attached' });
+    await input.fill('화면에서 나는 오류 고쳐줘');
+    await page.getByRole('button', { name: '보내기' }).click();
+    const free = { kind: 'desktop', folder: null, copy: false, rivals: [] };
+    await pressed({
+      ...{ do: 'send', text: '화면에서 나는 오류 고쳐줘', said: null, redirect: false },
+      ...{ place: free, more: { photos: [], tune: null } },
+    });
+    assert.ok(!log.some((l) => l.includes('"do":"look"')));
+
+    await page.getByLabel('작업할 폴더').selectOption('/src/app');
     await pressed({ do: 'look', folder: '/src/app' });
     bridge.tell('jobPlace', { folder: '/src/app', copy: true });
     await page.getByRole('button', { name: '사본에서' }).waitFor();
-    const input = page.getByLabel('Moda에게 할 말');
     await input.fill('로그인 고쳐줘');
     await page.getByRole('button', { name: '보내기' }).click();
     const sent = { do: 'send', text: '로그인 고쳐줘', said: null, redirect: false };
@@ -474,7 +488,7 @@ test('코드 · 데스크톱 작업: 폴더와 사본을 골라 시작 · 다른
     bridge.tell('overlaps', { items: [] });
     // 화면 탭: 전후 사진과 문제, 다시 찍기 (5d-3장)
     const pane = page.getByRole('navigation', { name: '옆 칸' });
-    await pane.getByRole('button', { name: '화면', exact: true }).click();
+    await pane.getByRole('button', { name: '전후 사진', exact: true }).click();
     await pressed({ do: 'shots', chatId: id(4), path: null, again: false });
     const pic = {
       path: '/login',
