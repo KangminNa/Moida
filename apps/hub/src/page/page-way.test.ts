@@ -12,6 +12,7 @@ import type { Eyes } from '../desktop/desk-eyes';
 import { DesktopHand } from '../desktop/desktop-hand';
 import { HandError, type VerbContext } from '../hands';
 import { ChromeLink } from './chrome-link';
+import type { PlanStep } from './page-plan';
 import { PageWay } from './page-way';
 
 // Chrome 직접 연결 (docs/허브.md 8n장): 실제 Chromium의 페이지를 글로 보며 다룬다. 모델과 화면 손가락은 테스트용이다.
@@ -51,6 +52,19 @@ const PAGES: Readonly<Record<string, string>> = {
     <p id="out"></p><script>let at='';box.onkeydown=e=>{if(e.key==='Enter'){at=box.value;cell.focus()}};
     cell.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();window.saved=at+'='+cell.innerText;cell.textContent=''}</script>`),
   '/frame': HTML(`<iframe src="/form" width="600" height="400"></iframe>`, '틀'),
+  '/chain':
+    HTML(`<nav><a href="#" onclick="setTimeout(showList,300)">부재</a></nav><main id="m"></main><p id="out"></p>
+    <script>
+    const showList=()=>m.innerHTML='<h2>부재 목록</h2><button onclick="setTimeout(showForm,700)">등록</button>';
+    const showForm=()=>m.innerHTML='<h2>부재 등록</h2><table><tr><td>구분 *</td><td><select onchange="setTimeout(showUnits,300)"><option>고르세요</option><option>연차</option></select></td></tr>'
+      +'<tr><td>단위</td><td><select id="u"><option>먼저 구분</option></select></td></tr></table><label>날짜 (필수) <input id="d" type="date"></label>'
+      +'<button onclick="setTimeout(()=>out.textContent=u.value+d.value+\\' 임시 보관했습니다\\',300)">임시 보관</button><button onclick="out.textContent+=\\'보냄\\'">신청 보내기</button>';
+    const showUnits=()=>u.innerHTML='<option>오전</option><option>오후</option>';
+    </script>`),
+  '/twins':
+    HTML(`<button onclick="setTimeout(open2,100)">열기</button><button onclick="out.textContent+='옛 확인'">확인</button><div id="m"></div><p id="out"></p>
+    <button onclick="0">조용한 단추</button><button onclick="setTimeout(()=>alert('점검 중입니다'),150)">알림</button>
+    <script>const open2=()=>m.innerHTML='<h3>수정</h3><button onclick="out.textContent+=1">수정</button><button onclick="out.textContent+=2">삭제할 줄</button><button onclick="out.textContent+=3">삭제할 줄</button>'</script>`),
   '/cover': HTML(`<button>아래 단추</button>
     <div style="position:fixed;inset:0;background:#fff">잠시만요</div>`),
 };
@@ -139,6 +153,7 @@ async function setup(
   page: Reply[],
   screen: object[] = [],
   over: Partial<VerbContext> = {},
+  planned: (steps: readonly PlanStep[]) => void = () => {},
 ) {
   const { port } = new URL(address);
   const url = `${base}${path}?${Math.random()}`.replace(/\?.*$/, '');
@@ -180,7 +195,9 @@ async function setup(
     },
     close: () => {},
   };
-  hand.whole.direct(new PageWay(link, { model: 'words', open: () => talk }));
+  const way = new PageWay(link, { model: 'words', open: () => talk });
+  way.planned = (_id, steps) => planned(steps);
+  hand.whole.direct(way);
   const ctx: VerbContext = {
     scriptId: 's',
     signal: new AbortController().signal,
@@ -292,6 +309,131 @@ test('확인 창을 모델에게 보이고 답한 대로 누른다', { skip }, a
   assert.equal((await run()).done, true);
   assert.match(told[1] ?? '', /목록을 비울까요/);
   assert.match(told[2] ?? '', /비움/);
+});
+
+test('아직 없는 것을 이름으로 적어 한 번에 끝까지 하고, 나타날 때까지 기다린다', {
+  skip,
+}, async () => {
+  const seen: PlanStep[][] = [];
+  const { run, told, asked } = await setup(
+    '/chain',
+    [
+      (t) => ({
+        say: '반차 채우기',
+        do: [
+          { press: n(t, '부재') },
+          { press: '등록' },
+          { choose: { n: '구분', text: '연차' } },
+          { choose: { n: '단위', text: '오후' } },
+          { fill: [{ n: '날짜', text: '2027-01-06' }] },
+          { press: '임시 보관' },
+          { find: '임시 보관했습니다' },
+        ],
+      }),
+      DONE,
+    ],
+    [],
+    {},
+    (steps) => seen.push([...steps]),
+  );
+  const out = await run();
+  assert.equal(out.done, true, JSON.stringify(out));
+  assert.equal(out.turns, 2);
+  assert.match(told[1] ?? '', /오후2027-01-06 임시 보관했습니다/);
+  assert.deepEqual(asked, []);
+  // 하는 동안 앱 화면에 보이는 것. 끝나면 비운다
+  const mid = seen.find((s) => s[4]?.state === 'now');
+  assert.deepEqual(
+    mid?.map((s) => `${s.state} ${s.label}`),
+    [
+      'done 부재 누르기',
+      'done 등록 누르기',
+      'done 구분에서 연차 고르기',
+      'done 단위에서 오후 고르기',
+      'now 날짜에 2027-01-06 쓰기',
+      'next 임시 보관 누르기',
+      'next "임시 보관했습니다" 확인',
+    ],
+  );
+  assert.deepEqual(seen.at(-1), []);
+  assert.ok(!JSON.stringify(out.log).includes('2027-01-06'), '쓴 글은 기록에 싣지 않는다');
+});
+
+test('묶음의 중간이어도 보내기는 묻고, 거절하면 뒤의 것을 하지 않는다', { skip }, async () => {
+  const asked: string[] = [];
+  const { run } = await setup(
+    '/chain',
+    [
+      {
+        say: '신청',
+        do: [
+          { press: '부재' },
+          { press: '등록' },
+          { fill: [{ n: '날짜', text: '2027-01-06' }] },
+          { press: '신청 보내기' },
+          { press: '임시 보관' },
+        ],
+      },
+    ],
+    [],
+    {
+      ask: async (what) => {
+        asked.push(what);
+        return false;
+      },
+    },
+  );
+  await assert.rejects(run, (e) => code(e) === 'declined');
+  assert.deepEqual(asked, ['"신청 보내기" 누르기 · 쓴 글: 날짜 (필수): 2027-01-06']);
+});
+
+test('같은 이름이 둘이거나 없으면 멈추고, 앞에 한 것은 되풀이하지 말라고 알린다', {
+  skip,
+}, async () => {
+  const { run, told, looked } = await setup('/twins', [
+    { say: '', do: [{ press: '열기' }, { press: '삭제할 줄' }] },
+    { say: '', do: [{ press: '수정' }, { press: '없는 단추' }, { press: '수정' }] },
+    DONE,
+  ]);
+  const out = await run();
+  assert.equal(out.done, true, JSON.stringify(out));
+  assert.match(told[1] ?? '', /이름이 "삭제할 줄"인 누를 것이\(가\) 2곳입니다: \[\d+\] · \[\d+\]/);
+  assert.match(told[1] ?? '', /앞의 것은 이미 했으니/);
+  assert.match(told[2] ?? '', /이름이 "없는 단추"인 누를 것이\(가\) 없습니다/);
+  // 제목 "수정"이 아니라 단추를 한 번만
+  assert.match(told[2] ?? '', /\+ 1$/m);
+  assert.deepEqual(looked, []);
+});
+
+test('같은 데서 잇달아 못 하면 막힌 것으로 보고 화면을 보는 모델로 넘어간다', {
+  skip,
+}, async () => {
+  const again = { say: '', do: [{ press: '수정' }, { press: '없는 단추' }] };
+  const { run, looked } = await setup('/twins', [
+    { say: '', do: [{ press: '열기' }, { press: '없는 단추' }] },
+    ...Array.from({ length: 8 }, () => again),
+  ]);
+  await run().catch(() => {});
+  assert.ok(looked.length > 0);
+});
+
+test('누른 뒤 페이지가 그대로면 앞 화면의 같은 이름을 누르지 않고, 뜻밖의 확인 창에서 멈춘다', {
+  skip,
+}, async () => {
+  const { run, told } = await setup('/twins', [
+    { say: '', do: [{ press: '조용한 단추' }, { press: '확인' }] },
+    { say: '', do: [{ press: '알림' }, { press: '새 화면' }, { press: '열기' }] },
+    { say: '', do: [{ dialog: true }] },
+    { say: '', do: [{ press: '알림' }, { dialog: true }] },
+    { say: '', do: [{ dialog: true }] },
+    DONE,
+  ]);
+  assert.equal((await run()).done, true);
+  assert.match(told[1] ?? '', /페이지가 그대로라 "확인"에는 손대지 않았습니다/);
+  assert.match(told[2] ?? '', /점검 중입니다/);
+  assert.match(told[4] ?? '', /확인 창의 글을 보고 답합니다/);
+  assert.ok(!told.join('\n').includes('옛 확인'));
+  assert.ok(!told.join('\n').includes('+ 수정'), '멈춘 뒤의 것은 하지 않는다');
 });
 
 test('여기서 열린 새 탭과 다른 페이지로 이어 간다', { skip }, async () => {

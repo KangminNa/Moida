@@ -4,8 +4,8 @@ import type { NotePlace } from './note-book';
 
 /** 순서의 한 칸. 친 글과 줄의 글은 두지 않는다: 할 때마다 모델이 이번 일의 것으로 채운다 */
 export type RoutineStep =
-  /** 이름으로 누르기. row면 같은 이름이 여럿이라 줄까지 정해야 했다 */
-  | { readonly press: string; readonly row?: true }
+  /** 이름으로 누르기. row면 같은 이름이 여럿이라 줄까지 정해야 했다. from은 그것을 고른 목록의 이름 */
+  | { readonly press: string; readonly row?: true; readonly from?: string }
   /** 글 쓰기. 값은 앞에 누른 칸의 이름 (모르면 빈 글자) */
   | { readonly type: string }
   | { readonly key: string; readonly why: string }

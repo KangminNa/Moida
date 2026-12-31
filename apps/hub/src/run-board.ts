@@ -1,4 +1,6 @@
+import { SecretScrubber } from '@moida/secrets';
 import { type TrailWhere, WorkTrail } from './ask/work-trail';
+import type { PlanStep } from './page/page-plan';
 import type { RunEventKind, ScriptSpec, StepSpec } from './script';
 import { StepLabel } from './step-label';
 
@@ -19,6 +21,8 @@ export interface RunView {
   readonly where: TrailWhere;
   readonly startedAt: string;
   readonly steps: readonly { readonly label: string; readonly state: StepState }[];
+  /** 한 번에 이어서 하는 동작들 (docs/허브.md 8n-5장). 쓸 글이 들어 있어 앱 화면에만 보인다 */
+  readonly acts: readonly PlanStep[];
   readonly shot: string | null;
 }
 
@@ -50,6 +54,7 @@ interface Track {
   readonly where: TrailWhere;
   readonly startedAt: string;
   steps: { label: string; state: StepState }[];
+  acts: readonly PlanStep[];
   escalatedAt: number | null;
   declined: boolean;
   shot: string | null;
@@ -71,6 +76,7 @@ export class RunBoard implements RunObserver {
   private watching = false;
   private shooting = false;
   private lastShot = 0;
+  private readonly scrubber = new SecretScrubber();
 
   constructor(private readonly options: RunBoardOptions) {}
 
@@ -87,6 +93,7 @@ export class RunBoard implements RunObserver {
       where: t.where,
       startedAt: t.startedAt,
       steps: t.steps.map((s) => ({ ...s })),
+      acts: t.acts,
       shot: t.shot,
     };
   }
@@ -116,6 +123,7 @@ export class RunBoard implements RunObserver {
       where: WorkTrail.where(script),
       startedAt: new Date().toISOString(),
       steps: script.steps.map((s) => ({ label: StepLabel.of(s), state: 'next' })),
+      acts: [],
       escalatedAt: null,
       declined: false,
       shot: null,
@@ -128,6 +136,7 @@ export class RunBoard implements RunObserver {
     if (!t) return;
     const i = typeof data.step === 'number' ? data.step : -1;
     const step = t.steps[i];
+    if (kind.startsWith('step.')) t.acts = [];
     if (kind === 'step.start' && step) step.state = 'now';
     if (kind === 'step.done' && step) step.state = 'done';
     if (kind === 'step.fail' && step) {
@@ -146,6 +155,14 @@ export class RunBoard implements RunObserver {
     else if (kind === 'l2.turn' || kind === 'queued' || kind.startsWith('confirm.')) return;
     this.options.changed('run');
     if (kind !== 'step.start') this.snap(false);
+  }
+
+  /** 한 번에 이어서 할 동작들과 어디까지 했는지 */
+  plan(id: string, acts: readonly PlanStep[]): void {
+    const t = this.tracks.get(id);
+    if (!t) return;
+    t.acts = acts.map((a) => ({ ...a, label: this.scrubber.scrub(a.label) }));
+    this.options.changed('run');
   }
 
   /** Moda의 답: 물은 자리부터 새 단계로 */

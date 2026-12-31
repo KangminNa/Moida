@@ -155,6 +155,7 @@ export class FlightSheet {
 
   static word(s: RoutineStep): string {
     const on = (name: string) => (name === TO ? name : `"${name}"`);
+    if ('press' in s && s.from) return `${on(s.from)}에서 ${on(s.press)} 고르기`;
     if ('press' in s) return `${on(s.press)} 누르기${s.row ? ' (줄을 정해서)' : ''}`;
     if ('double' in s) return `${on(s.double)} 두 번 눌러 열기`;
     if ('right' in s) return `${on(s.right)} 오른쪽 클릭`;

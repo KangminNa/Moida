@@ -23,7 +23,7 @@ const USE_IT =
 
 /** 글로 보는 모델에게 (Chrome 직접 연결, 8n-2장): 누를 것을 이름과 번호로 받으니 play 없이 그대로 따라 한다 */
 const BY_NUMBER =
-  '값과 빈칸은 이번 할 일의 것으로 채웁니다. 이름은 받은 목록에서 찾아 번호로 누르고, 목록에 있는 것은 한 답의 do에 이어 냅니다. 목록이 이 차례와 다르면 목록을 따릅니다.';
+  '이번 답의 do에 이 차례를 이번 할 일의 값으로 바꿔 끝까지 한 번에 적으세요. 목록에 있는 것은 번호로, 아직 없는 것은 이 이름 그대로 적습니다: 앱이 나올 때까지 기다립니다. [받는 사람]은 찾아 쓴 데서 끊고, 뜬 것을 본 다음 답에서 고릅니다. 목록이 이 차례와 다르면 목록을 따릅니다.';
 
 /** 할 일의 이름을 모를 때 보여 주는 해낸 일의 수와, 한 줄의 길이 */
 const KNOWN_MAX = 12;
@@ -254,7 +254,11 @@ export class FlightRoutine {
   ): RoutineStep | null {
     switch (act.kind) {
       case 'press':
-        return act.row ? { press: act.on, row: true } : { press: act.on };
+        return {
+          press: act.on,
+          ...(act.row ? { row: true } : {}),
+          ...(act.from ? { from: act.from } : {}),
+        };
       case 'click': {
         const on = [name, act.on].find((n) => n && n.length <= NAME_MAX);
         return on ? { press: on } : null;

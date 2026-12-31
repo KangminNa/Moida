@@ -7,6 +7,7 @@ import type { AppCommands } from './app-commands';
 import { AppPreview } from './app-preview';
 import type { JobPress } from './ask/job-press';
 import type { TrailStep } from './ask/work-trail';
+import type { RunView } from './run-board';
 
 // 화면과 코드를 한 작업에서 (docs/허브.md 5d-11장): 고르지 않고 시작해 화면에서 보다가, Moda가 폴더를 붙이면
 // 같은 작업의 옆 칸에 화면과 바뀐 줄이 함께 보인다
@@ -121,6 +122,7 @@ test('화면으로 시작 → 폴더가 붙으면 화면과 바뀐 줄을 함께
   ];
   const trail = (count: number) =>
     bridge.tell('trail', { chatId: CHAT, steps: steps.slice(0, count), apps: ['Chrome'], shot });
+  let acts: RunView['acts'] = [];
   const run = (chatId: string | null) =>
     bridge.run({
       ...{
@@ -131,7 +133,7 @@ test('화면으로 시작 → 폴더가 붙으면 화면과 바뀐 줄을 함께
         where: 'screen',
         shot,
       },
-      ...{ startedAt: at(0), steps: [{ label: '엑셀 받기 누르기', state: 'now' }] },
+      ...{ startedAt: at(0), steps: [{ label: '엑셀 받기 누르기', state: 'now' }], acts },
     });
 
   const page = await browser.newPage({
@@ -164,10 +166,20 @@ test('화면으로 시작 → 폴더가 붙으면 화면과 바뀐 줄을 함께
   await page.getByAltText('마지막으로 본 화면').waitFor();
   assert.equal(await page.getByRole('button', { name: '화면과 코드' }).count(), 0);
 
+  acts = [
+    { label: '등록 누르기', state: 'done' },
+    { label: '구분에서 연차 고르기', state: 'done' },
+    { label: '단위에서 오후 고르기', state: 'done' },
+    { label: '날짜에 2027-01-06 쓰기', state: 'now' },
+    { label: '임시 보관 누르기', state: 'next' },
+    { label: '"임시 보관했습니다" 확인', state: 'next' },
+  ];
+
   // 다른 작업이 쓰는 화면은 이 작업의 것으로 보이지 않는다
   run('0193e000-0000-7000-8000-0000000000e9');
   await page.waitForTimeout(100);
   assert.equal(await page.getByAltText('하는 중인 화면').count(), 0);
+  assert.equal(await page.getByText('이어서 할 동작').count(), 0);
 
   // Moda가 폴더를 붙였다
   works('code');
@@ -184,11 +196,22 @@ test('화면으로 시작 → 폴더가 붙으면 화면과 바뀐 줄을 함께
   const side = page.getByRole('region', { name: '이 작업의 순서' });
   await side.getByText('export.ts 외 1개 · 끝남').waitFor();
   await side.getByText('Chrome · 하는 중').waitFor();
+  // 한 번에 이어서 하는 것들과 지금 어디까지 했는지
+  await side.getByText('이어서 할 동작 6개').waitFor();
+  assert.deepEqual(
+    await side
+      .locator('.trail-p i')
+      .evaluateAll((all) => all.map((i) => i.getAttribute('aria-label'))),
+    ['끝남', '끝남', '끝남', '하는 중', '남음', '남음'],
+  );
   await page.getByText('보기 · 누르기').waitFor();
   await page.getByRole('button', { name: '한 일 3개' }).click();
   const marks = await page.locator('.did-at').allTextContents();
   assert.deepEqual(marks, ['화면', '코드', '화면']);
   await save('both');
+  acts = acts.slice(0, 1);
+  run(CHAT);
+  await side.getByText('이어서 할 동작').waitFor({ state: 'detached' });
 
   // 개발 서버도 켜져 있으면 위의 화면을 고른다
   bridge.tell('jobLive', {

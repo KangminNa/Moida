@@ -68,6 +68,37 @@ function trailSide() {
         s.state,
       ),
     ),
+    steps.at(-1).state === 'now' && steps.at(-1).where === 'screen' && trailPlan(),
+  );
+}
+
+const PLAN_STATE = { done: '끝남', now: '하는 중', next: '남음', fail: '하지 못함' };
+
+/** 한 번에 이어서 할 동작들. 하나뿐이면 걸음의 이름으로 충분하다 */
+function trailPlan() {
+  const { run } = state;
+  const acts = run?.chatId === state.on.chatId ? (run.acts ?? []) : [];
+  if (acts.length < 2) return null;
+  return h(
+    'div',
+    { class: 'trail-p' },
+    h('small', null, `이어서 할 동작 ${acts.length}개`),
+    h(
+      'ol',
+      null,
+      acts.map((a) =>
+        h(
+          'li',
+          { class: a.state },
+          h(
+            'i',
+            { role: 'img', 'aria-label': PLAN_STATE[a.state] },
+            a.state === 'done' ? icon('check', 13) : a.state === 'fail' ? icon('x', 13) : null,
+          ),
+          h('span', { title: a.label }, a.label),
+        ),
+      ),
+    ),
   );
 }
 

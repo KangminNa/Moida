@@ -52,6 +52,22 @@ test('단계 이름: 쓰는 글 · 고르는 값은 싣지 않는다', () => {
   assert.ok(StepLabel.of({ kind: 'intent', text: 'ㄱ'.repeat(200) }).length <= 80);
 });
 
+test('이어서 할 동작은 비밀값 모양을 가리고, 다음 단계로 가면 비운다', () => {
+  const board = new RunBoard({ changed: () => {} });
+  board.plan('s1', [{ label: '등록 누르기', state: 'now' }]);
+  const none = board.run;
+  assert.equal(none, null);
+  board.started('s1', SCRIPT, false);
+  board.plan('s1', [
+    { label: '등록 누르기', state: 'done' },
+    { label: `메모에 ghp_${'a1B2c3D4e5'.repeat(4).slice(0, 36)} 쓰기`, state: 'now' },
+  ]);
+  assert.equal(board.run?.acts[0]?.label, '등록 누르기');
+  assert.match(board.run?.acts[1]?.label ?? '', /^메모에 \[비밀 \w+\] 쓰기$/);
+  board.event('s1', 'step.start', { step: 1 });
+  assert.deepEqual(board.run?.acts, []);
+});
+
 test('단계가 나아가고 끝나면 오늘로 옮긴다', () => {
   const changes: string[] = [];
   const board = new RunBoard({ changed: (what) => changes.push(what) });

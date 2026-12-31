@@ -10,7 +10,7 @@ import {
 // 페이지를 글로 보는 모델의 답 (docs/허브.md 8n장). 모양은 prompts-hub-page.md.
 // 화면을 보는 모델과 같이, 읽을 수 없는 명령이 하나라도 있으면 답 전체를 못 읽은 것으로 본다
 
-/** 번호나, 번호가 없으면 보이는 글 그대로 */
+/** 번호나 이름. 이름이면 이 답을 낼 때 아직 없던 것일 수 있다 (page-reach.ts) */
 export type PageSpot = number | string;
 
 export type PageAct =
@@ -27,8 +27,7 @@ export type PageAct =
       readonly find: string;
       readonly up: boolean;
     }
-  | { readonly kind: 'fill'; readonly n: number; readonly text: string }
-  | { readonly kind: 'choose'; readonly n: number; readonly text: string }
+  | { readonly kind: 'fill' | 'choose'; readonly at: PageSpot; readonly text: string }
   | { readonly kind: 'key'; readonly key: PageKey; readonly why: string }
   | { readonly kind: 'find'; readonly text: string }
   | { readonly kind: 'wait'; readonly ms: number }
@@ -122,10 +121,10 @@ function read(raw: Raw): (PageAct | null)[] {
 }
 
 function pair(kind: 'fill' | 'choose', raw: Raw): PageAct | null {
-  const n = number(raw.n);
+  const at = spot(raw.n ?? raw.on);
   const text = typeof raw.text === 'number' ? String(raw.text) : raw.text;
-  if (n === null || typeof text !== 'string' || text.length > TEXT_MAX) return null;
-  return { kind, n, text };
+  if (at === null || typeof text !== 'string' || text.length > TEXT_MAX) return null;
+  return { kind, at, text };
 }
 
 function spot(raw: unknown): PageSpot | null {
@@ -136,15 +135,18 @@ function number(raw: unknown): number | null {
   return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : null;
 }
 
-/** 끈 것과 놓은 곳의 이름 사이 */
+/** 끈 것과 놓은 곳, 고르는 목록과 고른 것의 이름 사이 */
 export const DRAGGED = ' → ';
 
 /** 사용법의 자취에 싣는 모양 (docs/허브.md 5r장). 기다리기 · 찾기는 싣지 않는다 */
 export function trailOf(act: PageAct, name: string): PilotAct | null {
   switch (act.kind) {
     case 'press':
-    case 'choose':
       return { kind: 'press', on: name, row: '', check: false };
+    case 'choose': {
+      const [from = '', on = ''] = name.split(DRAGGED);
+      return { kind: 'press', on, row: '', check: false, ...(from ? { from } : {}) };
+    }
     case 'double':
       return { kind: 'double', x: 0, y: 0, on: name };
     case 'right':

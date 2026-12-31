@@ -2,6 +2,8 @@ import type { DeskBrowser } from '../desktop/desk-browser';
 import { DeskTouch } from '../desktop/desk-touch';
 import { HandError, type VerbContext } from '../hands';
 import type { PageSpot } from './page-answer';
+import type { PageWant } from './page-find';
+import type { PageReach } from './page-reach';
 import type { PageItem } from './page-shapes';
 import type { PageView } from './page-view';
 
@@ -26,6 +28,7 @@ export class PageRules {
     private readonly app: string,
     private readonly browser: Pick<DeskBrowser, 'check' | 'console'>,
     private readonly ctx: VerbContext,
+    private readonly reach: PageReach,
   ) {}
 
   /** 지금 페이지가 이 일의 사이트이고, Moida의 화면이 아닌가 */
@@ -99,19 +102,16 @@ export class PageRules {
     return list.length > 0 ? ` · 쓴 글: ${list.join(' / ')}` : '';
   }
 
-  spot(at: PageSpot): PageItem {
-    if (typeof at === 'number') return this.item(at);
-    const found = this.view.page?.named(at) ?? [];
-    const [one] = found;
-    if (!one || found.length > 1)
-      throw new HandError(
-        one ? 'ambiguous' : 'not_found',
-        `"${at}"과(와) 똑같은 글이 ${found.length}곳입니다`,
-      );
-    return one;
+  /** 번호면 그것을, 이름이면 나타날 때까지 기다려 하나일 때만 */
+  async spot(
+    at: PageSpot,
+    want: PageWant = 'press',
+    ready?: (item: PageItem) => boolean,
+  ): Promise<PageItem> {
+    return typeof at === 'number' ? this.item(at) : this.reach.find(at, want, ready);
   }
 
-  item(n: number): PageItem {
+  private item(n: number): PageItem {
     const item = this.view.page?.items.get(n);
     if (!item) throw new HandError('not_found', `[${n}]은 지금 페이지에 없습니다`);
     return item;

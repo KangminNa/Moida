@@ -3,10 +3,12 @@ import { DeskPolicy } from '../desktop/desk-policy';
 import { HandError, type VerbContext } from '../hands';
 import type { IconLabel } from '../label-book';
 import { IconTrust } from './icon-trust';
-import { type PageAct, type PageKey, type PageSpot } from './page-answer';
+import { DRAGGED, type PageAct, type PageKey, type PageSpot } from './page-answer';
 import { PageFiles } from './page-files';
+import { around, callName } from './page-find';
 import { PageHands } from './page-hands';
 import { PageMoves } from './page-moves';
+import { PageReach } from './page-reach';
 import { PageRules } from './page-rules';
 import type { PageItem } from './page-shapes';
 import type { PageView } from './page-view';
@@ -47,6 +49,8 @@ export class PageActs {
   private readonly rules: PageRules;
   private readonly hands: PageHands;
   private readonly moves: PageMoves;
+  /** 이름으로 적은 것이 나타날 때까지 기다린다 */
+  readonly reach: PageReach;
   /** 알아낸 아이콘 이름을 믿고 누를지, 묻고 기억할지 */
   readonly icons: IconTrust;
 
@@ -61,7 +65,8 @@ export class PageActs {
     task = '',
   ) {
     this.hands = new PageHands(view, wait, ctx.signal);
-    this.rules = new PageRules(view, app, browser, ctx);
+    this.reach = new PageReach(view, wait, ctx.signal);
+    this.rules = new PageRules(view, app, browser, ctx, this.reach);
     this.moves = new PageMoves(view, this.rules, this.hands, new PageFiles(ctx, task), wait);
     this.icons = new IconTrust(ctx, guessed);
   }
@@ -106,13 +111,14 @@ export class PageActs {
       case 'scroll':
         return this.moves.scroll(act.at, act.find, act.up);
       case 'fill':
-        return this.fill(act.n, act.text);
+        return this.fill(act.at, act.text);
       case 'choose':
-        return this.choose(act.n, act.text);
+        return this.choose(act.at, act.text);
       case 'key':
         await this.key(act.key, act.why);
         return { text: `${act.key} 키`, name: '' };
       case 'find':
+        await this.reach.shown(act.text);
         return { text: `"${act.text}"이(가) 있는 줄:\n${this.view.find(act.text)}\n`, name: '' };
       case 'wait':
         await this.wait(act.ms);
@@ -123,7 +129,7 @@ export class PageActs {
   }
 
   private async press(at: PageSpot, how: 'press' | 'double' | 'right') {
-    const item = this.rules.spot(at);
+    const item = await this.rules.spot(at);
     if (item.kind === 'file')
       throw new HandError('not_found', `${PageHands.label(item)}은 file로 파일을 넣습니다`);
     if (item.kind === 'select')
@@ -132,7 +138,8 @@ export class PageActs {
     const wrote = this.rules.wrote();
     const { taught = '', guess } = item;
     const typed = typeof at === 'string' ? at : '';
-    const said = [item.name, item.text, typed, taught].filter(Boolean);
+    const near = around(this.view.page, item);
+    const said = [item.name, item.text, typed, taught, ...near].filter(Boolean);
     const short = (n: string) => n.length <= NAME_MAX || item.button;
     const risky =
       said.length === 0
@@ -166,12 +173,13 @@ export class PageActs {
     return { text: `"${name}" ${WORDS[how]}${more}`, name };
   }
 
-  private async fill(n: number, text: string) {
-    const item = this.rules.item(n);
+  private async fill(at: PageSpot, text: string) {
+    const item = await this.rules.spot(at, 'field');
+    const name = callName(this.view.page, item);
     if (item.secret)
       throw new HandError('secure', '비밀번호 · 인증 번호 · 카드 칸은 사람이 직접 넣어요');
     if (item.kind === 'press' || item.kind === 'select' || item.kind === 'file')
-      throw new HandError('not_found', `[${n}]은 글을 쓰는 칸이 아닙니다`);
+      throw new HandError('not_found', `[${item.n}]은 글을 쓰는 칸이 아닙니다`);
     await this.rules.site(item.url);
     if (item.kind === 'set') await this.set(item, text);
     else {
@@ -182,8 +190,8 @@ export class PageActs {
       this.rules.search = item.search;
     }
     this.rules.wrote();
-    this.rules.written.set(item.name, text);
-    return { text: `"${item.name}" 칸에 씀`, name: item.name };
+    this.rules.written.set(name, text);
+    return { text: `"${name}" 칸에 씀`, name };
   }
 
   private async set(item: PageItem, text: string): Promise<void> {
@@ -195,23 +203,27 @@ export class PageActs {
       );
   }
 
-  private async choose(n: number, text: string) {
-    const item = this.rules.item(n);
+  private async choose(spot: PageSpot, text: string) {
+    // 앞의 것을 고르면 채워지는 목록도 있다: 고를 것이 나올 때까지 본다
+    const want = text.trim();
+    const item = await this.rules.spot(spot, 'select', (i) => i.options.includes(want));
+    const { n } = item;
     if (item.kind !== 'select')
       throw new HandError(
         'not_found',
         `[${n}]은 choose로 고르는 목록이 아닙니다. press로 펼치세요`,
       );
-    const at = item.options.indexOf(text.trim());
+    const at = item.options.indexOf(want);
     if (at < 0) throw new HandError('not_found', `[${n}]에 "${text}"이(가) 없습니다`);
     await this.rules.site(item.url);
+    const name = callName(this.view.page, item);
     if (DeskPolicy.riskyName(text)) {
-      await this.rules.ask(`"${item.name}"에서 "${text}" 고르기`, text);
+      await this.rules.ask(`"${name}"에서 "${text}" 고르기`, text);
       await this.rules.again(item);
     }
     const got = await this.view.tab.call(item.id, item.frame, CHOOSE, [at]);
     if (got !== at) throw new HandError('not_found', `[${n}]에서 고르지 못했습니다`);
-    return { text: `"${item.name}"에서 "${text}" 고름`, name: text };
+    return { text: `"${name}"에서 "${text}" 고름`, name: `${name}${DRAGGED}${text}` };
   }
 
   private async key(key: PageKey, why: string): Promise<void> {
