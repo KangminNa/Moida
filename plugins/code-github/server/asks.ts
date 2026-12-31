@@ -10,6 +10,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { checkPaths, codeTaskRequested, PATH_MAX, PATHS_MAX, repoOf } from './code-task';
+import { onceKey } from './once-key';
 import { pulls, repos, taskAsks } from './schema';
 import type { PullRow, TaskAskRow } from './tables';
 import {
@@ -80,7 +81,7 @@ async function openPull(
   return row;
 }
 
-/** code_ask_task (작업 토큰): 코드 작업 요청 한 줄. 같은 에이전트의 같은 request_id는 처음 줄 */
+/** code_ask_task (작업 토큰): 코드 작업 요청 한 줄. 같은 작업에서 같은 내용을 같은 request_id로 다시 보내면 처음 줄 (onceKey) */
 export class AskTask extends Command<AskInput> {
   readonly name = 'askTask';
   readonly allow = Actor.AGENT;
@@ -104,7 +105,9 @@ export class AskTask extends Command<AskInput> {
     const space = actor.requireSpace();
     const askedBy = actor.id;
     if (!askedBy) throw new RuleViolation('에이전트의 일에서만 요청해요');
-    const once = { space_id: space, asked_by: askedBy, request_id: input.requestId };
+    const { requestId, ...what } = input;
+    const key = onceKey(actor, requestId, [what]);
+    const once = { space_id: space, asked_by: askedBy, request_id: key };
     const before = await work.row(taskAsks, once);
     if (before) return new TaskAskedView(before);
     const repo = await repoOf(work, space, input.repoId);
@@ -172,7 +175,9 @@ abstract class AskDecision extends Command<DecidedInput> {
  * code.task.start가 승인되면 (task.approval.granted): 요청한 판 · 상태 · 저장소를 보고 코드 작업을 연다.
  * 연 코드 작업은 승인을 올린 작업(Moda의 일) 아래에 붙는다 (parentId, 2026-12-07 코드작업.md 9f): 진행 · 머지 승인이
  * 그 대화로 가고, 결과(plugin.code_github.task_started: outcome continue)를 받은 코어는 요청한 작업이 코드 작업을 기다리게 한다.
- * 같은 결재가 두 번 와도 작업은 하나 (requestId code-github:ask:<요청>), 결과도 같다
+ * 같은 결재가 두 번 와도 작업은 하나 (requestId code-github:ask:<요청>), 결과도 같다.
+ * 이미 열었거나 닫은 요청을 새 승인으로 다시 올리면 같은 지시로 새 작업을 연다 (2026-12-31): 앞 작업이 멈춘 뒤 "왜 안 해"라고 하면
+ * Moda가 앞 요청의 ask_id로 다시 부르는데, 전에는 여기서 막혀 회차가 실패로 끝났다
  */
 export class StartAsked extends AskDecision {
   readonly name = 'startAsked';
@@ -193,15 +198,15 @@ export class StartAsked extends AskDecision {
         ? null
         : ask.version !== input.targetVersion
           ? '승인한 뒤 요청이 바뀌었어요'
-          : ask.status !== ASKED
-            ? '이미 시작했거나 닫은 요청이에요'
-            : !repo || repo.archived_at
-              ? '보관한 저장소예요'
-              : ask.continue_pull_id && (continued?.status !== 'open' || !continued.task_id)
-                ? '이어서 고칠 PR이 이미 닫혔거나 머지됐어요'
-                : null;
-    if (ask && repo && !problem) {
-      const requestId = `code-github:ask:${ask.id}`;
+          : !repo || repo.archived_at
+            ? '보관한 저장소예요'
+            : ask.continue_pull_id && (continued?.status !== 'open' || !continued.task_id)
+              ? '이어서 고칠 PR이 이미 닫혔거나 머지됐어요'
+              : null;
+    // 같은 결재가 다시 왔으면 작업은 이미 열렸다 (줄과 이벤트를 함께 남긴다): 결과만 다시 알린다
+    if (ask && repo && !problem && !again) {
+      const first = ask.status === ASKED;
+      const requestId = `code-github:ask:${ask.id}${first ? '' : `:${input.approvalId}`}`;
       work.record(
         codeTaskRequested(
           input.spaceId,
@@ -258,7 +263,7 @@ type AnalyzeInput = { requestId: string; repoId: string; question: string };
 /**
  * code_analyze (작업 토큰, G4 저장소 분석 2026-12-06, docs/코드작업.md 9e): 저장소를 읽기만 하는 코드 작업을 바로 연다.
  * 승인이 없다: 고치지도 올리지도 않고(러너가 patch · push · PR을 하지 않는다, payload.code.read) 답(분석)만 남아서다.
- * 저장소 전체를 읽고 다른 코드 일과 겹쳐도 막지 않는다 (코어 CodeScope). 같은 에이전트의 같은 request_id는 작업 하나.
+ * 저장소 전체를 읽고 다른 코드 일과 겹쳐도 막지 않는다 (코어 CodeScope). 같은 작업의 같은 질문 · 같은 request_id는 작업 하나 (onceKey).
  * 연 일은 부른 에이전트의 작업 아래에 붙고 그 작업이 기다린다 (parentWaits, 2026-12-07): 대화의 진행에 보이고, 분석이 끝나면
  * Moda가 깨어 결과를 받아 대화로 답한다 (전에는 따로 열려 "열었어요"로 회차가 끝났다)
  */
@@ -280,7 +285,8 @@ export class AnalyzeRepo extends Command<AnalyzeInput> {
     if (!askedBy) throw new RuleViolation('에이전트의 일에서만 요청해요');
     const repo = await repoOf(work, space, input.repoId);
     if (repo.archived_at) throw new RuleViolation('보관한 저장소는 읽지 않아요');
-    const requestId = `code-github:analyze:${askedBy}:${input.requestId}`;
+    const key = onceKey(actor, input.requestId, [repo.id, input.question]);
+    const requestId = `code-github:analyze:${key}`;
     work.record(
       codeTaskRequested(space, repo, requestId, `저장소 분석: ${input.question}`, ['.'], null, {
         read: true,

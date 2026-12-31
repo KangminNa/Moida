@@ -203,14 +203,14 @@ export class ExternalToolService extends EntityService<ExternalTool> {
 
   /**
    * AI의 제안 (MCP propose_tool, 작업 토큰). proposed로 두고, AI는 답의 id · version으로 결재(task.tool.plug)를 올린다.
-   * 같은 request_id는 처음 제안을 돌려준다
+   * 같은 request_id는 처음 제안을 돌려준다 (AI가 짓는 이름이라 작업마다 센다)
    */
   async propose(actor: Actor, req: ProposeToolInput): Promise<ExternalTool> {
-    const { agentId } = AgentActor.require(actor);
+    const { agentId, taskId } = AgentActor.require(actor);
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const tools = this.store(tx);
-      const once = new Idempotency(tx, agentId, req.requestId, ExternalToolService.PROPOSE);
+      const once = new Idempotency(tx, taskId, req.requestId, ExternalToolService.PROPOSE);
       const before = await once.previous();
       if (before) return tools.load(spaceId, String(before.id));
       const tool = ExternalTool.propose(spaceId, agentId, req.name, req.fields, new Date());

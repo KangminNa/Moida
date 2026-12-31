@@ -79,7 +79,9 @@ export class AskPageReads extends Command<AskInput> {
       if (problem) throw new RuleViolation(problem);
     }
     const logins = input.urls.map((url) => (input.login ? loginHostOf(actor, url) : null));
-    const keys = input.urls.map((_, i) => `${agent}:${input.requestId}:${i}`);
+    // request_id는 AI가 짓는다: 에이전트로 세면 다른 대화의 읽기가 돌아온다. 그래서 작업마다 센다
+    const task = actor.runTask() ?? agent;
+    const keys = input.urls.map((_, i) => `${task}:${input.requestId}:${i}`);
     const asked = await work.rows(
       reads,
       { space_id: space, request_id: keys },

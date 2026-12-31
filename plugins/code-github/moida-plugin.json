@@ -1,6 +1,6 @@
 {
   "name": "code-github",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "moida": ">=0.43",
   "description": "코드 작업을 GitHub와 잇는다: 저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고, CI가 통과한 PR을 관리자가 승인하면 서버가 머지한다. 머지 승인 전에 Moda 에이전트가 PR을 먼저 검토해 고칠 것은 코드 일에 돌려보낸다. 승인 카드에 CI 상태와 미리 보기 주소가 실린다. 대화의 에이전트가 코드 작업을 요청하면 승인 뒤에 연다",
   "guide": {
@@ -430,7 +430,7 @@
       "target": "code_github_ask",
       "id": "ask_id",
       "version": "version",
-      "description": "코드 작업 요청(code_ask_task의 ask_id · version)을 여는 승인을 관리자에게 올린다. 승인되면 그 저장소에 코드 작업이 열린다. 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
+      "description": "코드 작업 요청(code_ask_task의 ask_id · version)을 여는 승인을 관리자에게 올린다. 승인되면 그 저장소에 코드 작업이 열린다. 이미 연 요청의 ask_id로 다시 부르면 같은 지시로 새 작업이 열린다: 앞 작업이 실패했거나 멈춰 다시 해야 할 때만 쓰고, 지시가 달라졌으면 code_ask_task부터 새로 한다. 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
       "input": {
         "ask_id": "code_ask_task 답의 ask_id",
         "version": "code_ask_task 답의 version",

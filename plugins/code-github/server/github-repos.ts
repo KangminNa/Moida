@@ -8,6 +8,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { ForgeRefused, type ForgeSource, type RemoteRepo } from './forge.gateway';
+import { onceKey } from './once-key';
 import { RemoteRepos } from './remote-repos';
 import { GithubRepoListView, GithubRepoView, RepoLinkedView } from './repo-ask-views';
 import { repoAsks, repos } from './schema';
@@ -132,7 +133,7 @@ export class RepoLink extends Read<LinkInput> {
       spaceId,
       projectId: here.projectId,
       askedBy,
-      requestId: input.requestId,
+      requestId: onceKey(actor, input.requestId, [here.projectId, remote.fullName]),
       fullName: remote.fullName,
       url: remote.url,
       base: remote.defaultBranch,
