@@ -244,6 +244,18 @@ describe('Claude 출력 읽기', () => {
     assert.equal(stream.failure, '턴 초과');
   });
 
+  test('고른 모델보다 옛 Claude Code면 몇 버전부터인지와 업데이트 방법을 알린다', () => {
+    const stream = new ClaudeStream();
+    const result =
+      "API Error: 400 Claude Code 2.1.302 does not support this model; version 2.1.354 or newer is required. Run 'claude update', or update the Claude desktop app, then try again.";
+    const [event] = stream.read(
+      line({ type: 'result', subtype: 'success', is_error: true, result }),
+    );
+    assert.equal(event?.kind, 'error');
+    assert.match(stream.failure ?? '', /^이 모델은 Claude Code 2\.1\.354부터 .*지금 2\.1\.302/);
+    assert.match(stream.failure ?? '', /claude update/);
+  });
+
   test('result가 없으면 마지막 글이 답이다', () => {
     const stream = new ClaudeStream();
     stream.read(assistant('m', {}, { type: 'text', text: '중간까지 썼어요' }));

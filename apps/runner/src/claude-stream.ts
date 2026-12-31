@@ -4,6 +4,7 @@ import { Json } from './json';
 import { LoopWatch } from './loop-watch';
 import { PlanWindow, RunEvent } from './progress';
 import { RunUsage, UsageMeter } from './run-usage';
+import { tooOld } from './too-old';
 import { ToolErrorText } from './tool-error-text';
 
 // claude -p --output-format stream-json의 줄을 실행 기록으로 바꾼다. 한 줄 = JSON 객체 하나.
@@ -225,7 +226,8 @@ export class ClaudeStream implements AiStream {
     this.answered = true;
     const text = event.text('result');
     if (event.flag('is_error') || event.text('subtype').startsWith('error')) {
-      this.failureText = text || event.texts('errors').join('\n') || event.text('subtype');
+      const why = text || event.texts('errors').join('\n') || event.text('subtype');
+      this.failureText = tooOld(why) ?? why;
       return [new RunEvent(RunEvent.ERROR, this.failureText, this.takeOwed())];
     }
     const answer = text || this.lastText;

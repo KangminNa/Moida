@@ -24,7 +24,13 @@ const line = (kind: TalkLine['kind'], text: string, more: Partial<TalkLine> = {}
 });
 const OPTIONS: ChatOptions = {
   engine: { name: 'claude', label: 'Claude Code' },
-  models: ['Opus', 'Sonnet', 'Haiku'].map((label) => ({ value: label.toLowerCase(), label })),
+  models: [
+    ...['Opus', 'Sonnet', 'Haiku'].map((l) => ({ value: l.toLowerCase(), label: `${l} 최신` })),
+    ...['Opus 5.6', 'Opus 5.5', 'Sonnet 5.6', 'Sonnet 5.5'].map((label) => {
+      const value = `claude-${label.toLowerCase().replace(/[ .]/g, '-')}`;
+      return { value, label };
+    }),
+  ],
   efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
   base: { model: 'sonnet', effort: '' },
   chosen: { model: '', effort: '' },
@@ -180,11 +186,11 @@ test('모델과 생각 정도를 고르면 다음 말에 실려 가고, 바꾸�
   const { page, talk, sent, errors } = await open(t, false);
   talk('done', [line('me', '환불 고쳐줘'), line('final', '고쳤어요')]);
   const chip = page.locator('.tune-chip');
-  await chip.getByText('Sonnet', { exact: true }).waitFor();
+  await chip.getByText('Sonnet 최신', { exact: true }).waitFor();
   await chip.click();
-  await page.getByRole('radio', { name: 'Opus' }).click();
+  await page.getByRole('radio', { name: 'Opus 최신' }).click();
   await page.getByRole('radio', { name: '높음', exact: true }).click();
-  await chip.getByText('Opus · 생각 높음').waitFor();
+  await chip.getByText('Opus 최신 · 생각 높음').waitFor();
   await page.getByText('다음 답부터 바뀌어요').waitFor();
   await shoot(page, 'tune');
   await page.keyboard.press('Escape');
@@ -201,7 +207,7 @@ test('모델과 생각 정도를 고르면 다음 말에 실려 가고, 바꾸�
   assert.deepEqual((await sent(2))?.more, { photos: [], tune: null });
   // 새 작업은 마지막에 고른 것으로 시작한다
   await page.getByRole('button', { name: '새 탭' }).click();
-  await chip.getByText('Opus · 생각 높음').waitFor();
+  await chip.getByText('Opus 최신 · 생각 높음').waitFor();
   await chip.click();
   await page.locator('.body.talk').click({ position: { x: 5, y: 5 } });
   await page.locator('.tune').waitFor({ state: 'detached' });

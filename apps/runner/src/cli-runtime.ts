@@ -11,7 +11,7 @@ export class CliRuntime {
   /** 모델 이름의 글자 (서버 AgentRuntime.MODEL과 같다): 따옴표 · 공백 · 줄바꿈이 설정 파일에 들어가지 않게 */
   private static readonly MODEL = /^[A-Za-z0-9._[\]-]{1,80}$/;
   private static readonly EFFORT = /^[a-z]{1,10}$/;
-  /** 쓰지 않는 모델 (서버 AgentRuntime.BLOCKED와 같다, 2026-11-19): Fable 계열. best는 이 이미지의 Claude Code에서 Fable */
+  /** 쓰지 않는 모델 (서버 AgentRuntime.BLOCKED와 같다, 2026-11-19): Fable 계열. best는 옛 Claude Code(2.1.320까지)에서 Fable */
   private static readonly BLOCKED = /fable|^best$/i;
 
   private constructor(

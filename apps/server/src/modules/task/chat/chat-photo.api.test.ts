@@ -277,7 +277,10 @@ describe('Moida 앱에서 사진 · 모델 (ask_agent · chat_options)', () => {
     assert.equal(options.engine.name, 'claude');
     assert.deepEqual(
       options.models.map((m: Json) => m.value),
-      ['opus', 'sonnet', 'haiku'],
+      [
+        ...['opus', 'sonnet', 'haiku'],
+        ...['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5'],
+      ],
     );
     assert.deepEqual(options.chosen, { model: '', effort: '' });
     assert.ok(options.efforts.includes('high'));
@@ -304,6 +307,8 @@ describe('Moida 앱에서 사진 · 모델 (ask_agent · chat_options)', () => {
     assert.deepEqual(await chosen(), picks);
     await ask({ chat_id: chat.id, message: '빠르게', model: 'haiku', effort: '' });
     assert.deepEqual(await chosen(), { model: 'haiku', effort: '' });
+    await ask({ chat_id: chat.id, message: '이 버전으로', model: 'claude-opus-5-5', effort: '' });
+    assert.deepEqual(await chosen(), { model: 'claude-opus-5-5', effort: '' });
     const wrong = await api.mcp(app, 'tools/call', {
       name: 'ask_agent',
       arguments: { request_id: randomUUID(), message: '안녕', images: [{ id: randomUUID() }] },

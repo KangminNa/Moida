@@ -1,11 +1,20 @@
 {
-  "$comment": "엔진 목록 (리팩토링 E1): 일하는 구독 CLI마다 한 줄. 순서가 고르는 순서이고 첫 줄이 기본이다. 이름은 DB 값 목록(agents.tool · ai_logins.tool · plan_usage.tool)과 같아야 한다 (engines.test). 로그인 주소 · 코드 · 자격의 모양은 실제 CLI 화면으로 확인한 값이다 (Paperclip의 setup-token-parse · device-login-parse, MIT). tiers(2026-12-18): 빠름 · 보통 · 최고 등급의 모델 이름. 빈 글은 CLI의 기본 (codex 모델 이름은 codex 소스, gemini는 Gemini CLI의 별칭 flash · pro로 확인). 엔진을 더하면: 이 파일 한 줄 + 값 목록을 넓히는 마이그레이션 + 러너 어댑터. gemini(2026-11-28)는 웹 로그인 없이 API 키(flow token: 콘솔에 넣거나 러너의 GEMINI_API_KEY)만, 키 모양은 Gemini CLI가 지우는 키의 모양(AIza…). apiKey(2026-12-01): 구독 로그인 대신 넣는 API 키의 모양 (Claude Code는 ANTHROPIC_API_KEY, Codex는 auth.json의 OPENAI_API_KEY로 넘긴다). gemini는 로그인 자체가 API 키다",
+  "$comment": "엔진 목록 (리팩토링 E1): 일하는 구독 CLI마다 한 줄. 순서가 고르는 순서이고 첫 줄이 기본이다. 이름은 DB 값 목록(agents.tool · ai_logins.tool · plan_usage.tool)과 같아야 한다 (engines.test). 로그인 주소 · 코드 · 자격의 모양은 실제 CLI 화면으로 확인한 값이다 (Paperclip의 setup-token-parse · device-login-parse, MIT). tiers(2026-12-18): 빠름 · 보통 · 최고 등급의 모델 이름. 빈 글은 CLI의 기본 (codex 모델 이름은 codex 소스, gemini는 Gemini CLI의 별칭 flash · pro로 확인). models(2026-12-31): 별칭(opus)은 그 컴퓨터의 Claude Code가 아는 가장 새 버전이고, 버전을 적은 이름은 그 버전 그대로다. 5.6은 Claude Code 2.1.354부터 (code.claude.com model-config). 엔진을 더하면: 이 파일 한 줄 + 값 목록을 넓히는 마이그레이션 + 러너 어댑터. gemini(2026-11-28)는 웹 로그인 없이 API 키(flow token: 콘솔에 넣거나 러너의 GEMINI_API_KEY)만, 키 모양은 Gemini CLI가 지우는 키의 모양(AIza…). apiKey(2026-12-01): 구독 로그인 대신 넣는 API 키의 모양 (Claude Code는 ANTHROPIC_API_KEY, Codex는 auth.json의 OPENAI_API_KEY로 넘긴다). gemini는 로그인 자체가 API 키다",
   "engines": {
     "claude": {
       "label": "Claude Code",
       "tiers": { "fast": "haiku", "normal": "sonnet", "best": "opus" },
       "efforts": ["low", "medium", "high", "xhigh", "max"],
-      "models": [["", "에이전트 설정"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]],
+      "models": [
+        ["", "에이전트 설정"],
+        ["opus", "Opus 최신"],
+        ["sonnet", "Sonnet 최신"],
+        ["haiku", "Haiku 최신"],
+        ["claude-opus-5-6", "Opus 5.6"],
+        ["claude-opus-5-5", "Opus 5.5"],
+        ["claude-sonnet-5-6", "Sonnet 5.6"],
+        ["claude-sonnet-5-5", "Sonnet 5.5"]
+      ],
       "windows": ["five_hour", "seven_day"],
       "login": {
         "flow": "paste_code",

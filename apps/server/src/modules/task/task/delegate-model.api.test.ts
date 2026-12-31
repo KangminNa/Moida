@@ -4,6 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { DesignPlan } from '../../../testing/design-plan';
 import { Database } from '../../platform';
+import { ModelTier } from '../agent/model-tier.policy';
 
 // 모델 상한 (2026-11-19 사용자 결정): 관리자가 정한 모델이 상한이고, 그 아래 팀의 모델은 맡기는 쪽이 일마다 상한 이하에서
 // 고른다 (split의 model, 승인 없음). 고른 모델 · 낮춘 모델은 하위 작업의 payload.runtime.model에 실린다.
@@ -177,5 +178,17 @@ describe('맡길 때 모델 고르기 (상한 = 맡기는 일의 모델)', () =>
     });
     assert.equal(again.ok, false);
     assert.match(JSON.stringify(again.body), /나눠 받은 일은 다시 나누지 않아요/);
+  });
+
+  test('사람이 버전까지 고른 모델이면 같은 계열을 맡길 때도 그 버전이다', () => {
+    const at = (chosen: string, tool = 'claude') =>
+      ModelTier.forSubtask('claude-opus-5-5', chosen, { tool, model: '' });
+    assert.deepEqual(
+      ['opus', 'best', 'sonnet'].map((m) => at(m)),
+      [...['claude-opus-5-5', 'claude-opus-5-5', 'sonnet']],
+    );
+    assert.equal(at('best', 'codex'), 'best', '다른 AI에는 이름을 넘기지 않는다');
+    const plain = ModelTier.forSubtask('opus', 'best', { tool: 'claude', model: '' });
+    assert.equal(plain, 'best');
   });
 });

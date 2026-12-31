@@ -362,7 +362,7 @@ export class ClaudeEngine implements EngineAdapter {
   readonly ownFile = null;
   readonly ownMethod = 'subscription';
   readonly sessions = CLAUDE_SESSIONS;
-  /** 재 본 가장 옛 버전 (서버 이미지의 버전). 그 전 CLI는 도중에 온 말을 따로 답한다 */
+  /** 재 본 가장 옛 버전. 그 전 CLI는 도중에 온 말을 따로 답한다 */
   readonly hearsFrom = [2, 1, 302];
   /** 재 본 가장 옛 버전. 2.1.358도 같다 */
   readonly forksFrom = [2, 1, 302];
