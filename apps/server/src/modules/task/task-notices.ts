@@ -7,7 +7,7 @@ import { ModaApprove } from './approval/moda-approve.policy';
 //   결재 요청(즉시): 결재가 끝나면(승인 · 거절 · 고쳐 달라 · 취소) 그 알림을 읽음으로
 //   작업 실패(즉시)
 //   대화 (2차 1-5, 즉시): 회차의 답 (웹 푸시까지, 메일은 기본 끔 2026-11-27). 맡을 에이전트를 묻는 질문은 O-2에서 없앴다 (상대는 늘 대표)
-//   스케줄 한도(기록만): ScheduleService가 하루 한도로 건너뛸 때 바로 남긴다
+//   스케줄 건너뜀(기록만): ScheduleService가 하루 한도 · 꺼진 컴퓨터로 건너뛸 때 바로 남긴다
 @Injectable()
 export class TaskNotices implements OnModuleInit {
   static readonly APPROVAL = 'task.approval.requested';
@@ -16,6 +16,8 @@ export class TaskNotices implements OnModuleInit {
   static readonly SCHEDULE_LATE = 'task.schedule.late';
   /** 잇달아 실패해 끈 레시피 (2026-11-20 자동화 건강 검사, 바로 알림) */
   static readonly SCHEDULE_STOPPED = 'task.schedule.stopped';
+  /** 보내기 직전에 멈춰 둔 차례 (2026-12-31 자동화 1단계, ScheduleRuns, 바로 알림) */
+  static readonly SCHEDULE_HELD = 'task.schedule.held';
   static readonly CHAT_ANSWERED = 'task.chat.answered';
   /** 커넥터의 도구가 바뀌어 멈춤 (C3, 2026-11-25): ExternalToolCheckService가 같은 트랜잭션에서 Notices.post로 */
   static readonly CONNECTOR_CHANGED = 'task.connector.changed';
@@ -126,13 +128,16 @@ export class TaskNotices implements OnModuleInit {
       ),
     );
     this.catalog.define(
-      new NoticeKind(TaskNotices.SCHEDULE_SKIPPED, '스케줄 한도', NoticeKind.LOG),
+      new NoticeKind(TaskNotices.SCHEDULE_SKIPPED, '스케줄 건너뜀', NoticeKind.LOG),
     );
     this.catalog.define(
       new NoticeKind(TaskNotices.SCHEDULE_LATE, '스케줄 늦어짐', NoticeKind.IMMEDIATE),
     );
     this.catalog.define(
       new NoticeKind(TaskNotices.SCHEDULE_STOPPED, '자동화 멈춤', NoticeKind.IMMEDIATE),
+    );
+    this.catalog.define(
+      new NoticeKind(TaskNotices.SCHEDULE_HELD, '보내기 직전에 멈춤', NoticeKind.IMMEDIATE),
     );
     this.catalog.define(
       new NoticeKind(TaskNotices.CONNECTOR_CHANGED, 'MCP 도구 바뀜', NoticeKind.IMMEDIATE),

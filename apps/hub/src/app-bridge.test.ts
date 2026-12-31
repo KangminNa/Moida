@@ -74,6 +74,9 @@ function commands(log: string[]): AppCommands {
     job: (press) => log.push(`job:${JSON.stringify(press)}`),
     github: (press) => log.push(`github:${JSON.stringify(press)}`),
     todo: (press) => log.push(`todo:${JSON.stringify(press)}`),
+    held: (press) => log.push(`held:${press.do}:${press.id}`),
+    auto: (press) => log.push(`auto:${JSON.stringify(press)}`),
+    startup: (on) => log.push(`startup:${on}`),
     workStop: (chatId) => log.push(`workStop:${chatId}`),
     answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
     watchOff: (id) => log.push(`watchOff:${id}`),
@@ -192,6 +195,15 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   for (const bad of [{}, { do: 'delete' }, { do: 'finish', version: 0 }, { do: 'drop', id: 'x' }])
     bridge.receive(JSON.stringify({ ...card, ...bad }), c);
   bridge.receive(JSON.stringify({ ...card, do: 'start', folder: ' /code/shop ' }), c);
+  const { id } = card;
+  bridge.receive(JSON.stringify({ type: 'held', do: 'send', id }), c);
+  bridge.receive(JSON.stringify({ type: 'held', do: 'delete', id }), c);
+  bridge.receive(JSON.stringify({ type: 'held', do: 'send', id: 'x' }), c);
+  bridge.receive(JSON.stringify({ type: 'auto', do: 'off', id, version: 3 }), c);
+  bridge.receive(JSON.stringify({ type: 'auto', do: 'remove', id, version: 3 }), c);
+  bridge.receive(JSON.stringify({ type: 'auto', do: 'run', id }), c);
+  bridge.receive('{"type":"startup","on":true}', c);
+  bridge.receive('{"type":"startup"}', c);
   assert.deepEqual(log, [
     'login:https://moida.test',
     'logout',
@@ -229,6 +241,9 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'works:true',
     'workStop:0193e000-0000-7000-8000-0000000000a1',
     `todo:${JSON.stringify({ do: 'start', id: card.id, version: 2, folder: '/code/shop' })}`,
+    `held:send:${id}`,
+    `auto:${JSON.stringify({ do: 'off', id, version: 3 })}`,
+    'startup:true',
   ]);
 
   bridge.login('needed', null, `실패 ${'x'.repeat(400)}`);

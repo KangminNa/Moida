@@ -2,6 +2,7 @@ import { FlightRoutine } from '../desktop/flight-routine';
 import type { PageAct } from './page-answer';
 import { callName, findNamed } from './page-find';
 import type { PageItem } from './page-shapes';
+import type { PageTab } from './page-tab';
 import type { PageView } from './page-view';
 
 // 저장을 누르기 바로 앞의 확인 (docs/허브.md 8n-7장). 여러 동작을 한 번에 하면 모델은 저장한 뒤의 화면만 본다:
@@ -183,8 +184,12 @@ export class PageCheck {
   }
 
   /** 지금 값. 페이지가 다시 그려져 그 칸이 없으면 null */
-  private async value({ id, frame }: Pick<Field, 'id' | 'frame'>): Promise<string | null> {
-    const got = await this.view.tab.call(id, frame, VALUE, []).catch(() => null);
+  private value(at: Pick<Field, 'id' | 'frame'>): Promise<string | null> {
+    return PageCheck.value(this.view.tab, at);
+  }
+
+  static async value(tab: PageTab, { id, frame }: Pick<Field, 'id' | 'frame'>) {
+    const got = await tab.call(id, frame, VALUE, []).catch(() => null);
     return typeof got === 'string' ? got.trim() : null;
   }
 

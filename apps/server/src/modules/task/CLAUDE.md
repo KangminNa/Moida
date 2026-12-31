@@ -17,7 +17,8 @@
 | `decision/` | 판단 기록과 그 점수 (`Decision` · `DecisionOutcome` · `DecisionLog`, MCP `decision_note` · `decisions` · `turn_stop`) |
 | `setting-change/` | 대화로 설정 바꾸기 (`get_settings` · `propose_setting`, `SettingChanges`) |
 | `todo-card/` | 할 일 카드 (만들기 · 덧붙이기는 MCP `todo_offer`, 시작 · 닫기는 사람: 웹의 API나 Moida 앱의 화면(권한 `hub`의 `todo_cards` · `todo_start` · `todo_act`, AI에게 열지 않는다), docs/허브.md 8q) |
-| `schedule/` | 스케줄 · 자동화 레시피 · 건강 검사 (`Schedule` · `SchedulePolicy`) |
+| `schedule/` | 스케줄 · 자동화 레시피 · 건강 검사 (`Schedule` · `SchedulePolicy`), 일할 컴퓨터가 꺼져 있을 때(`ScheduleWhen`) |
+| `schedule-run/` | 스케줄 한 차례의 결과 (`ScheduleRun`, 추가만. MCP `run_result` · `run_held`, docs/허브.md 8r장) |
 | `task/` | 작업 상태(`Task`) · 빌려 주기(`JobService` · `LeasePolicy`) · 위임(`DelegationPolicy` · `SubtaskWait` · `SubtaskAfter` · `SubtaskVerify` · `SubtaskOrder`) · 계획(`TaskPlan`) · 진행 장부(`ProgressLedger`) · 지시서(`TaskBrief`) · 엔진(`TaskEngine`) · 성적(`TaskScore`) · 대표 ↔ 에이전트(`LeadTalk`) · 피드백 배우기 · 에이전트 없는 일 · 휴지통 |
 | `skill/` · `skill-use/` · `skill-draft/` | 러너 스킬의 콘솔 판(`Skill` · `SkillFiles`) · 지시문 틀(`PromptTemplates`) · 역할별 스킬 고르기(`SkillChoices`) · 제안 · 시범(`SkillPilot` · `SkillTrial`) · 바깥 스킬 가져오기 |
 | `skill-lesson/` | 스킬의 교훈 한 줄과 도움 · 해로움 세기 (`SkillLesson`, `LessonLines`) |
@@ -118,6 +119,7 @@
 - `task.chat.answered` 대화의 답 (즉시): 제목에 대화 이름만, 답의 글은 싣지 않는다 (잠금 화면, 2026-12-31). (메일로 받기는 2026-12-16에 email 플러그인과 함께 지웠다)
 - `task.schedule.stopped` 자동화 멈춤 (즉시): 레시피의 일이 3번 잇달아 실패해 끈 때 `ScheduleService.checkHealth`가 같은 트랜잭션에서 `Notices.post`로
 - `task.schedule.skipped` 스케줄 한도 (기록만): 이벤트 없이 `ScheduleService`가 같은 트랜잭션에서 `Notices.post`로 (스케줄마다 한 줄)
+- `task.schedule.held` 보내기 직전에 멈춰 둠 (즉시): 앱이 `run_held`로 알린 때 `ScheduleRunService`가 같은 트랜잭션에서 `Notices.post`로. 누르는 것은 그 컴퓨터의 앱에서만 (docs/허브.md 8r장)
 
 ## 받는 이벤트
 - `task.task.changed`(자기 이벤트): 끝난 하위 작업이면 형제가 모두 끝났는지 보고 위 작업을 깨운다 (`SubtaskSettledHandler`)

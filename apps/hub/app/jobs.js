@@ -12,8 +12,8 @@ const jobWaits = (i) => i.state === 'approval' || i.state === 'asking';
 const jobRuns = (i) => i.state === 'working' && !i.queued;
 /** 지금 연 작업의 목록 줄. 막 시작해 목록에 아직 없으면 null */
 const jobItem = () => jobAll().find((i) => i.chatId === state.on.chatId) ?? null;
-/** 웹 · 다른 도구에서 연 작업은 여기서 보기 · 멈추기만 한다 (서버의 규칙) */
-const jobAsks = () => jobItem()?.from !== 'web';
+/** 웹 · 다른 도구에서 연 작업은 여기서 보기 · 멈추기만 한다 (서버의 규칙). 이 컴퓨터의 자동화가 말하는 대화에는 말한다 */
+const jobAsks = () => jobItem()?.from !== 'web' || Boolean(autoOf(state.on.chatId));
 const folderName = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
 function jobAgo(at) {

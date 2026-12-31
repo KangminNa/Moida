@@ -2,6 +2,7 @@ import { BaseRequest, type RequestFields, type Unchecked } from '../../platform'
 import type { ScheduleRow } from '../task.tables';
 import { Schedule } from './schedule';
 import { SchedulePolicy } from './schedule.policy';
+import { ScheduleWhen } from './schedule-when.policy';
 
 // 스케줄 입력의 모양. 뜻(주기, 시간대, 요일 범위, 한도)은 Schedule이 검사한다.
 // 설정을 한 번에 바꾸는 입력이라 만들기 · 고치기 모두 칸을 다 읽는다. 시각은 API에서 atTime("09:30"), 칸은 at_minute(570).
@@ -42,6 +43,9 @@ function settingsOf(
     // 프로젝트에 건 자동화 (C)
     project_id:
       body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
+    // 일할 컴퓨터와 꺼져 있을 때 기다릴 분 (8r장). 없으면 서버 · 다음 차례 전까지 최대 24시간
+    target_hub_id: f.optionalUuid('targetHubId'),
+    grace_minutes: f.optionalInteger('graceMinutes', 0, ScheduleWhen.GRACE_MAX),
   };
 }
 
@@ -123,5 +127,27 @@ export class ListSchedulesInput extends BaseRequest {
           query.agentId === undefined || query.agentId === '' ? null : f.uuid('agentId'),
         ),
     );
+  }
+}
+
+/** MCP schedule_act { schedule_id, version, action }: Moida 앱의 자동화 목록에서 누른 것 */
+export class ActScheduleInput extends BaseRequest {
+  static readonly ACTIONS = ['run', 'on', 'off'] as const;
+
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+    readonly action: (typeof ActScheduleInput.ACTIONS)[number],
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): ActScheduleInput {
+    return BaseRequest.read(raw, (f) => {
+      const said = f.text('action', 10);
+      const action = ActScheduleInput.ACTIONS.find((a) => a === said);
+      if (!action) f.reject('action', `${ActScheduleInput.ACTIONS.join(' · ')} 중 하나예요`);
+      return new ActScheduleInput(f.uuid('schedule_id'), f.version(), action ?? 'run');
+    });
   }
 }

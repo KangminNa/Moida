@@ -38,6 +38,11 @@ export class ScheduleView {
       chatId: r.chat_id,
       /** 자동화가 걸린 프로젝트 (C) */
       projectId: r.project_id,
+      /** 일할 컴퓨터 (null이면 서버)와 꺼져 있을 때 기다릴 분 (null이면 다음 차례 전까지 최대 24시간) */
+      targetHubId: r.target_hub_id,
+      graceMinutes: r.grace_minutes,
+      /** 컴퓨터가 꺼져 있거나 앞 일이 안 끝나 미룬 차례의 본래 시각 */
+      lateFrom: r.late_from?.toISOString() ?? null,
       dailyMax: r.daily_max,
       /** 이 날(시간대 기준)에 만든 작업 수. 화면이 오늘인지 견준다 */
       runDay: r.run_day,

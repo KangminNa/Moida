@@ -133,7 +133,9 @@ fn spawn(app: &AppHandle) -> Result<Child, String> {
         .join("src")
         .join("main.js");
     let mut cmd = Command::new(node);
+    // 컴퓨터를 켤 때 켜기(8r장)가 등록할 이 앱의 자리
     cmd.arg(main)
+        .env("MOIDA_HUB_APP", &exe)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

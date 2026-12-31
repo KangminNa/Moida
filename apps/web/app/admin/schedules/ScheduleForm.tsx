@@ -1,8 +1,10 @@
 'use client';
 
 import { type FormEvent, useId, useRef, useState } from 'react';
+import type { Hub } from '../../_hub/types';
 import type { Agent, Schedule } from '../../_task/types';
 import { type Period, PeriodFields, periodBody, periodOf, runsPerDay } from './PeriodFields';
+import { type Place, PlaceFields, placeBody, placeOf } from './PlaceFields';
 import { type Recipe, RecipeFields, recipeOf, TriggerFields } from './RecipeFields';
 
 /** 하루 한도의 끝 (서버의 Schedule.DAILY_MAX_LIMIT, 5분마다 하루 내내) */
@@ -38,6 +40,9 @@ export type ScheduleBody = {
   trigger: string;
   afterId: string | null;
   dailyMax: number;
+  /** 일할 컴퓨터 (null이면 서버)와 꺼져 있을 때 기다릴 분 (docs/허브.md 8r장) */
+  targetHubId: string | null;
+  graceMinutes: number | null;
 };
 
 // 스케줄 하나를 만들거나 고치는 폼: 칸의 상태와 보낼 본문만 가진다. 저장은 패널이 돌린다 (onSubmit).
@@ -50,6 +55,7 @@ export function ScheduleForm({
   schedule,
   schedules,
   agents,
+  hubs,
   agentId: presetAgent,
   busy,
   problem,
@@ -62,6 +68,8 @@ export function ScheduleForm({
   /** 모든 스케줄 (앞 레시피 고르기) */
   schedules: readonly Schedule[];
   agents: readonly Agent[];
+  /** 내 컴퓨터들 (어디서) */
+  hubs: readonly Hub[];
   /** 새로 만들 때 미리 고를 담당 (에이전트 화면에서 왔을 때) */
   agentId: string | null;
   busy: boolean;
@@ -78,6 +86,7 @@ export function ScheduleForm({
   const [enabled, setEnabled] = useState(schedule?.enabled ?? true);
   const [period, setPeriod] = useState<Period>(periodOf(schedule));
   const [timeZone, setTimeZone] = useState(schedule?.timeZone ?? browserZone());
+  const [place, setPlace] = useState<Place>(placeOf(schedule));
   const [recipe, setRecipe] = useState<Recipe>(recipeOf(schedule));
   const [instruction, setInstruction] = useState(schedule?.instruction ?? '');
   const [dailyMax, setDailyMax] = useState(schedule?.dailyMax ?? 3);
@@ -90,6 +99,14 @@ export function ScheduleForm({
     requestId.current = null;
     onEdit();
     apply();
+  }
+
+  // 컴퓨터에서 하는 스케줄은 대표가 대화에서 한다 (서버 ScheduleRecipe): 담당을 비우고 대화로
+  function goTo(next: Place) {
+    setPlace(next);
+    if (!next.hubId) return;
+    setAgentId('');
+    setRecipe({ ...recipe, destination: 'chat' });
   }
 
   async function submit(event: FormEvent) {
@@ -107,6 +124,7 @@ export function ScheduleForm({
       trigger: recipe.trigger,
       afterId: recipe.afterId || null,
       dailyMax,
+      ...placeBody(place),
     };
     requestId.current ??= crypto.randomUUID();
     if (await onSubmit(body, requestId.current)) requestId.current = null;
@@ -138,6 +156,7 @@ export function ScheduleForm({
           id={`${id}-agent`}
           className="input"
           value={agentId}
+          disabled={place.hubId !== ''}
           onChange={(e) => edit(() => setAgentId(e.target.value))}
         >
           <option value="">자동 배정</option>
@@ -148,6 +167,7 @@ export function ScheduleForm({
           ))}
         </select>
       </div>
+      <PlaceFields id={id} value={place} hubs={hubs} onChange={(next) => edit(() => goTo(next))} />
       <label className="check">
         <input
           type="checkbox"
@@ -214,7 +234,12 @@ export function ScheduleForm({
         />
         <small>앞 작업이 끝나지 않았거나 담당이 쉬는 중이면 그 차례는 건너뛰어요</small>
       </div>
-      <RecipeFields id={id} value={recipe} onChange={(next) => edit(() => setRecipe(next))} />
+      <RecipeFields
+        id={id}
+        value={recipe}
+        chatOnly={place.hubId !== ''}
+        onChange={(next) => edit(() => setRecipe(next))}
+      />
       {problem && <p className="error">{problem}</p>}
       <div className="row">
         <button

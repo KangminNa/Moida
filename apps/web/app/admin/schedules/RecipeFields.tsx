@@ -95,11 +95,14 @@ export function TriggerFields({
 export function RecipeFields({
   id,
   value,
+  chatOnly,
   onChange,
 }: {
   /** 칸 id의 앞부분 (폼의 useId) */
   id: string;
   value: Recipe;
+  /** 컴퓨터에서 하는 스케줄이라 대화로만 보낸다 */
+  chatOnly: boolean;
   onChange: (next: Recipe) => void;
 }) {
   const set = (more: Partial<Recipe>) => onChange({ ...value, ...more });
@@ -124,6 +127,7 @@ export function RecipeFields({
           id={`${id}-destination`}
           className="input"
           value={value.destination}
+          disabled={chatOnly}
           onChange={(e) => set({ destination: e.target.value, deliver: '' })}
         >
           {DESTINATION_CHOICES.map((key) => (

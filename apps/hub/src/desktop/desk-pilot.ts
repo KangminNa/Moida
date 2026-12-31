@@ -4,6 +4,7 @@ import type { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import { EarlyEyes, type Eyes } from './desk-eyes';
 import { DeskFlight } from './desk-flight';
+import { DeskLock } from './desk-lock';
 import { DeskNames } from './desk-names';
 import type { DeskNotes } from './desk-notes';
 import type { DeskOpen } from './desk-open';
@@ -102,6 +103,8 @@ export class DeskPilot {
       );
     this.sight.forget();
     const run = new FlightRun(task, this.notes, ctx, this.now);
+    if (await this.where.quiet.locked(ctx.signal))
+      return DeskLock.fly(this.page, run, this.browser, this.wait, ctx);
     // 직접 연결로 할 수 있으면 화면을 보는 모델은 필요해질 때 띄운다
     const early = this.page?.willing ? null : new EarlyEyes(eyes);
     try {

@@ -1,4 +1,4 @@
-import { DomainEvent, Outbox, TableRepository } from '../../platform';
+import { DomainEvent, NotFound, Outbox, TableRepository } from '../../platform';
 import { TaskStates } from '../task/task-states.policy';
 import { schedules } from '../task.schema';
 import type { ScheduleRow } from '../task.tables';
@@ -58,11 +58,28 @@ export class ScheduleRepository extends TableRepository<ScheduleRow, Schedule> {
     return this.findOne({ space_id: spaceId, flow_id: flowId }, { lock: true });
   }
 
+  /** 하나를 잠근다. hubId를 주면 그 컴퓨터의 스케줄만 (앱에서 누른 것, 아니면 없는 것처럼 404) */
+  async lockOn(spaceId: string, id: string, hubId: string | null): Promise<Schedule> {
+    const schedule = await this.lock(spaceId, id);
+    if (hubId !== null && schedule.hubId !== hubId) throw new NotFound('스케줄을 찾을 수 없어요');
+    return schedule;
+  }
+
+  /** 이름. 지운 스케줄이면 null */
+  async titleOf(spaceId: string, id: string): Promise<string | null> {
+    return (await this.findOne({ space_id: spaceId, id }))?.title ?? null;
+  }
+
   /** 이 대화로 보내는 자동화가 있는가 (대화를 휴지통으로 보내기 전에, 2026-11-19 휴지통 A) */
   async boundToChat(spaceId: string, chatId: string): Promise<boolean> {
     const rows = await this.sql`
       SELECT 1 FROM task.schedules WHERE space_id = ${spaceId} AND chat_id = ${chatId} LIMIT 1`;
     return rows.length > 0;
+  }
+
+  /** 그 컴퓨터에서 하는 스케줄이 말하는 대화인가 (그 앱이 이어서 말할 수 있다, 8r장) */
+  async speaksOn(spaceId: string, chatId: string, hubId: string): Promise<boolean> {
+    return this.exists(schedules, { space_id: spaceId, chat_id: chatId, target_hub_id: hubId });
   }
 
   /** 지운다 (설정이라 판을 남기지 않는다. 이미 만든 작업은 그대로) */

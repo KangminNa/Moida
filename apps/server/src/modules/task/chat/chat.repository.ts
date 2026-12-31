@@ -25,6 +25,12 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
     return this.findOne({ space_id: spaceId, request_id: requestId });
   }
 
+  /** 그 컴퓨터를 고른 대화면 그 id. 아직 없거나 관리자가 다른 곳으로 옮겼으면 null (스케줄은 새 대화를 연다). hubId가 null이면 그대로 */
+  async aimedAt(chatId: string | null, hubId: string | null): Promise<string | null> {
+    if (chatId === null || hubId === null) return chatId;
+    return (await this.exists(chats, { id: chatId, target_hub_id: hubId })) ? chatId : null;
+  }
+
   /** 대화 하나. 지웠으면 null (끝나는 일이 지운 대화 때문에 막히지 않게) */
   findById(spaceId: string, id: string): Promise<Chat | null> {
     return this.findOne({ space_id: spaceId, id });

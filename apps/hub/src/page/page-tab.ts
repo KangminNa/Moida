@@ -1,3 +1,4 @@
+import { DeskTabs } from '../desktop/desk-tabs';
 import { NET, PageFrames } from './page-frames';
 import type { PagePart } from './page-shapes';
 import { PageLost, type PageWire } from './page-wire';
@@ -80,7 +81,7 @@ export class PageTab {
     });
     const mine = seen.length === 1 ? seen[0] : named.length === 1 ? named[0] : undefined;
     for (const tab of seen) if (tab !== mine) await tab.close();
-    await mine?.focused();
+    await mine?.focus();
     return mine ?? null;
   }
 
@@ -96,6 +97,31 @@ export class PageTab {
     if (one && seen.length === 1) return one;
     for (const tab of seen) await tab.close();
     return null;
+  }
+
+  /**
+   * 화면이 잠겨 있을 때 (8r장): 이름이 맞는 탭, 없으면 주소를 뒤에서 새 탭으로 연다. 어느 탭이 보이는지는 묻지 않는다.
+   * fits가 아니라고 한 주소의 탭은 고르지 않는다
+   */
+  static async away(
+    wire: PageWire,
+    want: { readonly tab: string | null; readonly url: string | null },
+    fits: (url: string) => boolean,
+  ): Promise<{ tab: PageTab; fresh: boolean } | null> {
+    const pages = want.tab ? (await PageTab.targets(wire)).filter((t) => fits(t.url)) : [];
+    const [found] = DeskTabs.named(pages, want.tab ?? '');
+    let id = found?.targetId;
+    if (!id && want.url)
+      id = (
+        await wire.send<{ targetId: string }>('Target.createTarget', {
+          url: want.url,
+          background: true,
+        })
+      ).targetId;
+    if (!id) return null;
+    const tab = await PageTab.open(wire, id);
+    await tab.focus();
+    return { tab, fresh: !found };
   }
 
   static async open(wire: PageWire, targetId: string): Promise<PageTab> {
@@ -116,7 +142,7 @@ export class PageTab {
     const [one] = fresh;
     if (!one || fresh.length > 1) return null;
     const tab = await PageTab.open(this.wire, one.targetId);
-    await tab.focused();
+    await tab.focus();
     return tab;
   }
 
@@ -241,7 +267,7 @@ export class PageTab {
   }
 
   /** 다른 창이 앞에 있어도 칸을 누르면 글을 쓸 수 있게. 보이는 탭을 가린 뒤에만 켠다 */
-  private async focused(): Promise<void> {
+  async focus(): Promise<void> {
     await this.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   }
 

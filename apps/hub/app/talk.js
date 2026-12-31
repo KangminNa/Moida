@@ -356,6 +356,7 @@ function talkView() {
     answerCards(),
     waitCards(),
     askCards(),
+    t?.chatId && heldCards(t.chatId),
     autoAskView(),
   ]
     .flat(3)
@@ -386,6 +387,7 @@ function talkView() {
           talkLive({ ...t, lines }),
           rivalTalk(),
           pageOffer(t.chatId),
+          autoOffer({ ...t, lines }),
           t.spent && h('div', { class: 'did spent' }, t.spent),
           t.state === 'approval' && webLinkButton('웹에서 승인하기', t.chatId, true),
         ),

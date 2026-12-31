@@ -36,6 +36,8 @@ export class ChromeLink {
   private stuck = false;
   /** 끄거나 다시 켤 때마다 오른다: 늦게 열린 연결을 쓰지 않게 */
   private turn = 0;
+  /** 오래 쉬었어도 이어 둘까 (켜 둔 자동화가 있으면, 8r장) */
+  keep: () => Promise<boolean> = async () => false;
   /** 켜기를 권한 대화 */
   private offered: string | null = null;
 
@@ -123,8 +125,16 @@ export class ChromeLink {
   /** 쓰는 중: 쉬는 시간을 다시 센다 */
   used(): void {
     if (this.idle) clearTimeout(this.idle);
-    this.idle = setTimeout(() => this.drop(), this.idleMs);
+    this.idle = setTimeout(() => void this.rest(), this.idleMs);
     this.idle.unref();
+  }
+
+  private async rest(): Promise<void> {
+    const { idle } = this;
+    const keep = await this.keep().catch(() => false);
+    if (idle !== this.idle) return; // 그사이 다시 썼거나 끊었다
+    if (keep) this.used();
+    else this.drop();
   }
 
   close(): void {

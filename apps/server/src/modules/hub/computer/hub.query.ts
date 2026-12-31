@@ -9,6 +9,7 @@ import {
   NotFound,
   TeamPeople,
 } from '../../platform';
+import { hubs } from '../hub.schema';
 import type { GrantRow, HubRow, ScriptRow, ShareRequestRow, ShareRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import { Script } from '../script/script';
@@ -85,6 +86,11 @@ export class HubQuery extends BaseQuery {
     const [row] = await this.sql<Pick<HubRow, 'parts'>[]>`
       SELECT parts FROM hub.hubs WHERE id = ${hubId}`;
     return row?.parts ?? null;
+  }
+
+  /** 관리자의 컴퓨터인가 (스케줄, 8r장) */
+  owned(spaceId: string, hubId: string): Promise<boolean> {
+    return this.exists(hubs, { id: hubId, space_id: spaceId, owner_id: null });
   }
 
   /** 맡기기 전에 볼 허브와 살아 있는 권한 (ScriptService). 준비된 사본(O2)은 원본의 파일 · 셸 권한을 그대로 갖는다 */

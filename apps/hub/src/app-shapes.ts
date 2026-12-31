@@ -6,6 +6,9 @@ import type { WorksView } from './ask/hub-works';
 import type { PhotoView } from './ask/photo-box';
 import type { RecentView } from './ask/recent-asks';
 import type { TrailView } from './ask/work-trail';
+import type { HeldView } from './auto/held-sends';
+import type { AutosView } from './auto/hub-autos';
+import type { StartupView } from './auto/startup';
 import type { CodeLook } from './code/code-look';
 import type { Rect } from './desktop/desk-seat';
 import type { LabelsView } from './desktop/open-labels';
@@ -73,6 +76,10 @@ export interface Told {
   /** 웹에서 고른 저장소를 받아도 되는지 (5d-8) */
   webAdd: WebAddView;
   todos: TodosView;
+  /** 보내기 직전에 멈춰 둔 일 · 이 컴퓨터의 자동화 · 컴퓨터를 켤 때 켜기 (8r장) */
+  held: HeldView;
+  autos: AutosView;
+  startup: StartupView;
   handoff: HandoffView;
   mask: MaskView;
   direct: DirectView;

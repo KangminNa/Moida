@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useSiteFlows } from '../../_hub/live';
+import { useHubs, useSiteFlows } from '../../_hub/live';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useAgents, useSchedules } from '../../_task/live';
@@ -21,9 +21,11 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
   const agents = useAgents();
   const schedules = useSchedules(agentId);
   const flows = useSiteFlows();
+  const hubs = useHubs();
   const action = useAction();
   const save = useAction();
   const [open, setOpen] = useState<string | null>(null);
+  const hubList = hubs.data?.hubs ?? [];
   const list = schedules.data?.schedules ?? null;
   const problem = action.problem ?? schedules.error;
   const agentList = agents.data?.agents ?? [];
@@ -81,9 +83,9 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
         )}
       </header>
       <p className="note">
-        계기에 맞춰 지시대로 작업 · 대화 회차 · 페이지 새 버전을 만들어요. 앞 일이 끝나지 않았거나
-        담당이 쉬면 그 차례는 건너뛰어요. 하루 한도에 닿으면 그날은 더 만들지 않아요. 새것이 오면
-        도는 스케줄은 대화에서 Moda에게 말해 켜요
+        계기에 맞춰 지시대로 작업이나 대화 회차를 만들어요. 서버나 내 컴퓨터에서 해요. 앞 일이
+        끝나지 않았거나 담당이 쉬면 그 차례는 건너뛰어요. 하루 한도에 닿으면 그날은 더 만들지
+        않아요. 새것이 오면 도는 스케줄은 대화에서 Moda에게 말해 켜요
       </p>
       {agentId && (
         <p className="note">
@@ -98,6 +100,7 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
           schedule={null}
           schedules={list ?? []}
           agents={agentList}
+          hubs={hubList}
           agentId={agentId}
           busy={save.busy !== null}
           problem={save.problem}
@@ -129,6 +132,7 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
                     schedule={s}
                     schedules={list}
                     agents={agentList}
+                    hubs={hubList}
                     agentId={null}
                     busy={save.busy !== null}
                     problem={save.problem}
@@ -143,6 +147,10 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
                 key={s.id}
                 schedule={s}
                 agent={agentList.find((a) => a.id === s.agentId)?.name ?? '자동 배정'}
+                place={
+                  s.targetHubId &&
+                  (hubList.find((h) => h.id === s.targetHubId)?.name ?? '연결이 끊긴 컴퓨터')
+                }
                 flow={flows.data?.flows.find((f) => f.id === s.flowId) ?? null}
                 busy={action.busy === s.id}
                 onRun={() => void runNow(s)}

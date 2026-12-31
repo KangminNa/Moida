@@ -13,6 +13,8 @@ import { AgentRepository } from '../agent/agent.repository';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { DecisionAsk } from '../approval/decision-ask.policy';
+import { ScheduleRun } from '../schedule-run/schedule-run';
+import { ScheduleRunRepository } from '../schedule-run/schedule-run.repository';
 import { ProgressLedger } from '../task/progress-ledger.policy';
 import { TaskRepository } from '../task/task.repository';
 import { ChatRepository } from './chat.repository';
@@ -52,7 +54,10 @@ export class ChatUpdateService extends BaseService {
       const said = place ? ChatUpdates.settled(place) : null;
       if (!place || !said || (await chats.hasUpdate(taskId, said.kind))) return;
       const chat = await chats.load(place.space_id, place.chat_id);
-      chat.settled(said, taskId, place.agent_id, now);
+      // 스케줄이 새것 없이 끝났거나 보내기 직전에 멈춰 뒀으면 "답이 왔어요"를 보내지 않는다 (8r장)
+      if (ScheduleRun.quiet(await new ScheduleRunRepository(tx).outcomeOf(taskId)))
+        chat.note(said.kind, said.text, taskId, place.agent_id, now);
+      else chat.settled(said, taskId, place.agent_id, now);
       await chats.save(chat);
     });
   }

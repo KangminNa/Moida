@@ -146,6 +146,14 @@ jobs:
         env:
           MOIDA_DESK_SMOKE: '1'
           MOIDA_HUB_DESK: ${{ github.workspace }}/apps/hub/desk/target/debug/moida-desk${{ runner.os == 'Windows' && '.exe' || '' }}
+      # 화면을 정말로 잠근다 (docs/허브.md 8r장). 풀 수 없으니 늘 마지막에
+      - name: 잠긴 화면 시험
+        run: node --test -r @swc-node/register src/desktop/desk-lock-smoke.test.ts
+        working-directory: apps/hub
+        shell: bash
+        env:
+          MOIDA_LOCK_SMOKE: '1'
+          MOIDA_HUB_DESK: ${{ github.workspace }}/apps/hub/desk/target/debug/moida-desk${{ runner.os == 'Windows' && '.exe' || '' }}
 
   # 사람이 치는 동안 진짜 O.D 창 · 누를 곳 표시가 다녀도 글자와 앞 창이 그대로인지 (docs/허브.md 5i-4장). 껍데기가 바뀔 때만
   hub-window:

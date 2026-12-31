@@ -3,6 +3,8 @@ import type { JobPress } from './ask/job-press';
 import type { PhotoPress } from './ask/photo-box';
 import type { TalkMore } from './ask/talk-more';
 import type { TodoPress } from './ask/todo-press';
+import type { HeldPress } from './auto/held-sends';
+import type { AutoPress } from './auto/hub-autos';
 import type { BuddyChoice } from './buddy/buddy-prefs';
 import type { GithubPress } from './github/github-press';
 import type { SetupStep } from './setup/setup-step';
@@ -90,6 +92,12 @@ export interface AppCommands {
   github(press: GithubPress): void;
   /** 할 일 카드의 시작 · 안 함 · 끝냄 · 되돌리기 (8q장) */
   todo(press: TodoPress): void;
+  /** 멈춰 둔 보내기: 보내기 · 화면 열기 · 이번은 넘기기 (8r장) */
+  held(press: HeldPress): void;
+  /** 자동화: 지금 한 번 · 켜기 · 끄기 */
+  auto(press: AutoPress): void;
+  /** 컴퓨터를 켤 때 Moida도 켜기 */
+  startup(on: boolean): void;
   /** 웹에서 보기 (5f): 사람이 쓰는 브라우저로 연다. chatId면 그 세션을 (V2) */
   web(chatId: string | null): void;
   /** 지켜보는 대화의 답 (V5b): 보내기 · 보내지 않기. text면 고쳐서 */

@@ -73,40 +73,69 @@ export class PageWay {
   ): Promise<PageEnd | null> {
     const url = await browser.url(w, ctx.signal);
     if (!url || !/^https?:/.test(url)) return null;
-    try {
-      browser.check(url, ctx);
-    } catch {
-      // 범위 밖이면 화면을 보는 길이 정한 대로 거절하거나 다른 창으로 간다
-      return null;
-    }
+    // 범위 밖이면 화면을 보는 길이 정한 대로 거절하거나 다른 창으로 간다
+    if (!PageWay.inside(url, browser, ctx)) return null;
     const wire = this.link.open ?? (await run.out.timed('person', () => this.allow(ctx)));
     ctx.signal.throwIfAborted();
     if (!wire) return null;
     const tab = await PageTab.find(wire, url, w.title).catch(() => null);
-    if (!tab) return null;
+    return tab && this.on(tab, w.app, browser, run, wait, ctx);
+  }
+
+  /**
+   * 화면이 잠겨 있을 때 (8r장): 이미 이어진 Chrome에서 이름이 맞는 탭이나 새 탭으로 한다. 할 수 없으면 null.
+   * 새로 붙지는 않는다: 붙을 때 Chrome이 묻는 창을 잠긴 화면에서는 누르지 못한다
+   */
+  async away(
+    run: FlightRun,
+    browser: DeskBrowser,
+    wait: (ms: number) => Promise<unknown>,
+    ctx: VerbContext,
+  ): Promise<PageEnd | null> {
+    const { app, tab } = run.task;
+    const wire = this.link.open;
+    if (!wire || ctx.sends || (app && !PageWay.chrome({ window: '', title: '', app }))) return null;
+    const url = browser.openUrl('chrome', run.task.url, ctx);
+    const inside = (at: string) => PageWay.inside(at, browser, ctx);
+    const got = await PageTab.away(wire, { tab, url }, inside);
+    if (!got) return null;
+    if (got.fresh && url) run.notes.on(url);
+    return this.on(got.tab, 'chrome', browser, run, wait, ctx);
+  }
+
+  private static inside(url: string, browser: DeskBrowser, ctx: VerbContext): boolean {
+    try {
+      browser.check(url, ctx);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async on(
+    tab: PageTab,
+    app: string,
+    browser: DeskBrowser,
+    run: FlightRun,
+    wait: (ms: number) => Promise<unknown>,
+    ctx: VerbContext,
+  ): Promise<PageEnd> {
     const view = new PageView(
       tab,
       wait,
       run.now,
       (at) => this.named(at),
-      (at) => {
-        try {
-          browser.check(at, ctx);
-          return true;
-        } catch {
-          return false;
-        }
-      },
+      (at) => PageWay.inside(at, browser, ctx),
     );
     const asks: VerbContext = {
       ...ctx,
-      ask: (what, detail) => run.out.timed('person', () => ctx.ask(what, detail)),
+      ask: (...asked) => run.out.timed('person', () => ctx.ask(...asked)),
     };
     const talk = this.mind.open();
     const map = new PageMap(this.maps, view, () => run.notes.here !== null);
     let refused: ReadonlySet<string> = new Set();
     try {
-      const acts = new PageActs(view, w.app, browser, asks, wait, this.guessed, run.said);
+      const acts = new PageActs(view, app, browser, asks, wait, this.guessed, run.said);
       refused = acts.icons.no;
       return await new PageFlight(
         view,

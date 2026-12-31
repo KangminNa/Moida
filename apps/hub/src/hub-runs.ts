@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { laneOf } from './acting-lane';
 import { ActingLock } from './acting-lock';
 import type { Guest } from './guest';
-import { type Confirm, type Hands, modeOf } from './hands';
+import { type AskedFrom, type Confirm, type Hands, modeOf } from './hands';
 import { type L2, NO_L2 } from './l2';
 import type { CopyFolder, Permits } from './permits';
 import type { PreviewMode } from './preview-mode';
@@ -185,10 +186,11 @@ export class HubRuns {
     if (local) this.locals.add(id);
     const deps = this.deps;
     const did = new RunDid(script, dryRun);
+    const from = HubRuns.from(opts);
     const run = new ScriptRun(id, script, dryRun, {
       hands: deps.hands,
       l2: guest ? NO_L2 : deps.l2,
-      confirm: deps.confirm,
+      confirm: from ? { ask: (q) => deps.confirm.ask(q, from()) } : deps.confirm,
       confirmMs: deps.confirm.waitMs,
       lock: this.lock,
       lane: (steps) => {
@@ -204,6 +206,8 @@ export class HubRuns {
       preview: () => deps.preview?.on ?? false,
       emit: (kind, plain, result) => {
         const data = did.mark(kind, plain, result);
+        const at = kind === 'step.fail' && data.code === 'locked' ? from?.() : undefined;
+        if (at) deps.confirm.blocked?.(at, script.goal);
         const event = {
           scriptId: id,
           kind,
@@ -233,6 +237,28 @@ export class HubRuns {
         this.guests.delete(id);
         deps.notify();
       });
+  }
+
+  /** 이 컴퓨터의 Moda가 시킨 것이면 어느 일인지. 사람이 방금 눌러 보내는 답(sends)은 아니다 */
+  private static from(opts: StartOptions): (() => AskedFrom | undefined) | null {
+    const { owner, chat, sends, guest } = opts;
+    if (!owner || sends || guest) return null;
+    return () => {
+      const chatId = chat?.();
+      return chatId !== undefined && chatId !== owner ? { taskId: owner, chatId } : undefined;
+    };
+  }
+
+  /** 화면을 쓰는 스크립트 사이에 하나 (사람이 앱에서 누른 것) */
+  async alone<T>(run: () => Promise<T>): Promise<T> {
+    const id = randomUUID();
+    const lane = { copy: null, screen: id, all: false, now: true };
+    await this.lock.take(id, lane, new AbortController().signal, () => {});
+    try {
+      return await run();
+    } finally {
+      this.lock.release(id);
+    }
   }
 
   /**

@@ -28,6 +28,7 @@ import type {
   Runner,
   RunnerList,
   ScheduleList,
+  ScheduleRunList,
   TakeLinks,
   Takeover,
   TaskPage,
@@ -246,6 +247,15 @@ export function useUsage() {
     return () => clearInterval(timer);
   }, [reload]);
   return usage;
+}
+
+/** 스케줄 하나의 지난 실행 (docs/허브.md 8r장) */
+export function useScheduleRuns(id: string) {
+  return useLiveValue(
+    `schedule-runs:${id}`,
+    () => api<ScheduleRunList>('GET', `/api/schedules/${id}/runs`),
+    TASK_TOPICS,
+  );
 }
 
 /** 스케줄 목록. 스케줄이 작업을 만들면 오늘 횟수와 다음 시각이 바뀌므로 작업이 바뀔 때도 다시 읽는다 */

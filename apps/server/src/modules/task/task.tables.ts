@@ -570,6 +570,22 @@ export interface RunnerRow {
 }
 export type RunnerNew = Partial<RunnerRow> & Pick<RunnerRow, 'id' | 'space_id' | 'device_id'>;
 
+/** task.schedule_runs.outcome (값 목록 CHECK) */
+export const SCHEDULE_RUN_OUTCOME = ['done', 'nothing', 'held', 'skipped', 'failed'] as const;
+export type ScheduleRunOutcome = (typeof SCHEDULE_RUN_OUTCOME)[number];
+/** task.schedule_runs */
+export interface ScheduleRunRow {
+  id: string;
+  space_id: string;
+  schedule_id: string;
+  slot: Date;
+  task_id: string | null;
+  outcome: ScheduleRunOutcome;
+  note: string;
+  created_at: Date;
+}
+export type ScheduleRunNew = Partial<ScheduleRunRow> & Pick<ScheduleRunRow, 'id' | 'space_id' | 'schedule_id' | 'slot' | 'outcome' | 'created_at'>;
+
 /** task.schedules.mode (값 목록 CHECK) */
 export const SCHEDULE_MODE = ['daily', 'hourly', 'minutely', 'once'] as const;
 export type ScheduleMode = (typeof SCHEDULE_MODE)[number];
@@ -614,6 +630,8 @@ export interface ScheduleRow {
   project_id: string | null;
   late_from: Date | null;
   flow_id: string | null;
+  target_hub_id: string | null;
+  grace_minutes: number | null;
 }
 export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space_id' | 'title' | 'mode' | 'time_zone'>;
 

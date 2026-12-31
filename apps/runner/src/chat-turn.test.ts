@@ -53,6 +53,15 @@ test('지시를 바꾼 회차에는 바뀐 지시 단락', () => {
   );
 });
 
+// 자동화 1단계 (docs/허브.md 8r장)
+test('스케줄이 맡긴 회차에만 결과를 남기고 보내기를 되풀이하지 말라고 적는다', () => {
+  const part = (requestId: string, reply = false) =>
+    ChatTurn.from(Json.of({ chat: { chatId: 'c1', turn: 1, requestId, reply } }))?.part(pack) ?? '';
+  assert.match(part('schedule:s1:2026-12-31T08:00:00.000Z'), /run_result를 한 번/);
+  assert.doesNotMatch(part('schedule:s1:2026-12-31T08:00:00.000Z', true), /run_result/);
+  assert.doesNotMatch(part('01999999-0000-7000-8000-000000000001'), /run_result/);
+});
+
 // 이어서 말하기 (2026-12-29)
 test('듣는 실행에만 도중에 올 말을 어떻게 다룰지 적고, 늦은 말은 앞 회차에 이어서 답한다', () => {
   const turn = (chat: object) =>

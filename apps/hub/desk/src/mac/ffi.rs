@@ -138,6 +138,8 @@ extern "C" {
     pub fn CGWindowListCopyWindowInfo(option: u32, relative_to: u32) -> CFArrayRef;
     pub fn CGRectMakeWithDictionaryRepresentation(dict: CFDictionaryRef, rect: *mut CGRect)
         -> bool;
+    /** 지금 로그인의 상태. 화면에 붙은 로그인이 아니면 null */
+    pub fn CGSessionCopyCurrentDictionary() -> CFDictionaryRef;
     pub fn CGPreflightScreenCaptureAccess() -> bool;
     pub fn CGRequestScreenCaptureAccess() -> bool;
     pub fn CGPreflightPostEventAccess() -> bool;

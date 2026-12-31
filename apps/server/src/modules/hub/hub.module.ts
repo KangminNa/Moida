@@ -245,6 +245,7 @@ export class HubModule implements OnModuleInit {
     // 작업 폴더 (L1): 대화가 고른 폴더를 그 컴퓨터의 파일 권한이 덮는지
     this.folders.register({
       granted: (actor, hubId) => this.query.folders(actor, hubId),
+      owned: (spaceId, hubId) => this.query.owned(spaceId, hubId),
       assertCopyRoom: (actor, hubId, more) => this.copies.assertRoom(actor, hubId, more),
       splits: (hubId) => this.links.splits(hubId),
       canSplit: (hubId) => this.query.canSplit(hubId),

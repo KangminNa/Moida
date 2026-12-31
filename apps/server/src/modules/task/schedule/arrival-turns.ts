@@ -44,7 +44,7 @@ export class ArrivalTurns implements ArrivalDesk {
     const store = new ScheduleRepository(sql);
     const schedule = await store.lockFlow(spaceId, flowId);
     if (!schedule) return 'gone';
-    schedule.switch(on);
+    schedule.switch(on, new Date());
     await store.save(schedule);
     return on ? 'on' : 'off';
   }

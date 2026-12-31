@@ -3,6 +3,7 @@ import { DeskTouch } from '../desktop/desk-touch';
 import { HandError, type VerbContext } from '../hands';
 import type { PageSpot } from './page-answer';
 import type { PageWant } from './page-find';
+import { PageLater } from './page-later';
 import type { PageReach } from './page-reach';
 import type { PageItem } from './page-shapes';
 import type { PageView } from './page-view';
@@ -80,8 +81,11 @@ export class PageRules {
       throw new HandError('stale_target', `확인하는 사이 페이지가 바뀌었습니다 ("${item.name}")`);
   }
 
-  async ask(what: string, name: string): Promise<void> {
-    if (!(await this.ctx.ask(what))) throw new HandError('declined', `"${name}"를 거절했어요`);
+  /** item: 물은 뒤 바로 누를 것. 아무도 답하지 않으면 멈춰 두었다가 누른다 (page-later.ts) */
+  async ask(what: string, name: string, item?: PageItem): Promise<void> {
+    const later = item && (await PageLater.of(this.view, item, this.written));
+    if (!(await this.ctx.ask(what, undefined, later)))
+      throw new HandError('declined', `"${name}"를 거절했어요`);
     this.ctx.signal.throwIfAborted();
   }
 

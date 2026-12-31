@@ -40,6 +40,7 @@ const ICONS = {
   checks: '<path d="M4 7.5l1.8 1.8L9 6M4 16.5l1.8 1.8L9 15M13 7.5h7M13 16.5h7"/>',
   down: '<path d="M7 10l5 5 5-5"/>',
   right: '<path d="M10 7l5 5-5 5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
 };
 /** 손 (브라우저는 H4f부터 화면 손이 다룬다) */
@@ -104,7 +105,7 @@ const state = {
   on: null,
   /** 좁은 창에서 보이는 칸: talk · pane */
   front: 'talk',
-  /** job · notice · todos · settings */
+  /** job · notice · autos · todos · settings */
   view: 'job',
   /** 할 수 있는 일 (T8c): [{name, summary, hands}] */
   commands: [],
@@ -125,6 +126,10 @@ const state = {
   /** 프로젝트 추가 창 (add-project.js) */
   github: null,
   todos: null,
+  /** 자동화 · 보내기 직전에 멈춰 둔 일 · 컴퓨터를 켤 때 켜기 (auto.js) */
+  autos: null,
+  held: null,
+  startup: null,
   /** O.D가 보이는 것: 머리 줄의 '일하는 중 · 2건' */
   buddy: null,
   /** 대화를 끝으로 넘길 차례 */
@@ -292,6 +297,8 @@ function take(line) {
     tabSync();
   }
   if (msg.type === 'todos') state.todos = msg;
+  if (['autos', 'held', 'startup'].includes(msg.type)) state[msg.type] = msg;
+  if (state.view === 'autos' && !state.autos?.can) state.view = 'job';
   if (msg.type === 'buddy') state.buddy = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'preview')
@@ -800,6 +807,7 @@ function screenView() {
     'div',
     { class: 'body', 'data-keep': 'screen-set' },
     lookCard(),
+    startupCard(),
     state.buddyPrefs && h('div', { class: 'lab' }, 'O.D'),
     buddyCard(),
     barKeyCard(),
@@ -875,6 +883,7 @@ function mainView(confirm) {
   const pages = { settings: settingsView, notice: noticeView, todos: todoView };
   const page = pages[state.view];
   if (page) return h('section', { class: 'c settings' }, page());
+  if (state.view === 'autos') return autosView();
   return [
     h('section', { class: 'c talk-c', 'aria-label': '대화' }, tabBar(), talkView()),
     paneView(),
@@ -883,7 +892,13 @@ function mainView(confirm) {
 }
 
 const frameView = (confirm) => [
-  h('div', { class: 'l' }, topView(), railView(), look.left && navView()),
+  h(
+    'div',
+    { class: 'l' },
+    topView(),
+    railView(),
+    look.left && (state.view === 'autos' ? autoNav() : navView()),
+  ),
   h('main', { class: 'm' }, mainView(confirm)),
   footView(confirm),
 ];
