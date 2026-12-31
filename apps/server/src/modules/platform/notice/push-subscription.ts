@@ -30,6 +30,7 @@ export class PushSubscription extends BaseEntity {
     p256dh: string,
     auth: string,
     userAgent: string | null,
+    phone: boolean | null,
     extraOrigins: readonly string[],
   ): PushSubscription {
     PushSubscription.assertEndpoint(endpoint, extraOrigins);
@@ -45,6 +46,7 @@ export class PushSubscription extends BaseEntity {
       p256dh,
       auth,
       user_agent: userAgent?.slice(0, PushSubscription.UA_MAX) ?? null,
+      phone,
     });
   }
 
@@ -81,4 +83,4 @@ export class PushSubscription extends BaseEntity {
 }
 
 /** 보낼 곳 하나 (에이전트가 읽는 구독 한 줄) */
-export type PushTarget = Pick<PushSubscriptionRow, 'id' | 'endpoint' | 'p256dh' | 'auth'>;
+export type PushTarget = Pick<PushSubscriptionRow, 'id' | 'endpoint' | 'p256dh' | 'auth' | 'phone'>;

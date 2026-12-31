@@ -25,6 +25,7 @@ export class NoticeKind {
   private build: ((event: DomainEvent) => NoticeBody | null) | null = null;
   private settleTopics: readonly string[] = [];
   private settle: ((event: DomainEvent) => string | null) | null = null;
+  private all = false;
 
   constructor(
     /** 알림의 kind 칸 (예: task.approval.requested) */
@@ -51,6 +52,16 @@ export class NoticeKind {
     this.settleTopics = topics;
     this.settle = groupKey;
     return this;
+  }
+
+  /** 컴퓨터를 쓰는 중이어도 휴대폰까지 바로 보낸다 (남이 내 컴퓨터를 쓰는 중일 수도 있는 로그인 알림) */
+  everywhere(): this {
+    this.all = true;
+    return this;
+  }
+
+  get isEverywhere(): boolean {
+    return this.all;
   }
 
   /** 이 종류가 듣는 주제 (만들기 · 읽음): 서버가 뜰 때 이벤트 목록과 맞춰 본다 */

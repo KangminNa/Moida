@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AwayPolicy, type Touch } from './away.policy';
+import type { DeskUse } from '../../platform';
+import { AwayPolicy } from './away.policy';
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 31, 9, minute));
-const left = (minute: number): Touch => ({ at: at(minute), using: false });
-const using: Touch = { at: at(30), using: true };
+const left = (minute: number): DeskUse => ({ at: at(minute), using: false });
+const using: DeskUse = { at: at(30), using: true };
 
 test('답을 기다리면 컴퓨터를 놓은 지 3분 뒤에 보낸다', () => {
   assert.deepEqual(AwayPolicy.due('wait', at(10), [left(12)]), at(15));

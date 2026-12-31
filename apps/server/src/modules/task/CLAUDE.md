@@ -113,7 +113,7 @@
 - `task.approval.requested` 결재 요청 (즉시): 결재가 올라오면. Moda가 정하는 승인(`ModaApprove.silent`, 2026-12-07)은 알리지 않는다. 결재가 끝나면(승인 · 거절 · 고쳐 달라 · 취소) 그 알림은 읽음 (`approval:<결재>`). 대화의 결재(`chatId`)는 알리지 않고 결과 카드가 생길 때 한 번 ("결과를 골라 주세요", 대화로 가는 주소)
 - `task.approval.moda_auto` Moda의 자동 승인 (즉시, 2026-12-14): `task.approval.granted`의 메모가 `ModaApprove.AUTO_NOTE`일 때. 주소는 승인 › Moda가 승인한 것
 - `task.task.failed` 작업 실패 (즉시): `task.task.changed`의 `failed`에서. 본문은 이벤트의 `error`
-- `task.chat.answered` 대화의 답 (즉시): 회차의 답. (메일로 받기는 2026-12-16에 email 플러그인과 함께 지웠다)
+- `task.chat.answered` 대화의 답 (즉시): 제목에 대화 이름만, 답의 글은 싣지 않는다 (잠금 화면, 2026-12-31). (메일로 받기는 2026-12-16에 email 플러그인과 함께 지웠다)
 - `task.schedule.stopped` 자동화 멈춤 (즉시): 레시피의 일이 3번 잇달아 실패해 끈 때 `ScheduleService.checkHealth`가 같은 트랜잭션에서 `Notices.post`로
 - `task.schedule.skipped` 스케줄 한도 (기록만): 이벤트 없이 `ScheduleService`가 같은 트랜잭션에서 `Notices.post`로 (스케줄마다 한 줄)
 

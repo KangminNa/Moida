@@ -4,8 +4,12 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { SystemActor } from '../base/actor';
 import { Database } from '../base/database';
+import { DeskUses } from './desk-uses';
 import { NoticePushJob } from './notice-push.job';
+import { NoticePushService } from './notice-push.service';
+import { Notices } from './notices';
 
 // 브라우저 푸시 (/api/push, 7단계)와 알림을 푸시로 보내는 에이전트. 푸시 서비스 대신 이 시험의 HTTP 서버가 받는다
 // (MOIDA_PUSH_EXTRA_ORIGINS로 그 출처만 허락). 받은 본문을 브라우저처럼 풀어 내용을 본다.
@@ -70,8 +74,8 @@ function ok(res: ApiResult, status = 200): Json {
   return res.status === 204 ? {} : res.json();
 }
 
-const subscribe = (b: ReturnType<typeof browser>) =>
-  api.request('POST', '/api/push/subscriptions', owner, b.subscription);
+const subscribe = (b: ReturnType<typeof browser>, phone?: boolean) =>
+  api.request('POST', '/api/push/subscriptions', owner, { ...b.subscription, phone });
 const subscriptions = async () => Number(ok(await api.get('/api/push/key', owner)).subscriptions);
 const to = (b: ReturnType<typeof browser>) => received.filter((r) => r.path === b.path);
 
@@ -218,5 +222,113 @@ describe('브라우저 푸시 (/api/push)', () => {
         version: now.version,
       }),
     );
+  });
+});
+
+describe('내가 있는 곳으로만 보내기 (docs/허브.md 5p-9)', () => {
+  const place = randomUUID();
+  let space: string;
+  let desk: ReturnType<typeof browser>;
+  let phone: ReturnType<typeof browser>;
+
+  const titles = (b: ReturnType<typeof browser>) => to(b).map((r) => open(r.body, b).title);
+  const use = (secondsAgo: number, using = false) =>
+    db.transaction((tx) =>
+      new DeskUses(tx).note(space, place, { at: new Date(Date.now() - secondsAgo * 1000), using }),
+    );
+  /** 알림 하나를 남기고 id를 준다 */
+  async function post(title: string, kind = 'task.chat.answered'): Promise<string> {
+    await db.transaction((tx) =>
+      new Notices(tx).post({ space_id: space, kind, severity: 'immediate', title, link: '/admin' }),
+    );
+    const [row] = await db.sql`SELECT id FROM platform.notifications WHERE title = ${title}`;
+    return String(row?.id);
+  }
+
+  before(async () => {
+    const [row] = await db.sql`SELECT space_id FROM platform.notifications LIMIT 1`;
+    space = String(row?.space_id);
+    await db.sql`DELETE FROM platform.push_subscriptions`;
+    await db.sql`DELETE FROM platform.desk_uses`;
+  });
+  beforeEach(async () => {
+    await db.sql`DELETE FROM platform.push_subscriptions`;
+    [desk, phone] = [browser(), browser()];
+    ok(await subscribe(desk, false), 204);
+    ok(await subscribe(phone, true), 204);
+  });
+  after(async () => {
+    await db.sql`DELETE FROM platform.desk_uses`;
+    await db.sql`DELETE FROM platform.push_subscriptions`;
+  });
+
+  test('쓰는 중이면 컴퓨터에만 가고, 자리를 비우면 확인하지 않은 것만 휴대폰으로 간다', async () => {
+    await use(0, true);
+    const seen = await post('본 답');
+    await post('못 본 답');
+    assert.equal(await job.run(), null, '쓰는 동안은 다시 볼 때가 없다');
+    assert.deepEqual([titles(desk), titles(phone)], [['본 답', '못 본 답'], []]);
+    assert.equal(open(to(desk)[0]?.body as Buffer, desk).notice, seen);
+    ok(await api.request('POST', '/api/notifications/read', owner, { ids: [seen] }));
+
+    await use(60);
+    const next = (await job.run()) as Date;
+    const left = next.getTime() - Date.now();
+    assert.ok(left > 110_000 && left <= 120_000, `놓은 지 3분이 되는 때: ${left}`);
+    assert.deepEqual(titles(phone), []);
+
+    await use(200);
+    assert.equal(await job.run(), null);
+    await job.run();
+    assert.deepEqual([titles(desk), titles(phone)], [['본 답', '못 본 답'], ['못 본 답']]);
+  });
+
+  test('이미 비웠으면 둘 다 바로 간다', async () => {
+    await use(600);
+    await post('비운 사이');
+    await job.run();
+    assert.deepEqual([titles(desk), titles(phone)], [['비운 사이'], ['비운 사이']]);
+  });
+
+  test('쓰는 중이어도 로그인 알림은 휴대폰까지 간다', async () => {
+    await use(0, true);
+    await post('로그인 막힘', 'account.login.blocked');
+    await job.run();
+    assert.deepEqual([titles(desk), titles(phone)], [['로그인 막힘'], ['로그인 막힘']]);
+  });
+
+  test('알림을 켠 컴퓨터가 없거나 쓰는지 모르면 휴대폰에 바로 간다. 모르는 기기는 늘 바로', async () => {
+    await use(0, true);
+    const old = browser();
+    ok(await subscribe(old), 204);
+    await post('셋');
+    await job.run();
+    assert.deepEqual([titles(old), titles(phone)], [['셋'], []]);
+    await db.sql`DELETE FROM platform.push_subscriptions WHERE endpoint = ${desk.subscription.endpoint}`;
+    await post('컴퓨터 없음');
+    await job.run();
+    assert.deepEqual([...titles(phone)].sort(), ['셋', '컴퓨터 없음'].sort());
+
+    ok(await subscribe(desk, false), 204);
+    await db.sql`DELETE FROM platform.desk_uses`;
+    await post('모름');
+    await job.run();
+    assert.equal(titles(phone).at(-1), '모름');
+  });
+
+  test('서버가 갑자기 꺼졌다 다시 뜨면 쓰던 컴퓨터는 그때 놓은 것이 된다. 그 뒤에 붙은 앱의 것은 둔다', async () => {
+    const service = api.service(NoticePushService);
+    const inUse = async () =>
+      (await db.sql`SELECT in_use FROM platform.desk_uses WHERE place = ${place}`)[0]?.in_use;
+    await use(3000, true);
+    const before = new Date(Date.now() - 60_000);
+    await service.restarted(new SystemActor(), before);
+    assert.equal(await inUse(), true, '다시 뜬 뒤에 적은 것');
+    await post('꺼진 사이');
+    await service.restarted(new SystemActor(), new Date(Date.now() + 60_000));
+    assert.equal(await inUse(), false);
+    const next = (await job.run()) as Date;
+    assert.ok(next.getTime() - Date.now() > 170_000, '바로 울리지 않고 3분을 센다');
+    assert.deepEqual(titles(phone), []);
   });
 });

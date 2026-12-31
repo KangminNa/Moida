@@ -121,6 +121,12 @@ export class RequestFields {
     return value === undefined || value === null ? false : this.boolean(name);
   }
 
+  /** 보내지 않거나 null이면 null인 참·거짓 (모름) */
+  optionalFlag(name: string): boolean | null {
+    const value = this.source[name];
+    return value === undefined || value === null ? null : this.boolean(name);
+  }
+
   /** 정수. 범위를 벗어나면 틀린 필드로 모인다 */
   integer(name: string, min: number, max: number): number {
     const value = this.source[name];

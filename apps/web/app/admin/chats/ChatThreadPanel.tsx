@@ -228,7 +228,7 @@ export function ChatThreadPanel({
 
   return (
     <div className="chat-split">
-      <div className="chat-page">
+      <div className="chat-page" data-shows={`/admin/chats/${id}`}>
         <ChatTop
           d={d}
           reload={detail.reload}

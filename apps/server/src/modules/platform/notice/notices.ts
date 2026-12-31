@@ -3,7 +3,7 @@ import { ChangeSignal, Outbox } from '../base/outbox';
 import type { NotificationNew } from '../platform.tables';
 
 /** 남길 알림: id · 시각은 DB가 정한다 */
-export type NoticeNew = Omit<NotificationNew, 'id' | 'created_at' | 'read_at'>;
+export type NoticeNew = Omit<NotificationNew, 'id' | 'created_at' | 'read_at' | 'desk_sent_at'>;
 
 // 알림을 호출한 쪽의 트랜잭션 안에서 platform.notifications에 남긴다 (Outbox와 같은 자리).
 // platform은 무엇을 알리는지 모른다: 제목 · 본문 · 주소는 알리는 모듈이 정한다.
@@ -29,7 +29,7 @@ export class Notices {
           UPDATE platform.notifications
           SET title = ${notice.title}, body = ${notice.body ?? null}, link = ${notice.link ?? null},
               data = ${this.tx.json((notice.data ?? {}) as never)}, severity = ${notice.severity},
-              created_at = now(), push_sent_at = NULL
+              created_at = now(), desk_sent_at = NULL, push_sent_at = NULL
           WHERE space_id = ${notice.space_id} AND group_key = ${notice.group_key} AND read_at IS NULL
           RETURNING id`
       : [];
