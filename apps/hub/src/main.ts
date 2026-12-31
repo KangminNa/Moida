@@ -8,6 +8,7 @@ import type { AppCommands } from './app-commands';
 import { AppModa } from './app-moda';
 import { AppPreview } from './app-preview';
 import { openAsk } from './ask/open-ask';
+import { openAuto } from './auto/open-auto';
 import { openBuddy } from './buddy/open-buddy';
 import { AsideDesk } from './desktop/desk-aside';
 import { DeskPermit } from './desktop/desk-permit';
@@ -70,8 +71,7 @@ function run(preview: boolean): void {
   let token: (() => Promise<string>) | null = null;
   const moda = new AppModa(
     (line) => {
-      tools.overlap.heard(line);
-      ask.heard(line);
+      for (const part of [tools.overlap, ask, autos]) part.heard(line);
       if (!line) return od.buddy.clear();
       od.buddy.heard(line);
     },
@@ -133,20 +133,20 @@ function run(preview: boolean): void {
     shell,
     ...(desktop ? [desktop] : []),
   ]);
-  // 배경 창 모드 (5i): 사람이 쓰는 중인지 15초마다 보고, 바뀌면 서버에 (Moda가 hub_list의 inUse로 본다)
-  if (desktop)
-    setInterval(() => {
-      void desktop.quiet.humanIdle().then((s) => s !== null && link?.noteIdle(s));
-    }, 15_000).unref();
   const bridge: AppBridge = new AppBridge({
     thumb: () => hands.thumb(),
     web: (id) => webLink(server, id) ?? '',
   });
   // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
   const inLine = () => link?.local.inLine ?? [];
-  const ask = openAsk(hubHome, mcp, () => token !== null, bridge, workspaces, inLine, pages);
+  const loggedIn = () => token !== null;
+  const ask = openAsk(hubHome, mcp, loggedIn, bridge, workspaces, inLine, pages);
   // 따라다니는 O.D (V2, 5p): 지금 하는 일 · 생각 · 답을 기다리는 세션
   const od = openBuddy(hubHome, mcp, bridge, { server: at, hubId: () => hubId });
+  // 맡겨 두면 도는 일 (8r장): 보내기 직전에 멈춰 두기 · 자동화 목록 · 켤 때 켜기 · 잠들지 않기
+  const parts = { hubHome, model, moda, bridge, mcp, link: () => link };
+  const { works } = ask.commands;
+  const autos = openAuto({ ...parts, loggedIn, screen, buddy: od.buddy, works });
   // 답장을 기다리는 대화창 (V5b, 5z-3): 이 컴퓨터의 claude가 있을 때만
   const watch = openWatch({
     desk,
@@ -185,7 +185,6 @@ function run(preview: boolean): void {
     desk?.close();
   };
   process.on('exit', putAway);
-  const parts = { hubHome, model, moda, bridge, mcp, link: () => link };
   const models = openModels({ ...parts, desktop: desk !== null });
   const { setup, first, serverL2, ready } = models;
 
@@ -209,7 +208,7 @@ function run(preview: boolean): void {
       identity: { name, os, arch: process.arch, appVersion: pkg.version },
       hands,
       l2: models.l2,
-      confirm: bridge,
+      confirm: autos.confirm,
       asksGrants: true,
       onStatus: (status) => {
         hubId = status.hubId;
@@ -287,7 +286,7 @@ function run(preview: boolean): void {
       token = null;
       pushed = null;
       auto.halt();
-      ask.stop();
+      for (const part of [ask, autos]) part.stop();
       od.buddy.here();
       login.forget();
       models.forget();
@@ -309,6 +308,7 @@ function run(preview: boolean): void {
     ...screen.commands(() => board.run !== null),
     ...tools.commands,
     ...ask.commands,
+    ...autos.commands,
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
     halt: (reason) => {
       link?.halt(reason);

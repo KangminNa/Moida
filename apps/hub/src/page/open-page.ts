@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { AppCommands } from '../app-commands';
 import { ClaudeTalk } from '../claude-talk';
 import type { DeskClient } from '../desktop/desk-client';
@@ -11,6 +12,7 @@ import { ChromeDoor } from './chrome-door';
 import { DeskChromeHelp } from './chrome-help';
 import { ChromeLink, type PageView } from './chrome-link';
 import { IconTeach } from './icon-teach';
+import { PageLater } from './page-later';
 import { PageWay } from './page-way';
 
 /** 사람이 앱에서 눌러 붙을 때 기다리는 시간 (ms) */
@@ -29,6 +31,10 @@ export interface OpenPage {
   planned(show: PageWay['planned']): void;
   /** 새것 확인 켜고 끄기. null이면 지우기 */
   flow(id: string, on: boolean | null): void;
+  /** 멈춰 둔 화면에서 누르기 (8r장) */
+  readonly later: PageLater;
+  /** 오래 쉬었어도 이어 둘까 */
+  keep(ask: () => Promise<boolean>): void;
 }
 
 /** 앱의 권한 탭에서 누른 것들 */
@@ -115,6 +121,14 @@ export function openPage(
     },
     planned: (show) => {
       way.planned = show;
+    },
+    later: new PageLater(
+      link,
+      (url) => desktop.whole.notConsole(url),
+      (ms) => sleep(ms),
+    ),
+    keep: (ask) => {
+      link.keep = ask;
     },
     forget: (id) => apis.forget(id),
     flow: (id, on) => {

@@ -53,6 +53,11 @@ export class DeskQuiet {
     return new HandError('needs_front', `${what}는 창이 앞에 있어야 해요 (배경 창 모드)`);
   }
 
+  /** 화면이 잠겨 있는가. 손가락이 모르면(옛 손가락) 아니라고 본다 */
+  async locked(signal?: AbortSignal): Promise<boolean> {
+    return (await this.state(signal)).locked;
+  }
+
   /** 허브가 마우스 · 키보드를 냈다 (앞 창 모드의 쓰기 뒤) */
   touched(): void {
     this.ownAt = this.now();
@@ -60,10 +65,24 @@ export class DeskQuiet {
 
   /** 사람이 마지막으로 손댄 뒤 지난 초. 허브의 입력이 마지막이면 IN_USE_S, 손가락이 모르면 null */
   async humanIdle(signal?: AbortSignal): Promise<number | null> {
+    return (await this.state(signal)).idle;
+  }
+
+  /** 일하는 동안 컴퓨터가 저절로 잠들지 않게 잠깐 미룬다 (8r장) */
+  async awake(): Promise<void> {
+    await this.desk.call('awake').catch(() => null);
+  }
+
+  /** 사람이 쉰 초와 화면이 잠겼는지를 한 번에 */
+  async state(signal?: AbortSignal): Promise<{ idle: number | null; locked: boolean }> {
     const out = (await this.desk.call('idle', {}, signal).catch(() => null)) as {
       idle_s?: unknown;
+      locked?: unknown;
     } | null;
-    const idle = out?.idle_s;
+    return { idle: this.human(out?.idle_s), locked: out?.locked === true };
+  }
+
+  private human(idle: unknown): number | null {
     if (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0) return null;
     const sinceOwn = this.ownAt === 0 ? Number.POSITIVE_INFINITY : (this.now() - this.ownAt) / 1000;
     return Math.abs(idle - sinceOwn) <= DeskQuiet.SLACK_S

@@ -66,7 +66,7 @@ export interface VerbContext {
   /** 이 파일을 읽어도 된다고 사람이 권한을 주었는가. 스크립트의 범위는 보지 않는다: 페이지에 올릴 파일은 할 일에 적힌 것만이고 늘 묻는다 */
   file?(path: string): boolean;
   /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
-  ask(summary: string, detail?: ConfirmDetail): Promise<boolean>;
+  ask(summary: string, detail?: ConfirmDetail, later?: LaterPress): Promise<boolean>;
   /** 사람이 이미 이 글을 이 상대에게 보내라고 눌렀나 (지켜보는 대화의 답, V5b). 앱 안에서만 준다 */
   sends?(to: string, text: string): boolean;
   /** 화면을 보는 모델이 한 턴 생각했다 (desktop.do, V1): 지금 무엇을 왜 하는지 한 줄. 앱의 작업 중 표시와 서버의 사건으로 */
@@ -85,7 +85,8 @@ export interface VerbContext {
  * 데스크톱(H4): human_input(사람이 마우스를 움직이거나 다른 창을 앞으로 가져왔다. 멈추고 Moda에게 묻는다) ·
  * os_permission(macOS의 손쉬운 사용 · 화면 기록 권한이 꺼져 있다. 그 컴퓨터의 사람이 허브 앱에서 켠다, H4b) ·
  * own_console(로그인한 Moida 서버의 화면. 권한 · 승인은 사람이 직접 누른다) ·
- * needs_front(배경 창 모드에서 창을 앞으로 가져와야만 되는 동작. 데스크톱 손이 스스로 가져와 다시 하고, background=on일 때만 Moda에게 간다, 5i)
+ * needs_front(배경 창 모드에서 창을 앞으로 가져와야만 되는 동작. 데스크톱 손이 스스로 가져와 다시 하고, background=on일 때만 Moda에게 간다, 5i) ·
+ * locked(화면이 잠겨 있다. 이미 이어진 Chrome의 일만 되고, 나머지는 잠금을 풀면 한다, 8r장)
  */
 export type HandFailCode =
   | 'not_found'
@@ -108,6 +109,7 @@ export type HandFailCode =
   | 'human_input'
   | 'os_permission'
   | 'needs_front'
+  | 'locked'
   | 'own_console';
 
 export class HandError extends Error {
@@ -143,6 +145,23 @@ export interface ConfirmDetail {
   readonly icon?: string;
 }
 
+/** 직접 연결한 페이지의 단추 하나: 멈춰 두었다가 화면이 그대로면 누른다 (page/page-later.ts) */
+export interface LaterPress {
+  /** Chrome이 탭에 붙인 번호 */
+  readonly tab: string;
+  readonly url: string;
+  readonly button: string;
+  /** 쓴 칸의 이름 · 쓴 글 · 그 칸의 값 */
+  readonly wrote: readonly { readonly name: string; readonly text: string; readonly now: string }[];
+  readonly photo: () => Promise<string | null>;
+}
+
+/** 이 컴퓨터의 Moda가 물었으면 그 일과 대화 */
+export interface AskedFrom {
+  readonly taskId: string;
+  readonly chatId: string;
+}
+
 /**
  * 확인 하나. what은 손이 화면에서 본 것(단추 이름 · 폼 제출) 또는 동작의 한 줄,
  * target은 사이트 · 경로, goal은 Moda가 쓴 스크립트의 목표. L2의 말은 싣지 않는다
@@ -155,6 +174,8 @@ export interface ConfirmQuestion {
   readonly detail?: ConfirmDetail;
   readonly target: string | null;
   readonly goal: string;
+  /** 아무도 답하지 않으면 나중에 누를 수 있는 단추 (8r장). 서버로 가지 않는다 */
+  readonly later?: LaterPress;
   /** Moda가 이해한 목적 한 줄 (desktop.do의 aim, G1). 정하지 않았으면 없다 */
   readonly aim?: string | null;
   /** 허락받아 시킨 사람 (O5b). 이 컴퓨터의 주인이 시켰으면 없다 */
@@ -169,7 +190,10 @@ export type ConfirmAnswer = boolean | 'timeout';
 
 /** 사람에게 묻는 창 (허브 앱 화면이 띄운다). 시간이 지나면 'timeout': 거절 (원칙 7) */
 export interface Confirm {
-  ask(question: ConfirmQuestion): Promise<ConfirmAnswer>;
+  /** 'held'는 시간이 지났고 앱이 그 자리에 멈춰 두었다는 뜻이다 (auto/held-sends.ts) */
+  ask(question: ConfirmQuestion, from?: AskedFrom): Promise<ConfirmAnswer | 'held'>;
+  /** 화면이 잠겨 있어 하지 못하고 끝났다. 잠금을 풀면 그 대화에 이어서 시킨다 */
+  blocked?(from: AskedFrom, goal: string): void;
   /** 답을 기다리는 시간 (confirm.wait의 until). 모르면 없음 */
   readonly waitMs?: number;
 }

@@ -1,4 +1,5 @@
 import {
+  type HubFolders,
   RuleViolation,
   type SettingChangeInput,
   type SettingShape,
@@ -41,6 +42,8 @@ export class ScheduleEdit {
       'trigger',
       'after_id',
       'daily_max',
+      'target_hub_id',
+      'grace_minutes',
     ],
     target: 'id',
     versioned: true,
@@ -50,6 +53,7 @@ export class ScheduleEdit {
   constructor(
     private readonly tx: Sql,
     private readonly spaceId: string,
+    private readonly folders: HubFolders,
   ) {}
 
   /** 새 스케줄 (아직 저장 전) */
@@ -95,12 +99,14 @@ export class ScheduleEdit {
     }
   }
 
-  /** 자동화를 건 곳 (C): 프로젝트는 보관하지 않은 것 */
+  /** 자동화를 건 곳: 프로젝트는 보관하지 않은 것 (C), 컴퓨터는 관리자의 것 (8r장) */
   private async assertPlace(settings: Partial<Unchecked<ScheduleRow>>): Promise<void> {
     if (settings.project_id) {
       const project = await new ProjectRepository(this.tx).load(this.spaceId, settings.project_id);
       if (project.archived)
         throw new RuleViolation('보관한 프로젝트예요').because('project_archived');
     }
+    if (settings.target_hub_id && !(await this.folders.owned(this.spaceId, settings.target_hub_id)))
+      throw new RuleViolation('내 컴퓨터 목록에 없는 컴퓨터예요').because('hub_not_found');
   }
 }

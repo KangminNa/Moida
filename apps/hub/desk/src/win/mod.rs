@@ -12,6 +12,7 @@ mod press;
 mod quiet;
 mod screen;
 mod seat;
+mod session;
 mod store;
 mod tabs;
 mod uia;
@@ -154,6 +155,10 @@ impl Desk for WinDesk {
             "point" => point::point(args),
             "cursor" => cursor(),
             "idle" => input::idle(),
+            "awake" => {
+                session::awake();
+                Ok(json!({}))
+            }
             _ => Err(DeskError::new("error", format!("모르는 동작이에요: {op}"))),
         }
     }

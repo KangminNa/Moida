@@ -343,6 +343,15 @@ export const TRIGGER_LABELS: Record<string, string> = {
   after: '다른 레시피가 끝난 뒤',
 };
 
+/** 스케줄 한 차례의 결과 (schedule_runs.outcome, 앱의 자동화 목록과 같은 말) */
+export const RUN_OUTCOME_LABELS: Record<string, string> = {
+  done: '했어요',
+  nothing: '새것이 없었어요',
+  held: '보내기 직전에서 멈췄어요',
+  skipped: '건너뛰었어요',
+  failed: '못 했어요',
+};
+
 /** 받을 것 (대화 · 회차 · 레시피, O-3). 비우면 대표가 회차마다 정한다 */
 export const DELIVER_LABELS: Record<string, string> = {
   answer: '짧은 답',

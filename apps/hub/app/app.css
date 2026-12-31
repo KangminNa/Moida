@@ -3373,3 +3373,99 @@ textarea.ship-in {
   gap: 8px;
   white-space: nowrap;
 }
+/* 자동화 (docs/허브.md 8r장) */
+.au-i .job-t b {
+  flex: 1;
+  font-weight: 600;
+}
+.au-i .job-t small {
+  color: var(--muted);
+}
+.body.au {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  padding: 24px 26px;
+}
+.au h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.au h3 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.au > p {
+  margin: -14px 0 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.au .try {
+  justify-items: start;
+  justify-content: start;
+  align-items: flex-start;
+  margin: 0;
+}
+.au-p .pane-h {
+  height: 44px;
+}
+.au-kv,
+.au-c dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px 16px;
+  margin: 0;
+  font-size: 13.5px;
+}
+.au-c dl {
+  gap: 3px 12px;
+}
+.au-kv dt,
+.au-c dt,
+.au-c .au-n {
+  color: var(--muted);
+}
+.au-kv dd,
+.au-c dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.au-c {
+  display: grid;
+  gap: 8px;
+  padding: 15px 16px;
+  border-radius: 12px;
+  background: var(--ask-soft);
+  font-size: 13.5px;
+}
+.au-c dd {
+  max-height: 6em;
+  overflow: auto;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.au-b {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.au-r {
+  display: grid;
+  grid-template-columns: 12px 84px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.au-r time,
+.au-r small {
+  color: var(--muted);
+}
+.au-r small {
+  display: block;
+  margin-top: 2px;
+}

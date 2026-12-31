@@ -3322,6 +3322,37 @@ button.text-card:hover {
   gap: 8px 12px;
 }
 
+/* 스케줄의 지난 실행: 때 · 결과 · 한 줄 · 대화 */
+.schedule-runs {
+  flex-basis: 100%;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: 13px;
+}
+
+.schedule-runs > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.schedule-runs time {
+  min-width: 92px;
+  color: var(--muted);
+}
+
+.schedule-runs [data-outcome="held"] {
+  color: var(--ask);
+}
+
+.schedule-runs [data-outcome="failed"] {
+  color: var(--danger);
+}
+
 /* 보관함 격자 (2026-11-16): 한 칸 = 종류 · 제목과 정보 · 바깥 주소. 칸 수는 카드 폭에 맞춘다 */
 .list.library-grid {
   display: grid;

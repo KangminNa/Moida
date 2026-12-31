@@ -135,6 +135,11 @@ export class LocalScripts {
     if (this.chats.size > LocalScripts.MAX && oldest !== undefined) this.chats.delete(oldest);
   }
 
+  /** 다른 일이 화면을 쓰지 않는 사이에 */
+  alone<T>(run: () => Promise<T>): Promise<T> {
+    return this.runs.alone(run);
+  }
+
   /** 이 일에서 이 컴퓨터가 쓴 시간. 한 번 읽으면 비운다 */
   takeSpent(taskId: string): Spent {
     const spent = this.used.get(taskId) ?? {};

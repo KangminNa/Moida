@@ -34,6 +34,8 @@ import {
   ListOutputsTool,
 } from './output/output.tool';
 import { ProjectMapSaveTool, ProjectsTool, ProjectTool } from './project/project.tool';
+import { ScheduleActTool, SchedulesHereTool } from './schedule/schedule-app.tool';
+import { RunHeldTool, RunResultTool } from './schedule-run/schedule-run.tool';
 import { GetSettingsTool, ProposeSettingTool } from './setting-change/setting-change.tool';
 import { ProposeSkillTool } from './skill-draft/skill-draft.tool';
 import { ProposeLessonTool } from './skill-lesson/skill-lesson.tool';
@@ -117,6 +119,10 @@ export class TaskTools {
     TodoCardsTool,
     TodoStartTool,
     TodoActTool,
+    RunResultTool,
+    RunHeldTool,
+    SchedulesHereTool,
+    ScheduleActTool,
   ] as const;
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글). 코드가 아니라 설명서 파일이 기본이다 */
@@ -179,6 +185,10 @@ export class TaskTools {
     todoCards: TodoCardsTool,
     todoStart: TodoStartTool,
     todoAct: TodoActTool,
+    runResult: RunResultTool,
+    runHeld: RunHeldTool,
+    schedulesHere: SchedulesHereTool,
+    scheduleAct: ScheduleActTool,
   ) {
     this.tools = [
       nextJobs,
@@ -237,6 +247,10 @@ export class TaskTools {
       todoCards,
       todoStart,
       todoAct,
+      runResult,
+      runHeld,
+      schedulesHere,
+      scheduleAct,
     ];
   }
 }

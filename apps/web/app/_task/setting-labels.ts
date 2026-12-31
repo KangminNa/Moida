@@ -48,6 +48,8 @@ export const SETTING_FIELDS: Readonly<Record<string, string>> = {
   trigger: '계기',
   after_id: '앞 레시피',
   daily_max: '하루 한도',
+  target_hub_id: '일할 컴퓨터',
+  grace_minutes: '꺼져 있을 때 기다릴 분',
   description: '설명',
   parent_id: '상위 목표',
   sort: '순서',

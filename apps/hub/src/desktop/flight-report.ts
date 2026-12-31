@@ -64,7 +64,8 @@ export class FlightReport {
     return this.now() - this.started - this.ms.person;
   }
 
-  view(photo: Photo, end: FlightEnd): Record<string, unknown> {
+  /** 화면이 잠겨 있으면 사진이 없다 */
+  view(photo: Photo | null, end: FlightEnd): Record<string, unknown> {
     const { look, think, act, person } = this.ms;
     return {
       ...(end.app ? { app: end.app } : {}),
@@ -80,10 +81,12 @@ export class FlightReport {
       ms: { total: this.now() - this.started, look, think, act: act - person, person },
       log: this.log,
       note: NOTE,
-      type: photo.type,
-      image: photo.image,
-      width: photo.width,
-      height: photo.height,
+      ...(photo && {
+        type: photo.type,
+        image: photo.image,
+        width: photo.width,
+        height: photo.height,
+      }),
     };
   }
 }

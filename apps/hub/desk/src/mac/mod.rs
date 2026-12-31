@@ -14,6 +14,7 @@ mod press;
 mod quiet;
 mod screen;
 mod seat;
+mod session;
 mod tabs;
 mod tree;
 
@@ -359,7 +360,11 @@ impl Desk for MacDesk {
                 capture::family_thumb(&self.family(&w), w.number)
             }
             "thumb" => capture::thumb(self.window(args)?.number),
-            "idle" => Ok(json!({ "idle_s": input::idle() })),
+            "idle" => Ok(json!({ "idle_s": input::idle(), "locked": session::locked() })),
+            "awake" => {
+                session::awake();
+                Ok(json!({}))
+            }
             "cursor" => {
                 let p = input::cursor();
                 Ok(json!({ "x": p.x.round() as i64, "y": p.y.round() as i64 }))

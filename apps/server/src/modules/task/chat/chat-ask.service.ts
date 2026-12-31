@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseService, Database, Forbidden, HubDevices } from '../../platform';
 import { AgentEdit } from '../agent/agent-edit';
+import { ScheduleRepository } from '../schedule/schedule.repository';
 import { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
 import type { AskAgentInput } from './chat-ask.input';
@@ -109,9 +110,14 @@ export class ChatAskService extends BaseService {
   ): Promise<Chat> {
     const now = new Date();
     const refs = await this.refs.photos(actor, images);
+    const spaceId = actor.requireSpace();
+    const hubId = await this.hubDevices.hubOf(actor);
     return this.transaction(async (tx) => {
-      const chat = await new ChatRepository(tx).lock(actor.requireSpace(), chatId);
-      chat.assertSender(deviceId);
+      const chat = await new ChatRepository(tx).lock(spaceId, chatId);
+      // 이 컴퓨터에서 하는 스케줄의 대화에는 그 앱도 말한다 (8r장): 앞 대화는 이미 이 컴퓨터의 회차에 실렸다
+      const here =
+        hubId !== null && (await new ScheduleRepository(tx).speaksOn(spaceId, chatId, hubId));
+      chat.assertSender(deviceId, here ? hubId : null);
       const talk = new ChatTalk(tx);
       const lead = await talk.partnerOf(chat, now);
       if (tuning) chat.tune(tuning.model, tuning.effort, lead.tool, now);

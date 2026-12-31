@@ -153,7 +153,8 @@ export class PageActs {
           );
     // 알아낸 이름: 흔한 메뉴 그림이고 쓴 글이 없으면 눌러 본다. 아니면 사람에게 한 번 묻고 답을 기억한다
     const doubt = !risky && guess && !this.icons.trusts(guess, wrote);
-    if (risky) await this.rules.ask(`"${risky}" 누르기${wrote}`, risky);
+    if (risky)
+      await this.rules.ask(`"${risky}" 누르기${wrote}`, risky, how === 'press' ? item : undefined);
     else if (doubt) await this.icons.ask(guess, wrote);
     if (risky || doubt) await this.rules.again(item);
     const { tab } = this.view;

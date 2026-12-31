@@ -124,10 +124,12 @@ type Reply = object | ((text: string) => object);
 class Screen implements DeskClient {
   readonly ops: string[] = [];
   app = 'chrome';
+  locked = false;
   constructor(readonly url: string) {}
   async call(op: string, _args: Args = {}): Promise<unknown> {
     this.ops.push(op);
     const w = { window: 'w1', app: this.app, title: '주문 - Google Chrome' };
+    if (op === 'idle') return { idle_s: 0, locked: this.locked };
     if (op === 'windows') return { windows: [{ ...w, front: true }] };
     if (op === 'front') return w;
     if (op === 'focus') return { front: true };
@@ -209,11 +211,11 @@ async function setup(
     },
     ...over,
   };
-  const run = async () => {
+  const run = async (more: Args = {}) => {
     try {
       const verb = hand.verbs.do;
       assert.ok(verb);
-      return (await verb.run({ goal: '주문하기' }, ctx)) as Record<string, unknown>;
+      return (await verb.run({ goal: '주문하기', ...more }, ctx)) as Record<string, unknown>;
     } finally {
       link.close();
       const list = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
@@ -570,4 +572,41 @@ test('직접 연결이 꺼진 채 앱의 대화에서 Chrome 일을 하면 그 �
   rmSync(script.file);
   await script.run();
   assert.equal(script.link.view().offer, undefined);
+});
+
+test('화면이 잠겨 있으면 이미 이어진 Chrome에서 새 탭으로 하고 화면은 보지 않는다', {
+  skip,
+}, async () => {
+  const { run, desk, link, looked } = await setup('/next', [
+    (t) => ({ do: [{ press: n(t, '여기') }] }),
+    DONE,
+  ]);
+  desk.locked = true;
+  assert.ok(await link.connect(10_000, true), '잠기기 전에 이어져 있었다');
+  const out = await run({ url: `${base}/next` });
+  assert.equal(out.done, true, JSON.stringify(out));
+  assert.equal(out.way, 'page');
+  assert.equal(out.image, undefined);
+  assert.deepEqual(looked, []);
+  assert.deepEqual([...new Set(desk.ops)], ['idle']);
+});
+
+test('화면이 잠겨 있으면 새로 붙지 않고, 다른 앱의 일은 잠겼다고 바로 끝낸다', {
+  skip,
+}, async () => {
+  const { run, desk, link } = await setup('/next', []);
+  desk.locked = true;
+  await assert.rejects(run({ url: `${base}/next` }), (e) => code(e) === 'locked');
+  assert.equal(link.open, null);
+  const other = await setup('/next', []);
+  other.desk.locked = true;
+  await other.link.connect(10_000, true);
+  await assert.rejects(other.run({ app: '회계' }), (e) => code(e) === 'locked');
+});
+
+test('잠긴 화면에서도 허락한 사이트 밖은 열지 않는다', { skip }, async () => {
+  const { run, desk, link } = await setup('/next', [], [], { site: () => false });
+  desk.locked = true;
+  await link.connect(10_000, true);
+  await assert.rejects(run({ url: `${base}/next` }), (e) => code(e) !== 'locked');
 });

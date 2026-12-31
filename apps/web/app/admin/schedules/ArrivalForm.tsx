@@ -47,6 +47,8 @@ export function ArrivalForm({
       trigger: s.trigger,
       afterId: null,
       dailyMax,
+      targetHubId: s.targetHubId,
+      graceMinutes: s.graceMinutes,
     });
   }
 

@@ -1,7 +1,6 @@
-import { BaseEntity, RuleViolation, TableEntity, type Unchecked, ValueList } from '../../platform';
+import { BaseEntity, RuleViolation, TableEntity, type Unchecked } from '../../platform';
 import { Task } from '../task/task';
 import {
-  SCHEDULE_MODE,
   type ScheduleDeliver,
   type ScheduleDestination,
   type ScheduleNew,
@@ -10,6 +9,8 @@ import {
 import { SchedulePolicy } from './schedule.policy';
 import { ScheduleView } from './schedule.view';
 import { ScheduleRecipe } from './schedule-recipe.policy';
+import { ScheduleRequest } from './schedule-request.policy';
+import { ScheduleWhen } from './schedule-when.policy';
 
 // 스케줄 하나 (task.schedules, 7단계). 정해진 시각에 지시대로 작업을 만든다. 하트비트를 넓힌 것이다.
 // 2차 5단계에서 자동화 레시피가 되었다 (새 표 없이): 언제(계기) · 누가(담당) · 무엇을(지시 · 지킬 것) · 받을 것 · 어디로.
@@ -29,10 +30,9 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   static readonly MINUTELY = 'minutely';
   /** 한 번 실행 (2026-11-27, 캘린더): run_at에 한 번 돌고 저절로 꺼진다 */
   static readonly ONCE = 'once';
-  static readonly TITLE_MAX = 120;
-  static readonly INSTRUCTION_MAX = 4000;
-  /** 하루 한도의 끝 (5분마다 하루 내내면 288번) */
-  static readonly DAILY_MAX_LIMIT = 288;
+  static readonly TITLE_MAX = ScheduleRecipe.TITLE_MAX;
+  static readonly INSTRUCTION_MAX = ScheduleRecipe.INSTRUCTION_MAX;
+  static readonly DAILY_MAX_LIMIT = ScheduleRecipe.DAILY_MAX_LIMIT;
   static readonly DEFAULT_INSTRUCTION = [
     '정기 확인입니다. 맡은 목표와 진행 중인 일을 확인합니다.',
     '할 일이 있으면 하거나 팀에게 맡기고, 없으면 확인한 것을 짧게 보고하고 끝냅니다.',
@@ -44,14 +44,12 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   static readonly AFTER = 'after';
   static readonly ARRIVE = 'arrive';
   static readonly RULES_MAX = ScheduleRecipe.RULES_MAX;
-  /** 스케줄이 만든 작업의 request_id 앞부분 */
-  static readonly REQUEST_PREFIX = 'schedule:';
-  private static readonly MINUTES_PER_DAY = 1440;
   /** 앞 일이 끝나지 않으면 이만큼 뒤에 다시 본다 */
   private static readonly POSTPONE_MS = 5 * 60_000;
   /** 이만큼 늦으면 알린다 */
   private static readonly LATE_MS = 60 * 60_000;
-  private static readonly ALL_DAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+  /** 고른 컴퓨터가 꺼져 있으면 이만큼 뒤에 다시 본다 */
+  private static readonly HUB_MS = 60_000;
 
   /** 새 스케줄. 설정은 configure로 정한다 (만들 때도 같은 규칙) */
   static open(spaceId: string, settings: Partial<Unchecked<ScheduleRow>>, now: Date): Schedule {
@@ -63,7 +61,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
         agent_id: null,
         mode: Schedule.DAILY,
         at_minute: 9 * 60,
-        weekdays: Schedule.ALL_DAYS,
+        weekdays: ScheduleWhen.ALL_DAYS,
         every_hours: null,
         every_minutes: null,
         run_at: null,
@@ -78,6 +76,8 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
         flow_id: null,
         chat_id: null,
         project_id: null,
+        target_hub_id: null,
+        grace_minutes: null,
         daily_max: 3,
         run_day: null,
         day_runs: 0,
@@ -138,13 +138,23 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     return this.row.deliver;
   }
 
-  /** 자동화가 걸린 프로젝트 (C). 대화로 보내면 새 대화도 그곳에 묶는다 */
-  get place(): { project_id: string | null } {
-    return { project_id: this.row.project_id };
+  /** 자동화가 걸린 프로젝트 (C)와 일할 컴퓨터 (8r장). 대화로 보내면 새 대화도 그곳에 묶는다 */
+  get place(): { project_id: string | null; target_hub_id: string | null } {
+    return { project_id: this.row.project_id, target_hub_id: this.row.target_hub_id };
+  }
+
+  /** 일할 컴퓨터. null이면 서버 */
+  get hubId(): string | null {
+    return this.row.target_hub_id;
+  }
+
+  /** 지금 볼 차례의 본래 시각 (미루는 동안에도 그대로) */
+  get slot(): Date | null {
+    return this.row.late_from ?? this.row.next_run_at;
   }
 
   /**
-   * 설정을 한 번에 바꾼다. 매일이면 at_minute와 요일, N시간마다면 every_hours, N분마다면 every_minutes만 쓴다.
+   * 설정을 한 번에 바꾼다. 주기의 칸은 ScheduleWhen, 레시피의 칸은 ScheduleRecipe가 본다.
    * 켜면 지금 뒤의 첫 시각을 다음 시각으로 정하고, 끄면 지운다. 오늘 센 수(day_runs)는 그대로 둔다
    */
   configure(settings: Partial<Unchecked<ScheduleRow>>, now: Date): void {
@@ -159,7 +169,10 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       run_at: runAt = null,
       time_zone: timeZone = '',
       instruction = '',
-      destination = Schedule.TASK,
+      target_hub_id: hubId = null,
+      grace_minutes: grace = null,
+      // 컴퓨터에서 하는 일은 늘 그 컴퓨터를 고른 대화로 돈다
+      destination = hubId === null ? Schedule.TASK : Schedule.CHAT,
       deliver = null,
       rules = '',
       trigger = Schedule.TIME,
@@ -171,6 +184,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     } = ScheduleRecipe.kept(this.row, settings);
     const recipe = ScheduleRecipe.check({
       id: this.id,
+      title,
       destination,
       agent_id: agentId,
       instruction,
@@ -179,45 +193,34 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       trigger,
       after_id: afterId,
       flow_id: flowId,
+      target_hub_id: hubId,
+      daily_max: dailyMax,
     });
-    const name = title.trim();
-    if (name.length < 1 || name.length > Schedule.TITLE_MAX)
-      throw new RuleViolation(`이름은 1~${Schedule.TITLE_MAX}자예요`);
-    if (!ValueList.has(SCHEDULE_MODE, mode))
-      throw new RuleViolation(`주기는 ${SCHEDULE_MODE.join(' · ')} 중 하나예요`);
-    SchedulePolicy.assertTimeZone(timeZone);
-    if (instruction.length > Schedule.INSTRUCTION_MAX)
-      throw new RuleViolation(`지시는 ${Schedule.INSTRUCTION_MAX}자까지예요`);
-    if (agentId === null && instruction.trim() === '')
-      throw new RuleViolation('담당을 정하지 않으면 지시를 적어 주세요');
-    const daily = mode === Schedule.DAILY;
-    if (daily && (atMinute === null || atMinute < 0 || atMinute >= Schedule.MINUTES_PER_DAY))
-      throw new RuleViolation('매일이면 시각(00:00~23:59)이 있어야 해요');
-    const days = [...new Set(weekdays)].sort((a, b) => a - b);
-    if (daily && (days.length === 0 || days.some((d) => !Schedule.ALL_DAYS.includes(d))))
-      throw new RuleViolation('요일을 하나 이상 골라 주세요 (월 1 ~ 일 7)');
-    SchedulePolicy.assertInterval(mode, everyHours, everyMinutes);
-    const once = mode === Schedule.ONCE;
-    if (once && runAt === null) throw new RuleViolation('한 번 실행이면 날짜와 시각이 있어야 해요');
-    if (once && recipe.trigger !== Schedule.TIME)
-      throw new RuleViolation('한 번 실행은 정한 시각에만 돌아요');
-    if (once && enabled && runAt !== null && runAt.getTime() <= now.getTime())
-      throw new RuleViolation('지난 시각이에요. 지금 뒤의 날짜 · 시각을 골라 주세요');
-    if (!Number.isInteger(dailyMax) || dailyMax < 1 || dailyMax > Schedule.DAILY_MAX_LIMIT)
-      throw new RuleViolation(`하루 한도는 1~${Schedule.DAILY_MAX_LIMIT}번이에요`);
-    this.put('title', name);
+    const when = ScheduleWhen.check(
+      {
+        mode,
+        at_minute: atMinute,
+        weekdays,
+        every_hours: everyHours,
+        every_minutes: everyMinutes,
+        run_at: runAt,
+        time_zone: timeZone,
+      },
+      recipe.trigger === Schedule.TIME,
+      enabled,
+      now,
+    );
+    this.put('title', title.trim());
     this.put('agent_id', agentId);
-    this.put('mode', mode);
-    this.put('at_minute', daily ? atMinute : null);
-    this.put('weekdays', daily ? days : Schedule.ALL_DAYS);
-    this.put('every_hours', mode === Schedule.HOURLY ? everyHours : null);
-    this.put('every_minutes', mode === Schedule.MINUTELY ? everyMinutes : null);
-    this.put('run_at', once ? runAt : null);
-    this.put('time_zone', timeZone);
+    for (const [name, value] of Object.entries(when)) this.put(name as keyof typeof when, value);
     this.put('instruction', instruction);
     // 회차를 쌓는 대화는 대화로 보내는 동안 그대로 둔다 (O-4: 상대는 늘 대표, 받을 것은 회차마다 싣는다).
     // 대화가 아닌 곳으로 보내게 바뀌면 놓는다 (다시 대화로 보내면 다음 차례에 새 대화를 연다)
-    if (recipe.destination !== Schedule.CHAT) this.put('chat_id', null);
+    // 컴퓨터를 바꿔도 놓는다: 앞 대화는 앞 컴퓨터의 것이다
+    if (recipe.destination !== Schedule.CHAT || (hubId !== null && hubId !== this.hubId))
+      this.put('chat_id', null);
+    this.put('target_hub_id', hubId);
+    this.put('grace_minutes', hubId === null ? null : grace);
     this.put('page_id', null);
     this.put('destination', recipe.destination);
     this.put('deliver', recipe.deliver);
@@ -243,7 +246,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
    * 지금 뒤의 첫 시각으로 간다 (놓친 만큼 몰아서 일하지 않는다). 작업을 만들지는 claimRun이 정한다
    */
   fire(now: Date): Date {
-    const slot = this.row.late_from ?? this.row.next_run_at;
+    const { slot } = this;
     if (!this.dueAt(now) || slot === null) throw new RuleViolation('아직 돌 때가 아니에요');
     this.put('last_run_at', now);
     this.put('late_from', null);
@@ -260,7 +263,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
    * 되풀이하는 스케줄은 그 전에 다음 차례가 오면 그 차례로 넘어간다. 한 시간 넘게 늦었으면 본래 시각을 돌려준다 (알릴 것)
    */
   postpone(now: Date): Date | null {
-    const slot = this.row.late_from ?? this.row.next_run_at;
+    const { slot } = this;
     if (!this.dueAt(now) || slot === null) throw new RuleViolation('아직 돌 때가 아니에요');
     const later = new Date(now.getTime() + Schedule.POSTPONE_MS);
     const next = this.row.mode === Schedule.ONCE ? null : this.after(now);
@@ -268,6 +271,28 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     this.put('late_from', skips ? null : slot);
     this.put('next_run_at', skips ? next : later);
     return !skips && now.getTime() - slot.getTime() >= Schedule.LATE_MS ? slot : null;
+  }
+
+  /**
+   * 고른 컴퓨터가 꺼져 있다 (8r장): 1분 뒤에 다시 본다. 본래 시각은 그대로 남아 켜지면 그 차례의 일로 한 번 돈다
+   */
+  await(now: Date): void {
+    this.put('late_from', this.slot);
+    this.put('next_run_at', new Date(now.getTime() + Schedule.HUB_MS));
+  }
+
+  /**
+   * 고른 컴퓨터에서 이 차례를 하기에 너무 늦었으면 (기다릴 시간이 지났거나 다음 차례가 왔으면) 건너뛰고 그 시각을 돌려준다.
+   * 아직이면 null. 한 번 실행은 건너뛰면 꺼진다
+   */
+  giveUp(now: Date): Date | null {
+    const { slot } = this;
+    const next = slot && this.hubId !== null ? ScheduleWhen.given(this.row, slot, now) : undefined;
+    if (next === undefined) return null;
+    this.put('late_from', null);
+    this.put('next_run_at', next);
+    if (next === null) this.put('enabled', false);
+    return slot;
   }
 
   /**
@@ -302,16 +327,27 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     if (chatId !== null && this.row.destination === Schedule.CHAT) this.put('chat_id', chatId);
   }
 
-  /** 앱에서 켜고 끈다 (계기 arrive라 다음 시각이 없다) */
-  switch(on: boolean): void {
-    this.put('enabled', on);
+  /**
+   * 대화에서 승인한 레시피 (O-3): 그 대화에 묶고, 컴퓨터를 고르지 않았으면 그 대화의 컴퓨터에서 한다 (8r장, 방금 한 일을
+   * 자동화로). 다른 컴퓨터를 골랐으면 묶지 않는다: 처음 돌 때 그 컴퓨터의 대화를 연다
+   */
+  bornIn(chatId: string, hubId: string | null): void {
+    if (this.row.destination !== Schedule.CHAT) return;
+    if (this.hubId !== null && this.hubId !== hubId) return;
+    this.put('target_hub_id', hubId);
+    this.bindChat(chatId);
   }
 
-  /** 자동화 건강 검사 (2026-11-20): 잇달아 실패한 레시피를 끈다. 관리자가 고쳐서 다시 켠다 */
-  stopFailing(): void {
-    this.put('enabled', false);
+  /** 앱에서 켜고 끈다. 잇달아 실패한 레시피도 이렇게 끈다 (자동화 건강 검사 2026-11-20, 관리자가 고쳐서 다시 켠다) */
+  switch(on: boolean, now: Date): void {
+    this.put('enabled', on);
     this.put('late_from', null);
-    this.put('next_run_at', null);
+    this.put('next_run_at', on && this.row.trigger === Schedule.TIME ? this.after(now) : null);
+  }
+
+  /** 이 차례의 실행 기록 자리 (아직 일이 없다) */
+  runAt(slot: Date) {
+    return { spaceId: this.spaceId, scheduleId: this.id, slot, taskId: null };
   }
 
   /**
@@ -353,15 +389,9 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     return this.row.instruction.trim() || Schedule.DEFAULT_INSTRUCTION;
   }
 
-  /** 작업의 request_id(task)나 대화 회차의 requestId(chat)에서 그 일을 만든 스케줄. 스케줄의 일이 아니면 null */
-  static sourceOf(requestId: string | null): string | null {
-    const match = /^schedule:([0-9a-f-]{36}):/.exec(requestId ?? '');
-    return match ? (match[1] as string) : null;
-  }
-
   /** 이 스케줄이 만든 작업의 request_id 앞부분 (앞 작업이 끝났는지 볼 때) */
   get requestPrefix(): string {
-    return `${Schedule.REQUEST_PREFIX}${this.id}:`;
+    return ScheduleRequest.prefixOf(this.id);
   }
 
   /** 이 시각에 만드는 작업의 request_id. 에이전트가 두 번 돌아도 작업은 하나다 */
@@ -374,20 +404,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   }
 
   private after(now: Date): Date {
-    const r = this.row;
-    if (r.mode === Schedule.ONCE) {
-      if (r.run_at === null || r.run_at.getTime() <= now.getTime())
-        throw new RuleViolation('지난 시각이에요. 지금 뒤의 날짜 · 시각을 골라 주세요');
-      return r.run_at;
-    }
-    if (r.mode === Schedule.MINUTELY)
-      return SchedulePolicy.nextMinutely(
-        r.every_minutes ?? SchedulePolicy.MINUTES_MIN,
-        r.time_zone,
-        now,
-      );
-    return r.mode === Schedule.DAILY
-      ? SchedulePolicy.nextDaily(r.at_minute ?? 0, r.weekdays, r.time_zone, now)
-      : SchedulePolicy.nextHourly(r.every_hours ?? 1, r.time_zone, now);
+    return ScheduleWhen.next(this.row, now);
   }
 }

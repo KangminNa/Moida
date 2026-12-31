@@ -42,6 +42,8 @@ export class ChatTurn {
     private readonly late = false,
     /** 일하는 폴더: 없이 시작했는가(open), 화면에서 하다 붙였는가(entered). 폴더를 고르고 시작했으면 null */
     private readonly folder: 'open' | 'entered' | null = null,
+    /** 스케줄이 맡긴 회차인가 (서버의 ScheduleRequest). 끝낼 때 run_result로 한 줄을 남긴다 (docs/허브.md 8r장) */
+    private readonly auto = false,
   ) {}
 
   /** 지시문에 실린 덧붙인 말의 번호 */
@@ -109,6 +111,7 @@ export class ChatTurn {
         : null,
       chat.flag('late'),
       chat.child('entered').text('found') ? 'entered' : chat.text('workDir') ? null : 'open',
+      chat.text('requestId').startsWith('schedule:'),
     );
   }
 
@@ -135,6 +138,7 @@ export class ChatTurn {
     if (this.targetHubId && this.folder === 'open' && !reply)
       parts.push(prompts.fill('chat-folderless', {}));
     if (this.redirect) parts.push(prompts.fill('chat-redirect', this.redirect));
+    if (this.auto && !reply) parts.push(prompts.fill('chat-auto', {}));
     return parts.join('\n\n');
   }
 }

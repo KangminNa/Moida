@@ -25,6 +25,8 @@ export interface HubCheck {
 export interface HubFolderDesk {
   /** 그 허브의 살아 있는 파일 권한 (거두거나 그 컴퓨터에서 끈 것 빼고). 없는 허브면 NotFound */
   granted(actor: Actor, hubId: string): Promise<HubFolder[]>;
+  /** 관리자의 컴퓨터인가 (스케줄을 할 컴퓨터, 8r장). 팀원의 컴퓨터 · 없는 컴퓨터면 false */
+  owned(spaceId: string, hubId: string): Promise<boolean>;
   /** 그 컴퓨터에 저장소 사본을 more개(기본 하나) 더 둘 수 있는가 (O2). 넘으면 RuleViolation workspace_limit */
   assertCopyRoom(actor: Actor, hubId: string, more?: number): Promise<void>;
   /**
@@ -58,6 +60,11 @@ export class HubFolders {
 
   granted(actor: Actor, hubId: string): Promise<HubFolder[]> {
     return this.open().granted(actor, hubId);
+  }
+
+  /** 스케줄을 할 컴퓨터 (2026-12-31, docs/허브.md 8r장) */
+  owned(spaceId: string, hubId: string): Promise<boolean> {
+    return this.open().owned(spaceId, hubId);
   }
 
   /** 작업 공간 (O2 2026-12-22, docs/허브.md 5n): 새 대화를 열기 전에 사본의 수를 본다 */

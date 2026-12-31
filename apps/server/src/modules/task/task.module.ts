@@ -57,10 +57,7 @@ import { ProjectQuery } from './project/project.query';
 import { RunnerController } from './runner/runner.api';
 import { RunnerQuery } from './runner/runner.query';
 import { RunnerService } from './runner/runner.service';
-import { ScheduleController } from './schedule/schedule.api';
 import { ScheduleJob } from './schedule/schedule.job';
-import { ScheduleQuery } from './schedule/schedule.query';
-import { ScheduleService } from './schedule/schedule.service';
 import { ScheduleFollowHandler } from './schedule/schedule-follow.handler';
 import { SettingApplyHandler } from './setting-change/setting-apply.handler';
 import { SettingQuery } from './setting-change/setting-change.query';
@@ -92,6 +89,7 @@ import { TaskNotices } from './task-notices';
 import { TaskOutputs } from './task-outputs';
 import { TaskProfile } from './task-profile';
 import { TaskProjects } from './task-projects';
+import { TaskSchedules } from './task-schedules';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
@@ -128,9 +126,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ApprovalService,
     UsageQuery,
     AiPriceService,
-    ScheduleQuery,
-    ScheduleService,
-    ScheduleJob,
+    ...TaskSchedules.PROVIDERS,
     RunnerQuery,
     RunnerService,
     AiLoginQuery,
@@ -211,7 +207,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     UsageController,
     AiPriceController,
     AiLoginController,
-    ScheduleController,
+    ...TaskSchedules.CONTROLLERS,
     RunnerController,
     ...TaskSkills.CONTROLLERS,
     ...TaskProfile.CONTROLLERS,

@@ -52,4 +52,11 @@ export const STOP = new Set([
   'not_shared',
   'owner_only',
   'no_hand',
+  'locked',
 ]);
+
+/** 그때 Moda에게 돌려주는 말 */
+export function stopLine(code: string, message: string): string {
+  if (code !== 'locked') return `권한이 없어요: ${message}`;
+  return `${message}. 잠금을 풀면 앱이 이 대화에 이어서 하라고 알려요. 다른 방법으로 다시 하지 말고 run_result에 held로 남기고 끝내세요`;
+}

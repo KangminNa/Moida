@@ -5,6 +5,7 @@ import type { DeskClient } from './desk-client';
 import { DeskEffect } from './desk-effect';
 import type { Eyes } from './desk-eyes';
 import { DeskFront } from './desk-front';
+import { DeskLock } from './desk-lock';
 import { DeskOpen } from './desk-open';
 import { DeskOverview, PHOTO_AREA } from './desk-overview';
 import { DeskPolicy } from './desk-policy';
@@ -130,7 +131,7 @@ export class DesktopHand implements HandDriver {
       (w, c) => this.opener.use(w, c).finally(() => this.stage.at(w)),
       wait,
     );
-    this.verbs = front.all({
+    const verbs = front.all({
       ...this.whole.verbs(
         () => this.current,
         () => this.need(),
@@ -240,6 +241,7 @@ export class DesktopHand implements HandDriver {
       }),
       key: write((w, args, ctx, quiet) => typing.key(w, args, ctx, quiet)),
     });
+    this.verbs = new DeskLock(quiet).all(verbs);
   }
 
   async matches(cond: Condition, signal: AbortSignal): Promise<boolean> {

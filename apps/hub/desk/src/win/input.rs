@@ -15,6 +15,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
 
+use super::session;
 use crate::glide;
 use crate::keys::{Combo, Key, Modifier, Named};
 use crate::proto::{DeskError, DeskResult};
@@ -161,7 +162,7 @@ pub fn idle() -> DeskResult {
         return Err(DeskError::new("error", "마지막 입력 시각을 읽지 못했어요"));
     }
     let ms = unsafe { GetTickCount() }.wrapping_sub(info.dwTime);
-    Ok(json!({ "idle_s": ms / 1000 }))
+    Ok(json!({ "idle_s": ms / 1000, "locked": session::locked() }))
 }
 
 /** 지금 커서 자리에서 왼쪽 누르기 */

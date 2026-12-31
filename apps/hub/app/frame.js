@@ -5,6 +5,7 @@ const frameWaits = () =>
   (state.webAdd?.ask ? 1 : 0) +
   state.asks.length +
   state.watches.filter((w) => w.draft).length +
+  heldItems().filter((i) => i.state === 'held' || i.state === 'pressed').length +
   jobAll().filter(jobWaits).length;
 const frameTodos = () => (state.todos?.items ?? []).filter((i) => i.stage !== 'doing').length;
 
@@ -36,6 +37,7 @@ function railView() {
     { class: 'rail', 'aria-label': '메뉴' },
     railButton('stack', '작업', at === 'job', go('job')),
     railButton('bell', '알림', at === 'notice', go('notice'), frameWaits()),
+    state.autos?.can && railButton('clock', '자동화', at === 'autos', () => autoOpen()),
     railButton('list', '할 일', at === 'todos', go('todos'), frameTodos()),
     railButton('plug', '연결', links, () => settingsOpen('연결')),
     railButton('gear', '설정', at === 'settings' && !links, () => settingsOpen('권한')),
@@ -65,6 +67,7 @@ function noticeView() {
   const rows = [
     waitCards(),
     askCards(),
+    heldCards(),
     jobs.length > 0 && h('div', { class: 'lab' }, '답을 기다리는 작업'),
     jobs.map((i) =>
       workRow(

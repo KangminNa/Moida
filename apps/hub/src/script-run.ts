@@ -1,10 +1,10 @@
 import { ALONE, type Lane } from './acting-lock';
 import { ConfirmWait } from './confirm-wait';
-import { type ConfirmDetail, DANGEROUS, HandError, modeOf, type VerbContext } from './hands';
+import { DANGEROUS, HandError, modeOf, type VerbContext } from './hands';
 import type { ExactStep } from './l2';
 import { type Hand, Permits } from './permits';
 import { RepeatGuard } from './repeat-guard';
-import { RETRY, type RunDeps, RunEnd, STOP } from './run-deps';
+import { RETRY, type RunDeps, RunEnd, STOP, stopLine } from './run-deps';
 import { brief, type EndStatus, type ScriptSpec, type StepSpec } from './script';
 import { Rehearsal, StepFail } from './script-rehearsal';
 import { StepLabel } from './step-label';
@@ -139,9 +139,8 @@ export class ScriptRun {
       this.deps.emit('step.fail', { step: i, code: error.code, message: brief(error.message) });
       if (error.code === 'paused') throw new RunEnd('stopped', '멈춰 있어요');
       if (error.code === 'declined') throw new RunEnd('stopped', '사람이 거절했어요');
-      if (error.code === 'unconfirmed')
-        throw new RunEnd('failed', '그 컴퓨터에서 확인하지 않았어요 (자리에 없었어요)');
-      if (STOP.has(error.code)) throw new RunEnd('failed', `권한이 없어요: ${error.message}`);
+      if (error.code === 'unconfirmed') throw new RunEnd('failed', this.confirms.left);
+      if (STOP.has(error.code)) throw new RunEnd('failed', stopLine(error.code, error.message));
       // l2_turns 0 (hub_look · hub_act): Moda가 화면을 보며 직접 끌고 가는 짧은 스크립트라 묻지 않고 바로 끝낸다.
       // 물은 채로 두면 허브가 그 스크립트에 묶여 Moda의 다음 hub_look이 줄에 선다
       if (this.script.limits.l2_turns === 0)
@@ -239,12 +238,13 @@ export class ScriptRun {
       return this.live();
     }
     this.confirms.reset();
-    const ask = async (what: string, detail?: ConfirmDetail): Promise<boolean> => {
+    const ask: VerbContext['ask'] = async (what, detail, later) => {
       const q = {
         hand: step.hand,
         verb: step.verb,
         what,
         ...(detail ? { detail } : {}),
+        ...(later ? { later } : {}),
         target,
         goal: this.script.goal,
         aim: StepLabel.aim(step),

@@ -1,4 +1,5 @@
 import type { VerbContext } from '../hands';
+import { LabelBook } from '../label-book';
 import type { AppFeature, NoteBook, NotePlace } from '../note-book';
 import type { DeskBrowser } from './desk-browser';
 import type { DeskWindowFull } from './desk-overview';
@@ -145,6 +146,12 @@ export class FlightNotes {
   async at(w: DeskWindowFull | null): Promise<void> {
     this.rect = w?.rect;
     if (w && this.book) this.seat = await this.place(w, this.seat);
+  }
+
+  /** 앱이 새로 연 탭: 창을 보지 않아도 어느 사이트인지 안다 (시크릿 창이 아니다) */
+  on(url: string): void {
+    const site = LabelBook.site(url);
+    if (this.book && HOST.test(site)) this.seat = { app: '', site, window: '' };
   }
 
   /** 새 모델이 처음 읽는다: 앞에 알린 것도 다시 */

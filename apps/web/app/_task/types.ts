@@ -74,6 +74,7 @@ import type {
   ScheduleListView,
   ScheduleView,
 } from '../../../server/src/modules/task/schedule/schedule.view';
+import type { ScheduleRunListView } from '../../../server/src/modules/task/schedule-run/schedule-run.view';
 import type {
   SkillDetailView,
   SkillListView,
@@ -172,6 +173,8 @@ export type ApiCallLine = ReturnType<ApiCallLineView['toJSON']>;
 export type ExternalToolOAuthStart = ReturnType<OAuthStartView['toJSON']>;
 export type Schedule = ReturnType<ScheduleView['toJSON']>;
 export type ScheduleList = ReturnType<ScheduleListView['toJSON']>;
+/** 스케줄 하나의 지난 실행 (docs/허브.md 8r장) */
+export type ScheduleRunList = ReturnType<ScheduleRunListView['toJSON']>;
 export type Usage = ReturnType<UsageView['toJSON']>;
 export type UsageAgent = Usage['agents'][number];
 export type UsageWindow = Usage['plan'][number];

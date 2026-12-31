@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { RuleViolation } from '../../platform';
 import { Schedule } from './schedule';
 import { SchedulePolicy } from './schedule.policy';
+import { ScheduleRequest } from './schedule-request.policy';
 
 // 스케줄의 시각 계산 · 하루 한도 · 작업 만들기. DB 없이 돈다.
 
@@ -366,9 +367,9 @@ describe('Schedule', () => {
 
   test('일을 만든 레시피: 작업의 request_id · 회차의 요청에서', () => {
     const id = '0193f5a2-0000-7000-8000-000000000001';
-    assert.equal(Schedule.sourceOf(`schedule:${id}:2026-11-06T00:00:00.000Z`), id);
-    assert.equal(Schedule.sourceOf(`chat:${id}:1`), null);
-    assert.equal(Schedule.sourceOf(null), null);
+    assert.equal(ScheduleRequest.sourceOf(`schedule:${id}:2026-11-06T00:00:00.000Z`), id);
+    assert.equal(ScheduleRequest.sourceOf(`chat:${id}:1`), null);
+    assert.equal(ScheduleRequest.sourceOf(null), null);
   });
 });
 
