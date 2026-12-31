@@ -63,6 +63,8 @@ export interface VerbContext {
    * sites가 있는데 주소를 모르면(null) false
    */
   site(url: string | null): boolean;
+  /** 이 파일을 읽어도 된다고 사람이 권한을 주었는가. 스크립트의 범위는 보지 않는다: 페이지에 올릴 파일은 할 일에 적힌 것만이고 늘 묻는다 */
+  file?(path: string): boolean;
   /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
   ask(summary: string, detail?: ConfirmDetail): Promise<boolean>;
   /** 사람이 이미 이 글을 이 상대에게 보내라고 눌렀나 (지켜보는 대화의 답, V5b). 앱 안에서만 준다 */

@@ -9,8 +9,11 @@ export type RoutineStep =
   /** 글 쓰기. 값은 앞에 누른 칸의 이름 (모르면 빈 글자) */
   | { readonly type: string }
   | { readonly key: string; readonly why: string }
-  /** 두 번 눌러 열기 · 보내기: 이름으로 이어 누르지 않고 보고 따라 할 글로만 쓴다 (정답지) */
+  /** 두 번 눌러 열기 · 오른쪽 클릭 · 파일 넣기 · 끌기 · 보내기: 이름으로 이어 누르지 않고 보고 따라 할 글로만 쓴다 (정답지) */
   | { readonly double: string }
+  | { readonly right: string }
+  | { readonly file: string }
+  | { readonly drag: string; readonly to: string }
   | { readonly send: 'enter' | 'button' };
 
 /** 막힌 곳 하나. at은 사람 이름과 글이 없는 말, why는 run-did.ts의 Why */

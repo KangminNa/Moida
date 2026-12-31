@@ -1,4 +1,4 @@
-import type { ItemKind, SnapDocument } from './page-shapes';
+import type { ItemKind, PagePart, SnapDocument } from './page-shapes';
 
 // 문서 하나의 요소들을 번호로 묻는 자리 (page-snap.ts가 쓴다)
 
@@ -13,9 +13,12 @@ const PRESS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'image'
 const SECRET_FILL = /^(current-password|new-password|one-time-code|cc-)/;
 const SECRET_NAME =
   /비밀번호|패스워드|인증\s*번호|보안\s*(번호|코드)|카드\s*번호|주민\s*(등록)?\s*번호|\b(password|passcode|otp|cvc|cvv|card number|security code)\b/i;
-const SEARCH_NAME = /검색|찾기|\bsearch\b/i;
+/** 표의 이름 상자에 치는 것도 칸을 찾는 것이다 */
+const SEARCH_NAME = /검색|찾기|\bsearch\b|^이름 상자|^name box/i;
 /** 이보다 작은 틀 · 칸은 보이지 않는 것 (px) */
 const TINY = 4;
+/** 이보다 큰 그림은 단추가 아니라 표 · 지도처럼 일하는 화면이다 (px) */
+const BOARD = { w: 300, h: 150 };
 
 export class SnapNodes {
   readonly frame: string;
@@ -23,6 +26,7 @@ export class SnapNodes {
   readonly root: number;
   /** 라벨 → 그 라벨이 가리키는 체크 · 라디오 · 칸 */
   readonly labels: ReadonlyMap<number, number>;
+  private readonly s: readonly string[];
   private readonly children: number[][];
   private readonly layout = new Map<number, number>();
   private readonly click: ReadonlySet<number>;
@@ -33,8 +37,10 @@ export class SnapNodes {
 
   constructor(
     private readonly doc: SnapDocument,
-    private readonly s: readonly string[],
+    /** 이 문서가 든 덩이 */
+    readonly part: PagePart,
   ) {
+    this.s = part.snap.strings;
     const { nodes, layout } = doc;
     this.frame = this.str(doc.frameId);
     this.url = this.str(doc.documentURL);
@@ -138,6 +144,10 @@ export class SnapNodes {
     return this.click.has(i);
   }
 
+  draggable(i: number): boolean {
+    return this.attr(i, 'draggable').toLowerCase() === 'true';
+  }
+
   checked(i: number): boolean {
     return this.checks.has(i);
   }
@@ -170,7 +180,27 @@ export class SnapNodes {
   }
 
   secret(i: number, name: string): boolean {
-    if (!['text', 'set'].includes(this.kind(i))) return false;
+    return ['text', 'set'].includes(this.kind(i)) && this.guarded(i, name);
+  }
+
+  /** 고칠 수 없는 칸의 값. 비밀 칸이면 없는 것으로 */
+  fixed(i: number, name: string): string {
+    return this.held(i) && !this.guarded(i, name) ? this.typed(i) : '';
+  }
+
+  /** 글을 칠 수는 없고 누르면 고르는 창이 열리는 칸 */
+  held(i: number): boolean {
+    const type = this.attr(i, 'type').toLowerCase();
+    return this.tag(i) === 'INPUT' && this.locked(i) && !PRESS.has(type) && type !== 'file';
+  }
+
+  /** 표 · 지도처럼 그림으로 그린 큰 화면 */
+  board(i: number): boolean {
+    const [, , w = 0, h = 0] = this.box(i);
+    return this.tag(i) === 'CANVAS' && w >= BOARD.w && h >= BOARD.h && this.reachable(i);
+  }
+
+  private guarded(i: number, name: string): boolean {
     const type = this.attr(i, 'type').toLowerCase();
     const said = [name, this.attr(i, 'name'), this.attr(i, 'placeholder')];
     return (

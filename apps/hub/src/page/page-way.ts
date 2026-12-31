@@ -38,7 +38,20 @@ export class PageWay {
   /** 켜져 있고, 이 창이 직접 연결할 수 있는 Chrome인가 (다른 브라우저 · Canary는 아니다) */
   fits(w: DeskWindow, ctx: VerbContext): boolean {
     // 사람이 글과 상대를 정해 둔 답장(V5b)은 보내기 칸을 화면으로 확인하는 길로만 한다
-    if (!this.willing || ctx.sends) return false;
+    return this.willing && !ctx.sends && PageWay.chrome(w);
+  }
+
+  /** 꺼진 채 Chrome 일을 했다: 앱의 대화에서 시킨 일이면 그 대화에 켜기를 한 번 권한다 */
+  offer(w: DeskWindow, ctx: VerbContext): void {
+    if (ctx.chat && this.offers(ctx) && PageWay.chrome(w)) this.link.offer(ctx.chat);
+  }
+
+  /** 켜기를 권할 수 있는 대화인가. 대화를 모르는 일은 스크립트의 번호가 대신 온다 */
+  offers(ctx: VerbContext): boolean {
+    return this.link.fresh && !!ctx.chat && ctx.chat !== ctx.scriptId;
+  }
+
+  private static chrome(w: DeskWindow): boolean {
     return w.bundle
       ? w.bundle.toLowerCase() === 'com.google.chrome'
       : ['chrome', 'google chrome'].includes(w.app.toLowerCase());
@@ -64,14 +77,23 @@ export class PageWay {
     if (!wire) return null;
     const tab = await PageTab.find(wire, url, w.title).catch(() => null);
     if (!tab) return null;
-    const view = new PageView(tab, wait, run.now, this.labels);
+    const view = new PageView(tab, wait, run.now, this.labels, (at) => {
+      try {
+        browser.check(at, ctx);
+        return true;
+      } catch {
+        return false;
+      }
+    });
     const asks: VerbContext = {
       ...ctx,
       ask: (what, detail) => run.out.timed('person', () => ctx.ask(what, detail)),
     };
     const talk = this.mind.open();
+    const { goal, steps } = run.task;
+    const said = [goal, ...steps.map((s) => s.do)].join('\n');
     try {
-      const acts = new PageActs(view, w.app, browser, asks, wait, this.guessed);
+      const acts = new PageActs(view, w.app, browser, asks, wait, this.guessed, said);
       return await new PageFlight(
         view,
         acts,

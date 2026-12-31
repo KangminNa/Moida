@@ -16,6 +16,9 @@ export type PilotAct =
   /** 목록의 탭 번호로 · 앱 열기 (V3a) */
   | { kind: 'tab'; n: number }
   | { kind: 'open'; app: string }
+  /** 페이지를 글로 보는 길에서만 하는 것 (8n-4장): 오른쪽 클릭 · 파일 넣기 · 끌어서 옮기기 */
+  | { kind: 'right' | 'file'; on: string }
+  | { kind: 'drag'; on: string; to: string }
   /** 보내기: at이 null이면 Enter로, 아니면 그 자리를 눌러서 */
   | { kind: 'send'; at: { x: number; y: number } | null; to: string; text: string };
 
@@ -130,6 +133,12 @@ export function actLabel(act: PilotAct): string {
       return `${act.n}번 탭으로`;
     case 'open':
       return `${act.app} 열기`;
+    case 'right':
+      return `"${act.on}" 오른쪽 클릭`;
+    case 'file':
+      return `"${act.on}"에 파일 넣기`;
+    case 'drag':
+      return `"${act.on}"을(를) "${act.to}"(으)로 끌기`;
     case 'send':
       return `${act.to || '지금 창'}에 보내기`;
   }

@@ -1,4 +1,5 @@
-import type { AxNode, Snapshot } from './page-shapes';
+import { PageFrames } from './page-frames';
+import type { PagePart } from './page-shapes';
 import { PageLost, type PageWire } from './page-wire';
 
 // 맡은 탭 하나 (docs/허브.md 8n장). 앞에 있는 창의 탭만 다루고, 어느 탭인지 하나로 정해지지 않으면 다루지 않는다.
@@ -23,6 +24,8 @@ const SAME_MAX = 4;
 /** 페이지에 심지 않고 따로 두는 자리의 이름 */
 const WORLD = 'moida';
 
+type Json = Readonly<Record<string, unknown>>;
+
 export class PageTab {
   dialog: PageDialog | null = null;
   /** 다른 페이지를 불러오는 중 */
@@ -31,6 +34,14 @@ export class PageTab {
   moves = 0;
   /** 누른 자리를 함께 보는 화면 (5d-10장) */
   saw: ((method: string, params: Readonly<Record<string, unknown>>) => void) | null = null;
+  /** 끌기를 Chrome이 넘겨주었다: 놓을 때까지의 자료 */
+  dragged: unknown = null;
+  /** 페이지가 파일 고르는 창을 열려고 했다: 파일을 넣을 칸. 창은 뜨지 않는다 */
+  picking: number | null = null;
+  /** 마지막으로 누른 틀: 키는 여기로 간다 */
+  private typing: string;
+  private readonly frames: PageFrames;
+  private framed = false;
   private readonly quiet: () => void;
 
   private constructor(
@@ -38,7 +49,13 @@ export class PageTab {
     readonly id: string,
     private readonly session: string,
   ) {
-    this.quiet = wire.listen(session, (method, params) => this.heard(method, params));
+    this.typing = session;
+    this.frames = new PageFrames(wire, session, (m, p, base) => this.picked(m, p, base));
+    this.quiet = wire.listen(session, (method, params) => {
+      this.heard(method, params);
+      this.picked(method, params, 0);
+      this.frames.took(method, params, session);
+    });
   }
 
   /** 주소가 같고 지금 보이는 탭. 하나가 아니면 null */
@@ -106,33 +123,49 @@ export class PageTab {
     return (await this.top()).url;
   }
 
-  snapshot(): Promise<Snapshot> {
-    return this.send<Snapshot>('DOMSnapshot.captureSnapshot', {
-      computedStyles: ['cursor', 'visibility'],
-    });
+  /** 지금 페이지. inside를 주면 그 사이트의 틀도 따로 붙어 읽는다. 첫 덩이가 맨 위 페이지다 */
+  async parts(inside: ((url: string) => boolean) | null): Promise<readonly PagePart[]> {
+    if (inside && !this.framed) {
+      this.framed = true;
+      await this.send('Page.setInterceptFileChooserDialog', { enabled: true });
+      await this.frames.watch();
+    }
+    const top = await PageFrames.read(this.wire, this.session);
+    if (!top) return [];
+    const inner = inside ? await this.frames.parts(top.snap, inside) : [];
+    return [{ ...top, owner: null }, ...inner];
   }
 
-  /** 틀마다의 접근성 이름. 그사이 사라진 틀은 비운다 */
-  async names(frame: string): Promise<readonly AxNode[]> {
-    try {
-      const out = await this.send<{ nodes: AxNode[] }>('Accessibility.getFullAXTree', {
-        frameId: frame,
-      });
-      return out.nodes;
-    } catch (error) {
-      if (error instanceof PageLost) throw error;
-      return [];
-    }
+  /** 요소 하나가 든 틀을 품은 요소 */
+  owner(id: number): Promise<number> | null {
+    return this.frames.owner(id);
+  }
+
+  /** 두 요소가 같은 틀에 있는가 */
+  together(a: number, b: number): boolean {
+    return this.frames.spot(a).session === this.frames.spot(b).session;
+  }
+
+  /** 요소 하나에 대한 물음. 그 요소가 든 틀에 묻고, 답의 요소 번호도 그 틀의 것으로 돌려준다 */
+  async on<T = Json>(id: number, method: string, params: Json = {}, named = true): Promise<T> {
+    const spot = this.frames.spot(id);
+    const args = named ? { ...params, backendNodeId: spot.id } : params;
+    const out = await this.wire.send<T & { backendNodeId?: number }>(method, args, spot.session);
+    return out.backendNodeId === undefined
+      ? out
+      : { ...out, backendNodeId: out.backendNodeId + (id - spot.id) };
   }
 
   /** 요소 하나에 정한 일을 시킨다 (값 넣기). 페이지의 코드와 섞이지 않는 자리에서 한다 */
   async call(id: number, frame: string, code: string, args: readonly unknown[]): Promise<unknown> {
-    const world = await this.world(frame);
-    const { object } = await this.send<{ object: { objectId: string } }>('DOM.resolveNode', {
-      backendNodeId: id,
-      executionContextId: world,
+    const { executionContextId } = await this.on<{ executionContextId: number }>(
+      ...([id, 'Page.createIsolatedWorld', { frameId: frame, worldName: WORLD }, false] as const),
+    );
+    const { object } = await this.on<{ object: { objectId: string } }>(id, 'DOM.resolveNode', {
+      executionContextId,
     });
-    const out = await this.send<{ result?: { value?: unknown }; exceptionDetails?: unknown }>(
+    const out = await this.on<{ result?: { value?: unknown }; exceptionDetails?: unknown }>(
+      id,
       'Runtime.callFunctionOn',
       {
         objectId: object.objectId,
@@ -140,18 +173,20 @@ export class PageTab {
         arguments: args.map((value) => ({ value })),
         returnByValue: true,
       },
+      false,
     );
     return out.exceptionDetails ? null : out.result?.value;
   }
 
   /**
    * 마우스 · 키처럼 페이지가 확인 창을 띄울 수 있는 일. 창이 뜨면 닫을 때까지 Chrome이 답하지 않으므로
-   * 창이 떴으면 바로 돌아온다
+   * 창이 떴으면 바로 돌아온다. at은 누르는 요소: 그 틀에서 누르고, 뒤의 키도 그 틀로 간다
    */
-  async act(method: string, params: Readonly<Record<string, unknown>>): Promise<void> {
+  async act(method: string, params: Json, at?: number): Promise<void> {
     if (this.dialog) return;
     this.saw?.(method, params);
-    await this.raced(this.send(method, params));
+    if (at !== undefined) this.typing = this.frames.spot(at).session;
+    await this.raced(this.wire.send(method, params, this.typing));
   }
 
   /** 끝나거나, 확인 창이 뜰 때까지 */
@@ -226,6 +261,12 @@ export class PageTab {
       { frameId, worldName: WORLD },
     );
     return executionContextId;
+  }
+
+  private picked(method: string, params: Json, base: number): void {
+    if (method === 'Input.dragIntercepted') this.dragged = params.data;
+    if (method === 'Page.fileChooserOpened' && typeof params.backendNodeId === 'number')
+      this.picking = params.backendNodeId + base;
   }
 
   private heard(method: string, params: Readonly<Record<string, unknown>>): void {

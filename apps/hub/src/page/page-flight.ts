@@ -36,6 +36,8 @@ export class PageFlight {
   private waited = 0;
   private repeated = 0;
   private last = '';
+  /** 그림으로 그린 화면에 쳤다: 됐는지 글로는 알 수 없다 */
+  private drew = false;
   /** 앞에서 본 탭들. 그 뒤에 여기서 열린 탭으로 옮긴다 */
   private known: ReadonlySet<string> = new Set();
   /** 배운 순서와 정답지 (8n-2장) */
@@ -70,7 +72,8 @@ export class PageFlight {
       this.ctx.signal.throwIfAborted();
       this.run.turns += 1;
       if (answer === null) return this.end(NO_ANSWER);
-      const plan = readPage(answer);
+      const raw = readPage(answer);
+      const plan = raw && { ...raw, see: raw.see || this.drew };
       if (plan) {
         // 글을 그대로 받으므로 크게 보고 읽은 것과 같다
         if (plan.read) reading.closer();
@@ -111,7 +114,9 @@ export class PageFlight {
         text = more;
         continue;
       }
-      text = [did.text, notes.more(), this.learn.lines()].filter(Boolean).join('\n');
+      text = [did.text + this.acts.picked(), notes.more(), this.learn.lines()]
+        .filter(Boolean)
+        .join('\n');
     }
   }
 
@@ -127,6 +132,7 @@ export class PageFlight {
       try {
         const { text, name, sent } = await this.acts.one(act);
         this.learn.did(act, name, sent);
+        this.drew ||= act.kind === 'type';
         did.push(text);
         names.push(name);
         if (i < acts.length - 1 && PageFlight.changes(act)) await this.settled(STEP_MS);
@@ -159,7 +165,7 @@ export class PageFlight {
   private blind(act: PageAct): boolean {
     if (act.kind !== 'press' || typeof act.at !== 'number') return false;
     const item = this.view.page?.items.get(act.at);
-    return item?.kind === 'press' && !item.name && !item.text;
+    return item?.kind === 'press' && !item.plain && !item.name && !item.text;
   }
 
   private rested(): void {
@@ -185,7 +191,10 @@ export class PageFlight {
     this.repeated = now === this.last ? this.repeated + 1 : 1;
     this.last = now;
     const waits = acts.length > 0 && acts.every((a) => a.kind === 'wait');
-    const looks = acts.length > 0 && acts.every((a) => a.kind === 'find');
+    // 찾기만 했거나, 그림에 쳐서 글이 그대로인 것은 헛디딘 것이 아니다
+    const looks =
+      acts.some((a) => a.kind === 'type') ||
+      (acts.length > 0 && acts.every((a) => a.kind === 'find' || a.kind === 'scroll'));
     this.waited =
       waits && same
         ? this.waited +
@@ -215,9 +224,7 @@ export class PageFlight {
 
   /** 뒤의 명령이 바뀐 페이지를 보아야 하는 것. 칸은 잇달아 채운다 */
   private static changes(act: PageAct): boolean {
-    return (
-      act.kind === 'press' || act.kind === 'choose' || act.kind === 'key' || act.kind === 'dialog'
-    );
+    return !['fill', 'find', 'wait'].includes(act.kind);
   }
 
   /** 기록 한 마디: 찾은 줄은 싣지 않는다 */

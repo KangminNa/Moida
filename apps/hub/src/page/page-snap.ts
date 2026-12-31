@@ -1,6 +1,6 @@
 import type { IconLabel, IconMark } from '../label-book';
 import { IconMarks } from './icon-marks';
-import type { AxNode, ItemKind, PageItem, SnapDocument, Snapshot } from './page-shapes';
+import type { AxNode, ItemKind, PageItem, PagePart, SnapDocument } from './page-shapes';
 import { SnapNodes } from './snap-nodes';
 
 // 페이지를 위에서 아래로 읽은 글로 (docs/허브.md 8n장). 누르거나 쓸 수 있는 것에 [번호]를 붙인다. 화면 밖의 것도 든다.
@@ -47,6 +47,16 @@ export class PageNumbers {
 export class PageSnap {
   readonly lines: string[] = [];
   readonly items = new Map<number, PageItem>();
+  /** 지금 페이지의 주소 */
+  readonly url: string = '';
+  /** 맨 위 문서 */
+  readonly root: { readonly id: number; readonly frame: string } = { id: -1, frame: '' };
+  /** 비밀번호 · 카드 · 인증 번호 칸에 커서가 있다: 키를 치지 않는다 */
+  guarded = false;
+  /** 그림으로 그린 큰 화면들 */
+  readonly boards: number[] = [];
+  /** 커서가 있는 요소들 */
+  private readonly cursors = new Set<number>();
   /** 보이는 글 → 그 글이 든 요소들 */
   private readonly texts = new Map<string, PageItem[]>();
   private readonly parents = new Map<number, number>();
@@ -58,19 +68,24 @@ export class PageSnap {
   private cur: string[] = [];
 
   constructor(
-    private readonly snap: Snapshot,
-    private readonly ax: ReadonlyMap<number, AxNode>,
+    /** 맨 위 페이지와, 따로 붙어 읽은 틀들 */
+    private readonly parts: readonly PagePart[],
     private readonly numbers: PageNumbers,
     /** 이 사이트에서 사람이 알려 준 아이콘 이름 */
     private readonly known: readonly IconLabel[] = [],
+    private readonly within: (url: string) => boolean = () => true,
   ) {
-    if (snap.documents[0]) this.document(snap.documents[0], false);
+    const [top] = parts;
+    const doc = top?.snap.documents[0];
+    if (top && doc) {
+      this.root = {
+        id: doc.nodes.backendNodeId[0] ?? -1,
+        frame: top.snap.strings[doc.frameId] ?? '',
+      };
+      this.url = top.snap.strings[doc.documentURL] ?? '';
+      this.document(doc, top, false);
+    }
     this.flush();
-  }
-
-  /** 지금 페이지의 주소 */
-  get url(): string {
-    return this.snap.strings[this.snap.documents[0]?.documentURL ?? -1] ?? '';
   }
 
   /** 글이 똑같은 자리들 (번호가 없는 것을 누를 때) */
@@ -78,6 +93,16 @@ export class PageSnap {
     const said = text.replace(/\s+/g, ' ').trim();
     const taught = [...this.items.values()].filter((item) => item.taught === said);
     return this.texts.get(said) ?? taught;
+  }
+
+  /** 누르는 것에 커서가 있는가: Enter나 띄어쓰기를 치면 눌린다 */
+  held(): boolean {
+    return [...this.items.values()].some(
+      (item) =>
+        item.kind === 'press' &&
+        this.cursors.has(item.id) &&
+        !this.boards.some((board) => this.covers(item.id, board)),
+    );
   }
 
   /** 요소 하나를 지금 페이지에서 다시 찾는다 */
@@ -93,8 +118,8 @@ export class PageSnap {
     return false;
   }
 
-  private document(doc: SnapDocument, inCell: boolean): void {
-    const n = new SnapNodes(doc, this.snap.strings);
+  private document(doc: SnapDocument, part: PagePart, inCell: boolean): void {
+    const n = new SnapNodes(doc, part);
     for (const [child, parent] of n.links()) this.parents.set(child, parent);
     for (const [label, input] of n.labels) this.labels.set(n.id(label), n.id(input));
     const marks = new IconMarks(n);
@@ -104,7 +129,16 @@ export class PageSnap {
       list.push(this.item(n, at, 'press', text, 0));
       this.texts.set(text, list);
     }
+    for (const i of n.all().filter((k) => PageSnap.focused(n, k))) {
+      this.cursors.add(n.id(i));
+      this.guarded ||= n.secret(i, String(part.ax.get(n.id(i))?.name?.value ?? ''));
+    }
     this.walk(n, n.root, inCell, new Set());
+  }
+
+  private static focused(n: SnapNodes, i: number): boolean {
+    const all = n.part.ax.get(n.id(i))?.properties;
+    return !!all?.some((p) => p.name === 'focused' && p.value?.value === true);
   }
 
   private walk(n: SnapNodes, i: number, inCell: boolean, listed: Set<number>): void {
@@ -123,7 +157,7 @@ export class PageSnap {
     const block = n.block(i);
     if (block && !inCell) this.flush();
     if (this.control(n, i, inCell, listed)) return;
-    if (tag === 'CANVAS' && n.shown(i)) this.cur.push('(그림: 글로 읽을 수 없음)');
+    if (tag === 'CANVAS' && n.shown(i)) this.canvas(n, i);
     const cell = tag === 'TD' || tag === 'TH';
     const from = this.cur.length;
     for (const k of n.kids(i)) this.walk(n, k, inCell || cell, listed);
@@ -131,21 +165,40 @@ export class PageSnap {
     if (block && !inCell) this.flush();
   }
 
-  /** 페이지 안의 틀. 다른 사이트의 틀은 Chrome이 따로 두어 여기에 없다 */
+  /** 그림으로 그린 화면. 큰 것은 눌러서 커서를 둘 수 있게 번호를 붙인다 */
+  private canvas(n: SnapNodes, i: number): void {
+    if (n.board(i)) this.boards.push(n.id(i));
+    const number = n.board(i) ? this.numbers.number(n.frame, n.id(i)) : 0;
+    if (number) this.items.set(number, this.item(n, i, 'press', n.attr(i, 'aria-label'), number));
+    this.cur.push(`${number ? `[${number}]` : ''}(그림: 글로 읽을 수 없음)`);
+  }
+
+  /** 페이지 안의 틀. 다른 사이트의 틀은 Chrome이 따로 두어 따로 붙어 읽은 것을 쓴다 */
   private frame(n: SnapNodes, i: number, at: number | null, inCell: boolean): void {
-    const doc = at === null ? undefined : this.snap.documents[at];
+    const own = at === null ? this.parts.find((p) => p.owner === n.id(i)) : n.part;
+    const doc = own?.snap.documents[at ?? 0];
     if (!n.shown(i) || n.small(i)) return;
     this.flush();
-    if (doc) this.document(doc, inCell);
-    else this.cur.push('(다른 사이트의 틀: 읽을 수 없음)');
+    if (own && doc && this.may(own.snap.strings[doc.documentURL] ?? ''))
+      this.document(doc, own, inCell);
+    else {
+      this.cur.push('(다른 사이트의 틀: 읽을 수 없음)');
+      // 읽지 않은 틀에 커서가 있으면 무슨 칸인지 모른다
+      this.guarded ||= PageSnap.focused(n, i);
+    }
     this.flush();
+  }
+
+  /** about:blank처럼 주소가 없는 틀은 품은 페이지의 것이다 */
+  private may(url: string): boolean {
+    return !/^https?:/.test(url) || this.within(url);
   }
 
   /** 누르거나 쓸 수 있는 것이면 줄에 적고 true */
   private control(n: SnapNodes, i: number, inCell: boolean, listed: Set<number>): boolean {
     const box = n.labels.get(i);
     const proxy = box !== undefined && !n.reachable(box) ? box : null;
-    const a = this.ax.get(n.id(i));
+    const a = n.part.ax.get(n.id(i));
     const role = typeof a?.role?.value === 'string' ? a.role.value : '';
     const kind = n.kind(i);
     const point = n.pointer(i);
@@ -156,10 +209,12 @@ export class PageSnap {
       kind !== 'press' ||
       point ||
       listed.has(i) ||
+      n.draggable(i) ||
       (n.clickable(i) && !inner && n.tag(i) !== 'BODY');
     if (!hit || !n.reachable(i)) return false;
     const own = inner && point ? n.inline(i) : '';
-    const said = String(a?.name?.value || own || n.text(i) || n.attr(i, 'placeholder'));
+    const given = String(a?.name?.value || own || n.text(i) || n.attr(i, 'placeholder'));
+    const said = given || n.fixed(i, given);
     const label = this.taught.get(n.id(i));
     const taught = label?.name;
     const name = said || taught || '';
@@ -210,6 +265,7 @@ export class PageSnap {
     const on = proxy === null ? (of('checked') ?? of('pressed')) : n.checked(proxy);
     const out: string[] = [];
     if (item.secret) out.push(' 비밀 칸(사람이 넣음)');
+    else if (n.held(i)) out.push(` 값="${PageSnap.cut(n.fixed(i, item.name), VALUE_MAX)}"`);
     else if (item.kind === 'select')
       out.push(` 값="${n.picked(i)}" 고를 것: ${PageSnap.list(item)}`);
     else if (item.kind !== 'press' && item.kind !== 'file')
@@ -219,6 +275,7 @@ export class PageSnap {
     if (of('selected') === true) out.push(' 고름');
     if (of('expanded') === true) out.push(' 펼침');
     if (of('disabled') === true) out.push(' 못 누름');
+    if (n.draggable(i)) out.push(' 끌 수 있음');
     return out.join('');
   }
 
@@ -241,6 +298,7 @@ export class PageSnap {
       search: n.searches(i, name),
       button: n.button(i),
       filled: kind !== 'press' && n.typed(i) !== '',
+      plain: n.held(i) || n.board(i),
       options: kind === 'select' ? n.options(i) : [],
       frame: n.frame,
       url: n.url,

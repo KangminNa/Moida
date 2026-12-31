@@ -34,3 +34,31 @@ test('사용법의 자취에는 누른 것의 이름만 남기고 찾기 · 기�
   });
   assert.equal(trailOf({ kind: 'find', text: 'x' }, ''), null);
 });
+
+test('두 번 누르기 · 오른쪽 클릭 · 끌기 · 파일 · 치기 · 굴리기를 읽고, 자취에는 경로와 친 글을 이름으로 쓰지 않는다', () => {
+  const read = (one: object) => readPage(JSON.stringify({ do: [one] }))?.acts[0] ?? null;
+  assert.deepEqual(read({ double: 3 }), { kind: 'double', at: 3 });
+  assert.deepEqual(read({ right: '메일' }), { kind: 'right', at: '메일' });
+  assert.deepEqual(read({ drag: 1, to: '완료' }), { kind: 'drag', at: 1, to: '완료' });
+  assert.deepEqual(read({ file: 2, path: '/a/b.png' }), {
+    ...{ kind: 'file', at: 2, paths: ['/a/b.png'] },
+  });
+  assert.deepEqual(read({ type: '1\t2' }), { kind: 'type', text: '1\t2' });
+  assert.deepEqual(read({ scroll: 'page', find: '글 50' }), {
+    ...{ kind: 'scroll', at: null, find: '글 50', up: false },
+  });
+  for (const bad of [
+    { drag: 1 },
+    { file: 2 },
+    { file: 2, path: [] },
+    { file: 2, path: Array.from({ length: 11 }, (_, i) => `/${i}`) },
+    { type: '' },
+    { type: '가'.repeat(1501) },
+  ])
+    assert.equal(read(bad), null, JSON.stringify(bad));
+  const file = trailOf({ kind: 'file', at: 2, paths: ['/Users/me/비밀.png'] }, '사진 올리기');
+  assert.deepEqual(file, { kind: 'file', on: '사진 올리기' });
+  assert.deepEqual(trailOf({ kind: 'drag', at: 1, to: 2 }, '카드 A → 완료'), {
+    ...{ kind: 'drag', on: '카드 A', to: '완료' },
+  });
+});

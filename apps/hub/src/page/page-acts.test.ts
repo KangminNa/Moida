@@ -27,7 +27,8 @@ function page(...list: ReturnType<typeof item>[]) {
     moves: 0,
     url: async () => 'https://chat.example/x',
     act: async () => {},
-    send: async (method: string) =>
+    owner: () => null,
+    on: async (_id: number, method: string) =>
       method === 'DOM.getContentQuads'
         ? { quads: [[0, 0, 10, 0, 10, 10, 0, 10]] }
         : method === 'Page.getLayoutMetrics'

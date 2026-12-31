@@ -56,6 +56,23 @@ test('처음에는 꺼져 있고 묻지 않는다. 켠 것은 다음에도 남�
   assert.equal(make().view().on, false);
 });
 
+test('켜기는 이 컴퓨터에서 한 번만 권하고, 한 번이라도 켰던 사람에게는 권하지 않는다', async () => {
+  const { one, make } = link(() => null);
+  one.offer('chat-1');
+  one.offer('chat-2');
+  assert.deepEqual(one.view(), { on: false, state: 'off', offer: 'chat-1' });
+  const next = make();
+  next.offer('chat-3');
+  assert.deepEqual(next.view(), { on: false, state: 'off' });
+  await one.set(true);
+  assert.equal(one.view().offer, 'chat-1');
+  const used = link(() => null);
+  await used.one.set(true);
+  await used.one.set(false);
+  used.one.offer('chat-1');
+  assert.equal(used.one.view().offer, undefined);
+});
+
 test('거절하거나 시간이 지나면 다시 켤 때까지 스스로 묻지 않는다', async () => {
   for (const refuse of [true, false]) {
     const door = await listen(refuse);

@@ -11,9 +11,7 @@ const PHOTO_ZOOM = 4;
 /** 아이콘 하나만 찍은 작은 JPEG (base64). 화면 밖이거나 사라졌으면 null (docs/허브.md 8n-2장) */
 export async function shootIcon(tab: PageTab, item: PageItem): Promise<string | null> {
   try {
-    const { quads } = await tab.send<{ quads: Quad[] }>('DOM.getContentQuads', {
-      backendNodeId: item.id,
-    });
+    const { quads } = await tab.on<{ quads: Quad[] }>(item.id, 'DOM.getContentQuads');
     const [q] = quads;
     if (!q) return null;
     const xs = [q[0], q[2], q[4], q[6]].map(Number);

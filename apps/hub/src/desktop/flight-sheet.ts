@@ -144,9 +144,9 @@ export class FlightSheet {
     return true;
   }
 
-  /** 보내기나 두 번 누르기가 있으면 이름으로 이어 누르지 못한다 */
+  /** 보내기 · 두 번 누르기 · 끌기처럼 누르기가 아닌 것이 있으면 이름으로 이어 누르지 못한다 */
   static is(steps: readonly RoutineStep[]): boolean {
-    return steps.some((s) => 'send' in s || 'double' in s);
+    return steps.some((s) => !('press' in s || 'type' in s || 'key' in s));
   }
 
   static words(steps: readonly RoutineStep[]): string {
@@ -157,6 +157,9 @@ export class FlightSheet {
     const on = (name: string) => (name === TO ? name : `"${name}"`);
     if ('press' in s) return `${on(s.press)} 누르기${s.row ? ' (줄을 정해서)' : ''}`;
     if ('double' in s) return `${on(s.double)} 두 번 눌러 열기`;
+    if ('right' in s) return `${on(s.right)} 오른쪽 클릭`;
+    if ('file' in s) return `${on(s.file)}에 파일 넣기`;
+    if ('drag' in s) return `${on(s.drag)}을(를) ${on(s.to)}(으)로 끌어서 옮기기`;
     if ('send' in s) return `보내기 (${s.send === 'enter' ? 'Enter' : '보내기 단추'})`;
     if ('type' in s) {
       if (s.type === TO || s.type === TEXT) return `${s.type} 쓰기`;
