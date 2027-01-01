@@ -195,14 +195,45 @@ body {
 #say :empty {
   display: none;
 }
-#menu {
+#menu,
+#learn {
   display: none;
   gap: 6px;
   margin-top: 8px;
 }
-.hover #menu {
+.hover:not(.learn) #menu,
+.learn #learn {
   display: flex;
 }
+/* 보여 주는 중 (8r-2장): 본 것과 끝내는 단추. 전체 화면이어도 접지 않는다 */
+.learn #say {
+  min-width: 230px;
+  opacity: 1;
+  visibility: visible;
+}
+.learn #say b,
+.learn #say q {
+  -webkit-line-clamp: 3;
+}
+.learn #say q {
+  color: var(--soft);
+  quotes: none;
+}
+#seen {
+  margin: 8px 0 0;
+  padding: 0 0 0 22px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+#seen li:last-child {
+  color: var(--ink);
+}
+#learn #learned {
+  background: var(--moda);
+  color: #fff;
+}
+#learn button,
 #menu button {
   flex: 1;
   height: 32px;
@@ -215,9 +246,12 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+#learn button:focus-visible,
 #menu button:focus-visible {
   outline: 2px solid var(--moda);
 }
+#seen[hidden],
+#learn button[hidden],
 #menu button[hidden] {
   display: none;
 }

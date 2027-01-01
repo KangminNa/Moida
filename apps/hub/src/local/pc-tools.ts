@@ -2,7 +2,7 @@ import { STEPS_MAX } from '../desktop/pilot-steps';
 import type { SiteFlows } from '../flow/site-flows';
 import { HandError } from '../hands';
 import type { LiveDesk } from '../live/live-desk';
-import type { IconTeach } from '../page/icon-teach';
+import type { PageLearns } from '../page/page-learns';
 import { Protocol } from '../protocol';
 import type { ScriptSpec, StepSpec } from '../script';
 import type { WorkShips } from '../ship/work-ships';
@@ -11,6 +11,7 @@ import type { ReplyWatches } from '../watch/reply-watches';
 import { LocalRefusal, type LocalScripts } from './local-scripts';
 import { API_TOOLS, apiScript } from './pc-api-script';
 import { PcFlowTool } from './pc-flow-tool';
+import { PcLearnTool } from './pc-learn-tool';
 import { PcPageTool } from './pc-page-tool';
 import { PcShipTool } from './pc-ship-tool';
 import { PcShotTool } from './pc-shot-tool';
@@ -39,6 +40,7 @@ export class PcTools {
   private readonly page: PcPageTool | null;
   private readonly ship: PcShipTool | null;
   private readonly teach: PcTeachTool | null;
+  private readonly learn: PcLearnTool | null;
 
   constructor(
     private readonly scripts: LocalScripts,
@@ -46,11 +48,12 @@ export class PcTools {
     flows?: SiteFlows,
     shots?: PageShots,
     ships?: Pick<WorkShips, 'plea'>,
-    icons?: Pick<IconTeach, 'taken'>,
+    learns?: PageLearns,
     live?: Pick<LiveDesk, 'taken' | 'folderOf'>,
   ) {
     this.page = live ? new PcPageTool(scripts, live) : null;
-    this.teach = icons ? new PcTeachTool(scripts, icons) : null;
+    this.teach = learns ? new PcTeachTool(scripts, learns.icons) : null;
+    this.learn = learns ? new PcLearnTool(scripts, learns.teach) : null;
     this.ship = ships ? new PcShipTool(ships) : null;
     this.shot = shots ? new PcShotTool(scripts, shots) : null;
     this.flow = flows ? new PcFlowTool(flows) : null;
@@ -66,10 +69,10 @@ export class PcTools {
         (this.shot !== null || name !== PcShotTool.NAME) &&
         (this.page !== null || !PcPageTool.NAMES.has(name)) &&
         (this.ship !== null || name !== PcShipTool.NAME) &&
-        (this.teach !== null || name !== PcTeachTool.NAME) &&
+        (this.teach !== null || (name !== PcTeachTool.NAME && name !== PcLearnTool.NAME)) &&
         (read !== 'arrive' || PcFlowTool.readable(name)) &&
         (read !== 'reply' || PcWatchTools.HEARD.has(name)),
-    );
+    ).map((tool) => (tool.name === PcLearnTool.NAME ? (this.learn?.told(tool) ?? tool) : tool));
   }
 
   /** tools/call 하나. 잘못된 입력 · 거절은 isError로 */
@@ -89,6 +92,7 @@ export class PcTools {
         return textResult(await this.ship.call(taskId, args));
       if (this.shot && name === PcShotTool.NAME) return await this.shot.call(taskId, args);
       if (this.page && PcPageTool.NAMES.has(name)) return await this.page.call(taskId, name, args);
+      if (this.learn && name === PcLearnTool.NAME) return textResult(this.learn.call(taskId, args));
       if (this.teach && name === PcTeachTool.NAME) return await this.teach.call(taskId, args);
       return await this.dispatch(taskId, name, args);
     } catch (error) {

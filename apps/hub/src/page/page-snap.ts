@@ -220,13 +220,14 @@ export class PageSnap {
     const taught = label?.name;
     const name = said || taught || '';
     const number = this.numbers.number(n.frame, n.id(i));
+    const word = proxy !== null ? '체크' : PageSnap.word(kind, role);
     const item: PageItem = {
+      word,
       ...this.item(n, i, kind, name.replace(/\s+/g, ' ').trim(), number),
       ...(taught ? { taught, ...(label?.guess ? { guess: label } : {}) } : {}),
     };
     this.items.set(item.n, item);
     this.nodes.push({ n, i, item });
-    const word = proxy !== null ? '체크' : PageSnap.word(kind, role);
     this.cur.push(
       `[${item.n}]${word} "${PageSnap.shown(item)}"${this.state(n, i, item, a, proxy)}`,
     );

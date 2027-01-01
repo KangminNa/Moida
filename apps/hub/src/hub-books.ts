@@ -6,7 +6,7 @@ import type { FlowLine, SiteFlows } from './flow/site-flows';
 import { type IconLabel, LabelBook } from './label-book';
 import { MapBook, type MapPlace } from './map-book';
 import { type AppFeature, type AppNote, NoteBook } from './note-book';
-import type { IconTeach } from './page/icon-teach';
+import type { PageLearns } from './page/page-learns';
 import type { Permits } from './permits';
 import type { Envelope, UpType } from './protocol';
 import { RoutineBook } from './routine-book';
@@ -29,8 +29,8 @@ export class HubBooks {
   /** 메뉴를 알아본 사이트 (8n-9장)와 일한 사이트 (MCP.md 13.9). 이 컴퓨터에만 */
   readonly walks: BookFile<WalkedSite>;
   readonly visits: VisitBook;
-  /** 아이콘 이름을 알려 주는 길. Chrome 직접 연결이 없는 컴퓨터에는 없다 */
-  icons: IconTeach | undefined;
+  /** 사람이 알려 주고 보여 주는 길. Chrome 직접 연결이 없는 컴퓨터에는 없다 */
+  learns: PageLearns | undefined;
   private readonly flowBook: BookFile<FlowLine>;
 
   constructor(home: string, mark: string, changed: (commands: readonly BookCommand[]) => void) {

@@ -34,6 +34,8 @@ export interface Spot {
 export class PageFrames {
   private readonly open = new Map<string, Frame>();
   private made = 0;
+  /** 사람이 쓰는 것을 보기만 한다: 읽는 것만 켠다 */
+  gentle = false;
 
   constructor(
     private readonly wire: PageWire,
@@ -165,6 +167,7 @@ export class PageFrames {
   private async prepare(session: string): Promise<void> {
     const send = (method: string, params: Json = {}) => this.wire.send(method, params, session);
     await Promise.all(['Page', 'DOM', 'Accessibility'].map((d) => send(`${d}.enable`)));
+    if (this.gentle) return this.watch(session);
     await Promise.all([
       send('Emulation.setFocusEmulationEnabled', { enabled: true }),
       send('Page.setInterceptFileChooserDialog', { enabled: true }),

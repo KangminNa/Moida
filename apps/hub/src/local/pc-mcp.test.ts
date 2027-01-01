@@ -349,9 +349,18 @@ test('pc_teach: 아이콘 사진은 Moda의 답에만 붙고, Chrome 직접 연�
     wait: async () => ({ id: 's1', status: 'done', result: { icons: [{ icon: 7 }] } }),
   } as unknown as LocalScripts;
   const icons = { taken: (id: string) => (id === 's1' ? [{ icon: 7, photo: 'QUJD' }] : []) };
-  const tools = new PcTools(scripts, undefined, undefined, undefined, undefined, icons);
+  const tools = new PcTools(scripts, undefined, undefined, undefined, undefined, {
+    ...{ icons, teach: { items: [], start: () => false, fix: () => assert.fail() } },
+  });
   assert.ok(tools.list(null).some((x) => x.name === 'pc_teach'));
   assert.ok(!tools.list('arrive').some((x) => x.name === 'pc_teach'));
+  // 보여 주면 배우기도 같다. 남이 쓴 글로 시작한 차례에서는 부르지 못한다
+  assert.ok(tools.list(null).some((x) => x.name === 'pc_learn'));
+  for (const read of ['arrive', 'reply'] as const) {
+    assert.ok(!tools.list(read).some((x) => x.name === 'pc_learn'));
+    const no = await tools.call('t1', 'pc_learn', { step: 'start', name: '휴가' }, read);
+    assert.equal(no.isError, true);
+  }
   assert.ok(!new PcTools(scripts).list(null).some((x) => x.name === 'pc_teach'));
   const args = { site: 'erp.example', step: 'save', icon: 7, name: '메신저', more: 1 };
   const { content } = await tools.call('t1', 'pc_teach', args, null);

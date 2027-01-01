@@ -109,13 +109,24 @@ export class FlightProof {
 
   /** 누른 차례가 같고 채운 칸이 같다. 채운 차례 · 고른 값 · 이름 속의 숫자는 달라도 된다 */
   private like(steps: readonly RoutineStep[], saved: readonly RoutineStep[]): boolean {
-    const press = (list: readonly RoutineStep[]) =>
-      list
-        .filter((s) => FlightProof.field(s) === null)
-        .map((s) => FlightSheet.word(s).replace(/\d+/g, '#'))
-        .join('\n');
     const put = (list: readonly RoutineStep[]) => [...FlightProof.fields(list)].sort().join('\n');
-    return press(steps) === press(saved) && put([...steps, ...this.agreed]) === put(saved);
+    return FlightProof.fits(steps, saved) && put([...steps, ...this.agreed]) === put(saved);
+  }
+
+  /** 누른 이름이 같다. 보여 준 차례의 "이번 할 일에 맞는 것"은 무엇을 눌렀든 같다 (8r-2장) */
+  private static fits(steps: readonly RoutineStep[], saved: readonly RoutineStep[]): boolean {
+    const plain = (list: readonly RoutineStep[]) =>
+      list.filter((s) => FlightProof.field(s) === null);
+    const word = (s: RoutineStep) =>
+      'press' in s ? s.press.replace(/\d+/g, '#') : FlightSheet.word(s);
+    const [did, was] = [plain(steps), plain(saved)];
+    return (
+      did.length === was.length &&
+      was.every((w, i) => {
+        const d = did[i];
+        return !!d && (word(d) === word(w) || ('press' in w && !!w.each && 'press' in d));
+      })
+    );
   }
 
   /** 이 차례가 채우는 칸들 */

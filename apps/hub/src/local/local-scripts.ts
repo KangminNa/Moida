@@ -135,6 +135,11 @@ export class LocalScripts {
     if (this.chats.size > LocalScripts.MAX && oldest !== undefined) this.chats.delete(oldest);
   }
 
+  /** 이 일의 대화. 모르면 null */
+  chatOf(taskId: string): string | null {
+    return this.chats.get(taskId) ?? null;
+  }
+
   /** 다른 일이 화면을 쓰지 않는 사이에 */
   alone<T>(run: () => Promise<T>): Promise<T> {
     return this.runs.alone(run);

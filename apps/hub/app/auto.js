@@ -3,6 +3,8 @@
 // 만들고 고치는 칸은 두지 않는다: 대화에서 말로 한다
 let autoOn = null;
 let autoInput = null;
+/** 말로 바꾸기 칸의 글을 보낼 곳. 그릴 때마다 지금 보는 것으로 */
+let autoSends = () => {};
 
 const AUTO_DAYS = ['', '월', '화', '수', '목', '금', '토', '일'];
 const AUTO_END = {
@@ -81,6 +83,7 @@ function autoPicked() {
 // biome-ignore lint/correctness/noUnusedVariables: frame.js가 부른다
 function autoOpen(id = null) {
   if (id) autoOn = id;
+  teachOn = null;
   state.view = 'autos';
   // 목록이 왼쪽에 있다
   if (look.left) render();
@@ -97,11 +100,11 @@ function autoMake(text = '') {
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js의 render가 부른다
 function autoNav() {
-  const picked = autoPicked();
+  const picked = teachOn ? null : autoPicked();
   return h(
     'nav',
     { class: 'nav', 'data-keep': 'autos', 'aria-label': '자동화 목록' },
-    jobHead('자동화', '자동화 만들기', () => autoMake()),
+    state.autos?.can && jobHead('자동화', '자동화 만들기', () => autoMake()),
     autoItems().map((i) => {
       const [dot, line] = autoNow(i);
       const on = i === picked;
@@ -123,6 +126,7 @@ function autoNav() {
         line && h('span', { class: 'job-n' }, h('em', null, line)),
       );
     }),
+    teachNav(),
   );
 }
 
@@ -236,37 +240,38 @@ function autoRun(run) {
   );
 }
 
-/** 말로 바꾸기: 이 자동화가 말하는 대화에 보낸다 */
-function autoSay(i) {
+/** 말로 바꾸기: 그것을 만든 대화에 보낸다 */
+function autoSay(chatId, what) {
   const text = autoInput.value.trim();
   if (!text || text.length > 4000) return;
   autoInput.value = '';
-  if (i.chatId) tabOpen(i.chatId);
+  if (chatId) tabOpen(chatId);
   else tabFresh();
   state.follow = true;
   send({
     type: 'job',
     do: 'send',
-    text: `자동화 "${i.title}": ${text}`,
+    text: `${what}: ${text}`,
     kind: 'desktop',
     ...tuneWish(),
   });
 }
 
-function autoBox(i) {
+/** what은 무엇에 대한 말인지, label은 칸의 이름 */
+function autoBox(chatId, what, label, holder) {
+  autoSends = () => autoSay(chatId, what);
   autoInput ??= h('textarea', {
     class: 'box-in',
     rows: 1,
-    'aria-label': '말로 바꾸기',
-    placeholder: '말로 바꾸기: "금요일 말고 목요일로"',
     oninput: () => render(),
     onkeydown: (e) => {
       if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
-      const now = autoPicked();
-      if (now) autoSay(now);
+      autoSends();
     },
   });
+  autoInput.placeholder = holder;
+  autoInput.setAttribute('aria-label', label);
   return h(
     'div',
     { class: 'box' },
@@ -285,7 +290,7 @@ function autoBox(i) {
             type: 'button',
             'aria-label': '보내기',
             disabled: autoInput.value.trim() === '',
-            onclick: () => autoSay(i),
+            onclick: () => autoSends(),
           },
           icon('up', 16, 2.2),
         ),
@@ -363,6 +368,7 @@ function autoPane(held) {
 
 // biome-ignore lint/correctness/noUnusedVariables: app.js의 render가 부른다
 function autosView() {
+  if (teachOn || !state.autos?.can) return teachView();
   const i = autoPicked();
   const { error } = state.autos ?? {};
   return [
@@ -377,7 +383,13 @@ function autosView() {
         i ? autoPage(i) : autoNone(),
         !state.startup?.on && startupCard(),
       ),
-      i && autoBox(i),
+      i &&
+        autoBox(
+          i.chatId,
+          `자동화 "${i.title}"`,
+          '말로 바꾸기',
+          '말로 바꾸기: "금요일 말고 목요일로"',
+        ),
     ),
     i && autoPane(heldOf(i.chatId)),
   ];

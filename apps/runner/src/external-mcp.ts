@@ -65,6 +65,7 @@ export class ExternalMcp {
         'pc_run · pc_status · pc_reply · pc_stop — 스크립트 (hub_run · hub_status · hub_reply · hub_stop과 같음)',
         'pc_api_call · pc_api_learn — 되풀이해 읽는 사이트의 읽기 API를 배워 두고 바로 부르기 (Chrome에 그 사이트가 열려 있고 로그인된 동안, 읽기만)',
         'pc_teach — 사람이 사진이나 말로 알려 준 아이콘을 이름으로 저장하기 (Chrome에 그 사이트가 보이는 동안)',
+        'pc_learn — 사람이 Chrome에서 하는 일을 한 번 보고 배우기 · 배운 차례를 말로 고치기 (사람이 보여 주겠다고 했을 때만)',
         'pc_watch · pc_watch_read · pc_answer · pc_watch_stop — 열린 1:1 대화에서 상대의 답장을 기다렸다가 이어서 답하기 (보내기는 사람이 앱에서 누른다)',
       ],
     );

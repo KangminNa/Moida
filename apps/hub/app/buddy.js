@@ -9,6 +9,9 @@ const od = $('od');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const MOODS = ['idle', 'work', 'hand', 'wait', 'done', 'fail', 'halt'];
 let view = null;
+/** 사람이 한 번 보여 주는 중 (docs/허브.md 8r-2장): core의 teach.now */
+let lesson = null;
+const SEEN = 6;
 let pose = {
   lean: 0,
   left: true,
@@ -38,9 +41,11 @@ function draw() {
     pose.aside && 'aside',
     (pose.chat || pose.bar) && 'chat',
     pose.bar && 'bar',
+    lesson && 'learn',
   ]
     .filter(Boolean)
     .join(' ');
+  drawLesson();
   const more = now.more ?? 0;
   $('title').textContent = now.title ?? '';
   $('doing').textContent = now.mood === 'idle' ? '눌러서 말하기' : now.doing;
@@ -59,6 +64,32 @@ function draw() {
   wake();
 }
 
+/** 보여 주는 동안: 본 것을 한 줄씩, 끝내는 단추와 함께 */
+function drawLesson() {
+  const lines = lesson?.lines ?? [];
+  const from = Math.max(0, lines.length - SEEN);
+  $('seen').hidden = lines.length === 0;
+  $('seen').start = from + 1;
+  $('seen').replaceChildren(
+    ...lines.slice(from).map((line) => {
+      const li = document.createElement('li');
+      li.textContent = line;
+      return li;
+    }),
+  );
+  $('learn').hidden = lesson === null;
+  $('learned').hidden = lines.length === 0;
+}
+
+/** 대화창으로 시작했으면 말풍선이 보이게 닫는다 */
+function taught(msg) {
+  const was = lesson;
+  const lines = Array.isArray(msg.now?.lines) ? msg.now.lines.map((l) => text(l, 80)) : [];
+  lesson = msg.now ? { lines } : null;
+  if (lesson && !was && pose.chat) openChat(false);
+  draw();
+}
+
 /** 모습이 바뀔 때만 다시 그린다 (자세는 자주 와서, 그때마다 그리면 움직임이 처음으로 돌아간다) */
 let figure = '';
 function pixel(mood) {
@@ -74,7 +105,7 @@ let told = '';
 function place() {
   const card = pose.chat || pose.bar ? chat : say;
   // 쉬는 모습의 말풍선은 마우스를 올렸을 때만 있다 (없으면 폭이 0)
-  const shown = card.offsetWidth > 0 && (pose.chat || pose.bar || !pose.fold);
+  const shown = card.offsetWidth > 0 && (pose.chat || pose.bar || !pose.fold || lesson !== null);
   const top = card.offsetTop - (pose.up ? 0 : 16);
   const box = shown
     ? [card.offsetLeft, Math.max(0, top), card.offsetWidth, card.offsetHeight + 16]
@@ -148,6 +179,8 @@ od.addEventListener('click', () => {
 $('see').addEventListener('click', () => toWeb(view?.chatId));
 $('stop').addEventListener('click', () => send({ type: 'halt', reason: 'tray' }));
 $('hide').addEventListener('click', () => send({ type: 'buddyHide' }));
+$('learned').addEventListener('click', () => send({ type: 'teach', do: 'done' }));
+$('quit').addEventListener('click', () => send({ type: 'teach', do: 'quit' }));
 
 tauri?.event?.listen('hub', (e) => {
   let msg;
@@ -158,6 +191,7 @@ tauri?.event?.listen('hub', (e) => {
   }
   if (msg?.type === 'talk') talked(msg);
   if (msg?.type === 'photo') photoTake(msg);
+  if (msg?.type === 'teach') taught(msg);
   if (msg?.type === 'up') photoLost();
   if (msg?.type === 'asks' && Array.isArray(msg.items)) {
     bar.asks = msg.items.map((t) => text(t, 200));

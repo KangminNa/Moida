@@ -8,6 +8,8 @@ import { type FlowView, SiteFlows } from '../flow/site-flows';
 import type { HubBooks } from '../hub-books';
 import { ApiJudge } from '../site/api-judge';
 import { SiteApis } from '../site/site-apis';
+import { HubTeach } from '../teach/hub-teach';
+import { TeachFront } from '../teach/teach-front';
 import { HubWalks } from '../walk/hub-walks';
 import { ChromeDoor } from './chrome-door';
 import { DeskChromeHelp } from './chrome-help';
@@ -36,6 +38,8 @@ export interface OpenPage {
   readonly later: PageLater;
   /** 메뉴 알아보기 (8n-9장) */
   readonly walks: HubWalks;
+  /** 한 번 보여 주면 배운다 (8r-2장) */
+  readonly teach: HubTeach;
   /** 오래 쉬었어도 이어 둘까 */
   keep(ask: () => Promise<boolean>): void;
 }
@@ -100,17 +104,25 @@ export function openPage(
   way.labels = (url) => icons.labels(url);
   way.guessed = (label) => icons.guessed(label);
   way.eyes = { model, open: talk('icons-prompt.md', 'prompts-hub-icons.md', 'hub-icons') };
-  const walks = new HubWalks({
+  const needs = {
     wire: async () => {
       // 누른 것이 켜겠다는 뜻이다
       await link.set(true);
       return link.connect(ALLOW_MS, true);
     },
     used: () => link.used(),
-    check: (url) => desktop.whole.notConsole(url),
-    labels: (url) => icons.labels(url),
+    check: (url: string) => desktop.whole.notConsole(url),
+    labels: (url: string) => icons.labels(url),
     eyes: way.eyes,
-    wait: (ms) => sleep(ms),
+    wait: (ms: number) => sleep(ms),
+  };
+  const walks = new HubWalks(needs);
+  const front = new TeachFront(desk);
+  const teach = new HubTeach({
+    ...needs,
+    alive: () => link.open !== null,
+    front: () => front.now(),
+    now: Date.now,
   });
   desktop.whole.direct(way, apis, icons);
   const set = async (on: boolean | null, busy: boolean) => {
@@ -122,21 +134,24 @@ export function openPage(
     open: () => void link.look(),
     close: () => {
       walks.stop();
+      teach.stop();
       watching.close();
       link.close();
     },
     use: (books) => {
       books.flows = watching;
-      books.icons = icons;
+      books.learns = { icons, teach };
       icons.use(books.labels);
       way.maps = books.maps;
       walks.use(books);
+      teach.use({ routines: books.notes.routines, labels: books.labels, maps: books.maps });
       const book = books.sites;
       book.changed = () => show(link.view());
       apis.use(book);
       book.changed();
     },
     walks,
+    teach,
     planned: (show) => {
       way.planned = show;
     },

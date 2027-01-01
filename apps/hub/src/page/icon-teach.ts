@@ -4,6 +4,7 @@ import type { ChromeLink } from './chrome-link';
 import { IconMarks } from './icon-marks';
 import { shootIcon } from './icon-shot';
 import { openWire } from './open-wire';
+import { PagePick } from './page-pick';
 import type { PageItem } from './page-shapes';
 import { PageTab } from './page-tab';
 import { PageView } from './page-view';
@@ -89,7 +90,7 @@ export class IconTeach {
     check: (url: string) => void,
   ): Promise<object> {
     const wire = await openWire(this.link, ctx.signal);
-    const tab = await PageTab.shown(wire, (url) => LabelBook.site(url) === site);
+    const tab = await PagePick.shown(wire, (url) => LabelBook.site(url) === site);
     if (!tab)
       throw new HandError(
         'not_found',

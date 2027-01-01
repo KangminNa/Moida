@@ -2,10 +2,17 @@ import type { FlightRun } from '../desktop/flight-run';
 import { LabelBook } from '../label-book';
 import type { NotePlace } from '../note-book';
 import { type PageAct, trailOf } from './page-answer';
+import { findNamed, type PageWant } from './page-find';
 import type { PageView } from './page-view';
 
 // 페이지를 글로 보며 한 일의 자취를 배운 순서 · 정답지에 남긴다 (docs/허브.md 8n-2장). 화면을 보는 길과 같은 책이라
 // 어느 길로 해냈든 다음에 두 길이 함께 쓴다. 보낸 글이 페이지에 뜬 것은 모델의 말이 아니라 페이지의 글로 확인한다
+
+const WANTS: { readonly [K in PageAct['kind']]?: PageWant } = {
+  press: 'press',
+  fill: 'field',
+  choose: 'select',
+};
 
 /** 이보다 짧은 글은 페이지의 다른 글과 겹친다 */
 const SURE = 2;
@@ -49,6 +56,19 @@ export class PageTrail {
     const on = did.kind === 'press' ? did.on : name;
     if (did.kind === 'press') this.pressed.push(on);
     routine.did(did, on, place);
+  }
+
+  /** 적은 것이 아직 없고, 사람이 보여 준 차례에는 그 앞에 누르는 것이 있었다: 모델이 빠뜨린 것이라 앱이 누른다 */
+  gap(act: PageAct | undefined, last: string | undefined): PageAct | null {
+    const { page } = this.view;
+    const want = act && WANTS[act.kind];
+    if (!page || !want || !('at' in act) || typeof act.at !== 'string') return null;
+    if (act.kind === 'press' && act.row) return null;
+    if (findNamed(page, act.at, want).length > 0) return null;
+    const at = this.run.routine
+      .ahead(act.at)
+      .find((p) => p !== last && findNamed(page, p, 'press').length === 1);
+    return at ? { kind: 'press', at } : null;
   }
 
   failed(act: PageAct): void {

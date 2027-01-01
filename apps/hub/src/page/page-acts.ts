@@ -103,7 +103,7 @@ export class PageActs {
       case 'press':
       case 'double':
       case 'right':
-        return this.press(act.at, act.kind);
+        return this.press(act.at, act.kind, act);
       case 'drag':
         return this.moves.drag(act.at, act.to);
       case 'file':
@@ -130,8 +130,12 @@ export class PageActs {
     }
   }
 
-  private async press(at: PageSpot, how: 'press' | 'double' | 'right') {
-    const item = await this.rules.spot(at);
+  private async press(
+    at: PageSpot,
+    how: 'press' | 'double' | 'right',
+    { row, as }: { row?: true; as?: string },
+  ) {
+    const item = await this.rules.spot(at, row ? 'row' : 'press', undefined, as);
     if (item.kind === 'file')
       throw new HandError('not_found', `${PageHands.label(item)}은 file로 파일을 넣습니다`);
     if (item.kind === 'select')

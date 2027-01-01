@@ -9,6 +9,7 @@ import { IconGuess, type PageMind } from './icon-guess';
 import { PageActs } from './page-acts';
 import { PageFlight } from './page-flight';
 import { PageMap } from './page-map';
+import { PagePick } from './page-pick';
 import type { PlanStep } from './page-plan';
 import { PageTab } from './page-tab';
 import { PageView } from './page-view';
@@ -78,7 +79,7 @@ export class PageWay {
     const wire = this.link.open ?? (await run.out.timed('person', () => this.allow(ctx)));
     ctx.signal.throwIfAborted();
     if (!wire) return null;
-    const tab = await PageTab.find(wire, url, w.title).catch(() => null);
+    const tab = await PagePick.find(wire, url, w.title).catch(() => null);
     return tab && this.on(tab, w.app, browser, run, wait, ctx);
   }
 
@@ -97,7 +98,7 @@ export class PageWay {
     if (!wire || ctx.sends || (app && !PageWay.chrome({ window: '', title: '', app }))) return null;
     const url = browser.openUrl('chrome', run.task.url, ctx);
     const inside = (at: string) => PageWay.inside(at, browser, ctx);
-    const got = await PageTab.away(wire, { tab, url }, inside);
+    const got = await PagePick.away(wire, { tab, url }, inside);
     if (!got) return null;
     if (got.fresh && url) run.notes.on(url);
     return this.on(got.tab, 'chrome', browser, run, wait, ctx);

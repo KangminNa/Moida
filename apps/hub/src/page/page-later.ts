@@ -3,6 +3,7 @@ import type { ChromeLink } from './chrome-link';
 import { PageCheck } from './page-check';
 import { findNamed } from './page-find';
 import { PageHands } from './page-hands';
+import { pagePhoto } from './page-photo';
 import { PageSent } from './page-sent';
 import type { PageItem } from './page-shapes';
 import { PageTab } from './page-tab';
@@ -49,7 +50,7 @@ export class PageLater {
       wrote.push({ name, text, now });
     }
     const url = await tab.url();
-    return { tab: tab.id, url, button, wrote, photo: () => PageLater.photo(view) };
+    return { tab: tab.id, url, button, wrote, photo: () => pagePhoto(view.tab) };
   }
 
   /** 그 화면 그대로면 누른다. 부르는 쪽은 답이 무엇이든 다시 부르지 않는다 (changed · away는 누르지 않은 것) */
@@ -115,12 +116,5 @@ export class PageLater {
     const found = view.page ? findNamed(view.page, name, 'field') : [];
     const [item] = found;
     return item && found.length === 1 ? PageCheck.value(view.tab, item) : null;
-  }
-
-  private static async photo({ tab }: PageView): Promise<string | null> {
-    const shot = await tab
-      .send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 55 })
-      .catch(() => null);
-    return shot && `data:image/jpeg;base64,${shot.data}`;
   }
 }

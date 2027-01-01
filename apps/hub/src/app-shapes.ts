@@ -26,6 +26,7 @@ import type { PageScreen } from './page/open-page';
 import type { MaskView } from './share/mask-switch';
 import type { ShipView } from './ship/work-ships';
 import type { ShotsView } from './shot/page-shots';
+import type { TeachView } from './teach/teach-view';
 import type { WalksView } from './walk/hub-walks';
 // 앱 화면과 core 사이의 작은 모양들 (app-bridge.ts)
 
@@ -86,6 +87,8 @@ export interface Told {
   connects: ConnectsView;
   /** 메뉴 알아보기 (8n-9장) */
   walks: WalksView;
+  /** 한 번 보여 준 일 (8r-2장) */
+  teach: TeachView;
   handoff: HandoffView;
   mask: MaskView;
   direct: DirectView;

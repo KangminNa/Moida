@@ -54,7 +54,9 @@ export class PageView {
       const now = this.lines.join('\n');
       const used = this.now() - from;
       if (!ok && used > max + LOAD_MS) throw new PageLost('페이지를 읽지 못했어요');
-      if (ok && (this.tab.loading ? used > max + LOAD_MS : now === was || used > max)) return;
+      // 아직 빈 페이지는 다 뜬 것이 아니다
+      const still = now !== '' && now === was;
+      if (ok && (this.tab.loading ? used > max + LOAD_MS : still || used > max)) return;
       was = now;
       await this.wait(EVERY_MS);
     }

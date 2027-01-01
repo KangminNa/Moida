@@ -2,7 +2,7 @@ import type { NotePlace } from '../note-book';
 import type { Proof, Routine, RoutineBook, RoutineStep } from '../routine-book';
 import { DeskPolicy } from './desk-policy';
 import { FlightProof, type Skipped } from './flight-proof';
-import { FlightSheet } from './flight-sheet';
+import { FlightSheet, TAUGHT } from './flight-sheet';
 import { actLabel, type PilotAct, type PilotAnswer } from './pilot-answer';
 import type { PilotReading } from './pilot-reading';
 
@@ -29,6 +29,8 @@ const BY_NUMBER =
 /** 할 일의 이름을 모를 때 보여 주는 해낸 일의 수와, 한 줄의 길이 */
 const KNOWN_MAX = 12;
 const KNOWN_LINE = 500;
+/** 사람이 보여 준 것은 끝까지 준다 */
+const KNOWN_TAUGHT = 1200;
 
 /** 배우는 순서의 길이. 넘으면 배우지 않는다 */
 const STEPS_MAX = 40;
@@ -103,8 +105,19 @@ export class FlightRoutine {
     const list = (place && this.book?.at(place)) || [];
     if (list.length === 0) return '';
     const line = (r: Routine) =>
-      `- ${r.feature}: ${FlightRoutine.words(r.steps)}`.slice(0, KNOWN_LINE);
-    return ['여기서 전에 해낸 일:', ...list.slice(0, KNOWN_MAX).map(line)].join('\n');
+      `- ${r.feature}: ${FlightRoutine.words(r.steps)}`.slice(
+        0,
+        r.taught ? KNOWN_TAUGHT : KNOWN_LINE,
+      );
+    const some = list.slice(0, KNOWN_MAX);
+    const taught = some.filter((r) => r.taught);
+    return [
+      '여기서 전에 해낸 일:',
+      ...some.map(line),
+      ...(taught.length > 0
+        ? [`${taught.map((r) => `"${r.feature}"`).join(' · ')}: ${TAUGHT}`]
+        : []),
+    ].join('\n');
   }
 
   /** 일하는 모델이 이 일에 이름을 붙였다 (Moda가 기능을 고르지 않았을 때). 이 이름으로 배우고, 다음에 찾는다 */
@@ -126,7 +139,7 @@ export class FlightRoutine {
     this.told = sheet !== '' || !!saved;
     if (!saved || saved.steps.length === 0 || FlightSheet.is(saved.steps)) return sheet;
     this.shown = saved;
-    return `${sheet}${sheet && '\n'}순서 (${this.feature}, 전에 해낸 차례): ${FlightRoutine.words(saved.steps)}. ${how ?? USE_IT}`;
+    return `${sheet}${sheet && '\n'}순서 (${this.feature}, 전에 해낸 차례): ${FlightRoutine.words(saved.steps)}. ${FlightSheet.how(saved, how ?? USE_IT)}`;
   }
 
   /** 이번 차례에 할 동작. play면 확인할 곳의 바로 앞까지 */
@@ -290,6 +303,29 @@ export class FlightRoutine {
     // 이름으로 알 수 없으면 마지막 누름이 끝내는 단추다
     const presses = this.left.flatMap((a, i) => (a.kind === 'press' ? [{ a, i }] : []));
     return presses.at(-1)?.i === at && !presses.some(({ a }) => FlightRoutine.commit(a.on));
+  }
+
+  /** 사람이 보여 준 일이 이것을 누르고 끝났다: 이름이 "Schedule"이어도 저장이다 */
+  ends(name: string): boolean {
+    const known = (this.place && this.book?.at(this.place)) || [];
+    return known.some(({ taught, steps }) => {
+      const last = steps.at(-1);
+      return taught && !!last && 'press' in last && last.press === name;
+    });
+  }
+
+  /** 사람이 보여 준 차례에서 이것을 하기 바로 앞에 누른 것들. 저장은 모델이 적을 때만 누른다 */
+  ahead(name: string): readonly string[] {
+    const known = (this.place && this.book?.at(this.place)) || [];
+    return known.flatMap(({ taught, steps }) =>
+      steps.flatMap((s, i) => {
+        const was = steps[i - 1];
+        const on = 'press' in s ? (s.from ?? s.press) : 'type' in s ? s.type : null;
+        if (!taught || on !== name || !was || !('press' in was)) return [];
+        const plain = !was.from && !was.each && !was.row && !was.as;
+        return plain && !FlightRoutine.commit(was.press) ? [was.press] : [];
+      }),
+    );
   }
 
   static commit(name: string): boolean {

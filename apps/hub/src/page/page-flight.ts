@@ -170,6 +170,8 @@ export class PageFlight {
         acts.splice(i, 2, pick);
         shown.done();
       }
+      const gap = i > 0 ? this.learn.gap(acts[i], names.at(-1)) : null;
+      if (gap) acts.splice(i, 0, gap);
       const act = acts[i];
       if (!act) break;
       let held: string | null = null;
@@ -186,7 +188,7 @@ export class PageFlight {
         this.proof.did(act, name, this.acts.item);
         reach.did(before);
         this.map?.did(act, name, sent, was);
-        shown.done();
+        if (!gap) shown.done();
         this.learn.did(act, name, sent);
         this.drew ||= act.kind === 'type';
         did.push(text);
@@ -206,7 +208,12 @@ export class PageFlight {
         if (i === 0 && !held) this.learn.failed(act);
         this.run.routine.proof.failed(error.code);
         let hint = '';
-        if (error.code === 'not_found' && act.kind === 'press' && typeof act.at === 'string') {
+        if (
+          error.code === 'not_found' &&
+          act.kind === 'press' &&
+          typeof act.at === 'string' &&
+          !act.row
+        ) {
           this.map?.missed(act.at);
           hint = this.proof.lost(act.at);
         }

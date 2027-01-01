@@ -22,7 +22,7 @@ export interface Before {
   readonly page: PageSnap | null;
 }
 
-const WORDS = { press: '누를 것', field: '칸', select: '고르는 목록' } as const;
+const WORDS = { press: '누를 것', row: '줄', field: '칸', select: '고르는 목록' } as const;
 
 export class PageReach {
   /** 앞의 누르기 바로 전의 페이지 */
@@ -58,13 +58,15 @@ export class PageReach {
     name: string,
     want: PageWant,
     ready: (item: PageItem) => boolean = () => true,
+    /** 같은 이름이 여럿일 때 고를 종류 */
+    as = '',
   ): Promise<PageItem> {
     const { tab } = this.view;
     let still = 0;
     /** 기다려서 나온 것은 움직이는 중일 수 있어 두 번 같을 때 누른다 */
     let seen: number | null = null;
     for (let turn = 0; ; turn++) {
-      const found = tab.loading ? [] : this.found(name, want);
+      const found = tab.loading ? [] : this.found(name, want, as);
       const [one] = found;
       const old = !!one && this.old(one);
       if (one && found.length === 1 && !old && ready(one)) {
@@ -97,9 +99,9 @@ export class PageReach {
     }
   }
 
-  private found(name: string, want: PageWant): readonly PageItem[] {
+  private found(name: string, want: PageWant, as: string): readonly PageItem[] {
     const { page } = this.view;
-    return page ? findNamed(page, name, want) : [];
+    return page ? soleOf(page, findNamed(page, name, want), this.was?.page ?? null, as) : [];
   }
 
   private old(item: PageItem): boolean {
@@ -133,6 +135,29 @@ export class PageReach {
       return new HandError('not_found', `"${name}"에는 그런 고를 것이 없습니다: ${some(one)}`);
     return new HandError('not_found', `이름이 "${name}"인 ${WORDS[want]}이(가) 없습니다`);
   }
+}
+
+/** 같은 이름이 여럿일 때 하나로 (8r-2장): 적어 준 종류의 것, 앞의 누르기 뒤에 새로 나온 것(방금 연 메뉴나 창),
+ *  모두 같은 곳으로 가는 링크면 처음 것. 그래도 여럿이면 그대로 돌려준다 */
+export function soleOf(
+  page: PageSnap,
+  found: readonly PageItem[],
+  was: PageSnap | null,
+  as = '',
+): readonly PageItem[] {
+  if (found.length < 2) return found;
+  const kind = found.filter((i) => i.word === as);
+  if (kind.length === 1) return kind;
+  const fresh = was ? found.filter((i) => !was.where(i.id)) : [];
+  if (fresh.length === 1) return fresh;
+  const to = found.map((i) => goesTo(page, i));
+  return to[0] && to.every((t) => t === to[0]) ? found.slice(0, 1) : found;
+}
+
+/** 링크가 가는 곳. 누르면 무엇이 되는지 모르면 빈 글자 */
+export function goesTo(page: PageSnap, item: PageItem): string {
+  const { href = '', download = false } = page.trait(item) ?? {};
+  return !href || download || /^(#|javascript:)/i.test(href) ? '' : `${item.url} ${href}`;
 }
 
 const some = (item: PageItem) => item.options.slice(0, 20).join(' · ');

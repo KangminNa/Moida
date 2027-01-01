@@ -4,11 +4,12 @@ import type { PushCaller } from '@moida/transcript';
 import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
 import type { LiveLine } from '../ask/live-line';
-import type { Buddy } from '../buddy/buddy';
+import type { OpenBuddy } from '../buddy/open-buddy';
 import { HubConnects } from '../connect/hub-connects';
 import type { OpenDesktop } from '../desktop/open-desktop';
 import type { Confirm } from '../hands';
 import type { HubLink } from '../hub-link';
+import { teachPress } from '../teach/teach-press';
 import { walkPress } from '../walk/walk-press';
 import { connectLink } from '../web-link';
 import { HeldSends } from './held-sends';
@@ -25,7 +26,10 @@ export interface OpenAuto {
   heard(line: LiveLine | null): void;
   /** 로그아웃 */
   stop(): void;
-  readonly commands: Pick<AppCommands, 'held' | 'auto' | 'startup' | 'works' | 'connect' | 'walk'>;
+  readonly commands: Pick<
+    AppCommands,
+    'held' | 'auto' | 'startup' | 'works' | 'connect' | 'walk' | 'teach'
+  >;
 }
 
 export interface AutoNeeds {
@@ -36,8 +40,8 @@ export interface AutoNeeds {
   readonly link: () => HubLink | null;
   readonly server: () => string | null;
   readonly screen: Pick<OpenDesktop, 'hand' | 'page'>;
-  /** Moda가 이 컴퓨터에서 일하는 중인지 안다 */
-  readonly buddy: Pick<Buddy, 'working'>;
+  /** 따라다니는 O.D: Moda가 일하는 중인지 알고, 보여 주는 동안은 그것을 보인다 */
+  readonly od: Pick<OpenBuddy, 'buddy' | 'teaches'>;
   /** 창이 보인다 · 가려졌다를 함께 들을 곳 */
   readonly works: AppCommands['works'];
 }
@@ -83,6 +87,15 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
       bridge.tell('walks', view);
       if (!view.now) connects.repick();
     };
+  if (page) {
+    const { teach } = page;
+    teach.alone = (run) => link()?.local.alone(run) ?? run();
+    teach.ready = () => bridge.answerReady('teachReady');
+    teach.changed = (view) => {
+      bridge.tell('teach', view);
+      needs.od.teaches(view.now);
+    };
+  }
   const startup = new Startup(process.env.MOIDA_HUB_APP, (view) => bridge.tell('startup', view));
   // 켜 둔 자동화가 있으면 Chrome 연결을 쉰다고 끊지 않는다: 화면이 잠기면 새로 붙을 수 없다
   page?.keep(() => autos.waiting());
@@ -90,7 +103,7 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
   void startup.look();
 
   const look = async (quiet: NonNullable<typeof hand>['quiet']): Promise<void> => {
-    if (needs.buddy.working) void quiet.awake();
+    if (needs.od.buddy.working) void quiet.awake();
     const { idle, locked } = await quiet.state();
     // 배경 창 모드 (5i): 바뀌면 서버에 (Moda가 hub_list의 inUse로 본다)
     if (idle !== null) link()?.noteIdle(idle);
@@ -112,6 +125,7 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
       startup: (on) => void startup.set(on),
       connect: (p) => connects.press(p),
       walk: (p) => page && walkPress(page.walks, p),
+      teach: (p) => page && teachPress(page.teach, p),
       works: (open) => {
         needs.works(open);
         autos.watch(open);

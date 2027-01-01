@@ -70,6 +70,42 @@ export const PC_SITE_TOOLS = [
     },
   },
   {
+    name: 'pc_learn',
+    description:
+      '사람이 Chrome에서 하는 일을 한 번 보고 배운다. 사람이 "이거 하는 거 보여 줄게", "내가 하는 거 보고 배워"처럼 말했을 때만 쓴다. step start { name }이 보기를 시작하고 바로 돌아온다(name은 "반차 임시 보관"처럼 일의 이름). 사람이 평소처럼 한 번 하고 다 했어요를 누르면 차례가 앱의 자동화 화면에 보인다. 누른 단추 · 메뉴, 목록에서 고른 것, 쓴 칸의 이름만 이 컴퓨터에 남고 쓴 글과 비밀번호는 남지 않는다. 고른 것은 늘 같게(same), 쓴 것은 할 때마다 정함(each)으로 시작한다. 고치는 것은 말로 한다: look { name }으로 번호와 지금 모습을 보고 fix { name, changes }로 고친 뒤 무엇을 고쳤는지 한 줄로 알린다("단위는 할 때마다 물어봐"면 그 번호를 each로). 보여 준 일을 시키면 pc_do의 feature에 그 이름을 그대로, url에 함께 적힌 처음 화면을, goal에 이번에 정할 것(날짜 · 사유)을 모두 적는다. each인데 사람이 말하지 않은 것은 먼저 묻는다. 시각을 정해 맡기면 스케줄로 만들되 지시에 그 이름과 처음 화면을 적는다.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        step: { type: 'string', enum: ['start', 'look', 'fix'] },
+        name: { type: 'string', description: '보여 준 일의 이름. 60자까지' },
+        changes: {
+          type: 'array',
+          maxItems: 30,
+          description: 'fix에만. 번호는 모두 고치기 전의 것이다',
+          items: {
+            type: 'object',
+            properties: {
+              n: { type: 'integer', description: 'look이 준 번호' },
+              to: {
+                type: 'string',
+                enum: ['each', 'same', 'drop', 'name'],
+                description:
+                  'each 할 때마다 정함 · same 늘 같게 · drop 그 동작 빼기 · name 이름을 못 읽은 곳의 이름',
+              },
+              text: {
+                type: 'string',
+                description: 'same이면 늘 고를 것이나 늘 쓸 글, name이면 사람이 부른 이름',
+              },
+            },
+            required: ['n', 'to'],
+          },
+        },
+        rename: { type: 'string', description: 'fix에만. 일의 새 이름' },
+      },
+      required: ['step', 'name'],
+    },
+  },
+  {
     name: 'pc_api_learn',
     description:
       '그 사이트의 읽기 API를 배워 저장한다. 되풀이해 읽을 사이트에만 쓴다. 차례: step start → 그 사이트를 pc_do로 한 번 써 본다(탭을 새로 고쳐 목록을 다시 열고 글을 두 개쯤 연다. 보내기 · 지우기는 하지 않는다) → step look이 후보와 넣는 값 · 답의 칸을 준다 → 필요한 것만 step save. 묻지 않고 저장하니 무엇을 저장했는지 답에 알린다. 저장한 것은 그 컴퓨터의 앱에 보이고 사람이 지울 수 있다. 읽기인지 확실하지 않은 것과 바꾸는 것은 저장되지 않는다(refused · dropped). 저장되지 않는 것은 pc_do로 한다. 서버에는 주소 모양과 칸 이름만 가고 쿠키 · 읽은 글은 가지 않는다. 공식 API가 아니라 사이트가 바뀌면 다시 배워야 한다.',

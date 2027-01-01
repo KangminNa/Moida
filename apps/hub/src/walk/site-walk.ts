@@ -5,6 +5,7 @@ import { IconGuess, type PageMind } from '../page/icon-guess';
 import { findNamed } from '../page/page-find';
 import { PageHands } from '../page/page-hands';
 import { PageMap, type SpotAt } from '../page/page-map';
+import { PagePick } from '../page/page-pick';
 import { PageSent } from '../page/page-sent';
 import type { PageItem } from '../page/page-shapes';
 import { PageTab } from '../page/page-tab';
@@ -101,7 +102,7 @@ export class SiteWalk {
     signal: AbortSignal,
     told: (pages: number) => void = () => {},
   ): Promise<WalkEnd> {
-    const tab = await PageTab.blank(wire);
+    const tab = await PagePick.blank(wire);
     const guard = new WalkGuard(wire, tab, (at) => PageSent.near(at, url), tools.now, tools.wait);
     const view = new PageView(tab, tools.wait, tools.now, tools.labels);
     const walk = new SiteWalk(url, view, guard, tools, signal, told);
