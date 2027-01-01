@@ -6,7 +6,7 @@
 러너가 넣는 Moda 세션과 당겨 읽기 도구는 S1c(2026-12-16), 규칙 카드 · 이어 읽기는 S1d(같은 날, AI 요약은 만들지 않는다), CLI 옮기기 `moida session push` · Codex 제목은 S1e, 주인의 화면 API · 백업 zip · 원본 다시 잠그기는 S1f.
 
 ## 소유 데이터
-스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음), plan_marks(계획 칩 고치기, C4a: 추가만, 백업 zip에 없음), share_marks(붙인 세션 고치기, F3: 추가만, 백업 zip에 withhold · undo만), rules · rule_proofs · rule_reads(되풀이된 지적), notes · note_reads(결론: 글과 근거는 고치지 않는다). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
+스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음), plan_marks(계획 칩 고치기, C4a: 추가만, 백업 zip에 없음), share_marks(붙인 세션 고치기, F3: 추가만, 백업 zip에 withhold · undo만), rules · rule_proofs · rule_reads(되풀이된 지적), notes · note_reads · left_reads(결론과 끝난 일: 글과 근거는 고치지 않는다). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
 
 ## 데이터 묶음
 - 받기 (`push/`): `Session`(엔티티, 파일 하나 = 세션 하나) · `SessionPushService` · MCP `session_push`(`Actor.SESSIONS` 기기, 또는 `Actor.RUN` 러너 + `task_id`).
@@ -43,6 +43,7 @@
 - 파일 청소: `session.raw_chunks.blob_hash`를 `BlobStore.registerUse`에 등록 (`SessionQuery.usedBlobs`)
 
 - 세션의 결론 (`note/`, 2026-12-30, docs/세션.md 13장): 서버 러너가 `session_note_take` · `session_note_answer`로 읽는다. 근거는 `SessionNotePolicy`(짧은 승인이면 앞의 제안까지, 근거에 없는 수 · 커밋 번호 · 없어진 것은 버림), 카드와 묶음에 붙이는 것은 `SessionNoteQuery.of`. 화면은 `GET api/sessions/:id/notes` · `PATCH api/session-notes/:id`. 읽은 자리의 규칙은 `learn/`을 `rule/`과 함께 쓴다
+- 다른 세션에서 끝난 일 (`left/`, 2027-01-01, docs/세션.md 13c장): 서버 러너가 `session_left_take` · `session_left_answer`로 묻는다. 견줄 것은 낱말로 고르고(`SessionLeftAskPolicy`), 옮겨 적은 말이 그 회차에 있을 때만 끈다(`SessionLeftPolicy`). 사람이 다시 켠 줄(`kept_at`)은 AI가 끄지 못한다
 
 ## 내보내는 이벤트 / 받는 이벤트
 없음

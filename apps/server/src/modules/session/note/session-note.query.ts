@@ -37,7 +37,7 @@ export class SessionNoteQuery extends BaseQuery {
        WHERE space_id = ${spaceId} AND session_id = ${sessionId} AND state = 'active' ORDER BY n, id`;
   }
 
-  /** 세션 화면: 켜진 것과 사람이 끈 것. 새 글로 바뀐 옛 줄 · AI가 끝낸 줄은 빼고 */
+  /** 세션 화면: 켜진 것과 사람이 끈 것. 다른 세션에서 끝난 줄도. 새 글로 바뀐 옛 줄 · 같은 세션에서 뒤집힌 줄은 빼고 */
   async list(actor: Actor, sessionId: string): Promise<SessionNoteListView> {
     actor.assertPerson();
     const spaceId = SessionReadQuery.spaceOf(actor);
@@ -45,10 +45,14 @@ export class SessionNoteQuery extends BaseQuery {
       SELECT owner_id FROM session.sessions WHERE space_id = ${spaceId} AND id = ${sessionId}`;
     if (!session) throw new NotFound('세션을 찾을 수 없어요');
     const rows = await this.sql<NoteListRow[]>`
-      SELECT o.id, o.kind, o.note, o.n, t.seq_from AS line, o.state, o.written_by, o.version
+      SELECT o.id, o.kind, o.note, o.n, t.seq_from AS line, o.state, o.written_by, o.version,
+             o.ended_session_id, o.ended_n, o.ended_how, coalesce(e.given_title, e.title) AS ended_title,
+             coalesce(et.start_at, e.last_at) AS ended_at, et.seq_from AS ended_line
         FROM session.notes o LEFT JOIN session.turns t ON t.session_id = o.session_id AND t.n = o.n
+        LEFT JOIN session.sessions e ON e.id = o.ended_session_id
+        LEFT JOIN session.turns et ON et.session_id = o.ended_session_id AND et.n = o.ended_n
        WHERE o.space_id = ${spaceId} AND o.session_id = ${sessionId}
-         AND (o.state = 'active' OR (o.closed_by = 'person' AND o.replaced_by IS NULL))
+         AND (o.state = 'active' OR ((o.closed_by = 'person' OR o.ended_session_id IS NOT NULL) AND o.replaced_by IS NULL))
        ORDER BY o.n, o.id LIMIT ${SessionNoteQuery.LISTED}`;
     return new SessionNoteListView(rows, SessionNoteQuery.editable(actor, session.owner_id));
   }

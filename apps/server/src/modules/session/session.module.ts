@@ -5,6 +5,8 @@ import { SessionArchiveQuery } from './archive/session-archive.query';
 import { SessionBudgetController } from './budget/session-budget.api';
 import { SessionBudgetQuery } from './budget/session-budget.query';
 import { SessionBudgetService } from './budget/session-budget.service';
+import { SessionLeftQuery } from './left/session-left.query';
+import { SessionLeftService } from './left/session-left.service';
 import { SessionMarkController } from './mark/session-mark.api';
 import { SessionMarkQuery } from './mark/session-mark.query';
 import { SessionMarkService } from './mark/session-mark.service';
@@ -88,6 +90,8 @@ import { SessionShareService } from './share/session-share.service';
     SessionNoteTurnsQuery,
     SessionNoteService,
     SessionNoteLearnService,
+    SessionLeftQuery,
+    SessionLeftService,
     SessionTools,
     ...SessionTools.PROVIDERS,
   ],

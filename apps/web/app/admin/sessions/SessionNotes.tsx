@@ -1,9 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '../../_lib/client-api';
 import { type Action, useAction } from '../../_lib/use-action';
-import { NOTE_KIND } from '../../_session/labels';
+import { NOTE_ENDED, NOTE_KIND } from '../../_session/labels';
 import { useSessionNotes } from '../../_session/live';
 import type { SessionNote, SessionNotes as SessionNotesData } from '../../_session/types';
 import { SaveButton } from '../../_ui/SaveButton';
@@ -105,9 +106,10 @@ function NoteRow({
         <small className="note">
           {' '}
           {note.n}회차{note.byPerson && ' · 직접 고침'}
-          {!note.on && ' · 꺼짐'}
+          {!note.on && !note.ended && ' · 꺼짐'}
         </small>
       </button>
+      {note.ended && <EndedAt ended={note.ended} />}
       {editable && (
         <span className="session-note-acts">
           {note.on && (
@@ -126,5 +128,22 @@ function NoteRow({
         </span>
       )}
     </li>
+  );
+}
+
+/** 다른 세션에서 끝난 일: 누르면 끝난 대목부터 읽는다 */
+function EndedAt({ ended }: { ended: NonNullable<SessionNote['ended']> }) {
+  const from = ended.line === null ? '' : `?from=${ended.line}`;
+  const day = ended.at
+    ? `${new Date(ended.at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })} `
+    : '';
+  return (
+    <Link
+      className="session-note-ended"
+      href={`/admin/sessions/${ended.sessionId}${from}`}
+      title={ended.title ?? undefined}
+    >
+      {NOTE_ENDED[ended.how]} · {day}세션 {ended.n}회차
+    </Link>
   );
 }

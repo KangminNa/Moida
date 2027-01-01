@@ -121,7 +121,7 @@ describe('지난 세션의 결론', () => {
     const got = await learn(id, {
       lines: [
         { kind: '만듦', text: '첫 화면에 검색창을 만들었다 (a1b2c3d)', gone: '', turn: 2 },
-        { kind: '만듦', text: '30초마다 다시 읽게 했다', gone: '', turn: 2 },
+        { kind: '만듦', text: '45초마다 다시 읽게 했다', gone: '', turn: 2 },
         { kind: '정함', text: '없는 회차', gone: '', turn: 9 },
       ],
       ends: [],

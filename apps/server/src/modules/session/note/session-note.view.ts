@@ -1,4 +1,4 @@
-import type { NoteKind, NoteState, NoteWrittenBy } from '../session.tables';
+import type { NoteEndedHow, NoteKind, NoteState, NoteWrittenBy } from '../session.tables';
 
 /** MCP session_note_take의 답: 모델에게 줄 글 하나. 없으면 null */
 export class SessionNoteTakeView {
@@ -31,6 +31,12 @@ export type NoteListRow = {
   state: NoteState;
   written_by: NoteWrittenBy;
   version: number;
+  ended_session_id: string | null;
+  ended_n: number | null;
+  ended_how: NoteEndedHow | null;
+  ended_title: string | null;
+  ended_at: Date | null;
+  ended_line: number | null;
 };
 
 /** GET api/sessions/:id/notes · PATCH api/session-notes/:id의 답 */
@@ -53,7 +59,21 @@ export class SessionNoteListView {
         on: r.state === 'active',
         byPerson: r.written_by === 'person',
         version: r.version,
+        /** AI가 끈 줄이면 끝난 세션과 회차 (13c장) */
+        ended: SessionNoteListView.ended(r),
       })),
+    };
+  }
+
+  private static ended(r: NoteListRow) {
+    if (r.ended_session_id === null || r.ended_n === null || r.ended_how === null) return null;
+    return {
+      how: r.ended_how,
+      sessionId: r.ended_session_id,
+      title: r.ended_title,
+      n: r.ended_n,
+      line: r.ended_line,
+      at: r.ended_at?.toISOString() ?? null,
     };
   }
 }

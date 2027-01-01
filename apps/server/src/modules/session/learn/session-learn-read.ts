@@ -1,5 +1,5 @@
 import { RuleViolation, TableEntity } from '../../platform';
-import type { NoteReadRow, RuleReadRow } from '../session.tables';
+import type { LeftReadRow, NoteReadRow, RuleReadRow } from '../session.tables';
 
 /** 꺼낼 때 모델에게 준 것 */
 export interface LearnGiven {
@@ -9,10 +9,11 @@ export interface LearnGiven {
 
 /**
  * 세션 하나를 어디까지 읽었나 (id는 세션의 id). 조용해진 세션을 서버 러너의 빠른 모델이 한 번 읽는 일마다 표가 하나다:
- * 되풀이된 지적(rule_reads, 12장) · 지난 세션의 결론(note_reads, 13장). 공간마다 한 번에 하나만 꺼낸다
+ * 되풀이된 지적(rule_reads, 12장) · 지난 세션의 결론(note_reads, 13장) ·
+ * 다른 세션에서 끝난 일(left_reads, 13c장). 공간마다 한 번에 하나만 꺼낸다
  */
 export abstract class SessionLearnRead<G extends LearnGiven> extends TableEntity<
-  RuleReadRow | NoteReadRow
+  RuleReadRow | NoteReadRow | LeftReadRow
 > {
   /** 답이 이만큼 없으면 러너가 멈춘 것으로 보고 다시 큐에 */
   static readonly STALE_MS = 10 * 60_000;

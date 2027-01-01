@@ -175,6 +175,11 @@ describe('백업의 세션 (S1f)', () => {
           FROM session.sessions WHERE id = ${first} RETURNING id, space_id, session_id)
       INSERT INTO session.notes (id, space_id, session_id, from_n, n, kind, note, state, written_by, closed_by, replaced_by, created_at, updated_at)
       SELECT gen_random_uuid(), space_id, session_id, 1, 2, 'made', '로그인을 고쳤다', 'off', 'ai', 'person', id, now(), now() FROM fresh`;
+    // 다른 세션에서 끝난 남은 일 (13c장)
+    await source.api.service(Database).sql`
+      INSERT INTO session.notes (id, space_id, session_id, from_n, n, kind, note, state, written_by, closed_by, ended_session_id, ended_n, ended_how, created_at, updated_at)
+      SELECT gen_random_uuid(), space_id, ${first}, 1, 2, 'left', '테스트가 남음', 'off', 'ai', 'ai', id, 1, 'done', now(), now()
+        FROM session.sessions WHERE id <> ${first} LIMIT 1`;
     const zip = await source.download();
     const files = new Map([...ZipReader.read(zip)].filter(([p]) => p.startsWith('session/')));
     const rows = JSON.parse(String(files.get('session/sessions.json'))) as Json[];
@@ -199,12 +204,13 @@ describe('백업의 세션 (S1f)', () => {
         [['표로 답한다', 'active', '짧게 해']],
       );
       const kept = await target.api.service(Database).sql`
-        SELECT note, state, replaced_by IS NOT NULL AS replaced FROM session.notes ORDER BY state`;
+        SELECT note, state, replaced_by IS NOT NULL AS replaced, ended_how FROM session.notes ORDER BY state, note`;
       assert.deepEqual(
-        kept.map((r) => [r.note, r.state, r.replaced]),
+        kept.map((r) => [r.note, r.state, r.replaced, r.ended_how]),
         [
-          ['로그인은 비밀번호로만', 'active', false],
-          ['로그인을 고쳤다', 'off', true],
+          ['로그인은 비밀번호로만', 'active', false, null],
+          ['로그인을 고쳤다', 'off', true, null],
+          ['테스트가 남음', 'off', false, 'done'],
         ],
       );
       target = await target.restart();
