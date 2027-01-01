@@ -89,7 +89,8 @@ test('화면을 잠그면 잠긴 것을 알고, 이어진 Chrome은 그대로 �
       })
     ).result.value;
   // 주소가 먼저 잡히고 글은 나중에 온다
-  await until('페이지 뜨기', async () => (await js('document.readyState')) === 'complete');
+  const shown = "document.readyState === 'complete' && !!document.getElementById('b')";
+  await until('페이지 뜨기', async () => (await js(shown)) === true);
   const [x, y] = (await js(
     '(()=>{const q=b.getBoundingClientRect();return [q.x+20,q.y+20]})()',
   )) as [number, number];
