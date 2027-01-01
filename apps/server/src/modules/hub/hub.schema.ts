@@ -385,6 +385,19 @@ export const siteFlows = hubSchema.table('site_flows', {
   version: integer('version').notNull(),
 });
 
+/** hub.sites */
+export const sites = hubSchema.table('sites', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  hub_id: uuid('hub_id').notNull(),
+  name: text('name').notNull(),
+  url: text('url').notNull(),
+  site: text('site').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  removed_at: timestamp('removed_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+});
+
 /** hub.transfers */
 export const transfers = hubSchema.table('transfers', {
   id: uuid('id').notNull(),

@@ -12,7 +12,15 @@ type ListDirect = Pick<DirectSession, 'folder'>;
 type ListProject = { id: string; name: string; slug?: string };
 
 /** 새 작업을 시작할 자리: 컴퓨터("server"나 허브 id. null이면 지금 고른 것) · 폴더 · 프로젝트 */
-export type WorkSeat = { target: string | null; dir: string | null; projectId: string | null };
+export type WorkSeat = {
+  target: string | null;
+  dir: string | null;
+  projectId: string | null;
+  /** 입력 칸을 채워 둘 글 (?ask=) */
+  ask?: string;
+};
+/** 목록의 + 를 누르지 않은 새 작업 */
+export const NO_SEAT: WorkSeat = { target: null, dir: null, projectId: null };
 
 /** 프로젝트 하나. 같은 이름의 폴더는 컴퓨터가 달라도 한 묶음이다 (어느 컴퓨터인지는 줄마다 적는다) */
 export type WorkProject<T, D> = {

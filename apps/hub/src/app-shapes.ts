@@ -10,6 +10,7 @@ import type { HeldView } from './auto/held-sends';
 import type { AutosView } from './auto/hub-autos';
 import type { StartupView } from './auto/startup';
 import type { CodeLook } from './code/code-look';
+import type { ConnectsView } from './connect/hub-connects';
 import type { Rect } from './desktop/desk-seat';
 import type { LabelsView } from './desktop/open-labels';
 import type { MapsView } from './desktop/open-maps';
@@ -80,6 +81,8 @@ export interface Told {
   held: HeldView;
   autos: AutosView;
   startup: StartupView;
+  /** 팀의 서비스 · 이 컴퓨터의 사이트 · 찾은 연결 (docs/MCP.md 13장) */
+  connects: ConnectsView;
   handoff: HandoffView;
   mask: MaskView;
   direct: DirectView;

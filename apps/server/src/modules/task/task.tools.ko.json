@@ -590,5 +590,15 @@
       "version": "보고 누른 스케줄의 version",
       "action": "run(지금 한 번) · on(켜기) · off(끄기)"
     }
+  },
+  "services_here": {
+    "description": "Moida 앱의 연결 화면이 쓴다: 팀이 붙여 둔 서비스와 상태.",
+    "input": {}
+  },
+  "service_find": {
+    "description": "Moida 앱의 연결 화면이 쓴다: 이름이나 주소로 붙이는 길을 찾는다. 더하기는 웹에서 한다.",
+    "input": {
+      "q": "서비스 이름이나 주소"
+    }
   }
 }

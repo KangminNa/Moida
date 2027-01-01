@@ -128,6 +128,8 @@ const state = {
   todos: null,
   /** 자동화 · 보내기 직전에 멈춰 둔 일 · 컴퓨터를 켤 때 켜기 (auto.js) */
   autos: null,
+  /** 서비스 · 사이트 · 찾은 연결 (connect.js) */
+  connects: null,
   held: null,
   startup: null,
   /** O.D가 보이는 것: 머리 줄의 '일하는 중 · 2건' */
@@ -299,6 +301,7 @@ function take(line) {
   if (msg.type === 'todos') state.todos = msg;
   if (['autos', 'held', 'startup'].includes(msg.type)) state[msg.type] = msg;
   if (state.view === 'autos' && !state.autos?.can) state.view = 'job';
+  if (msg.type === 'connects') connectTake(msg);
   if (msg.type === 'buddy') state.buddy = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'preview')
@@ -910,7 +913,9 @@ function render() {
   const focused = document.activeElement;
   const range =
     focused?.tagName === 'TEXTAREA' ||
-    [setupTyping, todoTyping, jobTyping, sideTyping, addTyping].some((typing) => typing(focused))
+    [setupTyping, todoTyping, jobTyping, sideTyping, addTyping, connectTyping].some((typing) =>
+      typing(focused),
+    )
       ? [focused.selectionStart, focused.selectionEnd]
       : null;
   const reading = focused?.classList.contains('code') ? focused : null;
@@ -941,6 +946,7 @@ function render() {
   for (const box of app.querySelectorAll('.talk-lines')) box.scrollTop = box.scrollHeight;
   liveLook();
   watchWorks(out);
+  connectWatch();
 }
 
 /** 작업 목록이 보이는 동안만 core가 서버에 묻는다. 로그아웃하면 core가 그만두므로 다시 붙으면 새로 알린다 */
@@ -958,6 +964,7 @@ function coreUp() {
   liveLost();
   state.run = null;
   worksOpen = false;
+  connectSeen = false;
   send({ type: 'watch', open: document.visibilityState === 'visible' });
   if (state.on.chatId) send({ type: 'job', do: 'open', chatId: state.on.chatId });
 }

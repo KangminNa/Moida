@@ -1,6 +1,8 @@
+import { ToolRisk } from './tool-risk.policy';
+
 /**
  * 커넥터의 도구 하나 (external_tools.catalog의 한 줄). destructive: 서버가 지우는 도구로 표시한 것
- * (annotations.destructiveHint = true, 2026-12-13 원칙 7). 에이전트의 일에서는 끈다 (blocked)
+ * (annotations.destructiveHint = true, 2026-12-13 원칙 7). 에이전트의 일에서는 이 표시와 이름(ToolRisk)을 함께 보고 끈다 (blocked)
  */
 export type ToolLine = { name: string; description: string; destructive?: true };
 /** 에이전트의 일 하나에서 커넥터 하나를 부른 수 (러너의 submit_result.result.connector_calls) */
@@ -78,6 +80,15 @@ export class ToolCatalog {
     });
   }
 
+  /** 화면에 보일 줄: 저장한 목록에 끈 까닭을 붙인다 */
+  static shown(this: void, catalog: unknown) {
+    return ToolCatalog.of({ tools: catalog }).map((t) => ({
+      name: t.name,
+      description: t.description,
+      risk: ToolRisk.of(t.name, t.destructive === true),
+    }));
+  }
+
   /**
    * 승인한 목록(before)과 새로 받은 목록(after)의 차이 (C3, 2026-11-25). 둘 다 저장된 값이라 다시 거른다
    */
@@ -117,17 +128,17 @@ export class ToolCatalog {
   /** 지시문에 싣는 줄: "search — 문서 찾기" */
   static jobLines(catalog: unknown): string[] {
     return ToolCatalog.of({ tools: catalog })
-      .filter((t) => !t.destructive)
+      .filter((t) => !ToolRisk.of(t.name, t.destructive === true))
       .slice(0, ToolCatalog.JOB_LINES)
       .map((t) =>
         (t.description ? `${t.name} — ${t.description}` : t.name).slice(0, ToolCatalog.LINE_MAX),
       );
   }
 
-  /** 에이전트의 일에서 끄는 도구 이름: 지우는 도구 (원칙 7: 삭제는 사람). 관리자도 켜지 못한다 */
+  /** 에이전트의 일에서 끄는 도구 이름: 지우기 · 보내기 · 결제 · 배포 (원칙 7: 사람이 직접). 관리자도 켜지 못한다 */
   static blocked(catalog: unknown): string[] {
     return ToolCatalog.of({ tools: catalog })
-      .filter((t) => t.destructive)
+      .filter((t) => ToolRisk.of(t.name, t.destructive === true))
       .map((t) => t.name);
   }
 

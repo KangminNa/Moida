@@ -1,4 +1,4 @@
-// "연결" 탭 (docs/허브.md 8d장): Moda가 이어 주는 것이 먼저다. 어떤 AI와 했든 누가 했든 같은 작업의 세션을 모으고 붙인다.
+// "연결" 탭 (docs/허브.md 8d장): 맨 위는 서비스와 사이트(connect.js), 그 아래는 Moda가 이어 주는 것. 어떤 AI와 했든 누가 했든 같은 작업의 세션을 모으고 붙인다.
 // 그 아래에 Moda를 부를 수 있는 도구 · Moda가 쓰는 내 AI · 가리기와 뺄 것. app.js보다 먼저 읽힌다
 
 /** 왼쪽 칸 아래: 이 컴퓨터의 도구가 Moda와 이어져 있는가 */
@@ -38,6 +38,7 @@ function linksView() {
     h(
       'div',
       { class: 'body', 'data-keep': 'links' },
+      connectView(),
       h('div', { class: 'lab' }, '작업 이어 가기'),
       h(
         'div',

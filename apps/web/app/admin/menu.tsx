@@ -172,7 +172,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
         icon: 'key',
         hint: 'Claude Codex Gemini 구독 API 키',
       },
-      { href: TOOLS_HREF, name: 'MCP', icon: 'plug', hint: 'MCP API 만든 도구' },
+      { href: TOOLS_HREF, name: '연결', icon: 'plug', hint: '서비스 사이트 MCP API 만든 도구' },
     ],
   },
   { label: PACKAGE_GROUP, items: [] },

@@ -1,0 +1,397 @@
+{
+  "$comment": "이름으로 찾을 때 그 서비스의 도메인을 아는 목록 (docs/MCP.md 13장). MCP 주소는 적지 않는다: 주소는 매일 받는 사본과 그 도메인의 mcp.에서 찾는다. 이 목록에 있는 이름은 다른 도메인의 게시자가 공식이 되지 못한다. names는 소문자 · 띄어쓰기 없이, site는 로그인해서 쓰는 화면, preset은 connector-presets.json의 key",
+  "services": [
+    {
+      "key": "notion",
+      "title": "Notion",
+      "domains": ["notion.com", "notion.so"],
+      "names": ["노션"],
+      "site": "https://www.notion.so",
+      "preset": "notion"
+    },
+    {
+      "key": "linear",
+      "title": "Linear",
+      "domains": ["linear.app"],
+      "names": ["리니어"],
+      "site": "https://linear.app",
+      "preset": "linear"
+    },
+    {
+      "key": "sentry",
+      "title": "Sentry",
+      "domains": ["sentry.io", "sentry.dev"],
+      "names": ["센트리"],
+      "site": "https://sentry.io",
+      "preset": "sentry"
+    },
+    {
+      "key": "github",
+      "title": "GitHub",
+      "domains": ["github.com", "githubcopilot.com"],
+      "names": ["깃허브", "깃헙"],
+      "site": "https://github.com",
+      "preset": "github"
+    },
+    {
+      "key": "figma",
+      "title": "Figma",
+      "domains": ["figma.com"],
+      "names": ["피그마"],
+      "site": "https://www.figma.com",
+      "preset": "figma"
+    },
+    {
+      "key": "atlassian",
+      "title": "Jira · Confluence",
+      "domains": ["atlassian.com", "atlassian.net"],
+      "names": ["jira", "confluence", "지라", "컨플루언스", "아틀라시안"],
+      "preset": "atlassian"
+    },
+    {
+      "key": "asana",
+      "title": "Asana",
+      "domains": ["asana.com"],
+      "names": ["아사나"],
+      "site": "https://app.asana.com",
+      "preset": "asana"
+    },
+    {
+      "key": "googlecalendar",
+      "title": "Google 캘린더",
+      "domains": ["calendar.google.com"],
+      "names": ["구글캘린더", "구글달력"],
+      "site": "https://calendar.google.com",
+      "preset": "google-calendar"
+    },
+    {
+      "key": "slack",
+      "title": "Slack",
+      "domains": ["slack.com"],
+      "names": ["슬랙"],
+      "site": "https://app.slack.com"
+    },
+    {
+      "key": "stripe",
+      "title": "Stripe",
+      "domains": ["stripe.com"],
+      "names": ["스트라이프"],
+      "site": "https://dashboard.stripe.com"
+    },
+    {
+      "key": "intercom",
+      "title": "Intercom",
+      "domains": ["intercom.com"],
+      "names": ["인터콤"],
+      "site": "https://app.intercom.com"
+    },
+    {
+      "key": "hubspot",
+      "title": "HubSpot",
+      "domains": ["hubspot.com"],
+      "names": ["허브스팟"],
+      "site": "https://app.hubspot.com"
+    },
+    {
+      "key": "vercel",
+      "title": "Vercel",
+      "domains": ["vercel.com"],
+      "names": ["버셀"],
+      "site": "https://vercel.com"
+    },
+    {
+      "key": "cloudflare",
+      "title": "Cloudflare",
+      "domains": ["cloudflare.com"],
+      "names": ["클라우드플레어"],
+      "site": "https://dash.cloudflare.com"
+    },
+    {
+      "key": "supabase",
+      "title": "Supabase",
+      "domains": ["supabase.com"],
+      "names": ["수파베이스"],
+      "site": "https://supabase.com/dashboard"
+    },
+    {
+      "key": "canva",
+      "title": "Canva",
+      "domains": ["canva.com"],
+      "names": ["캔바"],
+      "site": "https://www.canva.com"
+    },
+    {
+      "key": "monday",
+      "title": "monday.com",
+      "domains": ["monday.com"],
+      "names": ["먼데이"],
+      "site": "https://monday.com"
+    },
+    {
+      "key": "clickup",
+      "title": "ClickUp",
+      "domains": ["clickup.com"],
+      "names": ["클릭업"],
+      "site": "https://app.clickup.com"
+    },
+    {
+      "key": "airtable",
+      "title": "Airtable",
+      "domains": ["airtable.com"],
+      "names": ["에어테이블"],
+      "site": "https://airtable.com"
+    },
+    {
+      "key": "gitlab",
+      "title": "GitLab",
+      "domains": ["gitlab.com"],
+      "names": ["깃랩"],
+      "site": "https://gitlab.com"
+    },
+    {
+      "key": "zapier",
+      "title": "Zapier",
+      "domains": ["zapier.com"],
+      "names": ["재피어"],
+      "site": "https://zapier.com"
+    },
+    {
+      "key": "paypal",
+      "title": "PayPal",
+      "domains": ["paypal.com"],
+      "names": ["페이팔"],
+      "site": "https://www.paypal.com"
+    },
+    {
+      "key": "square",
+      "title": "Square",
+      "domains": ["squareup.com", "square.com"],
+      "names": ["스퀘어"],
+      "site": "https://app.squareup.com"
+    },
+    {
+      "key": "webflow",
+      "title": "Webflow",
+      "domains": ["webflow.com"],
+      "names": ["웹플로"],
+      "site": "https://webflow.com"
+    },
+    {
+      "key": "wix",
+      "title": "Wix",
+      "domains": ["wix.com"],
+      "names": ["윅스"],
+      "site": "https://manage.wix.com"
+    },
+    {
+      "key": "dropbox",
+      "title": "Dropbox",
+      "domains": ["dropbox.com"],
+      "names": ["드롭박스"],
+      "site": "https://www.dropbox.com"
+    },
+    {
+      "key": "box",
+      "title": "Box",
+      "domains": ["box.com"],
+      "names": ["박스"],
+      "site": "https://app.box.com"
+    },
+    {
+      "key": "miro",
+      "title": "Miro",
+      "domains": ["miro.com"],
+      "names": ["미로"],
+      "site": "https://miro.com"
+    },
+    {
+      "key": "todoist",
+      "title": "Todoist",
+      "domains": ["todoist.com", "todoist.net"],
+      "names": ["투두이스트"],
+      "site": "https://app.todoist.com"
+    },
+    {
+      "key": "huggingface",
+      "title": "Hugging Face",
+      "domains": ["huggingface.co"],
+      "names": ["허깅페이스"],
+      "site": "https://huggingface.co"
+    },
+    {
+      "key": "neon",
+      "title": "Neon",
+      "domains": ["neon.tech", "neon.com"],
+      "names": ["네온"],
+      "site": "https://console.neon.tech"
+    },
+    {
+      "key": "datadog",
+      "title": "Datadog",
+      "domains": ["datadoghq.com"],
+      "names": ["데이터독"],
+      "site": "https://app.datadoghq.com"
+    },
+    {
+      "key": "posthog",
+      "title": "PostHog",
+      "domains": ["posthog.com"],
+      "names": ["포스트호그"],
+      "site": "https://us.posthog.com"
+    },
+    {
+      "key": "pagerduty",
+      "title": "PagerDuty",
+      "domains": ["pagerduty.com"],
+      "names": ["페이저듀티"],
+      "site": "https://www.pagerduty.com"
+    },
+    {
+      "key": "zoom",
+      "title": "Zoom",
+      "domains": ["zoom.us", "zoom.com"],
+      "names": ["줌"],
+      "site": "https://app.zoom.us"
+    },
+    {
+      "key": "salesforce",
+      "title": "Salesforce",
+      "domains": ["salesforce.com"],
+      "names": ["세일즈포스"],
+      "site": "https://login.salesforce.com"
+    },
+    {
+      "key": "shopify",
+      "title": "Shopify",
+      "domains": ["shopify.com"],
+      "names": ["쇼피파이"],
+      "site": "https://admin.shopify.com"
+    },
+    {
+      "key": "gmail",
+      "title": "Gmail",
+      "domains": ["mail.google.com"],
+      "names": ["지메일", "구글메일"],
+      "site": "https://mail.google.com"
+    },
+    {
+      "key": "googledrive",
+      "title": "Google 드라이브",
+      "domains": ["drive.google.com"],
+      "names": ["구글드라이브"],
+      "site": "https://drive.google.com"
+    },
+    {
+      "key": "googledocs",
+      "title": "Google 문서",
+      "domains": ["docs.google.com"],
+      "names": ["구글독스", "구글문서"],
+      "site": "https://docs.google.com"
+    },
+    {
+      "key": "outlook",
+      "title": "Outlook",
+      "domains": ["outlook.office.com"],
+      "names": ["아웃룩"],
+      "site": "https://outlook.office.com"
+    },
+    {
+      "key": "teams",
+      "title": "Microsoft Teams",
+      "domains": ["teams.microsoft.com"],
+      "names": ["팀즈", "microsoftteams"],
+      "site": "https://teams.microsoft.com"
+    },
+    {
+      "key": "discord",
+      "title": "Discord",
+      "domains": ["discord.com"],
+      "names": ["디스코드"],
+      "site": "https://discord.com/app"
+    },
+    {
+      "key": "trello",
+      "title": "Trello",
+      "domains": ["trello.com"],
+      "names": ["트렐로"],
+      "site": "https://trello.com"
+    },
+    {
+      "key": "aws",
+      "title": "AWS",
+      "domains": ["aws.amazon.com"],
+      "names": ["아마존웹서비스"],
+      "site": "https://console.aws.amazon.com"
+    },
+    {
+      "key": "naver",
+      "title": "네이버",
+      "domains": ["naver.com"],
+      "names": ["naver", "네이버"],
+      "site": "https://www.naver.com"
+    },
+    {
+      "key": "navermail",
+      "title": "네이버 메일",
+      "domains": ["mail.naver.com"],
+      "names": ["네이버메일"],
+      "site": "https://mail.naver.com"
+    },
+    {
+      "key": "smartstore",
+      "title": "네이버 스마트스토어",
+      "domains": ["sell.smartstore.naver.com"],
+      "names": ["스마트스토어", "네이버스마트스토어"],
+      "site": "https://sell.smartstore.naver.com"
+    },
+    {
+      "key": "naverworks",
+      "title": "네이버웍스",
+      "domains": ["worksmobile.com"],
+      "names": ["네이버웍스", "lineworks"],
+      "site": "https://mail.worksmobile.com"
+    },
+    {
+      "key": "kakao",
+      "title": "카카오",
+      "domains": ["kakao.com"],
+      "names": ["카카오"],
+      "site": "https://www.kakao.com"
+    },
+    {
+      "key": "toss",
+      "title": "토스",
+      "domains": ["toss.im"],
+      "names": ["토스"],
+      "site": "https://toss.im"
+    },
+    {
+      "key": "channel",
+      "title": "채널톡",
+      "domains": ["channel.io"],
+      "names": ["채널톡", "channeltalk"],
+      "site": "https://desk.channel.io"
+    },
+    {
+      "key": "jandi",
+      "title": "잔디",
+      "domains": ["jandi.com"],
+      "names": ["잔디"],
+      "site": "https://www.jandi.com"
+    },
+    {
+      "key": "dooray",
+      "title": "두레이",
+      "domains": ["dooray.com"],
+      "names": ["두레이"],
+      "site": "https://dooray.com"
+    },
+    {
+      "key": "hiworks",
+      "title": "하이웍스",
+      "domains": ["hiworks.com"],
+      "names": ["하이웍스"],
+      "site": "https://www.hiworks.com"
+    }
+  ]
+}

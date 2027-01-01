@@ -892,6 +892,37 @@ export interface TodoCardRow {
 }
 export type TodoCardNew = Partial<TodoCardRow> & Pick<TodoCardRow, 'id' | 'space_id' | 'chat_id' | 'task_id' | 'title' | 'detail'>;
 
+/** task.tool_catalog.transport (값 목록 CHECK) */
+export const TOOL_CATALOG_TRANSPORT = ['streamable-http', 'sse'] as const;
+export type ToolCatalogTransport = (typeof TOOL_CATALOG_TRANSPORT)[number];
+/** task.tool_catalog */
+export interface ToolCatalogRow {
+  name: string;
+  title: string;
+  description: string;
+  url: string;
+  transport: ToolCatalogTransport;
+  headers: readonly string[];
+  publisher: string;
+  domain: string | null;
+  seen_at: Date;
+}
+export type ToolCatalogNew = Partial<ToolCatalogRow> & Pick<ToolCatalogRow, 'name' | 'title' | 'description' | 'url' | 'transport' | 'publisher' | 'seen_at'>;
+
+/** task.tool_catalog_syncs */
+export interface ToolCatalogSyncRow {
+  id: string;
+  next_at: Date;
+  started_at: Date | null;
+  since: Date | null;
+  cursor: string | null;
+  synced_at: Date | null;
+  full_at: Date | null;
+  error: string | null;
+  version: number;
+}
+export type ToolCatalogSyncNew = Partial<ToolCatalogSyncRow> & Pick<ToolCatalogSyncRow, 'id' | 'next_at'>;
+
 /** task.verdicts.kind (값 목록 CHECK) */
 export const VERDICT_KIND = ['review', 'inspect'] as const;
 export type VerdictKind = (typeof VERDICT_KIND)[number];

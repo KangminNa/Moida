@@ -1,4 +1,11 @@
-import type { GrantRow, HubRow, ScriptRow, ShareRequestRow, ShareRow } from '../hub.tables';
+import type {
+  GrantRow,
+  HubRow,
+  ScriptRow,
+  ShareRequestRow,
+  ShareRow,
+  SiteRow,
+} from '../hub.tables';
 
 /** 사람 id → 이름 (platform TeamNames). 웹이 이 파일의 타입을 가져가므로 platform을 불러오지 않는다 */
 export interface PersonNames {
@@ -8,12 +15,22 @@ export interface PersonNames {
 // 허브의 읽기 모양 (관리자 화면 · Moda의 hub_list). 웹이 `import type`으로 가져온다.
 // online은 표가 아니라 서버 메모리(HubLinks)의 연결이다
 
+/** 더한 사이트에 딸린 것 */
+export interface HubSite {
+  /** 배워 둔 읽기 API의 이름 */
+  readonly reads: readonly string[];
+  /** 새것을 확인하는 사이 (분). 확인하지 않으면 null */
+  readonly watch_minutes: number | null;
+}
+
 /** 허브 하나와 그 허브의 살아 있는 권한 */
 export class HubView {
   constructor(
     private readonly row: Readonly<HubRow>,
     /** 거두지 않은 권한 (그 컴퓨터의 답을 기다리는 것도) */
     private readonly given: readonly Readonly<GrantRow>[],
+    /** 사람이 더한 사이트 (docs/MCP.md 13장) */
+    private readonly sites: readonly Readonly<SiteRow & HubSite>[],
     /** 팀 사람에게 준 살아 있는 허락 (O5b) */
     private readonly shares: readonly Readonly<ShareRow>[],
     /** 주인의 답을 기다리는 요청 (O5b) */
@@ -97,6 +114,15 @@ export class HubView {
         target: g.target,
         mode: g.mode,
         createdAt: g.created_at.toISOString(),
+      })),
+      /** 그 컴퓨터의 Chrome으로 쓰는 사이트 (docs/MCP.md 13장). 이름으로 말하면 이 주소를 연다 */
+      sites: (this.whole ? this.sites : []).map((s) => ({
+        id: s.id,
+        name: s.name,
+        url: s.url,
+        site: s.site,
+        reads: s.reads,
+        watchMinutes: s.watch_minutes,
       })),
       /** 팀 사람에게 준 허락 (O5b). personId가 null이면 관리자, until이 null이면 거둘 때까지 */
       shares: this.shares.map((s) => ({

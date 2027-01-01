@@ -144,7 +144,7 @@ function run(preview: boolean): void {
   // 따라다니는 O.D (V2, 5p): 지금 하는 일 · 생각 · 답을 기다리는 세션
   const od = openBuddy(hubHome, mcp, bridge, { server: at, hubId: () => hubId });
   // 맡겨 두면 도는 일 (8r장): 보내기 직전에 멈춰 두기 · 자동화 목록 · 켤 때 켜기 · 잠들지 않기
-  const parts = { hubHome, model, moda, bridge, mcp, link: () => link };
+  const parts = { hubHome, model, moda, bridge, mcp, link: () => link, server: at };
   const { works } = ask.commands;
   const autos = openAuto({ ...parts, loggedIn, screen, buddy: od.buddy, works });
   // 답장을 기다리는 대화창 (V5b, 5z-3): 이 컴퓨터의 claude가 있을 때만
