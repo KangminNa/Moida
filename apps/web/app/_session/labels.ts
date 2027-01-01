@@ -56,6 +56,12 @@ export const NOTE_KIND: Record<SessionNote['kind'], string> = {
   left: '남음',
 };
 
+/** 남은 일이 뒤의 세션에서 끝난 방식 (서버 NoteEndedHow) */
+export const NOTE_ENDED: Record<NonNullable<SessionNote['ended']>['how'], string> = {
+  done: '끝남',
+  gone: '없앰',
+};
+
 /** 하위 세션이 부모와 이어진 방식 (서버 SESSION_PARENT_KIND) */
 export const PARENT_KIND: Record<string, string> = {
   subagent: '하위 에이전트',

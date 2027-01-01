@@ -13,11 +13,14 @@ import type { RunLog } from './redactor';
 //   command: 명령 없이 해낸 스크립트 · 명령이 실패한 뒤 해낸 스크립트 → 새 명령 · 새 판 (T8b 2026-12-18)
 //   note: 화면을 보며 한 일의 자취 → 앱별 사용법 (V3b 2026-12-22)
 //   rule: 조용해진 세션에서 사람이 한 말 → 되풀이된 지적의 규칙 (2026-12-27)
+//   end: 조용해진 세션 → 결론 여덟 줄 (2026-12-30)
+//   left: 지난 세션에 남은 일과 그 뒤의 세션 → 끝난 줄 끄기 (2027-01-01)
 const QUEUES = {
   command: { label: '명령 책 정리', model: 'sonnet', prompt: 'hub-command-tidy' },
   note: { label: '앱별 사용법 정리', model: 'haiku', prompt: 'hub-note-tidy' },
   rule: { label: '되풀이된 지적 정리', model: 'haiku', prompt: 'session-rules' },
   end: { label: '세션의 결론 정리', model: 'haiku', prompt: 'session-notes' },
+  left: { label: '끝난 일 정리', model: 'haiku', prompt: 'session-left' },
 } as const;
 
 export class HubTidyRelay {
@@ -47,7 +50,7 @@ export class HubTidyRelay {
     stop: AbortSignal,
   ): Promise<void> {
     const prompts = PromptPack.read(skillsDir);
-    const relays = (['command', 'note', 'rule', 'end'] as const).map(
+    const relays = (['command', 'note', 'rule', 'end', 'left'] as const).map(
       (q) => new HubTidyRelay(q, server, prompts, log),
     );
     await Promise.all(relays.map((r) => r.run(stop)));

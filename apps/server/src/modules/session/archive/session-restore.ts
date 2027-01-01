@@ -66,6 +66,7 @@ export class SessionRestore extends ArchiveTableSet {
       refs: [
         ['session_id', 'sessions', false],
         ['replaced_by', 'notes', true],
+        ['ended_session_id', 'sessions', true],
       ],
     },
   ];
@@ -94,6 +95,8 @@ export class SessionRestore extends ArchiveTableSet {
         throw new RuleViolation(`세션 원본의 이름이 틀렸어요: ${f.path}`);
       raws.set(id, f.body);
     }
+    // 끝난 세션을 적기 전(2026)의 묶음에는 그 칸이 없다
+    const notes = (tables.get('notes') ?? []).map((row) => ({ ended_session_id: null, ...row }));
     const sessions: ArchiveRow[] = [];
     const chunks: ArchiveRow[] = [];
     const sealed: ArchiveBlob[] = [];
@@ -129,7 +132,7 @@ export class SessionRestore extends ArchiveTableSet {
         ['share_marks', tables.get('share_marks') ?? []],
         ['rules', tables.get('rules') ?? []],
         ['rule_proofs', tables.get('rule_proofs') ?? []],
-        ['notes', tables.get('notes') ?? []],
+        ['notes', notes],
       ]),
       chunks,
       sealed,

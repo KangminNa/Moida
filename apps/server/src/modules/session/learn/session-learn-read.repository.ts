@@ -1,10 +1,10 @@
 import { TableRepository } from '../../platform';
-import type { NoteReadRow, RuleReadRow } from '../session.tables';
+import type { LeftReadRow, NoteReadRow, RuleReadRow } from '../session.tables';
 import type { LearnGiven, SessionLearnRead } from './session-learn-read';
 
-type ReadRow = RuleReadRow | NoteReadRow;
+type ReadRow = RuleReadRow | NoteReadRow | LeftReadRow;
 
-/** 읽은 자리의 저장소 (rule_reads · note_reads). 무엇을 읽는지는 하위 클래스가 정한다 */
+/** 읽은 자리의 저장소 (rule_reads · note_reads · left_reads). 무엇을 읽는지는 하위 클래스가 정한다 */
 export abstract class SessionLearnReadRepository<
   E extends SessionLearnRead<LearnGiven>,
 > extends TableRepository<ReadRow, E> {

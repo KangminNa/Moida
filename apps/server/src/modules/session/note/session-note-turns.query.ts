@@ -7,7 +7,7 @@ import type { NoteTurn } from './session-note.policy';
 /** 세션 하나의 회차들 (사람이 한 말이 있는 것만, 차례대로) */
 export interface NoteTurns {
   readonly lastN: number;
-  readonly turns: readonly NoteTurn[];
+  readonly turns: readonly (NoteTurn & { readonly at: Date })[];
 }
 
 /**
@@ -61,6 +61,7 @@ export class SessionNoteTurnsQuery extends BaseQuery {
       lastN: said.lastN,
       turns: said.words.map((w) => ({
         n: w.n,
+        at: w.at,
         day: w.at.toISOString().slice(5, 10),
         say: w.text,
         answer: answers.get(w.n) ?? '',

@@ -2,6 +2,24 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** session.left_reads.state (값 목록 CHECK) */
+export const LEFT_READ_STATE = ['taken', 'done'] as const;
+export type LeftReadState = (typeof LEFT_READ_STATE)[number];
+/** session.left_reads */
+export interface LeftReadRow {
+  id: string;
+  space_id: string;
+  to_n: number;
+  state: LeftReadState;
+  given: unknown | null;
+  tries: number;
+  asked_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type LeftReadNew = Partial<LeftReadRow> & Pick<LeftReadRow, 'id' | 'space_id' | 'to_n' | 'state' | 'created_at' | 'updated_at'>;
+
 /** session.lines.role (값 목록 CHECK) */
 export const LINE_ROLE = ['user', 'assistant', 'tool', 'summary', 'signal'] as const;
 export type LineRole = (typeof LINE_ROLE)[number];
@@ -52,6 +70,9 @@ export type NoteWrittenBy = (typeof NOTE_WRITTEN_BY)[number];
 /** session.notes.closed_by (값 목록 CHECK) */
 export const NOTE_CLOSED_BY = ['ai', 'person'] as const;
 export type NoteClosedBy = (typeof NOTE_CLOSED_BY)[number];
+/** session.notes.ended_how (값 목록 CHECK) */
+export const NOTE_ENDED_HOW = ['done', 'gone'] as const;
+export type NoteEndedHow = (typeof NOTE_ENDED_HOW)[number];
 /** session.notes */
 export interface NoteRow {
   id: string;
@@ -68,6 +89,10 @@ export interface NoteRow {
   created_at: Date;
   updated_at: Date;
   version: number;
+  ended_session_id: string | null;
+  ended_n: number | null;
+  ended_how: NoteEndedHow | null;
+  kept_at: Date | null;
 }
 export type NoteNew = Partial<NoteRow> & Pick<NoteRow, 'id' | 'space_id' | 'session_id' | 'from_n' | 'n' | 'kind' | 'note' | 'state' | 'written_by' | 'created_at' | 'updated_at'>;
 

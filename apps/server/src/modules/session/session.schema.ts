@@ -2,9 +2,23 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { LineKind, LineRole, NoteClosedBy, NoteKind, NoteReadState, NoteState, NoteWrittenBy, PlanBudgetKind, PlanMarkMark, PlanPrefChoose, RuleClosedBy, RuleProofKind, RuleReadState, RuleState, RuleWrittenBy, SessionOrigin, SessionParentKind, SessionTool, ShareMarkMark, TurnTargetKind, TurnTargetVerb, UseVia } from './session.tables';
+import type { LeftReadState, LineKind, LineRole, NoteClosedBy, NoteEndedHow, NoteKind, NoteReadState, NoteState, NoteWrittenBy, PlanBudgetKind, PlanMarkMark, PlanPrefChoose, RuleClosedBy, RuleProofKind, RuleReadState, RuleState, RuleWrittenBy, SessionOrigin, SessionParentKind, SessionTool, ShareMarkMark, TurnTargetKind, TurnTargetVerb, UseVia } from './session.tables';
 
 const sessionSchema = pgSchema('session');
+
+/** session.left_reads */
+export const leftReads = sessionSchema.table('left_reads', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  to_n: integer('to_n').notNull(),
+  state: text('state').$type<LeftReadState>().notNull(),
+  given: jsonb('given'),
+  tries: integer('tries').notNull(),
+  asked_at: timestamp('asked_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
+});
 
 /** session.lines */
 export const lines = sessionSchema.table('lines', {
@@ -49,6 +63,10 @@ export const notes = sessionSchema.table('notes', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
+  ended_session_id: uuid('ended_session_id'),
+  ended_n: integer('ended_n'),
+  ended_how: text('ended_how').$type<NoteEndedHow>(),
+  kept_at: timestamp('kept_at', { withTimezone: true }),
 });
 
 /** session.plan_budgets */

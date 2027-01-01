@@ -6,9 +6,10 @@ const TOOLS = {
   note: ['hub_note_take', 'hub_note_answer'],
   rule: ['session_rule_take', 'session_rule_answer'],
   end: ['session_note_take', 'session_note_answer'],
+  left: ['session_left_take', 'session_left_answer'],
 } as const;
 
-/** 정리할 큐: 명령 책(T8b) · 앱별 사용법(V3b) · 되풀이된 지적(docs/세션.md 12장) · 지난 세션의 결론(13장) */
+/** 정리할 큐: 명령 책(T8b) · 앱별 사용법(V3b) · 되풀이된 지적(docs/세션.md 12장) · 지난 세션의 결론(13장) · 끝난 일 끄기(13c장) */
 export type TidyQueue = keyof typeof TOOLS;
 
 /** hub · session 모듈의 정리 큐 도구. 서버 러너만 부를 수 있다 */

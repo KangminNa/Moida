@@ -263,6 +263,17 @@ export class TaskQuery extends BaseQuery {
     return { ownerId: chat.owner_id, words: rows.map((r) => r.text) };
   }
 
+  /** 대화마다 그 사람 (관리자는 null). 다른 세션에서 끝난 일(docs/세션.md 13c장)이 같은 사람의 것만 견줄 때 묻는다 */
+  async chatOwners(
+    spaceId: string,
+    chatIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string | null>> {
+    if (chatIds.length === 0) return new Map();
+    const rows = await this.sql<{ id: string; owner_id: string | null }[]>`
+      SELECT id, owner_id FROM task.chats WHERE space_id = ${spaceId} AND id = ANY(${chatIds}::uuid[])`;
+    return new Map(rows.map((r) => [r.id, r.owner_id]));
+  }
+
   /** 이 러너가 임대를 쥔 작업. 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났으면 RuleViolation */
   private async heldTask(actor: Actor, taskId: string): Promise<Task> {
     actor.assertCan(Actor.RUN);

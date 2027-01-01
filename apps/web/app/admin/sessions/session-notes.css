@@ -38,6 +38,16 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.session-note-ended {
+  flex: none;
+  color: var(--ok);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+.session-note-ended:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .session-note-acts {
   flex: none;
   display: flex;

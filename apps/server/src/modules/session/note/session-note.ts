@@ -1,5 +1,5 @@
 import { BaseEntity, Conflict, TableEntity } from '../../platform';
-import type { NoteKind, NoteNew, NoteRow } from '../session.tables';
+import type { NoteEndedHow, NoteKind, NoteNew, NoteRow } from '../session.tables';
 
 /** 모델이 뽑고 서버가 근거를 본 줄 하나 */
 export interface NoteLine {
@@ -8,6 +8,13 @@ export interface NoteLine {
   /** 근거 회차 (승인이면 제안이 있는 앞 회차부터) */
   readonly fromN: number;
   readonly n: number;
+}
+
+/** 다른 세션의 어느 회차에서 어떻게 끝났나 */
+export interface NoteEndedAt {
+  readonly sessionId: string;
+  readonly n: number;
+  readonly how: NoteEndedHow;
 }
 
 /**
@@ -29,6 +36,10 @@ export class SessionNote extends TableEntity<NoteRow, NoteNew> {
         written_by: 'ai',
         closed_by: null,
         replaced_by: null,
+        ended_session_id: null,
+        ended_n: null,
+        ended_how: null,
+        kept_at: null,
         created_at: now,
         updated_at: now,
         version: 1,
@@ -49,10 +60,21 @@ export class SessionNote extends TableEntity<NoteRow, NoteNew> {
     return this.row.session_id;
   }
 
-  /** 뒤 회차에서 뒤집히거나 끝났다. 사람이 쓴 줄 · 이미 끈 줄은 그대로. 껐으면 true */
+  /** 뒤 회차에서 뒤집히거나 끝났다. 사람이 쓰거나 다시 켠 줄 · 이미 끈 줄은 그대로. 껐으면 true */
   ended(now: Date): boolean {
-    if (this.row.written_by === 'person' || this.row.state === 'off') return false;
+    const byPerson = this.row.written_by === 'person' || this.row.kept_at !== null;
+    if (byPerson || this.row.state === 'off') return false;
     this.close('ai', null, now);
+    return true;
+  }
+
+  /** "남음"이 뒤의 다른 세션에서 끝났다 (13c장): 어디서 어떻게 끝났는지 적고 끈다. 껐으면 true */
+  endedIn(at: NoteEndedAt, now: Date): boolean {
+    if (this.row.kind !== 'left' || at.sessionId === this.row.session_id) return false;
+    if (!this.ended(now)) return false;
+    this.put('ended_session_id', at.sessionId);
+    this.put('ended_n', at.n);
+    this.put('ended_how', at.how);
     return true;
   }
 
@@ -66,6 +88,10 @@ export class SessionNote extends TableEntity<NoteRow, NoteNew> {
     }
     this.put('state', 'active');
     this.put('closed_by', null);
+    this.put('ended_session_id', null);
+    this.put('ended_n', null);
+    this.put('ended_how', null);
+    this.put('kept_at', now);
     this.put('updated_at', now);
   }
 
@@ -81,6 +107,10 @@ export class SessionNote extends TableEntity<NoteRow, NoteNew> {
         written_by: 'person',
         closed_by: null,
         replaced_by: null,
+        ended_session_id: null,
+        ended_n: null,
+        ended_how: null,
+        kept_at: null,
         created_at: now,
         updated_at: now,
         version: 1,

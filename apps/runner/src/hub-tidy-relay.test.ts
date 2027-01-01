@@ -56,6 +56,7 @@ test('큐마다 지시문 틀이 있다', () => {
   assert.match(PromptPack.read(skills).fill('hub-note-tidy'), /사용법/);
   assert.match(PromptPack.read(skills).fill('session-rules'), /앞으로 다른 세션에서도/);
   assert.match(PromptPack.read(skills).fill('session-notes'), /결론/);
+  assert.match(PromptPack.read(skills).fill('session-left'), /한 글자도 바꾸지 않고/);
 });
 
 test('꺼낸 것마다 모델의 답 글을 그대로, 실패면 error로', async () => {
