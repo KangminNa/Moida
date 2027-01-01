@@ -40,13 +40,8 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
-.svc-tries {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 0.8125rem;
+fieldset.svc-kinds {
+  margin-bottom: 10px;
 }
 .svc-row {
   display: flex;
@@ -74,6 +69,10 @@
   min-width: 0;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+/* 둘러보기는 설명이 짧아 휴대폰에서도 버튼이 같은 줄에 선다 */
+.svc-shelf .svc-w {
+  flex-basis: 120px;
 }
 .svc-w small,
 .svc-note {

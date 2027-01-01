@@ -28,6 +28,9 @@ export class NoteBook {
   /** 자취를 서버로 (HubLink가 붙인다) */
   send: (trail: Readonly<Record<string, unknown>>) => void = () => {};
 
+  /** 그 사이트에서 일을 하나 끝냈다. 이 컴퓨터에서만 센다 (walk/visit-book.ts) */
+  worked: (url: string) => void = () => {};
+
   constructor(
     readonly notes: BookFile<AppNote>,
     readonly features: BookFile<AppFeature>,

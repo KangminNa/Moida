@@ -1,6 +1,6 @@
 // "연결" 탭의 위쪽 (docs/MCP.md 13장): 서비스 이름이나 주소로 찾기, 팀이 붙여 둔 서비스, 이 컴퓨터의 사이트. app.js보다 먼저 읽힌다.
-// core의 connects{can, canAdd, services, sites, asked, found, busy, error}를 그리고 connect{do, …}로 돌려보낸다.
-// 서비스 더하기 · 로그인은 웹에서, 사이트는 여기서 더한다
+// core의 connects{can, canAdd, services, sites, picks, kinds, shelf, asked, found, busy, error}를 그리고 connect{do, …}로 돌려보낸다.
+// 서비스 더하기 · 로그인은 웹에서, 사이트는 여기서 더한다. 자주 쓰는 곳 · 메뉴 알아보기 · 둘러보기는 walks.js
 let connectFinding = null;
 let connectAddress = null;
 let connectName = null;
@@ -128,14 +128,17 @@ function connectSite(s) {
   drop.disabled = state.connects.busy;
   return connectRow(
     s.name,
-    [s.name === s.site ? null : s.site, knows.join(' · ') || '아직 해 본 일이 없어요'],
+    [s.name === s.site ? null : s.site, walkSays(s.site, knows) || '아직 해 본 일이 없어요'],
     s.watchMinutes && h('span', { class: 'cn-s ok' }, `${s.watchMinutes}분마다 확인`),
+    walkButton(s),
     drop,
   );
 }
 
 function connectLists(c) {
+  const more = walkOthers(c.sites);
   return [
+    walkPicks(c.picks),
     connectPart(
       '서비스',
       '팀 모두 · 관리자가 더해요',
@@ -146,10 +149,11 @@ function connectLists(c) {
     connectPart(
       '사이트',
       '이 컴퓨터의 Chrome 로그인을 써요',
-      c.sites.length
-        ? c.sites.map(connectSite)
+      c.sites.length + more.length
+        ? [c.sites.map(connectSite), more]
         : h('p', { class: 'cn-none' }, '자주 쓰는 사이트의 주소를 위에 넣어 더해요'),
     ),
+    walkShelf(c),
   ];
 }
 

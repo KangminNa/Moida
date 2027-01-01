@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 import { chromium } from 'playwright-core';
 import { AppBridge } from './app-bridge';
 import type { AppCommands } from './app-commands';
 import { AppPreview } from './app-preview';
 import type { ConnectsView, ConnectWay } from './connect/hub-connects';
+import type { WalksView } from './walk/hub-walks';
 
 // 연결 화면 (docs/MCP.md 13장): 서비스 · 사이트 목록, 찾기, 사이트 더하기와 빼기. 서비스 더하기는 웹으로
 
@@ -20,6 +21,7 @@ const way = (title: string, more: Partial<ConnectWay>): ConnectWay => ({
 });
 const LIST: ConnectsView = {
   ...{ can: true, canAdd: true, asked: null, found: null, busy: false, error: null },
+  ...{ picks: [], kinds: [], shelf: [] },
   services: [
     { id: id(20), title: 'Notion', kind: 'mcp', state: 'ready', tools: 12, held: 0 },
     { id: id(21), title: 'Jira · Confluence', kind: 'mcp', state: 'login', tools: 22, held: 2 },
@@ -32,12 +34,14 @@ const LIST: ConnectsView = {
   ],
 };
 
-test('서비스와 사이트를 한 화면에서 보고, 찾아서 더하고, 뺀다', {
-  skip: !existsSync(path),
-}, async (t) => {
+async function opened(t: TestContext) {
   const sent: string[] = [];
   const bridge = new AppBridge({ web: (hub) => `https://moida.test/${hub}` });
-  const known: Partial<AppCommands> = { connect: (p) => sent.push(JSON.stringify(p)) };
+  const known: Partial<AppCommands> = {
+    connect: (p) => sent.push(JSON.stringify(p)),
+    walk: (p) => sent.push(JSON.stringify(p)),
+    mapOff: (id) => sent.push(`mapOff ${id}`),
+  };
   const commands = new Proxy({} as AppCommands, {
     get: (_, name) => known[name as keyof AppCommands] ?? (() => {}),
   });
@@ -77,6 +81,13 @@ test('서비스와 사이트를 한 화면에서 보고, 찾아서 더하고, �
     .getByRole('button', { name: '연결' })
     .click();
   await heard({ do: 'open' });
+  return { page, bridge, sent, save, heard, errors };
+}
+
+test('서비스와 사이트를 한 화면에서 보고, 찾아서 더하고, 뺀다', {
+  skip: !existsSync(path),
+}, async (t) => {
+  const { page, bridge, sent, save, heard, errors } = await opened(t);
   const find = page.getByRole('textbox', { name: '연결 찾기' });
   assert.equal(await find.count(), 0, '옛 서버');
 
@@ -144,5 +155,115 @@ test('서비스와 사이트를 한 화면에서 보고, 찾아서 더하고, �
   });
   assert.equal(wide, false);
   await save('small');
+  assert.deepEqual(errors, []);
+});
+
+const WALKS: WalksView = {
+  ...{ now: null, see: null, error: null },
+  items: [
+    {
+      ...{ site: 'hr.example.com', url: 'https://hr.example.com/', ms: 100_000, pages: 31 },
+      at: new Date(Date.now() - 86_400_000).toISOString(),
+      ...{ why: 'limit', shut: [{ name: '로그아웃', why: 'leave' }] },
+    },
+  ],
+};
+const MORE: ConnectsView = {
+  ...LIST,
+  sites: LIST.sites.slice(1),
+  picks: [
+    {
+      ...{ title: 'Jira · Confluence', site: 'team.atlassian.net', way: 'mcp', times: 6 },
+      url: 'https://team.atlassian.net/',
+    },
+    {
+      ...{ title: 'gw.example.com', site: 'gw.example.com', way: 'walk', times: 9 },
+      url: 'https://gw.example.com/',
+    },
+  ],
+  kinds: [
+    { key: 'plan', title: '일정 · 할 일' },
+    { key: 'talk', title: '대화 · 고객' },
+  ],
+  shelf: [
+    { title: 'Linear', domains: [], kind: 'plan', does: '이슈와 프로젝트', added: false },
+    { title: 'Asana', domains: [], kind: 'plan', does: '할 일과 프로젝트', added: true },
+    { title: 'Slack', domains: [], kind: 'talk', does: '채널과 메시지', added: false },
+  ],
+};
+
+test('자주 쓰는 곳에서 권하고, 메뉴를 알아보고, 둘러본다', {
+  skip: !existsSync(path),
+}, async (t) => {
+  const { page, bridge, sent, save, heard, errors } = await opened(t);
+  const sentOff = () => sent.includes('mapOff hr.example.com');
+  bridge.tell('maps', { items: [{ site: 'hr.example.com', count: 31 }] });
+  bridge.tell('page', { on: true, state: 'idle', apis: [], flows: [] });
+  bridge.tell('walks', WALKS);
+  bridge.tell('connects', MORE);
+  const often = page.getByRole('region', { name: '자주 쓰는 곳' });
+  const sites = page.getByRole('region', { name: '사이트' });
+  await often.getByText('최근 2주에 6번 일했어요 · 공식 MCP로 바꾸면').waitFor();
+  await sites.getByText('화면 31개를 기억 · 어제 알아봄').waitFor();
+  await save('picks');
+  await often.getByRole('button', { name: 'Jira · Confluence 웹에서 더하기' }).click();
+  await heard({ do: 'web', q: 'Jira · Confluence' });
+  await often.getByRole('button', { name: 'Jira · Confluence 괜찮아요' }).click();
+  await heard({ do: 'no', site: 'team.atlassian.net' });
+  await often.getByRole('button', { name: 'gw.example.com 메뉴 알아보기' }).click();
+  await heard({ do: 'start', url: 'https://gw.example.com/' });
+  // 더하지 않은 사이트도 알아보는 동안 사이트 줄에 보인다
+  bridge.tell('walks', { ...WALKS, now: { site: 'gw.example.com', pages: 7 } });
+  await sites.getByText('메뉴 알아보는 중 · 화면 7개를 봤어요').waitFor();
+  assert.ok(await sites.getByRole('button', { name: '쇼핑몰 관리자 메뉴 알아보기' }).isDisabled());
+  await save('walking');
+  await sites.getByRole('button', { name: 'gw.example.com 메뉴 알아보기 멈추기' }).click();
+  await heard({ do: 'stop' });
+  bridge.tell('walks', {
+    ...WALKS,
+    error: { site: 'shop.example.com', text: '로그인 화면이 나왔어요' },
+  });
+  await sites.getByText('로그인 화면이 나왔어요').waitFor();
+
+  const shelf = page.getByRole('region', { name: '둘러보기' });
+  await shelf.getByText('더해 둠').waitFor();
+  assert.equal(await shelf.getByText('Slack').count(), 0);
+  await shelf.getByRole('button', { name: '대화 · 고객' }).click();
+  await shelf.getByRole('button', { name: 'Slack 웹에서 더하기' }).click();
+  await heard({ do: 'web', q: 'Slack' });
+
+  await sites.getByRole('button', { name: '인사 시스템 알아본 메뉴 보기' }).click();
+  await heard({ do: 'see', site: 'hr.example.com' });
+  const places = [
+    { path: ['근태', '휴가 신청'], fields: ['종류(연차 · 반차)', '날짜', '사유'] },
+    { path: ['급여'], fields: ['연도', '월'] },
+    { path: ['근태'], fields: [] },
+    { path: ['근태', '연장 근무 신청'], fields: ['날짜', '시작', '끝'] },
+  ];
+  bridge.tell('walks', { ...WALKS, see: { site: 'hr.example.com', places } });
+  const menu = page.getByRole('region', { name: '알아본 메뉴' });
+  await menu.getByText('종류(연차 · 반차) · 날짜 · 사유').waitFor();
+  assert.deepEqual(await menu.locator('.wk-l > span:first-child').allTextContents(), [
+    ...['근태', '휴가 신청', '연장 근무 신청', '급여'],
+  ]);
+  await page.getByText('어제 1분 40초 동안 알아봄').waitFor();
+  await page.getByText('나가는 단추').waitFor();
+  await save('see');
+  await page.getByRole('button', { name: '지우기' }).click();
+  await page.getByRole('button', { name: '정말 지우기' }).click();
+  for (let i = 0; i < 50 && !sentOff(); i++) await page.waitForTimeout(20);
+  assert.ok(sentOff());
+  await page.getByRole('button', { name: '연결로 돌아가기' }).click();
+  await heard({ do: 'see', site: null });
+
+  // 직접 연결이 꺼져 있으면 한 번에 켜고, 다루지 못하는 컴퓨터에는 단추가 없다
+  bridge.tell('walks', WALKS);
+  bridge.tell('page', { on: false, state: 'off', apis: [], flows: [] });
+  await sites.getByRole('button', { name: /쇼핑몰 관리자 Chrome 직접 연결 켜고/ }).waitFor();
+  await page.setViewportSize({ width: 560, height: 900 });
+  await page.waitForTimeout(80);
+  const wide = await page.evaluate(() => document.body.scrollWidth > window.innerWidth);
+  assert.equal(wide, false);
+  await save('narrow');
   assert.deepEqual(errors, []);
 });

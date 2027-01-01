@@ -94,12 +94,15 @@ export class DeskNotes {
     if (!HOST.test(site)) return null;
     if (was?.window === w.window && was.site === site) return was;
     const tabs = await this.tabs.of(w, ctx).catch(() => []);
-    return tabs.length > 0 ? { app: '', site, window: w.window } : null;
+    const home = new URL(url as string).origin;
+    return tabs.length > 0 ? { app: '', site, window: w.window, home } : null;
   }
 }
 
 interface Seat extends NotePlace {
   readonly window: string;
+  /** 브라우저면 그 사이트의 처음 주소 */
+  readonly home?: string;
 }
 
 interface Turn {
@@ -151,7 +154,8 @@ export class FlightNotes {
   /** 앱이 새로 연 탭: 창을 보지 않아도 어느 사이트인지 안다 (시크릿 창이 아니다) */
   on(url: string): void {
     const site = LabelBook.site(url);
-    if (this.book && HOST.test(site)) this.seat = { app: '', site, window: '' };
+    if (this.book && HOST.test(site))
+      this.seat = { app: '', site, window: '', home: new URL(url).origin };
   }
 
   /** 새 모델이 처음 읽는다: 앞에 알린 것도 다시 */
@@ -233,6 +237,7 @@ export class FlightNotes {
 
   /** 일이 끝났다: 가장 오래 일한 자리의 차례만 가려서 보낸다 */
   end(ok: boolean, turns: number, ms: number): void {
+    if (this.seat?.home) this.book?.worked(this.seat.home);
     const count = new Map<string, number>();
     for (const t of this.turns) count.set(t.key, (count.get(t.key) ?? 0) + 1);
     const [top] = [...count].sort((a, b) => b[1] - a[1]);

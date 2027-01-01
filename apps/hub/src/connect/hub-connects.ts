@@ -1,7 +1,10 @@
 import type { PushCaller } from '@moida/transcript';
+import type { OftenSite } from '../walk/visit-book';
+import { type KnownService, pickSites, type SitePick } from './site-picks';
 
 // 앱의 연결 화면 (docs/MCP.md 13장): 팀이 붙여 둔 서비스와 이 컴퓨터의 사이트, 이름이나 주소로 찾기.
-// 서버에는 이 앱의 로그인으로만 닿는 도구(services_here · service_find · sites_here · site_add · site_remove)로 묻는다.
+// 자주 쓰는 곳(site-picks.ts)은 서버가 준 아는 서비스의 도메인과 이 컴퓨터 안에서 맞춘다: 어느 사이트를 쓰는지 서버로 보내지 않는다.
+// 서버에는 이 앱의 로그인으로만 닿는 도구(services_here · services_known · service_find · sites_here · site_add · site_remove)로 묻는다.
 // 서비스 더하기와 로그인은 웹에서 한다. 옛 서버에는 도구가 없어 화면도 보이지 않는다(can)
 
 /** 붙여 둔 서비스 하나. state: ready · off · login · key · changed · failed · waiting */
@@ -48,6 +51,11 @@ export interface ConnectsView {
   readonly canAdd: boolean;
   readonly services: readonly ConnectService[];
   readonly sites: readonly ConnectSite[];
+  /** 자주 쓰는 곳에서 권하는 것 */
+  readonly picks: readonly SitePick[];
+  /** 둘러보기: 분류와 회사가 직접 만든 연결. 옛 서버면 비어 있다 */
+  readonly kinds: readonly { readonly key: string; readonly title: string }[];
+  readonly shelf: readonly KnownService[];
   /** 찾는 말과 찾은 것. 찾는 중이면 found는 null */
   readonly asked: string | null;
   readonly found: ConnectFound | null;
@@ -62,8 +70,17 @@ export type ConnectPress =
   | { readonly do: 'find'; readonly q: string }
   | { readonly do: 'site'; readonly name: string; readonly url: string }
   | { readonly do: 'drop'; readonly id: string }
+  /** 권한 것을 넘긴다: 다시 권하지 않는다 */
+  | { readonly do: 'no'; readonly site: string }
   /** 웹에서 더하기 · 로그인. q면 그것을 찾은 화면으로 */
   | { readonly do: 'web'; readonly q: string };
+
+/** 이 컴퓨터에서 일한 사이트 */
+export interface OwnSites {
+  often(): readonly OftenSite[];
+  walked(site: string): boolean;
+  decline(site: string): void;
+}
 
 type Row = Readonly<Record<string, unknown>>;
 
@@ -75,7 +92,7 @@ const rows = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : []);
 export class HubConnects {
   private static readonly EVERY_MS = 10_000;
   private static readonly EMPTY: ConnectsView = {
-    ...{ can: false, canAdd: false, services: [], sites: [] },
+    ...{ can: false, canAdd: false, services: [], sites: [], picks: [], kinds: [], shelf: [] },
     ...{ asked: null, found: null, busy: false, error: null },
   };
 
@@ -86,6 +103,8 @@ export class HubConnects {
   private reads = 0;
   private finds = 0;
   private open = false;
+  /** 서버가 아는 서비스. 옛 서버면 빈 채로 */
+  private known: readonly KnownService[] = [];
 
   constructor(
     private readonly caller: PushCaller,
@@ -93,6 +112,7 @@ export class HubConnects {
     private readonly changed: (view: ConnectsView) => void,
     /** 사람이 쓰는 브라우저로 웹 콘솔의 연결 화면을 연다 */
     private readonly web: (q: string) => void,
+    private readonly own: OwnSites | null = null,
     private readonly sleep: (ms: number) => Promise<void> = (ms) =>
       new Promise((done) => setTimeout(done, ms)),
   ) {}
@@ -101,6 +121,10 @@ export class HubConnects {
     if (press.do === 'open' || press.do === 'close') this.watch(press.do === 'open');
     if (press.do === 'web') this.web(press.q);
     if (!this.loggedIn()) return;
+    if (press.do === 'no') {
+      this.own?.decline(press.site);
+      this.repick();
+    }
     if (press.do === 'find') void this.find(press.q.trim());
     if (press.do === 'site') void this.act('site_add', { name: press.name, url: press.url });
     if (press.do === 'drop') void this.act('site_remove', { site_id: press.id });
@@ -112,7 +136,20 @@ export class HubConnects {
     this.reads += 1;
     this.finds += 1;
     this.open = false;
+    this.known = [];
     this.show(HubConnects.EMPTY);
+  }
+
+  /** 일한 사이트나 알아본 사이트가 바뀌었다 */
+  repick(): void {
+    if (this.now.can) this.show({ picks: this.picks(this.now.canAdd) });
+  }
+
+  private picks(canAdd: boolean): readonly SitePick[] {
+    const { own, known } = this;
+    return own && known.length > 0
+      ? pickSites(own.often(), known, canAdd, (site) => own.walked(site))
+      : [];
   }
 
   private watch(open: boolean): void {
@@ -138,9 +175,10 @@ export class HubConnects {
   private async read(): Promise<void> {
     const mine = ++this.reads;
     try {
-      const [services, sites] = await Promise.all([
+      const [services, sites, known] = await Promise.all([
         this.caller.call('services_here', {}),
         this.caller.call('sites_here', {}),
+        this.caller.call('services_known', {}),
       ]);
       if (mine !== this.reads) return;
       if ('refused' in services || 'refused' in sites) {
@@ -148,8 +186,13 @@ export class HubConnects {
         if (old) this.show({ can: false });
         return;
       }
+      const canAdd = services.value.can_add === true;
+      const list = 'refused' in known ? {} : known.value;
+      this.known = rows(list.services).map(HubConnects.knownOf);
       this.show({
-        ...{ can: true, canAdd: services.value.can_add === true },
+        ...{ can: true, canAdd, picks: this.picks(canAdd) },
+        kinds: rows(list.kinds).map((k) => ({ key: textOf(k.key), title: textOf(k.title) })),
+        shelf: this.known.filter((s) => s.kind !== null),
         services: rows(services.value.services).flatMap(HubConnects.service),
         sites: rows(sites.value.sites).flatMap(HubConnects.site),
       });
@@ -207,6 +250,14 @@ export class HubConnects {
         ...{ tools: count(tools), held: count(held) },
       },
     ];
+  }
+
+  private static knownOf(this: void, r: Row): KnownService {
+    return {
+      ...{ title: textOf(r.title), does: textOf(r.does), kind: maybe(r.kind) },
+      domains: Array.isArray(r.domains) ? r.domains.map(String) : [],
+      added: r.added === true,
+    };
   }
 
   private static site(this: void, r: Row): ConnectSite[] {

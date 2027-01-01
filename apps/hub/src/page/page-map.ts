@@ -12,9 +12,14 @@ import type { PageView } from './page-view';
 const NAME_MAX = 24;
 const OPTIONS_MAX = 12;
 /** 단추가 아닌 것이 한 번에 이보다 많이 나오면 메뉴가 아니라 목록이다 */
-const LIST_MAX = 20;
+export const LIST_MAX = 20;
 /** 날짜 · 시각 · 금액 · 건수 */
 const DATA = /\d{2,}|\d\s*[년월일시분원건명개:.,/]/;
+
+export interface SpotAt {
+  readonly item: PageItem;
+  readonly spot: MapSpot;
+}
 
 interface Pending {
   readonly path: readonly string[];
@@ -125,12 +130,17 @@ export class PageMap {
   }
 
   private fits(name: string): boolean {
+    return PageMap.keeps(name);
+  }
+
+  /** 화면의 말인가. 긴 글과 날짜 · 금액이 든 것은 자료다 */
+  static keeps(name: string): boolean {
     return name.length <= NAME_MAX && !DATA.test(name);
   }
 
   /** 페이지의 누를 것 · 칸 · 고르는 목록. 같은 이름은 하나로 */
-  private static spots(page: PageSnap | null): { item: PageItem; spot: MapSpot }[] {
-    const out = new Map<string, { item: PageItem; spot: MapSpot }>();
+  static spots(page: PageSnap | null): SpotAt[] {
+    const out = new Map<string, SpotAt>();
     for (const item of page?.items.values() ?? []) {
       if (item.secret || item.kind === 'file' || (!item.button && PageMap.row(page, item)))
         continue;

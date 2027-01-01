@@ -1,7 +1,7 @@
 import { DeskTabs } from '../desktop/desk-tabs';
 import { NET, PageFrames } from './page-frames';
 import type { PagePart } from './page-shapes';
-import { PageLost, type PageWire } from './page-wire';
+import type { PageWire } from './page-wire';
 
 // 맡은 탭 하나 (docs/허브.md 8n장). 앞에 있는 창의 탭만 다루고, 어느 탭인지 하나로 정해지지 않으면 다루지 않는다.
 // 이 탭에서 눌러 열린 새 탭은 이어서 다룬다. 쿠키 · 저장된 로그인은 읽지 않는다
@@ -37,6 +37,10 @@ export class PageTab {
   saw: ((method: string, params: Readonly<Record<string, unknown>>) => void) | null = null;
   /** 페이지가 보낸 요청과 답 (page-sent.ts) */
   net: ((method: string, params: Json, session: string) => void) | null = null;
+  /** 바꾸는 요청을 막는 탭의 소식 (walk/walk-guard.ts). 주면 틀에 따로 붙지 않는다 */
+  guard: ((method: string, params: Json) => void) | null = null;
+  /** 사람에게 보이지 않는 탭 */
+  private behind = false;
   /** 끌기를 Chrome이 넘겨주었다: 놓을 때까지의 자료 */
   dragged: unknown = null;
   /** 페이지가 파일 고르는 창을 열려고 했다: 파일을 넣을 칸. 창은 뜨지 않는다 */
@@ -61,7 +65,8 @@ export class PageTab {
       this.heard(method, params);
       this.picked(method, params, 0);
       this.carried(method, params, session);
-      this.frames.took(method, params, session);
+      if (this.guard) this.guard(method, params);
+      else this.frames.took(method, params, session);
     });
   }
 
@@ -121,7 +126,20 @@ export class PageTab {
     if (!id) return null;
     const tab = await PageTab.open(wire, id);
     await tab.focus();
+    tab.behind = true;
     return { tab, fresh: !found };
+  }
+
+  /** 뒤에서 여는 빈 탭. 다 쓰면 shut으로 닫는다 */
+  static async blank(wire: PageWire): Promise<PageTab> {
+    const { targetId } = await wire.send<{ targetId: string }>('Target.createTarget', {
+      url: 'about:blank',
+      background: true,
+    });
+    const tab = await PageTab.open(wire, targetId);
+    await tab.focus();
+    tab.behind = true;
+    return tab;
   }
 
   static async open(wire: PageWire, targetId: string): Promise<PageTab> {
@@ -266,6 +284,23 @@ export class PageTab {
     await this.wire.send('Target.detachFromTarget', { sessionId: this.session }).catch(() => null);
   }
 
+  /** 뒤에서 연 탭은 Chrome이 그리지 않아 사진이 찍히지 않는다: 찍는 동안만 그리게 한다 */
+  async drawn<T>(shoot: () => Promise<T>): Promise<T> {
+    if (!this.behind) return shoot();
+    await this.send('Page.startScreencast', { format: 'jpeg', maxWidth: 16, maxHeight: 16 });
+    try {
+      return await shoot();
+    } finally {
+      await this.send('Page.stopScreencast').catch(() => null);
+    }
+  }
+
+  /** 이 일이 연 탭을 닫는다 */
+  async shut(): Promise<void> {
+    await this.wire.send('Target.closeTarget', { targetId: this.id }).catch(() => null);
+    this.quiet();
+  }
+
   /** 다른 창이 앞에 있어도 칸을 누르면 글을 쓸 수 있게. 보이는 탭을 가린 뒤에만 켠다 */
   async focus(): Promise<void> {
     await this.send('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -330,7 +365,7 @@ export class PageTab {
     }
   }
 
-  private static async targets(wire: PageWire): Promise<readonly Target[]> {
+  static async targets(wire: PageWire): Promise<readonly Target[]> {
     const out = await wire.send<{ targetInfos: Target[] }>('Target.getTargets');
     return out.targetInfos.filter((t) => t.type === 'page');
   }

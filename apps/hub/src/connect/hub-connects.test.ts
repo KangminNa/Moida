@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import type { PushReply } from '@moida/transcript';
 import { AppMessage } from '../app-message';
 import { pressConnect } from './connect-press';
-import { type ConnectPress, type ConnectsView, HubConnects } from './hub-connects';
+import { type ConnectPress, type ConnectsView, HubConnects, type OwnSites } from './hub-connects';
+import { pickSites } from './site-picks';
 
 const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
@@ -14,7 +15,7 @@ const site = (id: string, more: object = {}) => ({
 });
 type Answers = Record<string, () => PushReply | Promise<PushReply>>;
 
-function screen(answers: Answers, loggedIn = true) {
+function screen(answers: Answers, loggedIn = true, own: OwnSites | null = null) {
   const calls: [string, unknown][] = [];
   const views: ConnectsView[] = [];
   const opened: string[] = [];
@@ -26,6 +27,7 @@ function screen(answers: Answers, loggedIn = true) {
       },
     }),
     sites_here: () => ({ value: { sites: [site('a')] } }),
+    services_known: () => ({ refused: { message: '없는 도구', scope: 'tool' } }) as never,
     ...answers,
   };
   const connects = new HubConnects(
@@ -38,6 +40,7 @@ function screen(answers: Answers, loggedIn = true) {
     () => loggedIn,
     (view) => views.push(view),
     (q) => opened.push(q),
+    own,
     () => new Promise(() => {}),
   );
   return { connects, calls, opened, last: () => views.at(-1) as ConnectsView };
@@ -48,7 +51,7 @@ test('화면을 열면 서비스와 사이트를 읽는다. 모르는 모양은 
   connects.press({ do: 'open' });
   connects.press({ do: 'open' });
   await settle();
-  assert.equal(calls.length, 2, '한 번만');
+  assert.equal(calls.length, 3, '한 번만');
   const { can, canAdd, services, sites } = last();
   assert.deepEqual([can, canAdd, services.length], [true, true, 1]);
   assert.deepEqual([sites[0]?.reads, sites[0]?.watchMinutes], [['쪽지함'], 10]);
@@ -148,4 +151,57 @@ test('화면이 보낸 줄: 모양이 틀리면 버린다', () => {
     { do: 'find', q: 'jira' },
     { do: 'site', url: 'a.example.com', name: '' },
   ]);
+});
+
+test('자주 쓰는 곳: 공식 MCP가 있으면 그것을, 없으면 메뉴 알아보기를 둘까지 권한다', async () => {
+  const known = (title: string, domain: string, more: object) => ({
+    ...{ title, domains: [domain], kind: null, does: '', added: false, ...more },
+  });
+  const no: string[] = [];
+  const o = (host: string, times: number) => ({ site: host, url: `https://${host}/`, times });
+  let often = [
+    ...[o('google.com', 20), o('team.slack.com', 12), o('notion.so', 9), o('hr.example.com', 8)],
+    ...[o('gw.example.com', 7), o('crm.example.com', 5)],
+  ];
+  const own: OwnSites = {
+    often: () => often,
+    walked: (at) => at === 'hr.example.com',
+    decline: (at) => {
+      no.push(at);
+      often = often.filter((v) => v.site !== at);
+    },
+  };
+  const list = {
+    kinds: [{ key: 'talk', title: '대화 · 고객' }],
+    services: [
+      known('Slack', 'slack.com', { kind: 'talk', does: '채널과 메시지' }),
+      known('Notion', 'notion.so', { kind: 'docs', added: true }),
+      known('네이버', 'naver.com', {}),
+    ],
+  };
+  const { connects, last, calls } = screen({ services_known: () => ({ value: list }) }, true, own);
+  connects.press({ do: 'open' });
+  await settle();
+  const picks = () => last().picks.map((p) => [p.title, p.way, p.times]);
+  // 포털 · 이미 더한 것 · 알아본 것은 권하지 않는다
+  assert.deepEqual(picks(), [
+    ['Slack', 'mcp', 12],
+    ['gw.example.com', 'walk', 7],
+  ]);
+  assert.deepEqual(
+    last().shelf.map((s) => s.title),
+    ['Slack', 'Notion'],
+  );
+  connects.press({ do: 'no', site: 'gw.example.com' });
+  assert.deepEqual(no, ['gw.example.com']);
+  assert.deepEqual(picks()[1], ['crm.example.com', 'walk', 5]);
+  // 일한 사이트는 서버로 보내지 않는다
+  assert.ok(!JSON.stringify(calls).includes('example.com'));
+});
+
+test('팀원의 앱은 더할 수 없으니 메뉴 알아보기만 권한다', () => {
+  const slack = { title: 'Slack', domains: ['slack.com'], kind: 'talk', does: '', added: false };
+  const often = [{ site: 'team.slack.com', url: 'https://team.slack.com/', times: 4 }];
+  const [pick] = pickSites(often, [slack], false, () => false);
+  assert.deepEqual([pick?.title, pick?.way], ['Slack', 'walk']);
 });

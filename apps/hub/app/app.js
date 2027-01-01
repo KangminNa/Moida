@@ -130,6 +130,7 @@ const state = {
   autos: null,
   /** 서비스 · 사이트 · 찾은 연결 (connect.js) */
   connects: null,
+  walks: null,
   held: null,
   startup: null,
   /** O.D가 보이는 것: 머리 줄의 '일하는 중 · 2건' */
@@ -302,6 +303,7 @@ function take(line) {
   if (['autos', 'held', 'startup'].includes(msg.type)) state[msg.type] = msg;
   if (state.view === 'autos' && !state.autos?.can) state.view = 'job';
   if (msg.type === 'connects') connectTake(msg);
+  if (msg.type === 'walks') state.walks = msg;
   if (msg.type === 'buddy') state.buddy = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'preview')

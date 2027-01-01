@@ -3,6 +3,8 @@ import { Actor, BaseTool } from '../../platform';
 import { FindConnectInput } from './connect.input';
 import { ConnectQuery } from './connect.query';
 import type { ConnectFoundView } from './connect.view';
+import { KnownServicesQuery } from './known-services.query';
+import type { KnownServicesView } from './known-services.view';
 import { ServicesHereQuery } from './services-here.query';
 import type { ServicesHereView } from './services-here.view';
 
@@ -25,6 +27,24 @@ export class ServicesHereTool extends BaseTool {
 
   handle(actor: Actor): Promise<ServicesHereView> {
     return this.query.list(actor);
+  }
+}
+
+/** services_known: 아는 서비스의 이름 · 도메인 · 분류. 앱은 이것을 받아 자주 쓰는 곳을 이 컴퓨터 안에서 맞춘다 */
+@Injectable()
+export class ServicesKnownTool extends BaseTool {
+  readonly name = 'services_known';
+  override readonly team = true;
+  readonly scope = Actor.HUB;
+  readonly readOnly = true;
+  readonly inputSchema = { properties: {} };
+
+  constructor(private readonly query: KnownServicesQuery) {
+    super();
+  }
+
+  handle(actor: Actor): Promise<KnownServicesView> {
+    return this.query.listHere(actor);
   }
 }
 

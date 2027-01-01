@@ -1,6 +1,7 @@
 import type { AppCommands } from '../app-commands';
 import type { AppMessage } from '../app-message';
 import { pressConnect } from '../connect/connect-press';
+import { pressWalk } from '../walk/walk-press';
 import { pressAuto } from './auto-press';
 import { pressJob } from './job-press';
 import { readPhoto } from './photo-box';
@@ -23,6 +24,7 @@ export function pressAsk(got: AppMessage, commands: AppCommands): void {
   if (type === 'workStop' && chatId) commands.workStop(chatId);
   pressAuto(got, commands);
   if (type === 'connect') pressConnect(got, commands);
+  if (type === 'walk') pressWalk(got, commands);
   if (type === 'todo') pressTodo(got, commands);
   if (type === 'job') pressJob(got, commands);
   const photo = type === 'photo' ? readPhoto(got) : null;

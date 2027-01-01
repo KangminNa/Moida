@@ -1,6 +1,7 @@
 import type { IconLabel, IconMark } from '../label-book';
 import { IconMarks } from './icon-marks';
 import type { AxNode, ItemKind, PageItem, PagePart, SnapDocument } from './page-shapes';
+import { type PageTrait, traitOf } from './page-trait';
 import { SnapNodes } from './snap-nodes';
 
 // 페이지를 위에서 아래로 읽은 글로 (docs/허브.md 8n장). 누르거나 쓸 수 있는 것에 [번호]를 붙인다. 화면 밖의 것도 든다.
@@ -316,6 +317,12 @@ export class PageSnap {
     if (!taught) return name;
     if (guess) return `${taught} (짐작${guess.guess?.sure ? '' : ', 확실하지 않음'})`;
     return name === taught ? `${name} (알려 준 이름)` : `${name} (알려 준 이름: ${taught})`;
+  }
+
+  /** 메뉴를 알아볼 때 보는 것: 어디에 있고 어디로 가는가 (page-trait.ts) */
+  trait(item: PageItem): PageTrait | null {
+    const at = this.nodes.find((one) => one.item === item);
+    return at ? traitOf(at.n, at.i) : null;
   }
 
   /** 누를 것 가운데 아이콘들 (이름을 알려 줄 때) */

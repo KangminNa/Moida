@@ -34,6 +34,7 @@
         "app/handoff.js",
         "app/auto.js",
         "app/connect.js",
+        "app/walks.js",
         "app/todos.js",
         "app/works.js",
         "app/jobs.js",

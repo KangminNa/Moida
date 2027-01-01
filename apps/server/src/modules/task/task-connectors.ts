@@ -13,6 +13,7 @@ import { ApiDecisionHandler } from './api-connector/api-decision.handler';
 import { ConnectController } from './connect/connect.api';
 import { ConnectQuery } from './connect/connect.query';
 import { ConnectService } from './connect/connect.service';
+import { KnownServicesQuery } from './connect/known-services.query';
 import { McpAskGateway } from './connect/mcp-ask.gateway';
 import { ServicesHereQuery } from './connect/services-here.query';
 import { ConnectorRelayController } from './external-tool/connector-relay.api';
@@ -56,6 +57,7 @@ export class TaskConnectors implements OnModuleInit {
     McpAskGateway,
     ConnectQuery,
     ConnectService,
+    KnownServicesQuery,
     ServicesHereQuery,
     // MCP 자동 허용 (2026-12-12): 켜진 원격 MCP의 호스트를 서버 러너의 나가는 프록시 파일에. 파일이 없는 배포 · 테스트는 쓰지 않는다
     {

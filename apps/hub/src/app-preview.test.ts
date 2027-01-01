@@ -63,6 +63,7 @@ const commands: AppCommands = {
   auto: (press) => log.push(`auto:${JSON.stringify(press)}`),
   startup: (on) => log.push(`startup:${on}`),
   connect: (press) => log.push(`connect:${JSON.stringify(press)}`),
+  walk: (press) => log.push(`walk:${JSON.stringify(press)}`),
   answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
   watchOff: (id) => log.push(`watchOff:${id}`),
   buddyHide: () => log.push('buddyHide'),
