@@ -114,7 +114,7 @@ after(async () => {
   chrome.kill('SIGKILL');
   await gone;
   server.close();
-  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 type Args = Readonly<Record<string, unknown>>;

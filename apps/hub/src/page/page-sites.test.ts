@@ -147,7 +147,7 @@ after(async () => {
   chrome.kill('SIGKILL');
   await gone;
   for (const s of servers) s.close();
-  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 interface Set {

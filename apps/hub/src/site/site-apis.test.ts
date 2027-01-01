@@ -108,7 +108,7 @@ after(async () => {
     await gone;
     server.close();
   }
-  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const ctx = { signal: new AbortController().signal } as VerbContext;
