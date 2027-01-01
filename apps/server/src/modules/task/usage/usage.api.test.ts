@@ -205,9 +205,12 @@ describe('GET /api/usage', () => {
     assert.equal(row.fiveHourTokens, 49);
     const { agents } = ok(await api.get('/api/agents', owner)) as { agents: Json[] };
     const used = agents.find((a) => a.id === agent.id)?.usedThisMonth;
-    const [start] = await db.sql`
-      SELECT now() - interval '5 hours 1 minute' >= date_trunc('month', now()) AS same_month`;
-    assert.equal(used, start?.same_month ? 149 : 49);
+    // 매달 1일 새벽에는 몇 시간 전이 지난달이다
+    const [month] = await db.sql`
+      SELECT 42 + sum(tokens) FILTER (WHERE now() - ago >= date_trunc('month', now())) AS tokens
+      FROM (VALUES (0, interval '0'), (7, interval '4 hours 59 minutes'),
+        (100, interval '5 hours 1 minute')) AS old (tokens, ago)`;
+    assert.equal(used, Number(month?.tokens));
     assert.equal(row.monthTokens, used);
   });
 

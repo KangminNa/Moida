@@ -204,7 +204,7 @@ describe('백업의 세션 (S1f)', () => {
         [['표로 답한다', 'active', '짧게 해']],
       );
       const kept = await target.api.service(Database).sql`
-        SELECT note, state, replaced_by IS NOT NULL AS replaced, ended_how FROM session.notes ORDER BY state, note`;
+        SELECT note, state, replaced_by IS NOT NULL AS replaced, ended_how FROM session.notes ORDER BY state, note COLLATE "C"`;
       assert.deepEqual(
         kept.map((r) => [r.note, r.state, r.replaced, r.ended_how]),
         [

@@ -98,8 +98,8 @@ describe('누구의 세션인지 (A1)', () => {
 
   test('카드 · 이력 · 줄 읽기에 이름이 붙고, 자기 것은 (나)다. 메일은 없다', async () => {
     const cards = await call(admin, 'session_cards', { request: `결제${u}` });
-    assert.match(lineOf(cards, yours), new RegExp(`\\| ${name} \\| 12-12 \\|`));
-    assert.match(lineOf(cards, mine), /\| [^|]+\(나\) \| 12-10 \|/);
+    assert.match(lineOf(cards, yours), new RegExp(`\\| ${name} \\| (\\d{4}-)?12-12 \\|`));
+    assert.match(lineOf(cards, mine), /\| [^|]+\(나\) \| (\d{4}-)?12-10 \|/);
     const his = await call(minsu, 'session_cards', { request: `결제${u}` });
     assert.match(lineOf(his, yours), new RegExp(`\\| ${name}\\(나\\) \\|`));
     assert.doesNotMatch(lineOf(his, mine), /\(나\)/);
