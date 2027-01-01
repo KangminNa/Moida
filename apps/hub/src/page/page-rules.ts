@@ -111,8 +111,9 @@ export class PageRules {
     at: PageSpot,
     want: PageWant = 'press',
     ready?: (item: PageItem) => boolean,
+    as?: string,
   ): Promise<PageItem> {
-    return typeof at === 'number' ? this.item(at) : this.reach.find(at, want, ready);
+    return typeof at === 'number' ? this.item(at) : this.reach.find(at, want, ready, as);
   }
 
   private item(n: number): PageItem {

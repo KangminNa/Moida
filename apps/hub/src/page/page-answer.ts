@@ -14,7 +14,13 @@ import {
 export type PageSpot = number | string;
 
 export type PageAct =
-  | { readonly kind: 'press' | 'double' | 'right'; readonly at: PageSpot }
+  /** row면 at은 이름이 아니라 그 줄에 든 말이다 (8r-2장) */
+  | {
+      readonly kind: 'press' | 'double' | 'right';
+      readonly at: PageSpot;
+      readonly row?: true /** 이름이 여럿일 때 종류 (단추 · 링크) */;
+      readonly as?: string;
+    }
   | { readonly kind: 'drag'; readonly at: PageSpot; readonly to: PageSpot }
   /** 파일 고르는 칸이나, 누르면 파일 고르는 창이 열리는 단추 */
   | { readonly kind: 'file'; readonly at: PageSpot; readonly paths: readonly string[] }
@@ -63,6 +69,12 @@ const LETTERS_MAX = 1500;
 /** 일의 이름: 따옴표 · 줄바꿈 없이 짧게 */
 const NAME = /^[\p{L}\p{N}][\p{L}\p{N} ()/·-]{1,29}$/u;
 
+/** 남은 일이 없다. 작은 모델은 됐는지 보는 것을 남은 일로 적기도 한다 ("목록에 있는지 확인"): 그것은 앱이 한다 */
+const NO_REST = /^(없음|없습니다|none)\.?$/i;
+const ONLY_CHECK = /(는지|결과|상태)\s*확인(하기)?\.?$/;
+const MORE = /[,·/]|그리고| (후|뒤|및|다음)|[가-힣]고 /;
+const done = (rest: string) => NO_REST.test(rest) || (ONLY_CHECK.test(rest) && !MORE.test(rest));
+
 export function readPage(text: string): PageAnswer | null {
   const raw = readJson(text);
   if (!raw) return null;
@@ -76,7 +88,7 @@ export function readPage(text: string): PageAnswer | null {
     // 지도를 보고 먼저 판단한 말(map-book.ts)은 사람에게 보이지 않는다
     say: said.say.replace(/^지도에 (있|없)음[:.,]?\s*/, ''),
     acts: acts as PageAct[],
-    last: /^(없음|없습니다|none)\.?$/i.test(word(raw.rest, 40)),
+    last: done(word(raw.rest, 80)),
     done: raw.done === true,
     see: raw.see === true,
     name: NAME.test(word(raw.name, 40)) ? word(raw.name, 40) : null,
@@ -84,10 +96,15 @@ export function readPage(text: string): PageAnswer | null {
 }
 
 function read(raw: Raw): (PageAct | null)[] {
+  if (raw.row !== undefined) {
+    const at = word(raw.row, 200);
+    return [at ? { kind: 'press', at, row: true } : null];
+  }
   for (const kind of ['press', 'double', 'right'] as const) {
     if (raw[kind] === undefined) continue;
     const at = spot(raw[kind]);
-    return [at === null ? null : { kind, at }];
+    const as = typeof at === 'string' ? word(raw.as, 20) : '';
+    return [at === null ? null : { kind, at, ...(as ? { as } : {}) }];
   }
   if (raw.drag !== undefined) {
     const at = spot(raw.drag);

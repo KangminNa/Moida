@@ -3698,3 +3698,84 @@ button.cn-s {
 .wk-l.d4 {
   padding-left: 88px;
 }
+
+/* 한 번 보여 준 일 (teach.js, docs/허브.md 8r-2장) */
+.te-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 520px;
+}
+.te-new input {
+  flex: 1 1 220px;
+  height: 34px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+.te-new .btn {
+  height: 34px;
+}
+.te-ok {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ok);
+  font-size: 13px;
+}
+.te-l {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: te;
+}
+.te-l li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.te-l li::before {
+  counter-increment: te;
+  content: counter(te);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.te-l b {
+  font-weight: 600;
+}
+.te-l .un b {
+  color: var(--ask);
+}
+.te-p {
+  border: 0;
+  background: none;
+  padding: 0 8px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 26px;
+  white-space: nowrap;
+}
+.te-p.each {
+  color: var(--ask);
+}
+button.te-p {
+  background: var(--fill);
+  cursor: pointer;
+}
+button.te-p:hover {
+  background: var(--fill-hover);
+}

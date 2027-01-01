@@ -79,6 +79,8 @@ export interface PageItem {
   readonly url: string;
   /** 사람이 알려 준 이름 (label-book.ts) */
   readonly taught?: string;
+  /** 목록에 적은 종류 (단추 · 링크 · 메뉴) */
+  readonly word?: string;
   /** taught가 짐작한 것이면 그것 */
   readonly guess?: IconLabel;
 }

@@ -37,7 +37,8 @@ function railView() {
     { class: 'rail', 'aria-label': '메뉴' },
     railButton('stack', '작업', at === 'job', go('job')),
     railButton('bell', '알림', at === 'notice', go('notice'), frameWaits()),
-    state.autos?.can && railButton('clock', '자동화', at === 'autos', () => autoOpen()),
+    (state.autos?.can || state.teach) &&
+      railButton('clock', '자동화', at === 'autos', () => autoOpen()),
     railButton('list', '할 일', at === 'todos', go('todos'), frameTodos()),
     railButton('plug', '연결', links, () => settingsOpen('연결')),
     railButton('gear', '설정', at === 'settings' && !links, () => settingsOpen('권한')),

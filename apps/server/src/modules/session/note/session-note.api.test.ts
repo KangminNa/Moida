@@ -11,7 +11,10 @@ import { Database } from '../../platform';
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
 type Json = Record<string, any>;
 
-const u = randomUUID().slice(0, 8);
+// 이름의 숫자가 근거에 없는 숫자(45초)의 근거가 되지 않게 글자로만
+const u = randomUUID()
+  .slice(0, 8)
+  .replace(/\d/g, (d) => 'ghijklmnop'.charAt(Number(d)));
 let api: ApiClient;
 let owner: TestUser;
 let member: TestUser;

@@ -38,12 +38,12 @@ import type { WatchView } from './watch/reply-watches';
 //             handoff{on, tools, missing, busy, error}(쓰던 도구에서 Moda에게 맡기기, A2. confirm의 today는 오늘은 묻지 않기를 보일까) · mask{on, error}(Claude Code 비밀값 가리기) · direct{on, busy, tools, error, items}(직접 연 세션, 5p-3) · overlaps{items}(같은 파일을 고치는 세션, 5p-6) · page{on, state, offer?}(Chrome 직접 연결, 8n장. offer는 켜기를 권할 대화) ·
 //             skip{folders, seen}(모으지 않을 폴더) · claude{on, error, cli, version, installError, installLine, signin, check, first}(처음 준비 · 내 Claude 로그인) ·
 //             buddy{mood, title, doing, thought, more, moda, outside, chatId}(따라다니는 O.D, mood가 null이면 숨김, idle은 쉬는 모습) · buddyPrefs{show, thoughts, stay, bar}(bar는 빠른 입력의 단축키, 5p-5) · asks{items}(최근에 시킨 말) · keys{ok, bar}(단축키를 잡았나, 껍데기가) · aside{on, id}(누르기 전에 비키기, V2)
-//             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다)
+//             watches{items[{id, app, partner, state, reason, replies, max, until, draft}]}(답장 지켜보기, V5b) · answerReady(새 답이 기다린다: 창을 띄운다) · teach{now, items, shown, error}(한 번 보여 주기, 8r-2장) · teachReady(다 봤다: 창을 띄운다)
 //             seatAt{box}(지금 일하는 창의 자리, null이면 끝남. 껍데기의 O.D가 간다) · workAt{box, behind}(지금 다루는 창. 껍데기가 그 모니터에 테두리를 두른다) ·
 //             grants{grants, waits, shares, asks} · grantAsk(웹에서 새 권한을 줬다: 창을 띄운다, 5z-4)
 //   앱 → core: answer{id, ok, text?} · watchOff{id}(V5b) · confirm{id, ok, today?} · handoff{tools}(A2) · mask{on}(비밀값 가리기) · direct{on}(5p-3) · overlapOk{id}(5p-6) · page{on}(Chrome 직접 연결. on이 null이면 지금 연결) · pause{paused} · grantOff{grantId} · grantAnswer{grantId, ok}(5z-4) · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
-//             ask{text, redirect?, photos?}(8000자까지, redirect는 H4h) · photo{do: part · drop, id, n, last, name, data}(붙인 사진의 조각, 5d-9) · askNew(T7) · works{open} · workStop{chatId}(작업 목록) · job{do: open · send · look · folder · engines · options · rivals · pick, …}(5d-2 · 5t, job-press.ts) · github{do, …}(프로젝트 추가, github-press.ts) · todo{do, id, version, folder?}(할 일 카드) · held{do: send · open · skip, id} · auto{do: run · on · off, id, version} · startup{on}(8r장, auto-press.ts) · connect{do: open · close · find · site · drop · web, …}(연결, connect-press.ts) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
+//             ask{text, redirect?, photos?}(8000자까지, redirect는 H4h) · photo{do: part · drop, id, n, last, name, data}(붙인 사진의 조각, 5d-9) · askNew(T7) · works{open} · workStop{chatId}(작업 목록) · job{do: open · send · look · folder · engines · options · rivals · pick, …}(5d-2 · 5t, job-press.ts) · github{do, …}(프로젝트 추가, github-press.ts) · todo{do, id, version, folder?}(할 일 카드) · held{do: send · open · skip, id} · auto{do: run · on · off, id, version} · startup{on}(8r장, auto-press.ts) · teach{do: start · done · quit · drop · flip, name?, id?, n?, to?}(teach-press.ts) · connect{do: open · close · find · site · drop · web, …}(연결, connect-press.ts) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h) · share{tools}(붙일 도구, 비면 끄기, F1) ·
 //             shareMark{planId, sessionId, n, mark}(붙인 회차가 안 맞음 misfit · 그 세션은 보내지 않기 withhold, F3) ·
 //             skipLook(고를 폴더 찾기) · skipFolder{path, on} · claudeLogin{token|null}(O5a) · setup{do, code?}(처음 준비) ·
 //             asideDone{id}(비켰음, 껍데기가) · buddyHide · buddyPrefs{show?, thoughts?, stay?, bar?} · web{chatId?}(웹에서 보기, V2. 답은 web{url}) · typing(O.D 대화창에 쓰는 중, 글은 싣지 않는다)
@@ -264,8 +264,8 @@ export class AppBridge implements Confirm {
     this.send({ type: 'grantAsk' });
   }
 
-  answerReady(): void {
-    this.send({ type: 'answerReady' });
+  answerReady(type: 'answerReady' | 'teachReady' = 'answerReady'): void {
+    this.send({ type });
   }
 
   private raise(body: object, ms: number): Promise<{ ok: ConfirmAnswer; today: boolean }> {

@@ -5,8 +5,8 @@ import type { PageSnap } from './page-snap';
 // 이름으로 찾기 (docs/허브.md 8n-5장). 모델은 아직 보지 못한 것을 이름으로 적는다. 비슷한 이름은 찾지 않는다:
 // 이름이 똑같은 것만 돌려주고, 하나가 아니면 누르지 않는 것은 page-reach.ts가 정한다
 
-/** 누를 것 · 글을 쓰는 칸 · 고르는 목록 */
-export type PageWant = 'press' | 'field' | 'select';
+/** 누를 것 · 이 말이 든 줄 · 글을 쓰는 칸 · 고르는 목록 */
+export type PageWant = 'press' | 'row' | 'field' | 'select';
 
 /** 이보다 긴 것은 칸의 이름이 아니라 글이다 */
 const LABEL_MAX = 40;
@@ -27,6 +27,7 @@ export function findNamed(page: PageSnap, name: string, want: PageWant): readonl
   if (!said) return [];
   const all = [...page.items.values()];
   if (want === 'press') return pressable(page, all, said, name);
+  if (want === 'row') return rowOf(page, all, said);
   const fits = all.filter((item) =>
     want === 'select' ? item.kind === 'select' : ['text', 'rich', 'set'].includes(item.kind),
   );
@@ -75,6 +76,28 @@ export function asChoose(
   const item = found.length === 1 ? found[0] : undefined;
   const has = item?.kind === 'select' && item.options.includes(text.trim());
   return has ? { kind: 'choose', at: act.at, text } : null;
+}
+
+/** 말이 모두 든 누를 것. 없으면 말이 모두 든 줄에 하나뿐인 누를 것. "1월"은 "11월"이 아니다 */
+function rowOf(page: PageSnap, all: readonly PageItem[], said: string): readonly PageItem[] {
+  const words = said.split(' ');
+  const has = (text: string) => words.every((w) => holds(text, w));
+  const live = all.filter((i) => i.kind === 'press');
+  const own = live.filter((i) => has(`${i.name} ${i.text}`));
+  const inner = own.filter((a) => !own.some((b) => a !== b && page.covers(a.id, b.id)));
+  if (inner.length > 0) return inner;
+  return page.lines
+    .filter((l) => has(l.replace(/\[\d+\]/g, ' ')))
+    .flatMap((l) => live.filter((i) => l.includes(`[${i.n}]`)));
+}
+
+function holds(text: string, word: string): boolean {
+  const digit = (c: string | undefined) => /\d/.test(c ?? '');
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+    const cut = digit(word[0]) && digit(text[at - 1]);
+    if (!cut && !(digit(word.at(-1)) && digit(text[at + word.length]))) return true;
+  }
+  return false;
 }
 
 /** 번호가 붙은 것과 번호 없는 글. 누를 수 있는 것이 있으면 제목처럼 글뿐인 것은 뺀다 */

@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
 import { DeskPolicy } from '../desktop/desk-policy';
 import type { FlightRoutine } from '../desktop/flight-routine';
 import type { Proof } from '../routine-book';
+import { BAD, DONE, doneIn, FRESH_MAX, lineKey, plainLines, WROTE } from './done-lines';
 import { DRAGGED, type PageAct } from './page-answer';
 import { PageCheck } from './page-check';
 import { PageSent, type SentState } from './page-sent';
@@ -12,10 +12,6 @@ import { PageWaste } from './page-waste';
 // 끝났는지 앱이 확인하기 (docs/허브.md 8n-7장). 모델이 두 번 확인한 결과 글("임시 보관했습니다")이 같은 차례 뒤에 똑같이
 // 새로 나오면 모델에게 한 번 더 묻지 않고 끝낸다. 처음 보는 글이 하나라도 있거나 조금이라도 다르면 모델이 본다
 
-const DONE =
-  /(했|됐|었|였|꿨|렸)(습니다|어요|음)|완료|성공|\b(saved|success\w*|created|updated|completed?)\b/i;
-const BAD =
-  /실패|오류|에러|못|않|없|필수|입력하|확인하|다시|주의|경고|초과|반려|fail|error|invalid|required|warning|unable|cannot/i;
 /** 페이지에서 알아내거나 답해야 하는 일은 모델이 본다 */
 const READS = /알려|읽어|몇|얼마|언제|누구|보여|요약|찾아|확인해|정리해|\?/;
 /** 결과 글을 기다리는 시간 · 다시 보는 사이 · 나온 뒤에 더 보는 시간: 됐다고 했다가 바꾸는 페이지가 있다 (ms) */
@@ -24,8 +20,6 @@ const POLL_MS = 90;
 const HOLD_MS = 1000;
 /** 서버가 됐다고 답한 뒤에 더 보는 시간 (ms) */
 const SURE_MS = 180;
-/** 새로 나온 줄이 이보다 많으면 결과 글이 아니라 다른 화면이다 */
-const FRESH_MAX = 20;
 
 export class PageProof {
   readonly check: PageCheck;
@@ -84,7 +78,7 @@ export class PageProof {
     if (this.bad())
       return `주의: ${it}에 서버가 전과 다르게 답했습니다. 화면에 됐다고 나와도 되지 않았을 수 있습니다. ${look}`;
     if (this.fresh().some((l) => DONE.test(l) || BAD.test(l))) return '';
-    return `${it}을 서버가 오류 없이 받았습니다. 더 기다리지 않아도 됩니다. 화면에 안 됐다는 글이 없으면 된 것이니 다시 누르지 않습니다`;
+    return `${it}을 서버가 오류 없이 받았습니다. 더 기다리지 않아도 됩니다. 화면에 안 됐다는 글이 없으면 된 것이니 다시 누르거나 목록을 열어 확인하지 않습니다. 남은 일이 없으면 done으로 끝냅니다`;
   }
 
   /** 저장이 됐는지 확인하지 않고 끝내려 한다. 한 번은 확인하게 하고(more), 그래도 그냥 끝내면 막힌 것이다(stuck) */
@@ -112,9 +106,9 @@ export class PageProof {
   /** 누르기 바로 앞. 고칠 것이 있으면 모델에게 할 말 */
   async before(name: string): Promise<string | null> {
     if (this.view.tab.dialog) return null;
-    const off = await this.check.before(name);
+    const off = this.check.twin(name) ?? (await this.check.before(name));
     if (off) return off;
-    if (PageCheck.saves(name)) this.sent.begin();
+    if (this.check.saves(name)) this.sent.begin();
     this.waste.before();
     this.were = this.lines();
     return null;
@@ -129,7 +123,7 @@ export class PageProof {
       if (act.kind === 'fill' && act.text.trim().length > 1) this.wrote.push(act.text.trim());
     }
     this.waste.did(act.kind === 'press', name);
-    const save = act.kind === 'press' && PageCheck.saves(name);
+    const save = act.kind === 'press' && this.check.saves(name);
     if (!save) this.sent.shut();
     this.saved = save ? name : null;
     this.told = 'none';
@@ -141,7 +135,7 @@ export class PageProof {
     if (this.view.tab.dialog) return;
     const { last } = this;
     if (last?.kind === 'press' || last?.kind === 'key')
-      await this.check.pressed(last.kind === 'press' && PageCheck.saves(last.name));
+      await this.check.pressed(last.kind === 'press' && this.check.saves(last.name));
     this.waste.look();
   }
 
@@ -172,7 +166,7 @@ export class PageProof {
     if (this.check.odd) return '칸의 값이 바뀜';
     if (!this.presses()) return '마지막이 누르기가 아님';
     const { answer } = known;
-    const strange = () => this.fresh().some((l) => !known.seen.includes(PageProof.key(l)));
+    const strange = () => this.fresh().some((l) => !known.seen.includes(lineKey(l)));
     for (let used = 0; ; used += POLL_MS) {
       if (this.view.tab.dialog) return '확인 창이 뜸';
       const now = this.fresh();
@@ -213,9 +207,9 @@ export class PageProof {
   private seen(): Omit<Proof, 'n'> | null {
     const fresh = this.fresh();
     if (!this.presses() || fresh.length === 0 || fresh.length > FRESH_MAX) return null;
-    const lines = fresh.filter((l) => DONE.test(l) && !BAD.test(l));
+    const lines = doneIn(fresh);
     const answer = this.sent.state === 'ok' ? { answer: this.sent.marks } : {};
-    return { lines, seen: fresh.map(PageProof.key), ...answer };
+    return { lines, seen: fresh.map(lineKey), ...answer };
   }
 
   private fresh(): string[] {
@@ -225,21 +219,8 @@ export class PageProof {
   /** 번호 · 값 · 이번에 쓴 글 · 숫자를 가린 줄 */
   private lines(): ReadonlySet<string> {
     const wrote = [...this.wrote].sort((a, b) => b.length - a.length);
-    const plain = (line: string) =>
-      wrote
-        .reduce(
-          (out, w) => out.replaceAll(w, '{쓴 글}'),
-          line
-            .replace(/\[\d+\]/g, '[#]')
-            .replace(/ 값="[^"]*"/g, '')
-            .replace(/ (켜짐|꺼짐|고름|펼침|못 누름)/g, ''),
-        )
-        .replace(/\d[\d.,:/-]*/g, '#')
-        .trim();
-    return new Set(this.view.lines.map(plain).filter(Boolean));
-  }
-
-  private static key(line: string): string {
-    return createHash('sha256').update(line).digest('hex').slice(0, 12);
+    return plainLines(this.view.lines, (line) =>
+      wrote.reduce((out, w) => out.replaceAll(w, WROTE), line),
+    );
   }
 }

@@ -18,6 +18,12 @@ const FOLLOW =
   '빈칸은 이번 할 일의 것으로 채웁니다. 이 차례대로 하고 자리는 지금 화면에서 찾습니다. 화면이 바뀌어야 다음 자리를 아는 곳에서만 끊고 나머지는 한 답의 do에 이어 냅니다. 보내기 뒤에는 같은 답에 대화창 아래쪽 zoom을 붙입니다. 화면이 이 차례와 다르면 화면을 따릅니다.';
 
 const STEPS_MAX = 40;
+/** 보여 줄 때마다 다르다고 한 것 */
+const FITS = '이번 할 일에 맞는 것';
+
+/** 사람이 보여 준 차례에 붙는 말 (8r-2장) */
+export const TAUGHT =
+  '사람이 직접 보여 준 차례입니다. 이번 할 일과 양식 · 메뉴 · 대상이 같은 일일 때만 따릅니다. 비슷해도 다른 일이면(법인카드와 개인) 앞부분만 참고하고 맞는 것을 찾습니다. 같은 일이면 첫 답에 끝까지 적습니다: 도중에 화면이 바뀌어도 앱이 다음 것이 나올 때까지 기다리니, 보려고 멈추거나 wait을 넣지 않습니다. 적힌 것이 전부입니다: "글 쓰기" 다음에 고르기가 적혀 있지 않으면 쓰기만 하면 되는 칸이니, 목록이 나올까 봐 멈추지 않습니다. "고르기"에 적힌 것은 할 일에 다른 말이 없으면 그대로 고르고, 다른 말이 있으면 목록에 있는 것 가운데 맞는 것을 적힌 그대로 고릅니다. "이번 할 일에 맞는 것이 든 줄"은 {"row":"할 일에 적힌 말"}로 누릅니다. 쓸 글이나 "이번 할 일에 맞는 것"이 할 일에 없으면 짐작하지 말고 stuck에 무엇을 정해야 하는지 적습니다.';
 
 const WHY: Readonly<Record<string, string>> = {
   not_found: '누를 곳을 못 찾음',
@@ -30,6 +36,10 @@ interface Did {
   readonly act: PilotAct;
   readonly name: string;
 }
+
+/** 그 목록에 있던 것들 */
+const among = (s: { readonly of?: readonly string[] }) =>
+  s.of ? ` (목록: ${s.of.join(' · ')})` : '';
 
 export class FlightSheet {
   private key: string | null;
@@ -71,7 +81,9 @@ export class FlightSheet {
     const stuck = (saved.stuck ?? []).filter((b) => b.why !== 'gave_up').map(FlightSheet.trouble);
     return [
       ...(sheet
-        ? [`정답지 (${this.key}, 전에 해낸 차례): ${FlightSheet.words(saved.steps)}. ${follow}`]
+        ? [
+            `정답지 (${this.key}, 전에 해낸 차례): ${FlightSheet.words(saved.steps)}. ${FlightSheet.how(saved, follow)}`,
+          ]
         : []),
       ...(stuck.length > 0
         ? [`전에 막힌 곳: ${stuck.join(' / ')}. 여기서는 다른 길로 합니다.`]
@@ -149,14 +161,21 @@ export class FlightSheet {
     return steps.some((s) => !('press' in s || 'type' in s || 'key' in s));
   }
 
+  static how(r: Routine, follow: string): string {
+    return r.taught ? `${TAUGHT} ${follow}` : follow;
+  }
+
   static words(steps: readonly RoutineStep[]): string {
     return steps.map((s, i) => `${i + 1}. ${FlightSheet.word(s)}`).join(' / ');
   }
 
   static word(s: RoutineStep): string {
     const on = (name: string) => (name === TO ? name : `"${name}"`);
-    if ('press' in s && s.from) return `${on(s.from)}에서 ${on(s.press)} 고르기`;
-    if ('press' in s) return `${on(s.press)} 누르기${s.row ? ' (줄을 정해서)' : ''}`;
+    if ('press' in s && s.each)
+      return s.from ? `${on(s.from)}에서 ${FITS} 고르기${among(s)}` : `${FITS}이 든 줄 누르기`;
+    if ('press' in s && s.from) return `${on(s.from)}에서 ${on(s.press)} 고르기${among(s)}`;
+    if ('press' in s)
+      return `${on(s.press)} 누르기${s.as ? ` ("as":"${s.as}")` : s.row ? ' (줄을 정해서)' : ''}`;
     if ('double' in s) return `${on(s.double)} 두 번 눌러 열기`;
     if ('right' in s) return `${on(s.right)} 오른쪽 클릭`;
     if ('file' in s) return `${on(s.file)}에 파일 넣기`;
@@ -164,6 +183,7 @@ export class FlightSheet {
     if ('send' in s) return `보내기 (${s.send === 'enter' ? 'Enter' : '보내기 단추'})`;
     if ('type' in s) {
       if (s.type === TO || s.type === TEXT) return `${s.type} 쓰기`;
+      if (s.always) return `"${s.type}"에 늘 "${s.always}" 쓰기`;
       return s.type ? `"${s.type}"에 글 쓰기` : '글 쓰기';
     }
     return `${s.key} 키${s.why ? ` (${s.why})` : ''}`;

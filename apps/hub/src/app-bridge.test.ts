@@ -79,6 +79,7 @@ function commands(log: string[]): AppCommands {
     startup: (on) => log.push(`startup:${on}`),
     connect: (press) => log.push(`connect:${JSON.stringify(press)}`),
     walk: (press) => log.push(`walk:${JSON.stringify(press)}`),
+    teach: (press) => log.push(`teach:${JSON.stringify(press)}`),
     workStop: (chatId) => log.push(`workStop:${chatId}`),
     answer: (id, send, text) => log.push(`answer:${id}:${send}:${text}`),
     watchOff: (id) => log.push(`watchOff:${id}`),

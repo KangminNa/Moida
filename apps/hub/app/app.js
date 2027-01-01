@@ -128,6 +128,8 @@ const state = {
   todos: null,
   /** 자동화 · 보내기 직전에 멈춰 둔 일 · 컴퓨터를 켤 때 켜기 (auto.js) */
   autos: null,
+  /** 한 번 보여 준 일 (teach.js) */
+  teach: null,
   /** 서비스 · 사이트 · 찾은 연결 (connect.js) */
   connects: null,
   walks: null,
@@ -301,7 +303,9 @@ function take(line) {
   }
   if (msg.type === 'todos') state.todos = msg;
   if (['autos', 'held', 'startup'].includes(msg.type)) state[msg.type] = msg;
-  if (state.view === 'autos' && !state.autos?.can) state.view = 'job';
+  if (msg.type === 'teach') teachTake(msg);
+  if (msg.type === 'teachReady') state.view = 'autos';
+  if (state.view === 'autos' && !state.autos?.can && !state.teach) state.view = 'job';
   if (msg.type === 'connects') connectTake(msg);
   if (msg.type === 'walks') state.walks = msg;
   if (msg.type === 'buddy') state.buddy = msg;

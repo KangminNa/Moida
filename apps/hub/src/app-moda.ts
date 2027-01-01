@@ -8,7 +8,7 @@ import { type FindFork, ModaRunner, type RunnerFiles, type RunnerSpawn } from '.
 import { OverlapMail } from './overlap/overlap-mail';
 import type { OwnClaude, OwnClaudeView } from './own-claude';
 import type { OwnCodex } from './own-codex';
-import type { IconTeach } from './page/icon-teach';
+import type { PageLearns } from './page/page-learns';
 import type { RunnerAnswer, RunnerAsk } from './share/context-maker';
 import type { DevPages } from './shell/open-shell';
 import type { WorkShips } from './ship/work-ships';
@@ -78,13 +78,13 @@ export class AppModa {
     flows?: SiteFlows,
     pages?: DevPages,
     ships?: Pick<WorkShips, 'plea'>,
-    icons?: Pick<IconTeach, 'taken'>,
+    learns?: PageLearns,
   ): void {
     this.stop();
     watches?.attach(scripts);
     this.again = () => {
       const { joined } = this;
-      this.start(site, token, scripts, watches, flows, pages, ships, icons);
+      this.start(site, token, scripts, watches, flows, pages, ships, learns);
       if (joined) this.join();
     };
     const runner = new ModaRunner(
@@ -102,7 +102,7 @@ export class AppModa {
     this.runner = runner;
     if (this.files) {
       const { shots, live } = pages ?? {};
-      const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships, icons, live));
+      const pc = new PcMcp(new PcTools(scripts, watches, flows, shots, ships, learns, live));
       this.pc = pc;
       pc.start().then(
         (url) => runner.useLocal(url, pc.secret),

@@ -72,7 +72,10 @@ export function openDesktop(
       const { routines } = books.notes;
       hand?.whole.notes.use(books.notes);
       page?.use(books);
-      routines.changed = () => bridge().tell('sheets', sheetsView(routines));
+      routines.changed = () => {
+        bridge().tell('sheets', sheetsView(routines));
+        page?.teach.show();
+      };
       const { labels, maps } = books;
       labels.changed = () => bridge().tell('labels', labelsView(labels));
       maps.changed = () => bridge().tell('maps', mapsView(maps));
@@ -103,6 +106,7 @@ export function openDesktop(
     }),
     leave: async () => {
       page?.walks.stop();
+      page?.teach.stop();
       await hand?.seat.leaveAll();
     },
   };

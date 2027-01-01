@@ -5,9 +5,25 @@ import type { NotePlace } from './note-book';
 /** 순서의 한 칸. 친 글과 줄의 글은 두지 않는다: 할 때마다 모델이 이번 일의 것으로 채운다 */
 export type RoutineStep =
   /** 이름으로 누르기. row면 같은 이름이 여럿이라 줄까지 정해야 했다. from은 그것을 고른 목록의 이름 */
-  | { readonly press: string; readonly row?: true; readonly from?: string }
+  | {
+      readonly press: string;
+      readonly row?: true;
+      readonly from?: string;
+      /** 사람이 보여 준 것 가운데 일마다 다른 것 (8r-2장) */
+      readonly each?: true;
+      /** 보여 줄 때 고른 것. 사람이 늘 같게로 되돌릴 때 쓴다 */
+      readonly was?: string;
+      /** 그 목록에서 고를 수 있던 것. 많으면 모양만 알게 앞의 몇 개 */
+      readonly of?: readonly string[];
+      /** 같은 이름이 여럿이라 종류로 가른다 (단추 · 링크) */
+      readonly as?: string;
+    }
   /** 글 쓰기. 값은 앞에 누른 칸의 이름 (모르면 빈 글자) */
-  | { readonly type: string }
+  | {
+      readonly type: string;
+      /** 늘 이렇게 쓰라고 사람이 말로 정한 글 (8r-2장) */
+      readonly always?: string;
+    }
   | { readonly key: string; readonly why: string }
   /** 두 번 눌러 열기 · 오른쪽 클릭 · 파일 넣기 · 끌기 · 보내기: 이름으로 이어 누르지 않고 보고 따라 할 글로만 쓴다 (정답지) */
   | { readonly double: string }
@@ -45,6 +61,10 @@ export interface Routine extends NotePlace {
   readonly full?: readonly RoutineStep[];
   /** 뺐다가 막혔다: 다시 빼지 않는다 */
   readonly tight?: boolean;
+  /** 사람이 보여 준 차례 (8r-2장). 해내며 배운 것으로 바꾸거나 버리지 않는다 */
+  readonly taught?: true;
+  /** 보여 주기 시작한 화면 (물음표 뒤는 없다) */
+  readonly url?: string;
 }
 
 /** 이 컴퓨터에 두는 순서의 수. 넘으면 오래 쓰지 않은 것부터 버린다 */
@@ -77,7 +97,7 @@ export class RoutineBook {
   /** 중간에 멈췄거나 확인에서 틀렸다. again은 그 일을 끝내 해냈을 때 실제로 한 순서 */
   miss(r: Routine, again: readonly RoutineStep[] | null): void {
     const miss = r.miss + 1;
-    if (miss < MISS_MAX) this.put(r, { ...r, miss });
+    if (miss < MISS_MAX || r.taught) this.put(r, { ...r, miss });
     else if (again) this.put(r, { ...RoutineBook.bare(r), steps: again, ok: 0, miss: 0 });
     else {
       const left = { ...RoutineBook.bare(r), steps: [], ok: 0, miss: 0 };
@@ -88,8 +108,25 @@ export class RoutineBook {
   learn(place: NotePlace, feature: string, steps: readonly RoutineStep[], ok = 0): void {
     const { app, site } = place;
     const was = this.find(place, feature);
+    if (was?.taught) {
+      this.hit(was);
+      return;
+    }
     const fresh = { ...(was && RoutineBook.bare(was)), app, site, feature, steps, ok, miss: 0 };
     this.put(fresh, fresh);
+  }
+
+  /** 사람이 보여 준 차례. 같은 이름의 것이 있으면 바꾼다 */
+  teach(
+    { app, site }: NotePlace,
+    feature: string,
+    steps: readonly RoutineStep[],
+    { proof, url }: { readonly proof?: Proof | null; readonly url?: string } = {},
+  ): Routine {
+    const bare: Routine = { app, site, feature, steps, ok: 0, miss: 0, taught: true };
+    const now = { ...bare, ...(proof ? { proof } : {}), ...(url ? { url } : {}) };
+    this.put(now, now);
+    return now;
   }
 
   /** 막힌 곳을 더하고, 이번에 지나간 곳은 뺀다 */

@@ -20,13 +20,17 @@ const SHOWN_MAX = 30;
 
 export function sheetsView(book: RoutineBook): SheetsView {
   return {
-    items: book.list.slice(0, SHOWN_MAX).map((r) => ({
-      id: RoutineBook.id(r),
-      where: r.app || r.site,
-      feature: r.feature,
-      steps: r.steps.map(FlightSheet.word),
-      stuck: (r.stuck ?? []).map(FlightSheet.trouble),
-      ok: r.ok,
-    })),
+    // 사람이 보여 준 것은 자동화 화면에 있다 (teach-view.ts)
+    items: book.list
+      .filter((r) => !r.taught)
+      .slice(0, SHOWN_MAX)
+      .map((r) => ({
+        id: RoutineBook.id(r),
+        where: r.app || r.site,
+        feature: r.feature,
+        steps: r.steps.map(FlightSheet.word),
+        stuck: (r.stuck ?? []).map(FlightSheet.trouble),
+        ok: r.ok,
+      })),
   };
 }

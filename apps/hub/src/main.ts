@@ -146,7 +146,7 @@ function run(preview: boolean): void {
   // 맡겨 두면 도는 일 (8r장): 보내기 직전에 멈춰 두기 · 자동화 목록 · 켤 때 켜기 · 잠들지 않기
   const parts = { hubHome, model, moda, bridge, mcp, link: () => link, server: at };
   const { works } = ask.commands;
-  const autos = openAuto({ ...parts, loggedIn, screen, buddy: od.buddy, works });
+  const autos = openAuto({ ...parts, loggedIn, screen, od, works });
   // 답장을 기다리는 대화창 (V5b, 5z-3): 이 컴퓨터의 claude가 있을 때만
   const watch = openWatch({
     desk,
@@ -239,8 +239,8 @@ function run(preview: boolean): void {
     tools.attach(site, device);
     link.sessionsState(tab.screen());
     link.connect();
-    const { flows, icons } = books;
-    moda.start(site, token, link.local, watch.watches, flows, pages, ask.ships, icons);
+    const { flows, learns } = books;
+    moda.start(site, token, link.local, watch.watches, flows, pages, ask.ships, learns);
   };
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),

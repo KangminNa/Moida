@@ -1,4 +1,3 @@
-import { DeskTabs } from '../desktop/desk-tabs';
 import { NET, PageFrames } from './page-frames';
 import type { PagePart } from './page-shapes';
 import type { PageWire } from './page-wire';
@@ -20,8 +19,6 @@ export interface PageDialog {
   readonly message: string;
 }
 
-/** 같은 주소의 탭이 이보다 많으면 고르지 않는다 */
-const SAME_MAX = 4;
 /** 페이지에 심지 않고 따로 두는 자리의 이름 */
 const WORLD = 'moida';
 
@@ -41,6 +38,8 @@ export class PageTab {
   guard: ((method: string, params: Json) => void) | null = null;
   /** 사람에게 보이지 않는 탭 */
   private behind = false;
+  /** 사람이 쓰는 것을 보기만 한다 (teach/teach-ear.ts): 창의 앞뒤 · 파일 고르기를 건드리지 않고, 심어 둔 이름이 부른 것을 여기로 */
+  watched: ((payload: string, context: number, base: number) => void) | null = null;
   /** 끌기를 Chrome이 넘겨주었다: 놓을 때까지의 자료 */
   dragged: unknown = null;
   /** 페이지가 파일 고르는 창을 열려고 했다: 파일을 넣을 칸. 창은 뜨지 않는다 */
@@ -68,78 +67,6 @@ export class PageTab {
       if (this.guard) this.guard(method, params);
       else this.frames.took(method, params, session);
     });
-  }
-
-  /** 주소가 같고 지금 보이는 탭. 하나가 아니면 null */
-  static async find(wire: PageWire, url: string, title: string): Promise<PageTab | null> {
-    const pages = (await PageTab.targets(wire)).filter((t) => PageTab.same(t.url, url));
-    if (pages.length === 0 || pages.length > SAME_MAX) return null;
-    const seen: PageTab[] = [];
-    for (const page of pages) {
-      const tab = await PageTab.open(wire, page.targetId);
-      if (await tab.visible()) seen.push(tab);
-      else await tab.close();
-    }
-    const named = seen.filter((tab) => {
-      const name = pages.find((t) => t.targetId === tab.id)?.title;
-      return !!name && title.startsWith(name);
-    });
-    const mine = seen.length === 1 ? seen[0] : named.length === 1 ? named[0] : undefined;
-    for (const tab of seen) if (tab !== mine) await tab.close();
-    await mine?.focus();
-    return mine ?? null;
-  }
-
-  /** 주소가 맞고 지금 보이는 탭. 하나가 아니면 null */
-  static async shown(wire: PageWire, fits: (url: string) => boolean): Promise<PageTab | null> {
-    const seen: PageTab[] = [];
-    for (const page of (await PageTab.targets(wire)).filter((t) => fits(t.url))) {
-      const tab = await PageTab.open(wire, page.targetId);
-      if (await tab.visible()) seen.push(tab);
-      else await tab.close();
-    }
-    const [one] = seen;
-    if (one && seen.length === 1) return one;
-    for (const tab of seen) await tab.close();
-    return null;
-  }
-
-  /**
-   * 화면이 잠겨 있을 때 (8r장): 이름이 맞는 탭, 없으면 주소를 뒤에서 새 탭으로 연다. 어느 탭이 보이는지는 묻지 않는다.
-   * fits가 아니라고 한 주소의 탭은 고르지 않는다
-   */
-  static async away(
-    wire: PageWire,
-    want: { readonly tab: string | null; readonly url: string | null },
-    fits: (url: string) => boolean,
-  ): Promise<{ tab: PageTab; fresh: boolean } | null> {
-    const pages = want.tab ? (await PageTab.targets(wire)).filter((t) => fits(t.url)) : [];
-    const [found] = DeskTabs.named(pages, want.tab ?? '');
-    let id = found?.targetId;
-    if (!id && want.url)
-      id = (
-        await wire.send<{ targetId: string }>('Target.createTarget', {
-          url: want.url,
-          background: true,
-        })
-      ).targetId;
-    if (!id) return null;
-    const tab = await PageTab.open(wire, id);
-    await tab.focus();
-    tab.behind = true;
-    return { tab, fresh: !found };
-  }
-
-  /** 뒤에서 여는 빈 탭. 다 쓰면 shut으로 닫는다 */
-  static async blank(wire: PageWire): Promise<PageTab> {
-    const { targetId } = await wire.send<{ targetId: string }>('Target.createTarget', {
-      url: 'about:blank',
-      background: true,
-    });
-    const tab = await PageTab.open(wire, targetId);
-    await tab.focus();
-    tab.behind = true;
-    return tab;
   }
 
   static async open(wire: PageWire, targetId: string): Promise<PageTab> {
@@ -177,8 +104,11 @@ export class PageTab {
   async parts(inside: ((url: string) => boolean) | null): Promise<readonly PagePart[]> {
     if (inside && !this.framed) {
       this.framed = true;
-      await this.send('Page.setInterceptFileChooserDialog', { enabled: true });
-      await this.send('Network.enable', NET);
+      this.frames.gentle = this.watched !== null;
+      if (!this.frames.gentle) {
+        await this.send('Page.setInterceptFileChooserDialog', { enabled: true });
+        await this.send('Network.enable', NET);
+      }
       await this.frames.watch();
     }
     const top = await PageFrames.read(this.wire, this.session);
@@ -306,7 +236,14 @@ export class PageTab {
     await this.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   }
 
-  private async visible(): Promise<boolean> {
+  /** 뒤에서만 다루는 탭이다 */
+  async hide(): Promise<PageTab> {
+    await this.focus();
+    this.behind = true;
+    return this;
+  }
+
+  async visible(): Promise<boolean> {
     const contextId = await this.world((await this.top()).id);
     const out = await this.send<{ result?: { value?: unknown } }>('Runtime.evaluate', {
       expression: 'document.visibilityState',
@@ -347,6 +284,8 @@ export class PageTab {
 
   private picked(method: string, params: Json, base: number): void {
     if (method === 'Input.dragIntercepted') this.dragged = params.data;
+    if (method === 'Runtime.bindingCalled')
+      this.watched?.(String(params.payload), Number(params.executionContextId), base);
     if (method === 'Page.fileChooserOpened' && typeof params.backendNodeId === 'number')
       this.picking = params.backendNodeId + base;
   }
@@ -368,10 +307,5 @@ export class PageTab {
   static async targets(wire: PageWire): Promise<readonly Target[]> {
     const out = await wire.send<{ targetInfos: Target[] }>('Target.getTargets');
     return out.targetInfos.filter((t) => t.type === 'page');
-  }
-
-  private static same(a: string, b: string): boolean {
-    const plain = (raw: string) => raw.replace(/#.*$/, '').replace(/\/$/, '');
-    return plain(a) === plain(b);
   }
 }

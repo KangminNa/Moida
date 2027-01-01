@@ -13,6 +13,7 @@ import type { PageView } from './page-view';
 const SAVES = /보관|상신|확인/;
 /** 이보다 짧은 것은 할 일의 다른 글과 겹친다 */
 const SURE = 2;
+const NAME_MAX = 40;
 const VALUE = `function () {
   if (this.tagName === 'SELECT') return this.options[this.selectedIndex]?.text ?? '';
   return 'value' in this ? String(this.value) : this.innerText;
@@ -54,8 +55,8 @@ export class PageCheck {
     private readonly goal: string,
   ) {}
 
-  static saves(name: string): boolean {
-    return SAVES.test(name) || FlightRoutine.commit(name);
+  saves(name: string): boolean {
+    return SAVES.test(name) || FlightRoutine.commit(name) || this.routine.ends(name);
   }
 
   /** 칸에 쓰거나 목록에서 골랐다 */
@@ -82,7 +83,7 @@ export class PageCheck {
 
   /** 저장을 누르기 앞. 고칠 것이 있으면 모델에게 할 말 (첫 줄은 기록에 남으니 값을 적지 않는다) */
   async before(save: string): Promise<string | null> {
-    if (!PageCheck.saves(save)) return null;
+    if (!this.saves(save)) return null;
     const off = await this.moved();
     const names = new Set(off.map((o) => o.name));
     const rest = [
@@ -104,6 +105,30 @@ export class PageCheck {
     const list = all.map((o) => `"${o.name}"`).join(' · ');
     const why = all.map((o) => `- ${o.say}`).join('\n');
     return `${list} 칸을 확인해야 해서 "${save}"은(는) 아직 누르지 않았습니다\n${why}\n할 일과 다르면 고친 뒤, 맞으면 그대로 "${save}"을(를) 누릅니다`;
+  }
+
+  /** 누르려는 것과 이름이 비슷한 것이 옆에 있고, 할 일의 말은 그쪽이다: 배운 차례를 다른 일에 그대로 쓴 것일 수 있다 */
+  twin(name: string): string | null {
+    const mine = PageCheck.parts(name);
+    if (this.told.has(name) || !this.view.page) return null;
+    for (const item of this.view.page.items.values()) {
+      // 낱말의 반은 같아야 한다: "연장 근무" 메뉴와 "연장 신청서 쓰기"는 비슷한 둘이 아니다
+      const other = item.kind === 'press' ? PageCheck.parts(item.name || item.text) : [];
+      const more = other.filter((w) => !mine.includes(w));
+      const less = mine.filter((w) => !other.includes(w));
+      const both = other.length - more.length;
+      if (less.length === 0 || both * 2 < Math.max(mine.length, other.length)) continue;
+      if (!more.some((w) => this.said(w)) || less.some((w) => this.said(w))) continue;
+      this.told.add(name);
+      const on = item.name || item.text;
+      return `"${name}" 옆에 "${on}"이(가) 있어 아직 누르지 않았습니다. 할 일에 맞는 것을 누릅니다. "${name}"이(가) 맞으면 그대로 다시 누릅니다`;
+    }
+    return null;
+  }
+
+  /** 짧은 이름의 낱말들. 긴 것은 줄의 글이다 */
+  private static parts(name: string): string[] {
+    return name.length > NAME_MAX ? [] : (name.match(/[\p{L}\p{N}]{2,}/gu) ?? []);
   }
 
   /** 쓴 값이 지금은 다르다 */

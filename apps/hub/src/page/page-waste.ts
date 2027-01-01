@@ -23,7 +23,7 @@ export class PageWaste {
   private last: Names = new Set();
   private open = false;
 
-  constructor(private readonly view: PageView) {}
+  constructor(private readonly view: Pick<PageView, 'page' | 'lines'>) {}
 
   start(): void {
     this.began = this.names();
@@ -53,6 +53,11 @@ export class PageWaste {
 
   get count(): number {
     return this.steps.length;
+  }
+
+  /** 그 누르기 뒤에 새로 나온 것이 있다 */
+  opened(at: number): boolean {
+    return (this.steps[at]?.opened.size ?? 0) > 0;
   }
 
   /** 이번 일에서 이것을 누르니 그것이 나왔다. 지금도 누를 수 있을 때만 */
