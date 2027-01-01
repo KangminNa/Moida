@@ -26,7 +26,7 @@ import { WorkStatus, WorkSwitch } from './WorkStatus';
 import { WorkTabStrip } from './WorkTabStrip';
 import { useWorkCommands } from './work-commands';
 import { answerHere, typeHere } from './work-focus';
-import { orderOf, type WorkSeat } from './work-list';
+import { NO_SEAT, orderOf, type WorkSeat } from './work-list';
 import { type RailBy, workState } from './work-rail';
 import { listOf, type SideTab } from './work-side';
 import { WORK_SLASH } from './work-slash';
@@ -43,9 +43,6 @@ import '../hubs/hubs.css';
 import './console-home.css';
 import './work.css';
 
-/** 목록의 + 를 누르지 않은 새 작업 */
-const NO_SEAT: WorkSeat = { target: null, dir: null, projectId: null };
-
 // 작업 화면 (C2 2026-12-18, O1 2026-12-22, 2026-12-30부터 앱과 같은 배치. 콘솔 첫 화면 /admin): 왼쪽 목록(작업 · 프로젝트 · 대화) ·
 // 가운데 열린 작업(탭, 둘을 나란히)이나 진행판 · 오른쪽 칸(파일 · 브랜치 · 한 동작 · 화면 · 컴퓨터) · 아래 상태 줄.
 // 입력은 늘 아래: Enter는 지금 세션에, ⌘Enter는 같은 컴퓨터의 새 세션. 키는 use-work-keys, 빗금 명령은 work-commands.
@@ -54,11 +51,14 @@ export function WorkPanel({
   initial,
   pc = null,
   add = false,
+  ask,
 }: {
   initial: WorkTabs;
   pc?: string | null;
   /** 프로젝트 추가 창을 연 채로 (?add=project) */
   add?: boolean;
+  /** 새 작업의 입력 칸에 채워 둘 글 (?ask=) */
+  ask?: string;
 }) {
   const chats = useChats();
   const hubs = useHubs();
@@ -70,11 +70,11 @@ export function WorkPanel({
   const [by, setBy] = useState<RailBy>(pc ? 'pc' : 'work');
   const look = useWorkLook();
   const [adding, setAdding] = useState(add);
-  const work = useWorkTabs(initial, adding);
+  const work = useWorkTabs(initial, adding, Boolean(ask));
   const { tabs, setTabs, setView, board, open: pick } = work;
   /** 새 세션의 컴퓨터 ("server"나 허브 id) */
   const [newTarget, setNewTarget] = useState(pc ?? 'server');
-  const [seat, setSeat] = useState({ ...NO_SEAT, n: 0 });
+  const [seat, setSeat] = useState<WorkSeat & { n: number }>({ ...NO_SEAT, ask, n: 0 });
   const starting = useAction();
   const { hubs: hubList = [], others = [] } = hubs.data ?? {};
   /** 세션 옆에 이름을 적을 컴퓨터 (허락받지 않은 것도 이름은 안다) */

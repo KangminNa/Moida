@@ -5,11 +5,19 @@ import type { ExternalToolRow } from '../task.tables';
 // OAuth 로그인(C1)도 상태만 싣는다 (연결됨 · 끝나는 때 · 로그인 필요 · 실패 까닭 · 로그인 서버). 토큰 · 검증값은 싣지 않는다.
 // 관리자가 넣은 클라이언트(2026-11-29)는 client_id만 싣고 client_secret은 넣었는지(clientSecretSet)만.
 
+/** 확인한 도구 한 줄 (도구 목록의 규칙이 만든다) */
+interface CatalogLine {
+  readonly name: string;
+  readonly description: string;
+  readonly risk: 'delete' | 'send' | 'pay' | 'ship' | null;
+}
+
 /** 관리 화면의 외부 도구 하나. agents는 이 도구를 허락한 에이전트 */
 export class ExternalToolView {
   constructor(
     private readonly row: Readonly<ExternalToolRow>,
-    private readonly agents: readonly { id: string; name: string }[] = [],
+    private readonly agents: readonly { id: string; name: string }[],
+    private readonly lines: (catalog: unknown) => readonly CatalogLine[],
   ) {}
 
   toJSON() {
@@ -35,18 +43,14 @@ export class ExternalToolView {
       updatedAt: r.updated_at.toISOString(),
       /**
        * 러너가 확인한 도구 목록 (2026-11-15 MCP 1단계). 확인하지 않았으면 빈 목록.
-       * destructive: 지우는 도구라 에이전트의 일에서 끈 것 (2026-12-13 원칙 7)
+       * risk: 지우기 · 보내기 · 결제 · 배포에 쓰는 도구라 에이전트의 일에서 끈 까닭 (원칙 7, docs/MCP.md 13장)
        */
-      catalog: Array.isArray(r.catalog)
-        ? (r.catalog as { name: string; description: string; destructive?: true }[])
-        : [],
+      catalog: this.lines(r.catalog),
       /**
        * 도구가 바뀌어 승인을 기다리는 새 목록 (C3, 2026-11-25). 있으면 이 커넥터는 일에 붙지 않는다.
        * 승인할 때 catalogChangedAt을 그대로 보낸다
        */
-      catalogPending: Array.isArray(r.catalog_pending)
-        ? (r.catalog_pending as { name: string; description: string; destructive?: true }[])
-        : null,
+      catalogPending: r.catalog_pending ? this.lines(r.catalog_pending) : null,
       catalogChangedAt: r.catalog_changed_at?.toISOString() ?? null,
       /** 마지막 확인 · 실패 까닭 (성공이면 null) */
       checkedAt: r.checked_at?.toISOString() ?? null,

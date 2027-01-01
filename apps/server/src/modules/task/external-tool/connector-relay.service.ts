@@ -17,7 +17,7 @@ import { ToolCatalog } from './tool-catalog.policy';
 import { ToolSecrets } from './tool-secrets.policy';
 
 // 원격 MCP를 서버가 이어 준다 (docs/MCP.md): 사람 컴퓨터의 앱에서 도는 일은 MCP의 토큰을 받지 않고 /mcp/x/<이름>으로 부른다.
-// 부를 때마다 본다: 그 일이 아직 살아 있는가 · 그 에이전트에게 허락한 켜진 MCP인가 · 지우는 도구가 아닌가 (원칙 7).
+// 부를 때마다 본다: 그 일이 아직 살아 있는가 · 그 에이전트에게 허락한 켜진 MCP인가 · 사람이 직접 할 도구가 아닌가 (ToolRisk, 원칙 7).
 // 토큰은 여기서 붙이고 돌려주지 않는다. 바깥을 기다리는 동안 트랜잭션은 없다
 @Injectable()
 export class ConnectorRelayService extends BaseService {
@@ -42,7 +42,7 @@ export class ConnectorRelayService extends BaseService {
       if (closed.has(tool))
         throw new Forbidden(
           'tool',
-          `${tool}은 지우는 도구라 AI가 쓰지 못해요. 사람이 직접 해 주세요`,
+          `${tool}은 지우기 · 보내기 · 결제 · 배포에 쓰는 도구라 AI가 쓰지 못해요. 사람이 직접 해 주세요`,
         );
       if (ToolCatalog.unseen(row.catalog, tool))
         throw new Forbidden(

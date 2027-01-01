@@ -31,6 +31,13 @@ export class ExternalToolRepository
     return row?.url ?? null;
   }
 
+  /** 이 주소로 이미 더한 MCP의 이름표. 없으면 null */
+  async titleAt(spaceId: string, url: string): Promise<string | null> {
+    const [row] = await this.sql<{ title: string }[]>`
+      SELECT title FROM task.external_tools WHERE space_id = ${spaceId} AND url = ${url} LIMIT 1`;
+    return row?.title ?? null;
+  }
+
   /** 같은 이름은 공간에 하나 (러너 안의 MCP 서버 이름이다) */
   override async save(tool: ExternalTool): Promise<void> {
     try {

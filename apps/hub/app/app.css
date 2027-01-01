@@ -3469,3 +3469,161 @@ textarea.ship-in {
   display: block;
   margin-top: 2px;
 }
+
+/* 연결: 찾기 칸 · 서비스 · 사이트 (connect.js, docs/MCP.md 13장) */
+.cn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin: 14px 0 22px;
+}
+.cn-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 8px 0 14px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--edge);
+  color: var(--muted);
+}
+.cn-in:focus-within {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.cn input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.cn-h {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cn-h h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cn-l {
+  padding: 2px 14px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.cn-r {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+}
+.cn-r + .cn-r {
+  border-top: 1px solid var(--line);
+}
+.cn-i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.cn-w {
+  flex: 1;
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.cn-w b {
+  font-weight: 600;
+}
+.cn-w > div {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.cn-k,
+.cn-s {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cn-k {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--fill);
+}
+button.cn-s {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.cn-s.ok {
+  color: var(--ok);
+}
+.cn-s.ask {
+  color: var(--ask);
+}
+.cn-s.bad {
+  color: var(--danger);
+}
+.cn-w > .cn-f {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cn-f input {
+  flex: 1 1 180px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--fill);
+}
+.cn-f input:focus {
+  outline: 2px solid var(--accent);
+}
+.cn-none,
+.cn-n {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.cn-none {
+  padding: 13px 0;
+}
+.cn > .cn-none {
+  padding: 0 2px;
+}
+@media (max-width: 620px) {
+  .cn-r {
+    flex-wrap: wrap;
+  }
+  .cn-w {
+    flex-basis: calc(100% - 42px);
+  }
+  .cn-w + * {
+    margin-left: 42px;
+  }
+}

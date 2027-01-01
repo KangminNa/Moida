@@ -10,12 +10,19 @@ import {
   TeamPeople,
 } from '../../platform';
 import { hubs } from '../hub.schema';
-import type { GrantRow, HubRow, ScriptRow, ShareRequestRow, ShareRow } from '../hub.tables';
+import type {
+  GrantRow,
+  HubRow,
+  ScriptRow,
+  ShareRequestRow,
+  ShareRow,
+  SiteRow,
+} from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import { Script } from '../script/script';
 import type { HubGateRows } from '../script/script-gate.policy';
 import { Hub } from './hub';
-import { HubListView, HubOtherView, HubView } from './hub.view';
+import { HubListView, HubOtherView, type HubSite, HubView } from './hub.view';
 
 // 허브 읽기 (H1 2026-12-17). 로그인한 사람은 공간의 허브를 보고, Moda(작업 토큰)도 목록은 팀의 것을 보되(O5b: 누구의 컴퓨터에 허락이 필요한지 알린다) 하나씩은 맡긴 사람의 것만, 허브 앱은 자기 허브만.
 // (2026-12-26: 관리자가 아닌 사람과 그 Moda는 자기 것과 허락받은 것만 보고, 나머지는 이름과 주인만 안다)
@@ -176,6 +183,21 @@ export class HubQuery extends BaseQuery {
       ORDER BY hand, target, id`;
   }
 
+  /** 사람이 더한 사이트와, 그 사이트에서 배운 읽기 API의 이름 · 새것을 확인하는 사이 (docs/MCP.md 13장) */
+  private sitesOf(hubIds: readonly string[]): Promise<(SiteRow & HubSite)[]> {
+    if (hubIds.length === 0) return Promise.resolve([]);
+    return this.sql<(SiteRow & HubSite)[]>`
+      SELECT s.*,
+        ARRAY(SELECT a.name FROM hub.site_apis a
+          WHERE a.hub_id = s.hub_id AND a.site = s.site AND a.removed_at IS NULL
+          ORDER BY a.name) AS reads,
+        (SELECT min(f.every_minutes) FROM hub.site_flows f
+          WHERE f.hub_id = s.hub_id AND f.site = s.site AND f.is_on AND f.removed_at IS NULL
+        ) AS watch_minutes
+      FROM hub.sites s WHERE s.hub_id = ANY(${[...hubIds]}::uuid[]) AND s.removed_at IS NULL
+      ORDER BY s.id`;
+  }
+
   /** 거두지 않았고 기한이 남은 허락 (O5b) */
   private liveShares(hubIds: readonly string[]): Promise<ShareRow[]> {
     if (hubIds.length === 0) return Promise.resolve([]);
@@ -205,8 +227,9 @@ export class HubQuery extends BaseQuery {
 
   private async viewsOf(actor: Actor, rows: readonly HubRow[]): Promise<HubView[]> {
     const ids = rows.map((r) => r.id);
-    const [grants, shares, asks, now, names] = await Promise.all([
+    const [grants, sites, shares, asks, now, names] = await Promise.all([
       this.givenGrants(ids),
+      this.sitesOf(ids),
       this.liveShares(ids),
       this.openAsks(ids),
       this.nowOf(actor, ids),
@@ -223,6 +246,7 @@ export class HubQuery extends BaseQuery {
         new HubView(
           row,
           grants.filter((g) => g.hub_id === row.id),
+          sites.filter((s) => s.hub_id === row.id),
           shares.filter((s) => seen(row, s)),
           asks.filter((a) => seen(row, a)),
           actor.ownerId,

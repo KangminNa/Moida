@@ -16,6 +16,9 @@ export function connectorState(tool: ExternalTool, checking: boolean): string {
   return tool.checkError ? '연결 실패' : '연결됨';
 }
 
+/** 사람이 직접 하는 일이라 꺼 둔 도구 (원칙 7, docs/MCP.md 13장) */
+const RISKS = { delete: '지우는', send: '보내는', pay: '결제하는', ship: '배포하는' } as const;
+
 /** OAuth 로그인에서 돌아온 까닭 (서버의 ?oauth_error=, C1). 주소의 글을 그대로 띄우지 않고 이 문구만 쓴다 */
 const OAUTH_PROBLEMS: Readonly<Record<string, string>> = {
   state: '지났거나 이미 쓴 로그인이에요. 다시 로그인해 주세요',
@@ -83,7 +86,7 @@ export function ConnectorHealth({ tool }: { tool: ExternalTool }) {
             {tool.catalog.map((c) => (
               <li key={c.name}>
                 <code>{c.name}</code>
-                {c.destructive && <small> · 지우는 도구라 끔</small>}
+                {c.risk && <small> · {RISKS[c.risk]} 도구라 꺼 둠</small>}
                 {c.description && <small> {c.description}</small>}
               </li>
             ))}
@@ -101,8 +104,8 @@ export function ConnectorHealth({ tool }: { tool: ExternalTool }) {
  */
 export function CatalogDrift({ tool }: { tool: ExternalTool }) {
   if (!tool.catalogPending) return null;
-  const said = (c: { description: string; destructive?: true }) =>
-    c.destructive ? `[지우는 도구] ${c.description}` : c.description;
+  const said = (c: ExternalTool['catalog'][number]) =>
+    c.risk ? `[${RISKS[c.risk]} 도구] ${c.description}` : c.description;
   const before = new Map(tool.catalog.map((c) => [c.name, said(c)]));
   const names = new Set(tool.catalogPending.map((c) => c.name));
   const added = tool.catalogPending.filter((c) => !before.has(c.name));

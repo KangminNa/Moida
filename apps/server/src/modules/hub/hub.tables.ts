@@ -495,6 +495,20 @@ export interface SiteFlowRow {
 }
 export type SiteFlowNew = Partial<SiteFlowRow> & Pick<SiteFlowRow, 'id' | 'space_id' | 'hub_id' | 'chat_id' | 'site' | 'name' | 'api' | 'key' | 'every_minutes'>;
 
+/** hub.sites */
+export interface SiteRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  name: string;
+  url: string;
+  site: string;
+  created_at: Date;
+  removed_at: Date | null;
+  version: number;
+}
+export type SiteNew = Partial<SiteRow> & Pick<SiteRow, 'id' | 'space_id' | 'hub_id' | 'name' | 'url' | 'site'>;
+
 /** hub.transfers.direction (값 목록 CHECK) */
 export const TRANSFER_DIRECTION = ['up', 'down'] as const;
 export type TransferDirection = (typeof TRANSFER_DIRECTION)[number];

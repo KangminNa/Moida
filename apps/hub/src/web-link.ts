@@ -11,3 +11,10 @@ export function webLink(
   }).toString();
   return `${server.replace(/\/+$/, '')}/admin${query ? `?${query}` : ''}`;
 }
+
+/** 웹 콘솔의 연결 화면 (docs/MCP.md 13장). q면 그것을 찾은 채로 */
+export function connectLink(server: string | null, q: string): string | null {
+  if (!server) return null;
+  const query = q ? `?${new URLSearchParams({ q })}` : '';
+  return `${server.replace(/\/+$/, '')}/admin/external-tools${query}`;
+}

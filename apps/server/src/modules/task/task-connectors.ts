@@ -10,6 +10,11 @@ import { ApiConnectorOAuthController } from './api-connector/api-connector-oauth
 import { ApiConnectorOAuthService } from './api-connector/api-connector-oauth.service';
 import { ApiConnectorRefreshJob } from './api-connector/api-connector-refresh.job';
 import { ApiDecisionHandler } from './api-connector/api-decision.handler';
+import { ConnectController } from './connect/connect.api';
+import { ConnectQuery } from './connect/connect.query';
+import { ConnectService } from './connect/connect.service';
+import { McpAskGateway } from './connect/mcp-ask.gateway';
+import { ServicesHereQuery } from './connect/services-here.query';
 import { ConnectorRelayController } from './external-tool/connector-relay.api';
 import { ConnectorRelayGateway } from './external-tool/connector-relay.gateway';
 import { ConnectorRelayService } from './external-tool/connector-relay.service';
@@ -18,6 +23,9 @@ import { EgressHostsJob } from './external-tool/egress-hosts.job';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
 import { ExternalToolService } from './external-tool/external-tool.service';
 import { GithubCredential } from './external-tool/github-credential.policy';
+import { RegistryCopyJob } from './tool-finder/registry-copy.job';
+import { RegistryCopyQuery } from './tool-finder/registry-copy.query';
+import { RegistryCopyService } from './tool-finder/registry-copy.service';
 import { ToolFinderQuery } from './tool-finder/tool-finder.query';
 import { ToolRegistryGateway } from './tool-finder/tool-registry.gateway';
 
@@ -41,6 +49,14 @@ export class TaskConnectors implements OnModuleInit {
     ApiDecisionHandler,
     ToolRegistryGateway,
     ToolFinderQuery,
+    // 레지스트리의 사본 받기 · 찾아서 더하기 (2027-01-01, docs/MCP.md 13장)
+    RegistryCopyQuery,
+    RegistryCopyService,
+    RegistryCopyJob,
+    McpAskGateway,
+    ConnectQuery,
+    ConnectService,
+    ServicesHereQuery,
     // MCP 자동 허용 (2026-12-12): 켜진 원격 MCP의 호스트를 서버 러너의 나가는 프록시 파일에. 파일이 없는 배포 · 테스트는 쓰지 않는다
     {
       provide: EgressHostsGateway,
@@ -57,6 +73,7 @@ export class TaskConnectors implements OnModuleInit {
     ApiConnectorController,
     ApiConnectorOAuthController,
     ConnectorRelayController,
+    ConnectController,
   ] as const;
 
   constructor(
@@ -70,12 +87,14 @@ export class TaskConnectors implements OnModuleInit {
     private readonly toolQuery: ExternalToolQuery,
     private readonly externalTools: ExternalToolService,
     private readonly egressHosts: EgressHostsJob,
+    private readonly copies: RegistryCopyJob,
   ) {}
 
   onModuleInit(): void {
     for (const topic of ApiDecisionHandler.TOPICS) this.workers.on(topic, this.decisions);
     this.workers.due(this.calls);
     this.workers.due(this.refresh);
+    this.workers.due(this.copies);
     this.workers.every(this.egressHosts, EgressHostsJob.EVERY_MS);
     this.rotation.register('task.api_connectors', (actor) => this.connectors.resealSecrets(actor));
     this.credentials.register(GithubCredential.KIND, {

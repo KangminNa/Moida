@@ -66,6 +66,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/direct-sessions': 403,
   'GET /api/events/failed': 403,
   'GET /api/external-tools': 403,
+  'GET /api/services/find': 400,
   // API 커넥터 (2026-11-24): 관리자만
   'GET /api/api-connectors': 403,
   'GET /api/api-connectors/:id/calls': 403,

@@ -15,6 +15,7 @@ export const metadata = { title: 'Moida', robots: { index: false } };
 // 열린 탭 · 보는 것 · 나란히는 주소 ?open=a,b&at=a&split=1&view=board&session=&pane=changes&part=&file= (work-tabs). 내 것 찾기는 ⌘K 고르기 안에 있다
 // ?direct=<도구>:<세션>은 휴대폰 알림의 길 (허브.md 5p-8): 도구의 세션 번호로 모인 세션을 찾아 ?session=으로 보낸다
 // ?pc=<허브>는 허브 앱에서 로그인한 채로 연 콘솔: 그 컴퓨터를 먼저 (허브.md 5f)
+// ?ask=<글>은 새 작업의 입력 칸을 그 글로 채워 연다. 보내는 것은 사람이 누른다 (연결 화면의 "Moda에게 맡기기")
 // 예전 주소 ?project=<id>(U4d의 프로젝트 줄)는 그 프로젝트 화면으로 보낸다
 export default async function ModaHome({
   searchParams,
@@ -32,9 +33,10 @@ export default async function ModaHome({
     pc?: string;
     add?: string;
     direct?: string;
+    ask?: string;
   }>;
 }) {
-  const { project, open, at, split, view, session, pane, part, file, pc, add, direct } =
+  const { project, open, at, split, view, session, pane, part, file, pc, add, direct, ask } =
     await searchParams;
   if (project && UUID.test(project)) redirect(`${PROJECTS_HREF}/${project}`);
   const wanted = directLink(direct);
@@ -59,6 +61,7 @@ export default async function ModaHome({
       initial={readTabs(params)}
       pc={pc && UUID.test(pc) ? pc : null}
       add={add === 'project'}
+      ask={typeof ask === 'string' ? ask.slice(0, 500) : undefined}
     />
   );
 }

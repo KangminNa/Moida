@@ -11,9 +11,11 @@ import {
   type SettingChangeInput,
   SettingOutcome,
   type Sql,
+  type Unchecked,
 } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
 import { SettingChanges } from '../setting-change/setting-change.policy';
+import type { ExternalToolRow } from '../task.tables';
 import { ConnectorEdit } from './connector-edit';
 import { ConnectorPresets } from './connector-preset.policy';
 import { ExternalTool } from './external-tool';
@@ -30,6 +32,13 @@ import type {
 import { ExternalToolRepository } from './external-tool.repository';
 import { GithubCredential } from './github-credential.policy';
 import { ToolSecrets } from './tool-secrets.policy';
+
+/** 찾아서 더할 MCP의 칸 (connect/) */
+interface FoundToolFields {
+  readonly requestId: string;
+  readonly name: string;
+  readonly fields: Partial<Unchecked<ExternalToolRow>>;
+}
 
 // 외부 도구 쓰기 (2차 7단계). 관리 일은 assertOwner(), 제안은 작업 토큰(AgentActor)으로.
 // 예외 (객체설계 4장): 도구를 붙이고 떼는 일은 에이전트의 허락 목록(agents.external_tools)과 한 트랜잭션이라
@@ -91,6 +100,31 @@ export class ExternalToolService extends EntityService<ExternalTool> {
       const tool = ExternalTool.open(spaceId, preset.name, ConnectorPresets.fields(preset), now);
       await tools.save(tool);
       await this.plugAll(tx, spaceId, preset.name);
+      await once.remember({ id: tool.id });
+      return tool;
+    });
+  }
+
+  /**
+   * 찾아서 더하기 (docs/MCP.md 13장): 서버가 확인한 칸으로 만들고 추천 커넥터처럼 모든 에이전트에게 허락한다.
+   * 같은 주소가 있으면 409, 이름만 겹치면 뒤에 숫자를 붙인다
+   */
+  async addFound(actor: Actor, req: FoundToolFields): Promise<ExternalTool> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    return this.transaction(async (tx) => {
+      const tools = this.store(tx);
+      const once = Idempotency.forActor(tx, actor, req.requestId, ExternalToolService.CREATE);
+      const before = await once.previous();
+      if (before) return tools.load(spaceId, String(before.id));
+      const same = await tools.titleAt(spaceId, String(req.fields.url));
+      if (same !== null) throw new Conflict(`이미 더한 MCP예요: ${same}`);
+      const names = [req.name, ...[2, 3, 4, 5].map((n) => `${req.name}-${n}`)];
+      const [name] = await tools.missing(spaceId, names);
+      if (!name) throw new Conflict(`같은 이름의 MCP가 많아요: ${req.name}`);
+      const tool = ExternalTool.open(spaceId, name, req.fields, new Date());
+      await tools.save(tool);
+      await this.plugAll(tx, spaceId, name);
       await once.remember({ id: tool.id });
       return tool;
     });

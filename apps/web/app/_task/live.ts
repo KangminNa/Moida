@@ -15,6 +15,7 @@ import type {
   ApprovalPage,
   ChatList,
   ChatRivals,
+  ConnectFound,
   ConnectorPresetList,
   Engine,
   EngineList,
@@ -144,6 +145,18 @@ export function useExternalTools() {
     'external-tools',
     () => api<ExternalToolList>('GET', '/api/external-tools'),
     EXTERNAL_TOOL_TOPICS,
+  );
+}
+
+/** 연결 찾기 (docs/MCP.md 13장). 비우면 묻지 않는다. 바깥에 물을 수 있어 신호로는 다시 읽지 않는다 */
+export function useServiceFind(q: string) {
+  return useLiveValue<ConnectFound | null>(
+    `service-find:${q}`,
+    async () =>
+      q
+        ? api<ConnectFound>('GET', `/api/services/find?${new URLSearchParams({ q })}`)
+        : { ok: true, data: null },
+    null,
   );
 }
 

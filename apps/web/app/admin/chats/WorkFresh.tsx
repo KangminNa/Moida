@@ -78,8 +78,8 @@ export function WorkFresh({
   const project = useProjects().data?.items.find((p) => p.id === projectId) ?? null;
   const hello = HELLO[hubId ? 'pc' : 'talk'];
   /** 예를 누르면 입력 칸을 그 글로 새로 그린다. 쓰기 시작하면 예를 거둔다 */
-  const [draft, setDraft] = useState({ text: '', n: 0 });
-  const [typed, setTyped] = useState('');
+  const [draft, setDraft] = useState({ text: seat.ask ?? '', n: 0 });
+  const [typed, setTyped] = useState(draft.text);
   const tryOut = (text: string) => {
     setDraft((d) => ({ text, n: d.n + 1 }));
     setTyped(text);

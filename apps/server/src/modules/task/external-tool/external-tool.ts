@@ -324,7 +324,7 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
 
   /** 관리 화면의 한 줄. agents는 이 도구를 허락한 에이전트 (이름) */
   view(agents: readonly { id: string; name: string }[] = []): ExternalToolView {
-    return new ExternalToolView(this.row, agents);
+    return new ExternalToolView(this.row, agents, ToolCatalog.shown);
   }
 
   /** propose_tool의 답 (AI가 이 id · version으로 결재를 올린다) */

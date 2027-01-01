@@ -5,9 +5,11 @@ import type { AppBridge } from '../app-bridge';
 import type { AppCommands } from '../app-commands';
 import type { LiveLine } from '../ask/live-line';
 import type { Buddy } from '../buddy/buddy';
+import { HubConnects } from '../connect/hub-connects';
 import type { OpenDesktop } from '../desktop/open-desktop';
 import type { Confirm } from '../hands';
 import type { HubLink } from '../hub-link';
+import { connectLink } from '../web-link';
 import { HeldSends } from './held-sends';
 import { HubAutos } from './hub-autos';
 import { Startup } from './startup';
@@ -22,7 +24,7 @@ export interface OpenAuto {
   heard(line: LiveLine | null): void;
   /** 로그아웃 */
   stop(): void;
-  readonly commands: Pick<AppCommands, 'held' | 'auto' | 'startup' | 'works'>;
+  readonly commands: Pick<AppCommands, 'held' | 'auto' | 'startup' | 'works' | 'connect'>;
 }
 
 export interface AutoNeeds {
@@ -31,6 +33,7 @@ export interface AutoNeeds {
   readonly mcp: PushCaller;
   readonly loggedIn: () => boolean;
   readonly link: () => HubLink | null;
+  readonly server: () => string | null;
   readonly screen: Pick<OpenDesktop, 'hand' | 'page'>;
   /** Moda가 이 컴퓨터에서 일하는 중인지 안다 */
   readonly buddy: Pick<Buddy, 'working'>;
@@ -38,7 +41,8 @@ export interface AutoNeeds {
   readonly works: AppCommands['works'];
 }
 
-/** 맡겨 두면 도는 일 한 벌 (8r장): 멈춰 둔 보내기 · 자동화 목록 · 컴퓨터를 켤 때 켜기 · 일하는 동안 잠들지 않기 */
+/** 맡겨 두면 도는 일 한 벌 (8r장): 멈춰 둔 보내기 · 자동화 목록 · 컴퓨터를 켤 때 켜기 · 일하는 동안 잠들지 않기.
+ *  보이는 동안만 서버에 묻는 연결 화면(docs/MCP.md 13장)도 여기서 연다 */
 export function openAuto(needs: AutoNeeds): OpenAuto {
   const { hubHome, bridge, mcp, loggedIn, link } = needs;
   const { hand, page } = needs.screen;
@@ -59,6 +63,15 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
     locked: async () => (await hand?.quiet.locked()) ?? false,
   });
   const autos = new HubAutos(mcp, loggedIn, (view) => bridge.tell('autos', view));
+  const connects = new HubConnects(
+    mcp,
+    loggedIn,
+    (view) => bridge.tell('connects', view),
+    (q) => {
+      const url = connectLink(needs.server(), q);
+      if (url) bridge.webAt(url);
+    },
+  );
   const startup = new Startup(process.env.MOIDA_HUB_APP, (view) => bridge.tell('startup', view));
   // 켜 둔 자동화가 있으면 Chrome 연결을 쉰다고 끊지 않는다: 화면이 잠기면 새로 붙을 수 없다
   page?.keep(() => autos.waiting());
@@ -80,11 +93,13 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
     stop: () => {
       held.clear();
       autos.clear();
+      connects.clear();
     },
     commands: {
       held: (p) => void held.press(p),
       auto: (p) => void autos.press(p),
       startup: (on) => void startup.set(on),
+      connect: (p) => connects.press(p),
       works: (open) => {
         needs.works(open);
         autos.watch(open);

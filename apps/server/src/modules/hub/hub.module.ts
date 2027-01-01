@@ -51,6 +51,8 @@ import { HubL2Board } from './l2/hub-l2-board';
 import { HubLinks } from './link/hub-links';
 import { HubRelay } from './link/hub-relay';
 import { HubSocket } from './link/hub-socket';
+import { MySiteController } from './my-site/my-site.api';
+import { MySiteService } from './my-site/my-site.service';
 import { AppFeatureController } from './note/app-feature.api';
 import { AppFeatureQuery } from './note/app-feature.query';
 import { AppFeatureService } from './note/app-feature.service';
@@ -97,6 +99,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
   controllers: [
     HubController,
     HubGrantController,
+    MySiteController,
     HubShareController,
     ShareRequestController,
     ScriptController,
@@ -166,6 +169,7 @@ import { WorkspaceGatherHandler } from './workspace/workspace-gather.handler';
     AppFeatureService,
     ReplyWatchQuery,
     ReplyWatchService,
+    MySiteService,
     SiteApiQuery,
     SiteApiService,
     SiteFlowQuery,
