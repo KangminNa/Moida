@@ -166,11 +166,11 @@ real_('인터넷은 없다', async () => {
     .flat()
     .find((a) => a && !a.internal && a.family === 'IPv4')?.address;
   const curl = 'curl -s -m 5 -o /dev/null -w "%{http_code} "';
+  // 명령이 던져도 서버를 닫는다: 열려 있으면 테스트가 끝나지 않아 실패한 까닭도 나오지 않는다
   const got = await inside(
     `${curl} https://github.com/; ${curl} --noproxy '*' https://github.com/; ${curl} --noproxy '*' http://1.1.1.1/` +
       (MAC ? '' : `; ${curl} --noproxy '*' http://127.0.0.1:${port}/ http://${lan}:${port}/`),
-  );
-  server.close();
+  ).finally(() => server.close());
   assert.doesNotMatch(got.out, /\b[23]\d\d\b/);
   assert.equal(hits, 0);
 });
