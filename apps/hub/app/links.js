@@ -34,6 +34,8 @@ function toolChips() {
 // biome-ignore lint/correctness/noUnusedVariables: app.js의 render가 부른다
 function linksView() {
   const c = state.claude;
+  const walked = walkDetail();
+  if (walked) return [h('div', { class: 'body', 'data-keep': 'walked' }, walked)];
   return [
     h(
       'div',

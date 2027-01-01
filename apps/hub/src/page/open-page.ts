@@ -8,6 +8,7 @@ import { type FlowView, SiteFlows } from '../flow/site-flows';
 import type { HubBooks } from '../hub-books';
 import { ApiJudge } from '../site/api-judge';
 import { SiteApis } from '../site/site-apis';
+import { HubWalks } from '../walk/hub-walks';
 import { ChromeDoor } from './chrome-door';
 import { DeskChromeHelp } from './chrome-help';
 import { ChromeLink, type PageView } from './chrome-link';
@@ -33,6 +34,8 @@ export interface OpenPage {
   flow(id: string, on: boolean | null): void;
   /** 멈춰 둔 화면에서 누르기 (8r장) */
   readonly later: PageLater;
+  /** 메뉴 알아보기 (8n-9장) */
+  readonly walks: HubWalks;
   /** 오래 쉬었어도 이어 둘까 */
   keep(ask: () => Promise<boolean>): void;
 }
@@ -97,6 +100,18 @@ export function openPage(
   way.labels = (url) => icons.labels(url);
   way.guessed = (label) => icons.guessed(label);
   way.eyes = { model, open: talk('icons-prompt.md', 'prompts-hub-icons.md', 'hub-icons') };
+  const walks = new HubWalks({
+    wire: async () => {
+      // 누른 것이 켜겠다는 뜻이다
+      await link.set(true);
+      return link.connect(ALLOW_MS, true);
+    },
+    used: () => link.used(),
+    check: (url) => desktop.whole.notConsole(url),
+    labels: (url) => icons.labels(url),
+    eyes: way.eyes,
+    wait: (ms) => sleep(ms),
+  });
   desktop.whole.direct(way, apis, icons);
   const set = async (on: boolean | null, busy: boolean) => {
     if (on !== null) await link.set(on);
@@ -106,6 +121,7 @@ export function openPage(
     set: (on, busy) => void set(on, busy),
     open: () => void link.look(),
     close: () => {
+      walks.stop();
       watching.close();
       link.close();
     },
@@ -114,11 +130,13 @@ export function openPage(
       books.icons = icons;
       icons.use(books.labels);
       way.maps = books.maps;
+      walks.use(books);
       const book = books.sites;
       book.changed = () => show(link.view());
       apis.use(book);
       book.changed();
     },
+    walks,
     planned: (show) => {
       way.planned = show;
     },

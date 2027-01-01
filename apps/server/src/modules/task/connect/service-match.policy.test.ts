@@ -21,6 +21,15 @@ const of = (q: string, ...servers: RegistryServer[]) => {
 };
 
 describe('ServiceAsk', () => {
+  test('둘러보기에 나오는 서비스는 분류와 한 줄이 함께 있고, 추천 목록의 것은 모두 나온다', () => {
+    const kinds = ServiceAsk.KINDS.map((k) => k.key);
+    for (const s of ServiceAsk.SERVICES) {
+      assert.equal(s.kind === undefined, s.does === undefined, s.key);
+      if (s.kind) assert.ok(kinds.includes(s.kind), s.key);
+      if (s.preset) assert.ok(s.kind, s.key);
+    }
+  });
+
   test('이름 · 한글 이름 · 주소로 같은 서비스를 안다', () => {
     for (const q of ['Jira', '지라', 'atlassian', 'https://myteam.atlassian.net/browse/A-1'])
       assert.equal(ServiceAsk.read(q).title, 'Jira · Confluence', q);
@@ -44,6 +53,10 @@ describe('ServiceAsk', () => {
     assert.equal(mcp.guesses[0], 'https://api.example.com/v1/mcp');
     assert.equal(ServiceAsk.read('http://intra.example.com/').site, 'http://intra.example.com/');
     assert.throws(() => ServiceAsk.read(' - '), /이름이나 주소/);
+  });
+
+  test('둘러보기의 더하기는 화면에 보이는 이름으로 찾는다', () => {
+    for (const s of ServiceAsk.SERVICES) assert.equal(ServiceAsk.read(s.title).title, s.title);
   });
 
   test('추천 목록의 서비스는 모두 이름으로 찾을 수 있다', () => {

@@ -10,6 +10,7 @@ import type { ConnectPress } from './connect/hub-connects';
 import type { GithubPress } from './github/github-press';
 import type { SetupStep } from './setup/setup-step';
 import type { ShareMark } from './share/share-book';
+import type { WalkPress } from './walk/walk-press';
 
 /** 앱 화면에서 사람이 누를 수 있는 것 (앱 → core). 메시지 모양은 app-bridge.ts */
 export interface AppCommands {
@@ -99,6 +100,8 @@ export interface AppCommands {
   auto(press: AutoPress): void;
   /** 연결 화면: 찾기 · 사이트 더하기 · 빼기 · 웹에서 (docs/MCP.md 13장) */
   connect(press: ConnectPress): void;
+  /** 메뉴 알아보기 (8n-9장) */
+  walk(press: WalkPress): void;
   /** 컴퓨터를 켤 때 Moida도 켜기 */
   startup(on: boolean): void;
   /** 웹에서 보기 (5f): 사람이 쓰는 브라우저로 연다. chatId면 그 세션을 (V2) */

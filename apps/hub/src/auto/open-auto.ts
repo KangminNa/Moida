@@ -9,6 +9,7 @@ import { HubConnects } from '../connect/hub-connects';
 import type { OpenDesktop } from '../desktop/open-desktop';
 import type { Confirm } from '../hands';
 import type { HubLink } from '../hub-link';
+import { walkPress } from '../walk/walk-press';
 import { connectLink } from '../web-link';
 import { HeldSends } from './held-sends';
 import { HubAutos } from './hub-autos';
@@ -24,7 +25,7 @@ export interface OpenAuto {
   heard(line: LiveLine | null): void;
   /** 로그아웃 */
   stop(): void;
-  readonly commands: Pick<AppCommands, 'held' | 'auto' | 'startup' | 'works' | 'connect'>;
+  readonly commands: Pick<AppCommands, 'held' | 'auto' | 'startup' | 'works' | 'connect' | 'walk'>;
 }
 
 export interface AutoNeeds {
@@ -71,7 +72,17 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
       const url = connectLink(needs.server(), q);
       if (url) bridge.webAt(url);
     },
+    page && {
+      often: () => page.walks.visits?.often() ?? [],
+      walked: (site) => page.walks.knows(site),
+      decline: (site) => page.walks.visits?.decline(site),
+    },
   );
+  if (page)
+    page.walks.changed = (view) => {
+      bridge.tell('walks', view);
+      if (!view.now) connects.repick();
+    };
   const startup = new Startup(process.env.MOIDA_HUB_APP, (view) => bridge.tell('startup', view));
   // 켜 둔 자동화가 있으면 Chrome 연결을 쉰다고 끊지 않는다: 화면이 잠기면 새로 붙을 수 없다
   page?.keep(() => autos.waiting());
@@ -100,6 +111,7 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
       auto: (p) => void autos.press(p),
       startup: (on) => void startup.set(on),
       connect: (p) => connects.press(p),
+      walk: (p) => page && walkPress(page.walks, p),
       works: (open) => {
         needs.works(open);
         autos.watch(open);

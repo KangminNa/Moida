@@ -30,7 +30,7 @@ export interface OpenDesktop {
     busy: () => boolean,
   ): ReturnType<typeof pageCommands> &
     Pick<AppCommands, 'seat' | 'sheetOff' | 'labelOff' | 'mapOff'>;
-  /** Moda 자리에 옮겨 둔 창을 바로 돌려놓는다 (5i-2장) */
+  /** Moda 자리에 옮겨 둔 창을 바로 돌려놓고 (5i-2장) 메뉴 알아보기를 멈춘다 */
   leave(): Promise<void>;
 }
 
@@ -96,8 +96,14 @@ export function openDesktop(
         // 지도에 남은 같은 이름이 되살리지 않게
         if (gone) used?.maps.unnamed(gone.site, (l) => LabelBook.id(l) === id);
       },
-      mapOff: (site) => used?.maps.forget(site),
+      mapOff: (site) => {
+        used?.maps.forget(site);
+        page?.walks.forget(site);
+      },
     }),
-    leave: async () => hand?.seat.leaveAll(),
+    leave: async () => {
+      page?.walks.stop();
+      await hand?.seat.leaveAll();
+    },
   };
 }

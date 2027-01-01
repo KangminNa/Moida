@@ -39,17 +39,21 @@ export class IconGuess {
     const { view, mind } = this;
     const { page } = view;
     if (!mind || !page || view.tab.dialog) return false;
+    const fresh = page.icons().filter(({ item, mark }) => !item.name && !this.seen.has(mark.all));
+    if (fresh.length === 0) return false;
     const shots: { n: number; label: IconLabel }[] = [];
-    for (const { item, mark } of page.icons()) {
-      if (item.name || this.seen.has(mark.all) || shots.length >= ICONS_MAX) continue;
-      signal.throwIfAborted();
-      this.seen.add(mark.all);
-      const photo = await shootIcon(view.tab, item);
-      if (!photo) continue;
-      const at = new Date().toISOString();
-      const site = LabelBook.site(page.url);
-      shots.push({ n: item.n, label: { site, name: '', mark, photo, at, chatId: null } });
-    }
+    await view.tab.drawn(async () => {
+      for (const { item, mark } of fresh) {
+        if (this.seen.has(mark.all) || shots.length >= ICONS_MAX) continue;
+        signal.throwIfAborted();
+        this.seen.add(mark.all);
+        const photo = await shootIcon(view.tab, item);
+        if (!photo) continue;
+        const at = new Date().toISOString();
+        const site = LabelBook.site(page.url);
+        shots.push({ n: item.n, label: { site, name: '', mark, photo, at, chatId: null } });
+      }
+    });
     if (shots.length === 0) return false;
     const content = shots.flatMap(({ n, label }) => [
       { type: 'text', text: `[${n}]` },

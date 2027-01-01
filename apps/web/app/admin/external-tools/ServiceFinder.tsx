@@ -6,10 +6,11 @@ import { useHubs } from '../../_hub/live';
 import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import { useAction } from '../../_lib/use-action';
-import { useConnectorPresets, useServiceFind } from '../../_task/live';
+import { useKnownServices, useServiceFind } from '../../_task/live';
 import type { ConnectWay, ExternalTool, ExternalToolOAuthStart } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
 import { ServiceFound } from './ServiceFound';
+import { ServiceShelf } from './ServiceShelf';
 import { SiteAddRow, type SiteBody } from './SiteAddRow';
 import './services.css';
 
@@ -19,14 +20,13 @@ import './services.css';
 export function ServiceFinder({ initial }: { initial: string }) {
   const team = useTeam();
   const hubs = useHubs();
-  const presets = useConnectorPresets();
+  const known = useKnownServices();
   const [text, setText] = useState(initial);
   const [asked, setAsked] = useState(initial.trim());
   const found = useServiceFind(asked);
   const action = useAction();
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const mine = (hubs.data?.hubs ?? []).filter((h) => team.mine(h.ownerId));
-  const tries = (presets.data?.presets ?? []).filter((p) => !p.added);
   const at = found.data?.syncedAt;
 
   function find(q: string) {
@@ -109,16 +109,7 @@ export function ServiceFinder({ initial }: { initial: string }) {
           {action.problem ?? found.error}
         </p>
       )}
-      {!asked && tries.length > 0 && (
-        <div className="svc-tries">
-          <span>자주 쓰는 서비스</span>
-          {tries.map((p) => (
-            <button key={p.key} type="button" className="ghost" onClick={() => find(p.title)}>
-              {p.title}
-            </button>
-          ))}
-        </div>
-      )}
+      {!asked && known.data && <ServiceShelf known={known.data} onPick={find} />}
       {asked && !found.data && !found.error && <p className="label-mono loading">찾는 중…</p>}
       {asked && found.data && (
         <>

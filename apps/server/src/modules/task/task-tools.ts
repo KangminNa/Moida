@@ -23,7 +23,7 @@ import {
 import { ProjectOfferTool } from './chat/project-offer.tool';
 import { RunLiveTool } from './chat/run-live.tool';
 import { WorkFolderTool } from './chat/work-folder.tool';
-import { ServiceFindTool, ServicesHereTool } from './connect/services-here.tool';
+import { ServiceFindTool, ServicesHereTool, ServicesKnownTool } from './connect/services-here.tool';
 import { DecisionNoteTool, DecisionsTool, TurnStopTool } from './decision/decision.tool';
 import { ProposeToolTool } from './external-tool/external-tool.tool';
 import { RepoHooksSaveTool } from './hook/hook.tool';
@@ -126,6 +126,7 @@ export class TaskTools {
     ScheduleActTool,
     ServicesHereTool,
     ServiceFindTool,
+    ServicesKnownTool,
   ] as const;
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글). 코드가 아니라 설명서 파일이 기본이다 */
@@ -194,6 +195,7 @@ export class TaskTools {
     scheduleAct: ScheduleActTool,
     servicesHere: ServicesHereTool,
     serviceFind: ServiceFindTool,
+    servicesKnown: ServicesKnownTool,
   ) {
     this.tools = [
       nextJobs,
@@ -258,6 +260,7 @@ export class TaskTools {
       scheduleAct,
       servicesHere,
       serviceFind,
+      servicesKnown,
     ];
   }
 }

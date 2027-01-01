@@ -595,6 +595,10 @@
     "description": "Moida 앱의 연결 화면이 쓴다: 팀이 붙여 둔 서비스와 상태.",
     "input": {}
   },
+  "services_known": {
+    "description": "Moida 앱의 연결 화면이 쓴다: 아는 서비스의 이름 · 도메인 · 분류와 이미 더했는지.",
+    "input": {}
+  },
   "service_find": {
     "description": "Moida 앱의 연결 화면이 쓴다: 이름이나 주소로 붙이는 길을 찾는다. 더하기는 웹에서 한다.",
     "input": {

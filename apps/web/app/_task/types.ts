@@ -44,8 +44,8 @@ import type {
 import type { ChatTrashView } from '../../../server/src/modules/task/chat/chat-trash.view';
 import type { ChatLiveView } from '../../../server/src/modules/task/chat/run-live.view';
 import type { ConnectFoundView } from '../../../server/src/modules/task/connect/connect.view';
+import type { KnownServicesView } from '../../../server/src/modules/task/connect/known-services.view';
 import type {
-  ConnectorPresetListView,
   ExternalToolListView,
   OAuthStartView,
 } from '../../../server/src/modules/task/external-tool/external-tool.view';
@@ -166,8 +166,8 @@ export type ExternalTool = ExternalToolList['tools'][number];
 /** 추천 커넥터 (C2): 저장소의 공식 원격 MCP 목록과 이미 더했는지 */
 /** 연결 찾기 (docs/MCP.md 13장): 가장 좋은 방법과 다른 방법 */
 export type ConnectFound = ReturnType<ConnectFoundView['toJSON']>;
+export type KnownServices = ReturnType<KnownServicesView['toJSON']>;
 export type ConnectWay = ConnectFound['others'][number];
-export type ConnectorPresetList = ReturnType<ConnectorPresetListView['toJSON']>;
 /** OAuth 커넥터의 로그인 시작 (C1): 같은 탭으로 열 로그인 서버의 주소 */
 /** API 커넥터 (2026-11-24): 에이전트가 낸 정의서로 붙인 REST API. 키는 넣었는지만 */
 export type ApiConnectorList = ReturnType<ApiConnectorListView['toJSON']>;

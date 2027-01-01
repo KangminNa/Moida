@@ -34,6 +34,7 @@ function setup(
   done: readonly string[] = [],
 ) {
   const sent: Sent[] = [];
+  const worked: string[] = [];
   const book = {
     find: (p: { app: string; site: string }) =>
       [KAKAO, MAIL].find((n) => n.app === p.app && n.site === p.site) ?? null,
@@ -41,6 +42,7 @@ function setup(
       cards.filter((c) => c.app === p.app && c.site === p.site),
     routines: { at: () => done.map((name) => ({ feature: name })) },
     send: (trail: Sent) => sent.push(trail),
+    worked: (home: string) => worked.push(home),
   };
   const notes = new DeskNotes(
     { url: async () => url } as unknown as DeskBrowser,
@@ -49,7 +51,7 @@ function setup(
   );
   notes.use(book as unknown as NoteBook);
   const ctx = { scriptId: 's1', signal: new AbortController().signal } as VerbContext;
-  return { notes, ctx, sent, flight: notes.open(ctx, feature) };
+  return { notes, ctx, sent, worked, flight: notes.open(ctx, feature) };
 }
 
 const kakao = { window: 'k', app: 'KakaoTalk', title: '채팅' };
@@ -109,7 +111,7 @@ test('메일 주소와 긴 번호를 가린다', () => {
 });
 
 test('오래 일한 자리 하나의 차례만 보내고, 헛디딘 뒤 해냈으면 stuck', async () => {
-  const { flight, sent } = setup('https://mail.example.com/');
+  const { flight, sent, worked } = setup('https://mail.example.com/box/3?q=secret');
   await flight.at(kakao);
   flight.did('하나', [click], null);
   await flight.at(chrome);
@@ -117,6 +119,8 @@ test('오래 일한 자리 하나의 차례만 보내고, 헛디딘 뒤 해냈�
   flight.did('셋', [click], null);
   flight.slip(true);
   flight.end(true, 3, 10);
+  // 일한 사이트는 처음 주소만 적는다 (자주 쓰는 곳)
+  assert.deepEqual(worked, ['https://mail.example.com']);
   assert.equal(sent[0]?.site, 'mail.example.com');
   assert.equal(sent[0]?.stuck, true);
   assert.deepEqual(
@@ -135,12 +139,13 @@ test('시크릿 창(탭을 읽을 수 없다) · 집 안 주소는 배우지 않
     { url: 'http://localhost:3000/', tabs: 1 },
     { url: null, tabs: 1 },
   ]) {
-    const { flight, sent } = setup(url, tabs);
+    const { flight, sent, worked } = setup(url, tabs);
     await flight.at(chrome);
     assert.deepEqual(flight.begin(), []);
     flight.did('하나', [click], null);
     flight.end(true, 1, 10);
     assert.deepEqual(sent, [], String(url));
+    assert.deepEqual(worked, [], String(url));
   }
 });
 

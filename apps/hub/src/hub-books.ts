@@ -11,6 +11,8 @@ import type { Permits } from './permits';
 import type { Envelope, UpType } from './protocol';
 import { RoutineBook } from './routine-book';
 import { type SavedApi, SiteBook } from './site/site-book';
+import type { WalkedSite } from './walk/hub-walks';
+import { type SiteVisits, VisitBook } from './walk/visit-book';
 
 // 서버가 내려보내 이 컴퓨터가 들고 있는 책: 명령 책(T8c) · 앱별 사용법(V3b) · 기능 카드(V5c) · 배운 읽기 API(8o장, 앱이 쌓고 서버가 받아 둔다). 서버 · 기기마다 파일이 따로다.
 // 배운 순서(D1c-2)는 이 컴퓨터가 스스로 쌓는 것이라 서버로 보내지 않는다
@@ -24,6 +26,9 @@ export class HubBooks {
   readonly labels: LabelBook;
   /** 사이트마다 누르면 무엇이 나오는지 (8n-6장). 이 컴퓨터에만 */
   readonly maps: MapBook;
+  /** 메뉴를 알아본 사이트 (8n-9장)와 일한 사이트 (MCP.md 13.9). 이 컴퓨터에만 */
+  readonly walks: BookFile<WalkedSite>;
+  readonly visits: VisitBook;
   /** 아이콘 이름을 알려 주는 길. Chrome 직접 연결이 없는 컴퓨터에는 없다 */
   icons: IconTeach | undefined;
   private readonly flowBook: BookFile<FlowLine>;
@@ -45,6 +50,11 @@ export class HubBooks {
       new BookFile<MapPlace>(join(home, `maps-${mark}.json`), 'places'),
       new BookFile<IconLabel>(join(home, `map-icons-${mark}.json`), 'icons'),
     );
+    this.walks = new BookFile(join(home, `walks-${mark}.json`), 'walks');
+    this.visits = new VisitBook(
+      new BookFile<SiteVisits>(join(home, `visits-${mark}.json`), 'visits'),
+    );
+    this.notes.worked = (url) => this.visits.came(url);
     this.flowBook = new BookFile(join(home, `flows-${mark}.json`), 'flows');
     changed(this.commands.commands);
   }

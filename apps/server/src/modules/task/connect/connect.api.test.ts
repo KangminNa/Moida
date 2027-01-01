@@ -174,6 +174,24 @@ describe('연결 찾기 · 더하기', () => {
     assert.deepEqual([made?.kind, made?.state, made?.tools, made?.held], ['mcp', 'key', 0, 0]);
   });
 
+  test('둘러보기: 아는 서비스와 분류, 더한 것은 표시한다. 팀원의 앱도 이름을 본다', async () => {
+    assert.equal((await api.get('/api/services')).status, 403);
+    const got = ok(await api.get('/api/services', owner));
+    const of = (key: string) => (got.services as Json[]).find((s) => s.key === key);
+    assert.equal(of('slack')?.kind, 'talk');
+    assert.equal(of('hiworks')?.kind, null, '회사가 만든 MCP가 없다');
+    const token = await TestHub.device(api, owner, `둘러보기-${u}`);
+    const here = await call(api, token, 'services_known', {});
+    assert.deepEqual(here, got);
+    assert.equal(of('linear')?.added, false);
+    await db.sql`UPDATE task.external_tools SET url = 'https://mcp.linear.app/mcp' WHERE title = 'Stripe 모음'`;
+    const added = ok(await api.get('/api/services', owner)).services as Json[];
+    assert.deepEqual(
+      added.filter((s) => s.added).map((s) => s.key),
+      ['linear'],
+    );
+  });
+
   test('이름만 같은 회사는 공식이 아니고, Authorization만 적은 곳은 로그인을 물어서 정한다', async () => {
     const host = `mcp.sameco${u}.com`;
     const headers = [{ name: 'Authorization', isSecret: true }];

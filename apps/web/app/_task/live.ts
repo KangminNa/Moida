@@ -16,11 +16,11 @@ import type {
   ChatList,
   ChatRivals,
   ConnectFound,
-  ConnectorPresetList,
   Engine,
   EngineList,
   ExternalToolList,
   HookPanel,
+  KnownServices,
   LessonList,
   ProfileList,
   Project,
@@ -160,11 +160,11 @@ export function useServiceFind(q: string) {
   );
 }
 
-/** 추천 커넥터 (C2): 이미 더한 것은 added. 커넥터가 바뀌면 다시 읽는다 */
-export function useConnectorPresets() {
+/** 아는 서비스와 분류 (둘러보기, docs/MCP.md 13.9) */
+export function useKnownServices() {
   return useLiveValue(
-    'connector-presets',
-    () => api<ConnectorPresetList>('GET', '/api/external-tools/presets'),
+    'known-services',
+    () => api<KnownServices>('GET', '/api/services'),
     EXTERNAL_TOOL_TOPICS,
   );
 }

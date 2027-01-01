@@ -1,5 +1,31 @@
 {
-  "$comment": "이름으로 찾을 때 그 서비스의 도메인을 아는 목록 (docs/MCP.md 13장). MCP 주소는 적지 않는다: 주소는 매일 받는 사본과 그 도메인의 mcp.에서 찾는다. 이 목록에 있는 이름은 다른 도메인의 게시자가 공식이 되지 못한다. names는 소문자 · 띄어쓰기 없이, site는 로그인해서 쓰는 화면, preset은 connector-presets.json의 key",
+  "$comment": "이름으로 찾을 때 그 서비스의 도메인을 아는 목록 (docs/MCP.md 13장). MCP 주소는 적지 않는다: 주소는 매일 받는 사본과 그 도메인의 mcp.에서 찾는다. 이 목록에 있는 이름은 다른 도메인의 게시자가 공식이 되지 못한다. names는 소문자 · 띄어쓰기 없이, site는 로그인해서 쓰는 화면, preset은 connector-presets.json의 key. kind와 does는 회사가 직접 만든 MCP가 있는 것에만 적는다: 둘러보기에 나온다 (2027-01-01에 추천 목록 · 공식 레지스트리 · 그 도메인의 mcp.에서 확인)",
+  "kinds": [
+    {
+      "key": "plan",
+      "title": "일정 · 할 일"
+    },
+    {
+      "key": "docs",
+      "title": "문서"
+    },
+    {
+      "key": "dev",
+      "title": "개발"
+    },
+    {
+      "key": "design",
+      "title": "디자인"
+    },
+    {
+      "key": "talk",
+      "title": "대화 · 고객"
+    },
+    {
+      "key": "pay",
+      "title": "결제"
+    }
+  ],
   "services": [
     {
       "key": "notion",
@@ -7,7 +33,9 @@
       "domains": ["notion.com", "notion.so"],
       "names": ["노션"],
       "site": "https://www.notion.so",
-      "preset": "notion"
+      "preset": "notion",
+      "kind": "docs",
+      "does": "페이지와 데이터베이스"
     },
     {
       "key": "linear",
@@ -15,7 +43,9 @@
       "domains": ["linear.app"],
       "names": ["리니어"],
       "site": "https://linear.app",
-      "preset": "linear"
+      "preset": "linear",
+      "kind": "plan",
+      "does": "이슈와 프로젝트"
     },
     {
       "key": "sentry",
@@ -23,7 +53,9 @@
       "domains": ["sentry.io", "sentry.dev"],
       "names": ["센트리"],
       "site": "https://sentry.io",
-      "preset": "sentry"
+      "preset": "sentry",
+      "kind": "dev",
+      "does": "서비스에서 난 오류"
     },
     {
       "key": "github",
@@ -31,7 +63,9 @@
       "domains": ["github.com", "githubcopilot.com"],
       "names": ["깃허브", "깃헙"],
       "site": "https://github.com",
-      "preset": "github"
+      "preset": "github",
+      "kind": "dev",
+      "does": "저장소와 PR"
     },
     {
       "key": "figma",
@@ -39,14 +73,18 @@
       "domains": ["figma.com"],
       "names": ["피그마"],
       "site": "https://www.figma.com",
-      "preset": "figma"
+      "preset": "figma",
+      "kind": "design",
+      "does": "디자인 파일"
     },
     {
       "key": "atlassian",
       "title": "Jira · Confluence",
       "domains": ["atlassian.com", "atlassian.net"],
       "names": ["jira", "confluence", "지라", "컨플루언스", "아틀라시안"],
-      "preset": "atlassian"
+      "preset": "atlassian",
+      "kind": "plan",
+      "does": "이슈와 회사 문서"
     },
     {
       "key": "asana",
@@ -54,7 +92,9 @@
       "domains": ["asana.com"],
       "names": ["아사나"],
       "site": "https://app.asana.com",
-      "preset": "asana"
+      "preset": "asana",
+      "kind": "plan",
+      "does": "할 일과 프로젝트"
     },
     {
       "key": "googlecalendar",
@@ -62,161 +102,207 @@
       "domains": ["calendar.google.com"],
       "names": ["구글캘린더", "구글달력"],
       "site": "https://calendar.google.com",
-      "preset": "google-calendar"
+      "preset": "google-calendar",
+      "kind": "plan",
+      "does": "일정"
     },
     {
       "key": "slack",
       "title": "Slack",
       "domains": ["slack.com"],
       "names": ["슬랙"],
-      "site": "https://app.slack.com"
+      "site": "https://app.slack.com",
+      "kind": "talk",
+      "does": "채널과 메시지"
     },
     {
       "key": "stripe",
       "title": "Stripe",
       "domains": ["stripe.com"],
       "names": ["스트라이프"],
-      "site": "https://dashboard.stripe.com"
+      "site": "https://dashboard.stripe.com",
+      "kind": "pay",
+      "does": "결제와 고객"
     },
     {
       "key": "intercom",
       "title": "Intercom",
       "domains": ["intercom.com"],
       "names": ["인터콤"],
-      "site": "https://app.intercom.com"
+      "site": "https://app.intercom.com",
+      "kind": "talk",
+      "does": "고객 문의"
     },
     {
       "key": "hubspot",
       "title": "HubSpot",
       "domains": ["hubspot.com"],
       "names": ["허브스팟"],
-      "site": "https://app.hubspot.com"
+      "site": "https://app.hubspot.com",
+      "kind": "talk",
+      "does": "고객과 영업 기록"
     },
     {
       "key": "vercel",
       "title": "Vercel",
       "domains": ["vercel.com"],
       "names": ["버셀"],
-      "site": "https://vercel.com"
+      "site": "https://vercel.com",
+      "kind": "dev",
+      "does": "웹 배포"
     },
     {
       "key": "cloudflare",
       "title": "Cloudflare",
       "domains": ["cloudflare.com"],
       "names": ["클라우드플레어"],
-      "site": "https://dash.cloudflare.com"
+      "site": "https://dash.cloudflare.com",
+      "kind": "dev",
+      "does": "도메인과 서버"
     },
     {
       "key": "supabase",
       "title": "Supabase",
       "domains": ["supabase.com"],
       "names": ["수파베이스"],
-      "site": "https://supabase.com/dashboard"
+      "site": "https://supabase.com/dashboard",
+      "kind": "dev",
+      "does": "데이터베이스"
     },
     {
       "key": "canva",
       "title": "Canva",
       "domains": ["canva.com"],
       "names": ["캔바"],
-      "site": "https://www.canva.com"
+      "site": "https://www.canva.com",
+      "kind": "design",
+      "does": "디자인과 발표 자료"
     },
     {
       "key": "monday",
       "title": "monday.com",
       "domains": ["monday.com"],
       "names": ["먼데이"],
-      "site": "https://monday.com"
+      "site": "https://monday.com",
+      "kind": "plan",
+      "does": "팀의 일과 진행 상황"
     },
     {
       "key": "clickup",
       "title": "ClickUp",
       "domains": ["clickup.com"],
       "names": ["클릭업"],
-      "site": "https://app.clickup.com"
+      "site": "https://app.clickup.com",
+      "kind": "plan",
+      "does": "할 일과 문서"
     },
     {
       "key": "airtable",
       "title": "Airtable",
       "domains": ["airtable.com"],
       "names": ["에어테이블"],
-      "site": "https://airtable.com"
+      "site": "https://airtable.com",
+      "kind": "docs",
+      "does": "표로 정리한 자료"
     },
     {
       "key": "gitlab",
       "title": "GitLab",
       "domains": ["gitlab.com"],
       "names": ["깃랩"],
-      "site": "https://gitlab.com"
+      "site": "https://gitlab.com",
+      "kind": "dev",
+      "does": "저장소와 머지 요청"
     },
     {
       "key": "zapier",
       "title": "Zapier",
       "domains": ["zapier.com"],
       "names": ["재피어"],
-      "site": "https://zapier.com"
+      "site": "https://zapier.com",
+      "kind": "dev",
+      "does": "다른 앱 이어 주기"
     },
     {
       "key": "paypal",
       "title": "PayPal",
       "domains": ["paypal.com"],
       "names": ["페이팔"],
-      "site": "https://www.paypal.com"
+      "site": "https://www.paypal.com",
+      "kind": "pay",
+      "does": "결제와 청구서"
     },
     {
       "key": "square",
       "title": "Square",
       "domains": ["squareup.com", "square.com"],
       "names": ["스퀘어"],
-      "site": "https://app.squareup.com"
+      "site": "https://app.squareup.com",
+      "kind": "pay",
+      "does": "매장 판매와 결제"
     },
     {
       "key": "webflow",
       "title": "Webflow",
       "domains": ["webflow.com"],
       "names": ["웹플로"],
-      "site": "https://webflow.com"
+      "site": "https://webflow.com",
+      "kind": "design",
+      "does": "웹사이트 만들기"
     },
     {
       "key": "wix",
       "title": "Wix",
       "domains": ["wix.com"],
       "names": ["윅스"],
-      "site": "https://manage.wix.com"
+      "site": "https://manage.wix.com",
+      "kind": "design",
+      "does": "웹사이트 만들기"
     },
     {
       "key": "dropbox",
       "title": "Dropbox",
       "domains": ["dropbox.com"],
       "names": ["드롭박스"],
-      "site": "https://www.dropbox.com"
+      "site": "https://www.dropbox.com",
+      "kind": "docs",
+      "does": "파일"
     },
     {
       "key": "box",
       "title": "Box",
       "domains": ["box.com"],
       "names": ["박스"],
-      "site": "https://app.box.com"
+      "site": "https://app.box.com",
+      "kind": "docs",
+      "does": "회사의 파일"
     },
     {
       "key": "miro",
       "title": "Miro",
       "domains": ["miro.com"],
       "names": ["미로"],
-      "site": "https://miro.com"
+      "site": "https://miro.com",
+      "kind": "design",
+      "does": "화이트보드"
     },
     {
       "key": "todoist",
       "title": "Todoist",
       "domains": ["todoist.com", "todoist.net"],
       "names": ["투두이스트"],
-      "site": "https://app.todoist.com"
+      "site": "https://app.todoist.com",
+      "kind": "plan",
+      "does": "할 일"
     },
     {
       "key": "huggingface",
       "title": "Hugging Face",
       "domains": ["huggingface.co"],
       "names": ["허깅페이스"],
-      "site": "https://huggingface.co"
+      "site": "https://huggingface.co",
+      "kind": "dev",
+      "does": "AI 모델과 데이터"
     },
     {
       "key": "neon",
@@ -237,7 +323,9 @@
       "title": "PostHog",
       "domains": ["posthog.com"],
       "names": ["포스트호그"],
-      "site": "https://us.posthog.com"
+      "site": "https://us.posthog.com",
+      "kind": "dev",
+      "does": "사용 기록 분석"
     },
     {
       "key": "pagerduty",

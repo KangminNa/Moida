@@ -3619,11 +3619,82 @@ button.cn-s {
 @media (max-width: 620px) {
   .cn-r {
     flex-wrap: wrap;
+    padding-left: 42px;
+  }
+  .cn-i {
+    margin-left: -42px;
   }
   .cn-w {
-    flex-basis: calc(100% - 42px);
+    flex-basis: 100%;
   }
-  .cn-w + * {
-    margin-left: 42px;
+  .wk-h {
+    flex-wrap: wrap;
   }
+  .wk-h .cn-w {
+    flex-basis: calc(100% - 50px);
+  }
+}
+
+/* 연결의 둘러보기 · 알아본 메뉴 (walks.js, docs/허브.md 8n-9장) */
+.wk-k {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.wk-c {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wk-c:hover {
+  background: var(--fill-hover);
+}
+.wk-c[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--card);
+}
+.wk-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wk-h b {
+  font-size: 17px;
+}
+.wk-l {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  font-size: 13.5px;
+  word-break: keep-all;
+}
+.wk-l + .wk-l {
+  border-top: 1px solid var(--line);
+}
+.wk-l span + span {
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.wk-l.d1 {
+  padding-left: 22px;
+}
+.wk-l.d2 {
+  padding-left: 44px;
+}
+.wk-l.d3 {
+  padding-left: 66px;
+}
+.wk-l.d4 {
+  padding-left: 88px;
 }

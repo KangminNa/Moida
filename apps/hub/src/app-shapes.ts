@@ -26,6 +26,7 @@ import type { PageScreen } from './page/open-page';
 import type { MaskView } from './share/mask-switch';
 import type { ShipView } from './ship/work-ships';
 import type { ShotsView } from './shot/page-shots';
+import type { WalksView } from './walk/hub-walks';
 // 앱 화면과 core 사이의 작은 모양들 (app-bridge.ts)
 
 /** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
@@ -83,6 +84,8 @@ export interface Told {
   startup: StartupView;
   /** 팀의 서비스 · 이 컴퓨터의 사이트 · 찾은 연결 (docs/MCP.md 13장) */
   connects: ConnectsView;
+  /** 메뉴 알아보기 (8n-9장) */
+  walks: WalksView;
   handoff: HandoffView;
   mask: MaskView;
   direct: DirectView;

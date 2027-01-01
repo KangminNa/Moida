@@ -9,11 +9,15 @@ interface ServiceName {
   readonly names: readonly string[];
   readonly site?: string;
   readonly preset?: string;
+  /** 둘러보기의 분류와 한 줄. 회사가 직접 만든 MCP가 있는 것에만 */
+  readonly kind?: string;
+  readonly does?: string;
 }
 
 // 사람이 넣은 이름이나 주소 읽기 (docs/MCP.md 13장). 아는 이름이면 그 서비스의 도메인까지, 주소면 그 주소의 도메인을 안다
 export class ServiceAsk {
   static readonly SERVICES: readonly ServiceName[] = NAMES.services;
+  static readonly KINDS: readonly { readonly key: string; readonly title: string }[] = NAMES.kinds;
   static readonly MAX = 300;
   /** 나라 도메인의 두 번째 자리 (example.co.kr은 세 마디가 한 이름이다) */
   private static readonly SECOND = /^(co|com|or|org|ne|net|go|gov|ac|edu|re|pe)$/;
