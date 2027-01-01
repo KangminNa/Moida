@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -10,6 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { BookFile } from '../book-file';
 import { MapBook, type MapPlace } from '../map-book';
 import { ChromeLink } from '../page/chrome-link';
+import { clearHome } from '../page/clear-home';
 import type { PageWire } from '../page/page-wire';
 import { SiteWalk } from './site-walk';
 
@@ -89,7 +90,7 @@ after(async () => {
   clearTimeout(late);
   link.close();
   server.close();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  await clearHome(dir);
 });
 
 let made = 0;

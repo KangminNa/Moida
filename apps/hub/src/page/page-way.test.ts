@@ -12,6 +12,7 @@ import type { Eyes } from '../desktop/desk-eyes';
 import { DesktopHand } from '../desktop/desktop-hand';
 import { HandError, type VerbContext } from '../hands';
 import { ChromeLink } from './chrome-link';
+import { clearHome } from './clear-home';
 import type { PlanStep } from './page-plan';
 import { PageWay } from './page-way';
 
@@ -111,10 +112,13 @@ before(async () => {
 after(async () => {
   if (skip) return;
   const gone = new Promise((done) => chrome.once('exit', done));
-  chrome.kill('SIGKILL');
+  // 바로 끄면 딸린 프로세스가 폴더에 더 쓴다. 스스로 닫게 하고 3초 뒤에도 있으면 끈다
+  chrome.kill();
+  const late = setTimeout(() => chrome.kill('SIGKILL'), 3000);
   await gone;
+  clearTimeout(late);
   server.close();
-  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  await clearHome(home);
 });
 
 type Args = Readonly<Record<string, unknown>>;
