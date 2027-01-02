@@ -60,6 +60,14 @@ export class PageWaste {
     return (this.steps[at]?.opened.size ?? 0) > 0;
   }
 
+  /** 그 누르기로 이것이 나왔다 */
+  opens(at: number, name: string): boolean {
+    const step = this.steps[at];
+    if (!name || !step?.press) return false;
+    const lines = () => [...step.opened].some((o) => !o.startsWith(ITEM) && o.includes(name));
+    return step.opened.has(ITEM + name) || (!step.seen.has(ITEM + name) && lines());
+  }
+
   /** 이번 일에서 이것을 누르니 그것이 나왔다. 지금도 누를 수 있을 때만 */
   opener(name: string): string | null {
     const now = this.names();

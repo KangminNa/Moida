@@ -1,5 +1,8 @@
 import { type Routine, RoutineBook, type RoutineStep } from '../routine-book';
-import { EACH, UNREAD } from './teach-steps';
+import type { Eyed, Fix } from '../routine-fixes';
+import type { AfterView } from './teach-after';
+import { EACH, UNREAD } from './teach-did';
+import { nameOf } from './teach-join';
 
 // 보여 준 차례를 사람이 읽는 줄로 (docs/허브.md 8r-2장). 앱의 자동화 화면 · O.D · Moda의 pc_learn이 같은 줄을 본다
 
@@ -13,6 +16,8 @@ export interface TeachLine {
   /** 눌러서 바꿀 수 있는 쪽. 늘 쓸 글처럼 말로 알려 줘야 하면 null */
   readonly flip: 'same' | 'each' | null;
   readonly unread: boolean;
+  /** 이어서 해 주신 것에서 새로 넣었다 */
+  readonly fresh?: true;
 }
 
 export interface TaughtItem {
@@ -25,6 +30,11 @@ export interface TaughtItem {
   /** 저장한 뒤 나온 글 */
   readonly proof: string;
   readonly ok: number;
+  /** 되돌릴 수 있는 고치기 */
+  readonly learned: Fix | null;
+  readonly fixes: readonly Fix[];
+  /** 한 번 본 것. 한 번 더 보면 고친다 */
+  readonly eyed: readonly { readonly say: string; readonly next: string }[];
 }
 
 export interface TeachView {
@@ -47,6 +57,8 @@ export interface TeachView {
     readonly chatId: string | null;
   } | null;
   readonly error: string | null;
+  /** 이어서 하시는 것 보기 (8r-3장) */
+  readonly after: AfterView;
 }
 
 const KEYS: Readonly<Record<string, string>> = { enter: 'Enter' };
@@ -93,10 +105,32 @@ export function seenLine(s: RoutineStep): string {
   return 'press' in s && s.from ? `${on}에서 ${what}` : `${on} ${what}`;
 }
 
+/** 지켜보는 것 */
+function eyedSay({ kind, on, was, now }: Eyed): TaughtItem['eyed'][number] {
+  const name = on.replace(/\s*\*+$/, '');
+  if (kind === 'refused')
+    return { say: '확인 창에서 한 번 거절하셨어요', next: '이유를 말씀해 주시면 고칠게요' };
+  if (kind === 'field')
+    return { say: `${name}: 한 번 채우셨어요`, next: '한 번 더 채우시면 차례에 더할게요' };
+  const from = was && now ? ` (${was} → ${now})` : '';
+  return {
+    say: `${name}: 한 번 고치셨어요${from}`,
+    next: '한 번 더 고치시면 할 때마다 정함으로 바꿀게요',
+  };
+}
+
 export function taughtItem(r: Routine): TaughtItem {
+  const added = new Set(r.before?.added);
+  const learned = (r.fixes ?? []).find((f) => f.how !== 'pressed') ?? null;
   return {
     ...{ id: RoutineBook.id(r), site: r.site, name: r.feature, url: r.url ?? '', ok: r.ok },
-    lines: teachLines(r.steps),
+    lines: teachLines(r.steps).map((l, i) => {
+      const s = r.steps[i];
+      return s && added.has(nameOf(s)) ? { ...l, fresh: true } : l;
+    }),
+    learned: r.before ? learned : null,
+    fixes: r.fixes ?? [],
+    eyed: (r.eyed ?? []).map(eyedSay),
     proof: r.proof?.lines[0] ?? '',
   };
 }

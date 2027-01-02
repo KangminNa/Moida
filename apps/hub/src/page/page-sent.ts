@@ -11,6 +11,9 @@ export type SentState = 'none' | 'waiting' | 'ok' | 'failed';
 interface Write {
   readonly path: string;
   readonly session: string;
+  /** 보낸 틀과 그때의 문서 */
+  readonly frame: string;
+  readonly page: string;
   state: SentState;
   status: number;
   marks: readonly string[];
@@ -98,10 +101,14 @@ export class PageSent {
       // 저장하고 다른 화면으로 보냈다
       if (one && p.redirectResponse) this.done(id, one, p.redirectResponse as Json);
       else this.asked(id, p, session);
-    } else if (!one) return;
-    else if (method === 'Network.responseReceived') {
+    } else if (!one) {
+      // 저장한 뒤 옮겨 간 화면 (GET)
+      const at = { frame: String(p.frameId), page: String(p.loaderId) };
+      if (method === 'Network.responseReceived' && p.type === 'Document') this.left(at);
+    } else if (method === 'Network.responseReceived') {
       const { status, mimeType } = p.response as { status: number; mimeType: string };
       one.status = status;
+      if (p.type === 'Document') this.left(one);
       if (/event-stream/.test(mimeType)) this.all.delete(id);
     } else if (method === 'Network.loadingFinished') void this.read(id, one, p);
     else if (method === 'Network.loadingFailed') {
@@ -119,10 +126,18 @@ export class PageSent {
     const { origin, pathname } = new URL(url);
     const one: Write = {
       ...{ path: origin + pathname, session },
+      ...{ frame: String(p.frameId), page: String(p.loaderId) },
       ...{ state: 'waiting', status: 0, marks: [] },
     };
     this.all.set(id, one);
     if (this.open && !this.polls.has(one.path)) this.mine.push(one);
+  }
+
+  /** 그 틀의 화면이 바뀌었다: 앞 화면이 보낸 것은 답이 와도 들리지 않으니 됐는지 알 수 없다 */
+  private left({ frame, page }: Pick<Write, 'frame' | 'page'>): void {
+    const gone = (w: Write) => w.state === 'waiting' && w.frame === frame && w.page !== page;
+    for (const [id, w] of this.all) if (gone(w)) this.all.delete(id);
+    this.mine = this.mine.filter((w) => !gone(w));
   }
 
   private async read(id: string, one: Write, p: Json): Promise<void> {

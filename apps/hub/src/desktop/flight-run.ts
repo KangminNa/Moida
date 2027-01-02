@@ -27,6 +27,8 @@ export class FlightRun {
   turns = 0;
   /** Chrome 직접 연결로 한 것. 하지 않았으면 null */
   page: PageEnd | null = null;
+  /** 글로 하던 탭 (8r-3장) */
+  tab: string | null = null;
 
   constructor(
     readonly task: PilotTask,

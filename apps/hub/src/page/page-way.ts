@@ -158,6 +158,7 @@ export class PageWay {
       this.planned(ctx.scriptId, []);
       map.end(refused);
       talk.close();
+      run.tab = view.tab.id;
       await view.tab.close();
       this.link.used();
     }

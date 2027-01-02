@@ -10,7 +10,7 @@ import { DeskNotes } from './desk-notes';
 import type { DeskOpen } from './desk-open';
 import type { DeskOverview } from './desk-overview';
 import { DeskPhotos } from './desk-photos';
-import { DeskPilot } from './desk-pilot';
+import { DeskPilot, type PilotAfter } from './desk-pilot';
 import { DeskPoint } from './desk-point';
 import { DeskQuiet } from './desk-quiet';
 import type { DeskSeat } from './desk-seat';
@@ -82,6 +82,15 @@ export class DeskWhole {
     this.pilot.page = page;
     this.icons = icons;
     this.sites = sites;
+  }
+
+  /** 끝난 뒤 사람이 고치는 것을 듣는 곳 (8r-3장) */
+  get after(): PilotAfter | null {
+    return this.pilot.after;
+  }
+
+  set after(after: PilotAfter | null) {
+    this.pilot.after = after;
   }
 
   /** 배운 읽기 API (8o장) · 아이콘 이름 (8n-2장): 그 사람의 로그인 · 책을 쓰므로 남이 시킨 일에는 없다 */

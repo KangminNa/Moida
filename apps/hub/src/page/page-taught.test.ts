@@ -14,7 +14,7 @@ import { TAUGHT } from '../desktop/flight-sheet';
 import type { VerbContext } from '../hands';
 import { NoteBook } from '../note-book';
 import { type Proof, RoutineBook, type RoutineStep } from '../routine-book';
-import { EACH } from '../teach/teach-steps';
+import { EACH } from '../teach/teach-did';
 import { ChromeLink } from './chrome-link';
 import { clearHome } from './clear-home';
 import { readPage } from './page-answer';
@@ -28,6 +28,7 @@ const HOST = 'pay.example';
 const html = `<!doctype html><meta charset="utf-8"><title>업무</title>
   <button onclick="side.hidden=false">경비</button>
   <div id="side" hidden><button onclick="openForm('개인')">개인 경비 쓰기</button> <button onclick="openForm('법인')">법인 경비 쓰기</button></div>
+  <button onclick="cards.hidden=false">카드</button><div id="cards" hidden><button onclick="openCard()">새 카드 신청</button></div>
   <main id="main"></main><script>
   let who = '', shop = '';
   function openForm(name) {
@@ -35,6 +36,9 @@ const html = `<!doctype html><meta charset="utf-8"><title>업무</title>
     main.innerHTML = '<h1>' + name + ' 쓰기</h1><label>금액 <input id="won"></label> <a href="#guide">기록하기</a><ul>' +
       ['11월 한빛상사', '1월 한빛상사', '1월 두리'].map((n) => '<li><span>' + n + '</span> <button onclick="shop=\\'' + n + '\\'">선택</button></li>').join('') +
       '</ul><button onclick="save()">기록하기</button>';
+  }
+  function openCard() {
+    main.innerHTML = '<label>한도 <input id="won"></label><label>받는 곳 * <select id="to"><option>고르세요</option><option>본사</option><option>판교</option></select></label><button onclick="who=\\'카드\\';shop=to.value;save()">신청하기</button>';
   }
   function save() {
     const body = JSON.stringify([who, won.value, shop]);
@@ -47,6 +51,11 @@ const STEPS: readonly RoutineStep[] = [
   { type: '금액' },
   { press: EACH, each: true, row: true },
   { press: '기록하기', as: '단추' },
+];
+const CARD: readonly RoutineStep[] = [
+  ...[{ press: '카드' }, { press: '새 카드 신청' }, { type: '한도' }],
+  { press: '본사', from: '받는 곳 *', of: ['고르세요', '본사', '판교'] },
+  { press: '신청하기' },
 ];
 const home = mkdtempSync(join(tmpdir(), 'page-taught-'));
 const saved: string[][] = [];
@@ -108,9 +117,9 @@ const screen = (at: string): DeskClient => ({
 });
 
 let made = 0;
-const bookOf = (proof: Proof | null = null) => {
+const bookOf = (proof: Proof | null = null, name = '개인 경비 기록', steps = STEPS) => {
   const book = new RoutineBook(new BookFile(join(home, `r-${++made}.json`), 'routines'));
-  book.teach({ app: '', site: HOST }, '개인 경비 기록', STEPS, { proof });
+  book.teach({ app: '', site: HOST }, name, steps, { proof });
   return book;
 };
 
@@ -203,6 +212,81 @@ test('보여 줄 때 본 결과 글이 나오면 한 번만 묻고 끝낸다', {
   assert.equal(out.done, true, JSON.stringify(out.log));
   assert.equal(out.told.length, 1);
   assert.deepEqual(out.saved, [['개인', '7000', '1월 한빛상사']]);
+});
+
+const card = (to: string) => [
+  ...[{ press: '카드' }, { press: '새 카드 신청' }, { fill: [{ n: '한도', text: '900' }] }],
+  ...[{ choose: { n: '받는 곳', text: to } }, { press: '신청하기' }],
+];
+const CARD_GOAL = '분당에서 쓸 새 카드를 한도 900으로 신청해줘';
+
+test('사람이 정해 준 것을 까닭 없이 바꾸면 저장하기 전에 되돌리게 한다', { skip }, async () => {
+  const fix = [{ choose: { n: '받는 곳', text: '본사' } }, { press: '신청하기' }];
+  const out = await run(bookOf(null, '카드 신청', CARD), CARD_GOAL, [
+    all(card('판교')),
+    all(fix),
+    END,
+  ]);
+  assert.match(
+    out.told[1] ?? '',
+    /"받는 곳 \*"은\(는\) 사람이 "카드 신청"을\(를\) 직접 보여 줄 때 "본사"/,
+  );
+  assert.deepEqual(out.saved, [['카드', '900', '본사']]);
+  // 할 일에 적혀 있으면 막지 않는다
+  const said = await run(bookOf(null, '카드 신청', CARD), `${CARD_GOAL}. 판교에서 받을게`, [
+    all(card('판교')),
+    END,
+  ]);
+  assert.deepEqual([said.saved, said.told.length], [[['카드', '900', '판교']], 2]);
+});
+
+test('사람이 정해 준 칸을 비워 두면 앱이 고르고, 할 일에 적힌 말과 다르게 고르면 저장하기 전에 알린다', {
+  skip,
+}, async () => {
+  const left = card('').filter((a) => !('choose' in a));
+  const out = await run(bookOf(null, '카드 신청', CARD), CARD_GOAL, [all(left), END]);
+  assert.deepEqual([out.saved, out.told.length], [[['카드', '900', '본사']], 2]);
+  // 할 일에 그 목록의 다른 것이 있으면 앱이 정하지 않는다
+  const goal = `${CARD_GOAL}. 판교에서 받을게`;
+  const fix = [{ choose: { n: '받는 곳', text: '판교' } }, { press: '신청하기' }];
+  const ask = await run(bookOf(null, '카드 신청', CARD), goal, [all(left), all(fix), END]);
+  assert.match(ask.told[1] ?? '', /할 일에 "판교"/);
+  assert.deepEqual(ask.saved, [['카드', '900', '판교']]);
+  // 배운 것을 그대로 따라 골랐어도 할 일에 적힌 말이 먼저다
+  const habit = await run(bookOf(null, '카드 신청', CARD), goal, [
+    all(card('본사')),
+    all(fix),
+    END,
+  ]);
+  assert.match(habit.told[1] ?? '', /할 일에 "판교"이\(가\) 있는데 "받는 곳 \*"에서 "본사"/);
+  assert.deepEqual(habit.saved, [['카드', '900', '판교']]);
+});
+
+test('사람이 정해 준 칸을 물으려 하거나 다음 것을 두고 멈추려 하면, 한 번은 보여 준 차례를 알려 준다', {
+  skip,
+}, async () => {
+  const ask = { ...all([]), stuck: '받는 곳을 정해 주세요' };
+  const book = () => bookOf(null, '카드 신청', CARD);
+  const out = await run(book(), CARD_GOAL, [ask, all(card('본사')), END]);
+  assert.match(
+    out.told[1] ?? '',
+    /사람이 직접 보여 주며 이렇게 정했습니다[\s\S]*"받는 곳": "본사"/,
+  );
+  assert.deepEqual(out.saved, [['카드', '900', '본사']]);
+
+  const lost = { ...all([]), stuck: '그 카드가 목록에 없어요' };
+  const next = await run(book(), CARD_GOAL, [
+    all([{ press: '카드' }]),
+    lost,
+    all(card('본사').slice(1)),
+    END,
+  ]);
+  assert.match(next.told[2] ?? '', /여기서 "새 카드 신청"을\(를\) 누릅니다/);
+  assert.deepEqual(next.saved, [['카드', '900', '본사']]);
+
+  // 그래도 멈추겠다고 하면 멈춘다
+  const no = await run(book(), CARD_GOAL, [ask, ask, ask]);
+  assert.deepEqual([no.done, no.saved, no.told.length], [false, [], 2]);
 });
 
 test('됐는지 보는 것만 남았다고 적으면 남은 일이 없는 것이다', () => {

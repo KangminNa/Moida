@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RoutineStep } from '../routine-book';
+import { EACH, UNREAD } from './teach-did';
 import { fixSteps, TeachWrong } from './teach-fix';
-import { EACH, UNREAD } from './teach-steps';
 import { guessName, seenLine, startUrl, teachLines } from './teach-view';
 
 // 보여 준 차례를 읽는 줄과 말로 고치기 (docs/허브.md 8r-2장)

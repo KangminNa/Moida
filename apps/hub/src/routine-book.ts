@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto';
 import type { BookFile } from './book-file';
 import type { NotePlace } from './note-book';
+import {
+  type Before,
+  type Eyed,
+  type Fix,
+  fixedPatch,
+  logged,
+  pressedPatch,
+  undonePatch,
+} from './routine-fixes';
 
 /** 순서의 한 칸. 친 글과 줄의 글은 두지 않는다: 할 때마다 모델이 이번 일의 것으로 채운다 */
 export type RoutineStep =
@@ -65,6 +74,13 @@ export interface Routine extends NotePlace {
   readonly taught?: true;
   /** 보여 주기 시작한 화면 (물음표 뒤는 없다) */
   readonly url?: string;
+  /** 고친 기록 (최근 것부터) · 고치기 바로 전 · 고치고 아직 해내지 못했다 (8r-3장) */
+  readonly fixes?: readonly Fix[];
+  readonly before?: Before;
+  readonly fresh?: true;
+  /** 한 번 본 것 · 사람이 되돌려 다시 넣지 않을 것 */
+  readonly eyed?: readonly Eyed[];
+  readonly undone?: readonly string[];
 }
 
 /** 이 컴퓨터에 두는 순서의 수. 넘으면 오래 쓰지 않은 것부터 버린다 */
@@ -78,7 +94,10 @@ export class RoutineBook {
   /** 바뀌면 앱 화면에 알린다 */
   changed: () => void = () => {};
 
-  constructor(private readonly file: BookFile<Routine>) {}
+  constructor(
+    private readonly file: BookFile<Routine>,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   find(place: NotePlace, feature: string): Routine | null {
     return this.file.list.find((r) => RoutineBook.same(r, { ...place, feature })) ?? null;
@@ -91,13 +110,16 @@ export class RoutineBook {
 
   /** 끝까지 눌러 해냈다 */
   hit(r: Routine): void {
-    this.put(r, { ...r, ok: r.ok + 1, miss: 0 });
+    const { fresh: _fresh, ...rest } = r;
+    this.put(r, { ...rest, ok: r.ok + 1, miss: 0 });
   }
 
   /** 중간에 멈췄거나 확인에서 틀렸다. again은 그 일을 끝내 해냈을 때 실제로 한 순서 */
   miss(r: Routine, again: readonly RoutineStep[] | null): void {
     const miss = r.miss + 1;
-    if (miss < MISS_MAX || r.taught) this.put(r, { ...r, miss });
+    const back = r.fresh && miss >= MISS_MAX ? undonePatch(r, this.time, 'failed') : null;
+    if (back) this.keep(r, back);
+    else if (miss < MISS_MAX || r.taught) this.put(r, { ...r, miss });
     else if (again) this.put(r, { ...RoutineBook.bare(r), steps: again, ok: 0, miss: 0 });
     else {
       const left = { ...RoutineBook.bare(r), steps: [], ok: 0, miss: 0 };
@@ -124,9 +146,38 @@ export class RoutineBook {
     { proof, url }: { readonly proof?: Proof | null; readonly url?: string } = {},
   ): Routine {
     const bare: Routine = { app, site, feature, steps, ok: 0, miss: 0, taught: true };
-    const now = { ...bare, ...(proof ? { proof } : {}), ...(url ? { url } : {}) };
+    const made = { ...bare, ...(proof ? { proof } : {}), ...(url ? { url } : {}) };
+    const fix = { at: this.time, how: 'shown', what: '직접 보여 주셨어요' } as const;
+    const was = this.find({ app, site }, feature);
+    const now = { ...made, fixes: logged(was ?? {}, fix) };
     this.put(now, now);
     return now;
+  }
+
+  /** 차례를 고친다. 바로 전의 것을 두고 까닭을 적는다 (8r-3장) */
+  fixed(
+    r: Routine,
+    steps: readonly RoutineStep[],
+    fix: Omit<Fix, 'at'>,
+    more: Parameters<typeof fixedPatch>[3] = {},
+  ): Routine {
+    return this.keep(r, fixedPatch(r, steps, { ...fix, at: this.time }, more));
+  }
+
+  /** 앱에서 사람이 눌러 고쳤다. null은 뺀 것 */
+  pressed(r: Routine, steps: readonly (RoutineStep | null)[], what: string): Routine {
+    return this.keep(r, pressedPatch(r, steps, { at: this.time, how: 'pressed', what }));
+  }
+
+  /** 고치기 바로 전으로. 돌아갈 것이 없으면 null */
+  undo(id: string): Routine | null {
+    const r = this.file.list.find((one) => RoutineBook.id(one) === id);
+    const back = r && undonePatch(r, this.time, 'undone');
+    return r && back ? this.keep(r, back) : null;
+  }
+
+  private get time(): string {
+    return new Date(this.now()).toISOString();
   }
 
   /** 막힌 곳을 더하고, 이번에 지나간 곳은 뺀다 */

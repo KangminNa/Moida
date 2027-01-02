@@ -9,6 +9,7 @@ import type { HubBooks } from '../hub-books';
 import { ApiJudge } from '../site/api-judge';
 import { SiteApis } from '../site/site-apis';
 import { HubTeach } from '../teach/hub-teach';
+import { TeachAfter } from '../teach/teach-after';
 import { TeachFront } from '../teach/teach-front';
 import { HubWalks } from '../walk/hub-walks';
 import { ChromeDoor } from './chrome-door';
@@ -40,6 +41,8 @@ export interface OpenPage {
   readonly walks: HubWalks;
   /** 한 번 보여 주면 배운다 (8r-2장) */
   readonly teach: HubTeach;
+  /** 사람이 고친 것으로 나아진다 (8r-3장) */
+  readonly after: TeachAfter;
   /** 오래 쉬었어도 이어 둘까 */
   keep(ask: () => Promise<boolean>): void;
 }
@@ -124,7 +127,16 @@ export function openPage(
     front: () => front.now(),
     now: Date.now,
   });
+  const after = new TeachAfter({
+    ...needs,
+    wire: () => link.open,
+    alive: () => link.open !== null,
+    now: Date.now,
+  });
+  teach.starts = () => after.begin();
+  after.changed = (view) => teach.beside(view);
   desktop.whole.direct(way, apis, icons);
+  desktop.whole.after = after;
   const set = async (on: boolean | null, busy: boolean) => {
     if (on !== null) await link.set(on);
     if (on !== false && !busy) await link.connect(ALLOW_MS, true);
@@ -135,6 +147,7 @@ export function openPage(
     close: () => {
       walks.stop();
       teach.stop();
+      after.close();
       watching.close();
       link.close();
     },
@@ -144,6 +157,7 @@ export function openPage(
       icons.use(books.labels);
       way.maps = books.maps;
       walks.use(books);
+      after.use(books.notes.routines);
       teach.use({ routines: books.notes.routines, labels: books.labels, maps: books.maps });
       const book = books.sites;
       book.changed = () => show(link.view());
@@ -152,12 +166,17 @@ export function openPage(
     },
     walks,
     teach,
+    after,
     planned: (show) => {
       way.planned = show;
     },
     later: new PageLater(
       link,
-      (url) => desktop.whole.notConsole(url),
+      (url) => {
+        // 사람이 앱에서 누른 것을 앱이 대신 누른다: 페이지에서 사람이 한 것으로 듣지 않는다
+        after.begin();
+        desktop.whole.notConsole(url);
+      },
       (ms) => sleep(ms),
     ),
     keep: (ask) => {

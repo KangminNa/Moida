@@ -1,4 +1,6 @@
 import { FlightRoutine } from '../desktop/flight-routine';
+import type { Routine, RoutineStep } from '../routine-book';
+import { nearest } from '../teach/teach-join';
 import type { PageAct } from './page-answer';
 import { callName, findNamed } from './page-find';
 import type { PageItem } from './page-shapes';
@@ -87,11 +89,13 @@ export class PageCheck {
     const off = await this.moved();
     const names = new Set(off.map((o) => o.name));
     const rest = [
-      ...(await this.skipped(save)),
       ...(await this.unlike()),
+      ...(await this.skipped(save)),
+      ...(await this.swapped()),
       ...(await this.empty()),
     ].filter((o) => {
-      const fresh = !names.has(o.name) && !this.told.has(o.name);
+      // 누르려는 것이 바로 그 칸이다: 이름에 "확인"이 든 체크 칸
+      const fresh = o.name !== save && !names.has(o.name) && !this.told.has(o.name);
       names.add(o.name);
       return fresh;
     });
@@ -163,26 +167,93 @@ export class PageCheck {
     return off;
   }
 
-  /** 할 일에 적힌 것이 고를 것에 있는데 고르지 않아 다른 것이 골라져 있다. 할 일이 여럿을 말하면 지금 것이 그 가운데
+  /** 할 일에 적힌 것이 고를 것에 있는데 다른 것이 골라져 있다. 할 일이 여럿을 말하면 지금 것이 그 가운데
    *  하나여도 알린다: 둘째 일의 것일 수 있다. 이 화면에 쓴 것이 있을 때만: 목록 화면의 거르개가 아니다 */
   private async unlike(): Promise<{ name: string; say: string }[]> {
     const { page } = this.view;
     if (!page || this.fields.length === 0) return [];
     const off: { name: string; say: string }[] = [];
     for (const item of page.items.values()) {
-      if (item.kind !== 'select' || item.secret || this.touched.has(item.id)) continue;
+      if (item.kind !== 'select' || item.secret) continue;
       const said = item.options.filter((o) => this.said(o));
       if (said.length === 0) continue;
       const now = await this.value(item);
       // "팀 회의"가 골라져 있으면 "회의"는 다른 것이 아니다
       const want = said.filter((o) => now !== null && !now.includes(o.trim()));
-      if (now === null || want.length === 0) continue;
+      const put = this.touched.has(item.id);
+      // 모델이 고른 것은 배운 대로 따라 골랐을 때만 본다: 다른 것을 골랐으면 까닭이 있다
+      if (now === null || want.length === 0 || (put && !this.habit(item, now))) continue;
       const name = callName(page, item) || '목록';
       const list = want.map((w) => `"${w}"`).join(' · ');
       off.push({
         name,
-        say: `할 일에 ${list}이(가) 있는데 "${name}"은(는) 고르지 않아 지금 "${now}"`,
+        say: put
+          ? `할 일에 ${list}이(가) 있는데 "${name}"에서 "${now}"을(를) 골랐습니다. 차례에 적힌 것보다 할 일에 적힌 말이 먼저입니다`
+          : `할 일에 ${list}이(가) 있는데 "${name}"은(는) 고르지 않아 지금 "${now}"`,
       });
+    }
+    return off;
+  }
+
+  /** 사람이 늘 같게 고르기로 한 칸을 비워 둔 채 저장하려 한다: 사람이 정한 것이라 앱이 고른다 (원칙 3).
+   *  같은 양식까지 같은 길로 왔고, 할 일에 그 목록의 다른 것이 없을 때만 */
+  async due(act: PageAct | undefined): Promise<PageAct | null> {
+    const { page } = this.view;
+    if (act?.kind !== 'press') return null;
+    const on = typeof act.at === 'string' ? null : page?.items.get(act.at);
+    const save = typeof act.at === 'string' ? act.at : on?.taught || on?.name || on?.text;
+    const sheet = this.sheet();
+    const end = sheet?.steps.at(-1);
+    if (!page || !sheet || !end || !('press' in end) || end.press !== save) return null;
+    const did = new Set(this.routine.trail().steps.map((s) => ('press' in s ? s.press : '')));
+    const way = (s: RoutineStep) => !('press' in s) || !!s.from || !!s.each || did.has(s.press);
+    if (!sheet.steps.slice(0, -1).every(way)) return null;
+    for (const s of sheet.steps) {
+      if (!('press' in s) || !s.from || s.each) continue;
+      const [item, two] = findNamed(page, s.from, 'select');
+      if (!item || two || item.secret || this.touched.has(item.id)) continue;
+      if (!item.options.includes(s.press) || item.options.some((o) => this.said(o))) continue;
+      if ((await this.value(item)) !== s.press)
+        return { kind: 'choose', at: s.from, text: s.press };
+    }
+    return null;
+  }
+
+  /** 그 칸에서 늘 고르기로 배운 것이고, 할 일에는 없는 말이다 */
+  private habit(item: PageItem, now: string): boolean {
+    if (this.said(now)) return false;
+    const { page } = this.view;
+    return !!this.sheet()?.steps.some(
+      (s) =>
+        'press' in s &&
+        !!s.from &&
+        s.press === now &&
+        !!page &&
+        findNamed(page, s.from, 'select').includes(item),
+    );
+  }
+
+  /** 지금 하는 일을 사람이 보여 준 차례. 모델이 이름을 잘못 붙였거나 안 붙였어도 한 것이 그 차례면 그 일이다 */
+  private sheet(): Routine | null {
+    const { shown, known, steps } = this.routine.trail();
+    const one = shown ?? nearest(known, steps);
+    return one?.taught ? one : null;
+  }
+
+  /** 사람이 보여 준 차례에서 늘 같게 고르던 것을, 할 일에 그런 말이 없는데 모델이 다른 것으로 골랐다 */
+  private async swapped(): Promise<{ name: string; say: string }[]> {
+    const { page } = this.view;
+    const sheet = this.sheet();
+    if (!page || !sheet) return [];
+    const off: { name: string; say: string }[] = [];
+    for (const s of sheet.steps) {
+      if (!('press' in s) || !s.from || s.each) continue;
+      const [item, two] = findNamed(page, s.from, 'select');
+      if (!item || two || !this.touched.has(item.id)) continue;
+      const now = await this.value(item);
+      if (now === null || now === s.press || this.said(now)) continue;
+      const say = `"${s.from}"은(는) 사람이 "${sheet.feature}"을(를) 직접 보여 줄 때 "${s.press}"(으)로 골랐는데 "${now}"(으)로 골랐습니다. 그때도 같은 일이었으니 이 일이면 늘 그렇다는 까닭으로는 바꾸지 않습니다. 이번에만 다른 점이 할 일에 적혀 있지 않으면 "${s.press}"(으)로 되돌립니다`;
+      off.push({ name: s.from, say });
     }
     return off;
   }

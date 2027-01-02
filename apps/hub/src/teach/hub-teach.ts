@@ -3,8 +3,10 @@ import type { MapBook } from '../map-book';
 import type { PageMind } from '../page/icon-guess';
 import type { PageWire } from '../page/page-wire';
 import { type Routine, RoutineBook, type RoutineStep } from '../routine-book';
+import type { AfterView } from './teach-after';
 import { fixSteps, type TeachChange, TeachWrong } from './teach-fix';
 import type { Front, FrontNow } from './teach-front';
+import { changeSay } from './teach-say';
 import {
   guessName,
   seenLine,
@@ -73,6 +75,8 @@ export class HubTeach {
   changed: (view: TeachView) => void = () => {};
   /** 다 봤다: 앱 창에 차례를 보인다 */
   ready: () => void = () => {};
+  /** 보기 시작한다: 이어서 하는 것 보기(teach-after.ts)와 함께 보지 않는다 */
+  starts: () => void = () => {};
   /** 그동안 Moda가 화면을 쓰지 않게 */
   alone: <T>(run: () => Promise<T>) => Promise<T> = (run) => run();
   private books: TeachBooks | null = null;
@@ -80,6 +84,7 @@ export class HubTeach {
   private shown: TeachView['shown'] = null;
   private unread: { readonly id: string; list: Taught['unread'] } | null = null;
   private error: string | null = null;
+  private after: AfterView = { now: null, learned: null, note: null };
 
   constructor(private readonly needs: TeachNeeds) {}
 
@@ -134,6 +139,19 @@ export class HubTeach {
     if (this.now) this.now.over = 'quit';
   }
 
+  /** 이어서 하시는 것을 보는 중 · 방금 배운 것 (8r-3장) */
+  beside(after: AfterView): void {
+    this.after = after;
+    this.show();
+  }
+
+  /** 고치기 바로 전으로 */
+  undo(id: string): void {
+    this.books?.routines.undo(id);
+    if (this.unread?.id === id) this.unread = null;
+    this.show();
+  }
+
   /** 앱에서 본 그 카드를 닫는다 */
   drop(id: string): void {
     this.books?.routines.forget(id);
@@ -142,7 +160,11 @@ export class HubTeach {
   }
 
   /** 고친다. 고칠 수 없으면 TeachWrong */
-  fix(id: string, changes: readonly TeachChange[], rename = ''): TaughtItem {
+  fix(
+    id: string,
+    changes: readonly TeachChange[],
+    { rename = '', pressed = false }: { readonly rename?: string; readonly pressed?: boolean } = {},
+  ): TaughtItem {
     const { books } = this;
     const was = this.list.find((r) => RoutineBook.id(r) === id);
     if (!books || !was) throw new TeachWrong('그 일은 이 컴퓨터에 없어요');
@@ -156,8 +178,13 @@ export class HubTeach {
     const same = steps.length === was.steps.length;
     const old = books.routines.find(was, feature);
     if (old && old !== was) books.routines.forget(RoutineBook.id(old));
-    const gone = { full: undefined, ...(same ? {} : { proof: undefined }) };
-    const now = books.routines.keep(was, { steps, feature, ...gone });
+    const what = changeSay(was.steps, changes);
+    let now = was;
+    if (pressed) now = books.routines.pressed(was, all, what);
+    else if (what) now = books.routines.fixed(was, steps, { how: 'said', what });
+    // 말씀해 주셨으니 거절한 까닭을 더 기다리지 않는다
+    const eyed = pressed ? now.eyed : now.eyed?.filter((e) => e.kind !== 'refused');
+    now = books.routines.keep(now, { feature, eyed, ...(same ? {} : { proof: undefined }) });
     const next = taughtItem(now);
     if (this.shown?.id === id) this.shown = { ...this.shown, id: next.id };
     if (this.unread?.id === id) this.unread = { id: next.id, list: this.unread.list };
@@ -191,6 +218,7 @@ export class HubTeach {
 
   private async run(now: Now, books: TeachBooks): Promise<void> {
     if (now.over === 'quit') return;
+    this.starts();
     now.state = 'find';
     now.hint = OPEN;
     now.since = this.needs.now();
@@ -304,7 +332,7 @@ export class HubTeach {
   }
 
   show(): void {
-    const { now, shown, error } = this;
+    const { now, shown, error, after } = this;
     this.changed({
       now: now && {
         ...{ state: now.state, name: now.name, hint: now.hint },
@@ -312,7 +340,7 @@ export class HubTeach {
         lines: (now.watch?.seen ?? []).map(seenLine),
       },
       items: this.items,
-      ...{ shown, error },
+      ...{ shown, error, after },
     });
   }
 }

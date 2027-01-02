@@ -6,7 +6,7 @@ import { HandError, type VerbContext } from '../hands';
 import type { IconGuess, PageTalk } from './icon-guess';
 import type { PageActs } from './page-acts';
 import { type PageAct, type PageAnswer, readPage, trailOf } from './page-answer';
-import { asChoose } from './page-find';
+import { asChoose, blind } from './page-find';
 import type { PageMap } from './page-map';
 import { PagePlan, type PlanStep } from './page-plan';
 import { PageProof } from './page-proof';
@@ -107,13 +107,13 @@ export class PageFlight {
         this.ctx.turn?.({ say: plan.say, steps: plan.acts.length });
         if (plan.name) this.learn.call(plan.name);
         // 이름 없는 것을 누르려 하면 사람에게 묻기 전에 그림부터 본다
-        const named = plan.acts.some((a) => this.blind(a)) ? await this.named() : null;
+        const named = plan.acts.some((a) => blind(this.view.page, a)) ? await this.named() : null;
         if (named) {
           text = named;
           continue;
         }
         if (plan.stuck) {
-          const more = await this.named();
+          const more = (await this.named()) ?? this.again(plan.stuck);
           if (more === null) return this.end(plan.stuck);
           text = more;
           continue;
@@ -139,7 +139,7 @@ export class PageFlight {
       if (plan?.last && !did.failed && (await this.sure(plan))) return this.finished();
       const stuck = this.pace(plan?.acts ?? [], did, same);
       if (stuck) {
-        const more = await this.named();
+        const more = (await this.named()) ?? this.again(null);
         if (more === null) return this.end(stuck);
         text = more;
         continue;
@@ -170,7 +170,8 @@ export class PageFlight {
         acts.splice(i, 2, pick);
         shown.done();
       }
-      const gap = i > 0 ? this.learn.gap(acts[i], names.at(-1)) : null;
+      const due = await this.proof.due(acts[i]);
+      const gap = due ?? (i > 0 ? this.learn.gap(acts[i], names.at(-1)) : null);
       if (gap) acts.splice(i, 0, gap);
       const act = acts[i];
       if (!act) break;
@@ -206,7 +207,7 @@ export class PageFlight {
         shown.fail();
         // 앞의 것을 하고 나서 못 한 것은 막힌 길이 아니라 아직 안 뜬 것일 때가 많다: 막힌 곳으로 남기지 않는다
         if (i === 0 && !held) this.learn.failed(act);
-        this.run.routine.proof.failed(error.code);
+        this.run.routine.proof.failed(error.code, 'at' in act && act.at);
         let hint = '';
         if (
           error.code === 'not_found' &&
@@ -270,10 +271,10 @@ export class PageFlight {
     return '아직 아무것도 누르지 않았습니다. 이름 없는 아이콘을 사진으로 보고 이름을 붙였습니다("(짐작)"). 할 일에 맞는 것부터 눌러 봅니다.';
   }
 
-  private blind(act: PageAct): boolean {
-    if (act.kind !== 'press' || typeof act.at !== 'number') return false;
-    const item = this.view.page?.items.get(act.at);
-    return item?.kind === 'press' && !item.plain && !item.name && !item.text;
+  private again(why: string | null): string | null {
+    const more = this.learn.hint(why);
+    if (more) this.rested();
+    return more;
   }
 
   private rested(): void {
