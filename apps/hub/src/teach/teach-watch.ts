@@ -8,6 +8,7 @@ import type { PageWire } from '../page/page-wire';
 import type { Proof, RoutineStep } from '../routine-book';
 import { PageEar } from './teach-ear';
 import { TeachSteps } from './teach-steps';
+import type { TeachTie } from './teach-ties';
 
 // 사람이 한 번 보여 주는 동안 (docs/허브.md 8r-2장): 보여 주는 탭과 거기서 열린 창을 함께 듣는다.
 // 다른 사이트로 가면 거기서 멈춘다. 탭을 앞뒤로 옮기거나 페이지에 글을 쓰지 않는다
@@ -24,6 +25,10 @@ export interface TeachTools {
 export interface Taught {
   readonly site: string;
   readonly steps: readonly RoutineStep[];
+  /** steps마다 하나 (teach-join.ts) */
+  readonly ties: readonly TeachTie[];
+  /** 시작할 때 보이던 칸들 */
+  readonly first: ReadonlySet<string>;
   /** 끝난 모습 */
   readonly proof: Proof | null;
   /** 비밀 칸에 썼다 */
@@ -79,7 +84,16 @@ export class TeachWatch {
     tools: TeachTools,
   ): Promise<TeachWatch | null> {
     const tab = await PagePick.find(wire, url, title, false);
-    if (!tab) return null;
+    return tab && TeachWatch.on(wire, tab, url, tools);
+  }
+
+  /** 이 탭을 보기 시작한다 */
+  static async on(
+    wire: PageWire,
+    tab: PageTab,
+    url: string,
+    tools: TeachTools,
+  ): Promise<TeachWatch> {
     const watch = new TeachWatch(wire, LabelBook.site(url), tools);
     await watch.add(tab);
     watch.steps.start();
@@ -90,6 +104,16 @@ export class TeachWatch {
   /** 지금까지 본 것 */
   get seen(): readonly RoutineStep[] {
     return this.steps.seen;
+  }
+
+  /** 마지막으로 한 것과 지금까지 나온 결과 글 */
+  get last(): TeachSteps['last'] {
+    return this.steps.last;
+  }
+
+  /** 이 글을 그대로 썼다. 쓴 글은 지문으로만 견준다 */
+  wrote(text: string): boolean {
+    return this.steps.wrote(text);
   }
 
   get left(): string | null {
@@ -117,7 +141,8 @@ export class TeachWatch {
     const pressed = new Set(steps.flatMap((s) => ('press' in s ? [s.press] : [])));
     const guesses = this.steps.icons.filter((l) => l.site === site && pressed.has(l.name));
     const { secret, unread } = this.steps;
-    return { site, steps, proof, secret, away, guesses, unread };
+    const { ties, first } = this.steps;
+    return { site, steps, ties, first, proof, secret, away, guesses, unread };
   }
 
   async close(): Promise<void> {

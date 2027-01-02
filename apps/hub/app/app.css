@@ -3779,3 +3779,72 @@ button.te-p {
 button.te-p:hover {
   background: var(--fill-hover);
 }
+/* 사람이 고친 것으로 나아진다 (8r-3장) */
+.te-l li.fresh {
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+}
+.te-f {
+  color: var(--ok);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.te-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.te-top > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.te-top b {
+  font-weight: 600;
+}
+.te-top span,
+.te-eye span,
+.te-log time {
+  color: var(--muted);
+}
+.te-top .btn {
+  flex: none;
+  width: auto;
+  height: 28px;
+  padding: 0 14px;
+}
+.te-eye,
+.te-log {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.te-eye {
+  gap: 10px;
+}
+.te-eye li {
+  display: grid;
+  gap: 3px;
+}
+.te-log li {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 38px;
+  border-top: 1px solid var(--line);
+}
+.te-log em {
+  color: var(--faint);
+  font-size: 12px;
+  font-style: normal;
+}

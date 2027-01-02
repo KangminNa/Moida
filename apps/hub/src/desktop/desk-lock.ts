@@ -11,7 +11,11 @@ import type { FlightRun } from './flight-run';
 const PAGE = /^(do$|site\.)/;
 
 export class DeskLock {
-  constructor(private readonly quiet: DeskQuiet) {}
+  constructor(
+    private readonly quiet: DeskQuiet,
+    /** Moda가 누르기 시작한다 (8r-3장) */
+    private readonly acts: () => void = () => {},
+  ) {}
 
   static error(why = '화면이 잠겨 있어요', output?: unknown): HandError {
     return new HandError('locked', why, output);
@@ -28,6 +32,7 @@ export class DeskLock {
       ...v,
       run: async (args, ctx) => {
         if (await this.quiet.locked(ctx.signal)) throw DeskLock.error();
+        if (v.mode === 'write') this.acts();
         return v.run(args, ctx);
       },
     };

@@ -25,6 +25,8 @@ export interface BuddyView {
   /** 보이는 것이 사람이 직접 연 세션인가 */
   readonly outside: boolean;
   readonly chatId: string | null;
+  /** 이어서 하시는 것을 보는 중(stuck · look) · 배운 것(learned) · 배우지 않은 까닭(note) (8r-3장) */
+  readonly after?: 'stuck' | 'look' | 'learned' | 'note';
 }
 
 /** 서버의 상태판에서 읽은 대화의 모습. ask는 사람에게 물은 것 */

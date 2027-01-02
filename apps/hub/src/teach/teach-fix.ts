@@ -1,5 +1,5 @@
 import type { RoutineStep } from '../routine-book';
-import { EACH, UNREAD } from './teach-steps';
+import { EACH, UNREAD } from './teach-did';
 
 // 보여 준 차례를 말로 고치기 (docs/허브.md 8r-2장): 늘 같게 · 할 때마다 정함 · 빼기 · 못 읽은 이름 알려 주기
 

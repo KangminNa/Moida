@@ -268,8 +268,17 @@ export class FlightRoutine {
         this.book.learn(this.place, this.feature, again, this.shown.ok + 1);
       else this.book.hit(this.shown);
     } else if (done && this.played && !this.missed) this.book.hit(this.shown);
+    // 고친 차례를 따라 하다가 누를 것이 없어 멈췄다 (8r-3장)
+    else if (this.followed && this.shown.fresh && this.proof.broke)
+      this.book.miss(this.shown, null);
     // 순서를 보고도 쓰지 않고 해냈으면 순서가 화면과 맞지 않는 것이다
     else if (done || this.played) this.book.miss(this.shown, again);
+  }
+
+  /** 어느 일을 어디까지 했나 (8r-3장). 이름을 모르고 멈췄으면 그 자리의 일들 */
+  trail(at: NotePlace | null = this.place) {
+    const { shown, steps, proof } = this;
+    return { shown, known: (at && this.book?.at(at)) || [], steps, lost: proof.missing };
   }
 
   view(): Record<string, unknown> {
@@ -315,12 +324,14 @@ export class FlightRoutine {
   }
 
   /** 사람이 보여 준 차례에서 이것을 하기 바로 앞에 누른 것들. 저장은 모델이 적을 때만 누른다 */
-  ahead(name: string): readonly string[] {
+  ahead(name: string, field: boolean): readonly string[] {
     const known = (this.place && this.book?.at(this.place)) || [];
     return known.flatMap(({ taught, steps }) =>
       steps.flatMap((s, i) => {
         const was = steps[i - 1];
-        const on = 'press' in s ? (s.from ?? s.press) : 'type' in s ? s.type : null;
+        // 같은 이름의 메뉴와 칸은 다른 것이다
+        const own = FlightProof.field(s);
+        const on = field ? own : own === null && 'press' in s ? s.press : null;
         if (!taught || on !== name || !was || !('press' in was)) return [];
         const plain = !was.from && !was.each && !was.row && !was.as;
         return plain && !FlightRoutine.commit(was.press) ? [was.press] : [];

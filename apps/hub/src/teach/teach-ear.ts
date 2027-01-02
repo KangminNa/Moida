@@ -16,6 +16,7 @@ interface Said {
   readonly n?: number;
   readonly f?: number;
   readonly i?: number;
+  readonly r?: 1;
   readonly by?: 'key' | 'hand';
   readonly l?: number;
   readonly h?: number;
@@ -29,6 +30,8 @@ export interface Touched {
   readonly text: string;
   /** 누르는 순간 페이지에서 사라졌다 */
   readonly gone?: boolean;
+  /** 꼭 채워야 하는 칸이다 */
+  readonly must?: boolean;
 }
 
 export type HeardKind =
@@ -214,7 +217,8 @@ export class PageEar {
     this.queue = this.queue.then(async () => {
       const got = await at;
       if (press) this.needs.before(shown, said.by === 'key');
-      this.needs.heard(said.k as HeardKind, got, {
+      const touched = said.r ? { ...got, must: true } : got;
+      this.needs.heard(said.k as HeardKind, touched, {
         ...(said.i === undefined ? {} : { index: said.i }),
         ...(said.by === 'key' ? { key: true } : {}),
       });

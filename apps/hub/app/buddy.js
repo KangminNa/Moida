@@ -11,6 +11,21 @@ const MOODS = ['idle', 'work', 'hand', 'wait', 'done', 'fail', 'halt'];
 let view = null;
 /** 사람이 한 번 보여 주는 중 (docs/허브.md 8r-2장): core의 teach.now */
 let lesson = null;
+/** 이어서 하시는 것을 본 줄들 · 방금 배운 일의 id (8r-3장) */
+let beside = { lines: [], id: null };
+/** 그때의 단추 [글, teach의 do] */
+const BESIDE = {
+  stuck: [
+    ['다 했어요', 'done'],
+    ['그만두기', 'quit'],
+  ],
+  look: [null, ['그만두기', 'quit']],
+  learned: [
+    ['알겠어요', 'ok'],
+    ['되돌리기', 'undo'],
+  ],
+  note: [['알겠어요', 'ok'], null],
+};
 const SEEN = 6;
 let pose = {
   lean: 0,
@@ -41,14 +56,14 @@ function draw() {
     pose.aside && 'aside',
     (pose.chat || pose.bar) && 'chat',
     pose.bar && 'bar',
-    lesson && 'learn',
+    (lesson || now.after) && 'learn',
   ]
     .filter(Boolean)
     .join(' ');
   drawLesson();
   const more = now.more ?? 0;
   $('title').textContent = now.title ?? '';
-  $('doing').textContent = now.mood === 'idle' ? '눌러서 말하기' : now.doing;
+  $('doing').textContent = now.doing || (now.mood === 'idle' ? '눌러서 말하기' : '');
   $('thought').textContent = now.thought ?? '';
   $('more').hidden = more === 0;
   $('more').textContent = `+${more}`;
@@ -58,7 +73,8 @@ function draw() {
   $('stop').textContent = now.moda > 1 ? '모두 멈춤' : '멈춤';
   $('stop').hidden = now.outside || ['idle', 'done', 'fail', 'halt'].includes(now.mood);
   od.setAttribute('aria-expanded', pose.chat || pose.bar ? 'true' : 'false');
-  pixel(pose.bar ? 'bar' : now.mood);
+  // 끝낸 뒤 보고 있을 때는 자는 얼굴이 아니다
+  pixel(pose.bar || now.after === 'look' ? 'bar' : now.mood);
   $('body').setAttribute('transform', `rotate(${Number(pose.lean) || 0} 16 16)`);
   place();
   wake();
@@ -66,7 +82,8 @@ function draw() {
 
 /** 보여 주는 동안: 본 것을 한 줄씩, 끝내는 단추와 함께 */
 function drawLesson() {
-  const lines = lesson?.lines ?? [];
+  const [first, second] = (!lesson && BESIDE[view?.after]) || BESIDE.stuck;
+  const lines = lesson?.lines ?? (view?.after === 'stuck' ? beside.lines : []);
   const from = Math.max(0, lines.length - SEEN);
   $('seen').hidden = lines.length === 0;
   $('seen').start = from + 1;
@@ -77,8 +94,16 @@ function drawLesson() {
       return li;
     }),
   );
-  $('learn').hidden = lesson === null;
-  $('learned').hidden = lines.length === 0;
+  $('learn').hidden = lesson === null && !view?.after;
+  button($('learned'), lesson || view?.after === 'stuck' ? lines.length > 0 && first : first);
+  button($('quit'), second);
+}
+
+function button(el, to) {
+  el.hidden = !to;
+  if (!to) return;
+  el.textContent = to[0];
+  el.dataset.do = to[1];
 }
 
 /** 대화창으로 시작했으면 말풍선이 보이게 닫는다 */
@@ -86,6 +111,10 @@ function taught(msg) {
   const was = lesson;
   const lines = Array.isArray(msg.now?.lines) ? msg.now.lines.map((l) => text(l, 80)) : [];
   lesson = msg.now ? { lines } : null;
+  beside = {
+    lines: (msg.after?.now?.lines ?? []).map((l) => text(l, 80)),
+    id: msg.after?.learned?.id ?? null,
+  };
   if (lesson && !was && pose.chat) openChat(false);
   draw();
 }
@@ -105,7 +134,8 @@ let told = '';
 function place() {
   const card = pose.chat || pose.bar ? chat : say;
   // 쉬는 모습의 말풍선은 마우스를 올렸을 때만 있다 (없으면 폭이 0)
-  const shown = card.offsetWidth > 0 && (pose.chat || pose.bar || !pose.fold || lesson !== null);
+  const shown =
+    card.offsetWidth > 0 && (pose.chat || pose.bar || !pose.fold || lesson !== null || view?.after);
   const top = card.offsetTop - (pose.up ? 0 : 16);
   const box = shown
     ? [card.offsetLeft, Math.max(0, top), card.offsetWidth, card.offsetHeight + 16]
@@ -179,8 +209,11 @@ od.addEventListener('click', () => {
 $('see').addEventListener('click', () => toWeb(view?.chatId));
 $('stop').addEventListener('click', () => send({ type: 'halt', reason: 'tray' }));
 $('hide').addEventListener('click', () => send({ type: 'buddyHide' }));
-$('learned').addEventListener('click', () => send({ type: 'teach', do: 'done' }));
-$('quit').addEventListener('click', () => send({ type: 'teach', do: 'quit' }));
+for (const id of ['learned', 'quit'])
+  $(id).addEventListener('click', () => {
+    const what = $(id).dataset.do;
+    send({ type: 'teach', do: what, ...(what === 'undo' ? { id: beside.id } : {}) });
+  });
 
 tauri?.event?.listen('hub', (e) => {
   let msg;
@@ -208,6 +241,7 @@ tauri?.event?.listen('hub', (e) => {
         moda: Math.max(0, Number(msg.moda) || 0),
         outside: msg.outside === true,
         chatId: text(msg.chatId, 40),
+        after: Object.hasOwn(BESIDE, msg.after) ? msg.after : null,
       }
     : null;
   draw();

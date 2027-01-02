@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 
 /** 됐다는 글 */
 export const DONE =
-  /(했|됐|었|였|꿨|렸)(습니다|어요|음)|완료|성공|\b(saved|success\w*|created|updated|completed?)\b/i;
+  /(했|됐|었|였|꿨|렸|냈|쳤|났)(습니다|어요|음)|완료|성공|\b(saved|success\w*|created|updated|completed?)\b/i;
 export const BAD =
   /실패|오류|에러|못|않|없|필수|입력하|확인하|다시|주의|경고|초과|반려|fail|error|invalid|required|warning|unable|cannot/i;
 /** 쓴 글이 있던 자리 */

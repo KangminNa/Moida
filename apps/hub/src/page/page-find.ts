@@ -13,6 +13,13 @@ const LABEL_MAX = 40;
 /** 필수 표시와 쌍점은 이름이 아니다 */
 const MARKS = /^\s*\*\s*|\s*(\*|:|：|\(필수\))\s*$/g;
 
+/** 이름도 글도 없는 것을 번호로 누르려 한다 */
+export function blind(page: PageSnap | null, act: PageAct): boolean {
+  if (act.kind !== 'press' || typeof act.at !== 'number') return false;
+  const item = page?.items.get(act.at);
+  return item?.kind === 'press' && !item.plain && !item.name && !item.text;
+}
+
 export function plainName(raw: string): string {
   let said = raw.replace(/\s+/g, ' ').trim();
   for (let was = ''; was !== said; ) {

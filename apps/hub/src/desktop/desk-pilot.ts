@@ -1,5 +1,6 @@
 import { HandError, type Verb, type VerbContext } from '../hands';
 import type { PageWay } from '../page/page-way';
+import type { TeachAfter } from '../teach/teach-after';
 import type { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import { EarlyEyes, type Eyes } from './desk-eyes';
@@ -31,6 +32,7 @@ import type { PilotTask } from './pilot-task';
 // 보내기는 받는 사람 · 글을 보여 주고 묻고, 화면이 바뀌면 그 허락은 다 쓴 것이다 (같은 글이 두 번 가지 않게)
 
 type Args = Readonly<Record<string, unknown>>;
+export type PilotAfter = Pick<TeachAfter, 'begin' | 'end' | 'refused'>;
 
 /** 시간을 적지 않았을 때 (초). 사람을 기다린 시간은 빼고 센다 */
 const SECONDS = 180;
@@ -38,6 +40,7 @@ const SECONDS = 180;
 export class DeskPilot {
   /** Chrome 직접 연결 (8n장). 앱이 켤 때 준다 */
   page: PageWay | null = null;
+  after: PilotAfter | null = null;
 
   constructor(
     private readonly desk: DeskClient,
@@ -102,6 +105,7 @@ export class DeskPilot {
         { done: false, why: 'no_answer', turns: 0 },
       );
     this.sight.forget();
+    this.after?.begin();
     const run = new FlightRun(task, this.notes, ctx, this.now);
     if (await this.where.quiet.locked(ctx.signal))
       return DeskLock.fly(this.page, run, this.browser, this.wait, ctx);
@@ -116,10 +120,25 @@ export class DeskPilot {
       // 어느 앱의 일인지 모르면 사람의 화면 전체를 봐야 한다
       if (!first && (await place.on())) await run.out.timed('person', () => place.front());
       run.page = await this.paged(first, run, ctx);
-      return await new DeskFlight(this.parts(), early ?? eyes, run, ctx).fly(first);
+      const out = await new DeskFlight(this.parts(), early ?? eyes, run, ctx).fly(first);
+      this.ended(run, out.done === true, typeof out.stuck === 'string' ? out.stuck : '', ctx);
+      return out;
+    } catch (error) {
+      if (error instanceof HandError && error.code === 'declined')
+        this.after?.refused(run.routine.trail());
+      throw error;
     } finally {
       early?.close();
     }
+  }
+
+  /** 글로 하던 탭이면 사람이 이어서 하는 것을 본다 (8r-3장) */
+  private ended(run: FlightRun, done: boolean, stuck: string, ctx: VerbContext): void {
+    const { tab, page, routine } = run;
+    // 앞에서 멈춘 까닭에 칸의 이름이 있을 때가 많다
+    const why = [page?.stuck ?? '', stuck].join('\n');
+    if (tab)
+      this.after?.end({ tab, trail: routine.trail(), done, stuck: why, chatId: ctx.chat ?? null });
   }
 
   /** 앞 창이 직접 연결한 Chrome의 페이지면 글로 본다. 아니면 null */

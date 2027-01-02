@@ -1,5 +1,5 @@
 // 한 번 보여 준 일 (docs/허브.md 8r-2장): 자동화 화면의 둘째 묶음. app.js보다 먼저 읽힌다.
-// core의 teach{now, items, shown, error}를 그리고 teach{do: start · done · quit · drop · flip}으로 돌려보낸다. 고치기는 말로도 한다 (pc_learn)
+// core의 teach{now, items, shown, error, after}를 그리고 teach{do: start · done · quit · drop · flip · undo}로 돌려보낸다. 고치기는 말로도 한다 (pc_learn)
 
 /** 보고 있는 것: 보여 준 일의 id · 새로 보여 주기(new) · 자동화를 보는 중(null) */
 let teachOn = null;
@@ -13,6 +13,16 @@ const TEACH_NOW = {
   wait: 'Moda의 화면 일이 끝나기를 기다려요',
   find: '보여 줄 화면을 기다려요',
   watch: '보고 있어요. 평소처럼 해 보세요',
+};
+
+/** 고친 까닭 (8r-3장): 위의 카드 · 고친 기록 */
+const TEACH_HOW = {
+  shown: ['다시 보여 주신 대로 바꿨어요', '보여 주심'],
+  continued: ['이어서 해 주신 것을 배웠어요', '이어서 해 주심'],
+  said: ['말씀하신 대로 고쳤어요', '말씀해 주심'],
+  pressed: ['', '직접 누르심'],
+  undone: ['', '되돌리심'],
+  failed: ['', '잘 안 돼서 전으로 돌아감'],
 };
 
 const teachItems = () => state.teach?.items ?? [];
@@ -123,8 +133,9 @@ function teachLine(i, l) {
   const cls = l.pick === 'each' ? 'te-p each' : 'te-p';
   return h(
     'li',
-    { class: l.unread ? 'un' : null },
+    { class: [l.unread && 'un', l.fresh && 'fresh'].filter(Boolean).join(' ') || null },
     h('span', null, h('b', null, l.on), ` ${l.what}`),
+    l.fresh && h('span', { class: 'te-f' }, '새로 배움'),
     tag &&
       (l.flip
         ? h(
@@ -140,6 +151,56 @@ function teachLine(i, l) {
           )
         : h('span', { class: cls }, tag)),
   );
+}
+
+/** 방금 고친 것과 되돌리기 */
+function teachLearned(i) {
+  if (!i.learned) return null;
+  const { at, how, what } = i.learned;
+  const title = TEACH_HOW[how]?.[0];
+  if (!title) return null;
+  return h(
+    'div',
+    { class: 'te-top' },
+    h('div', null, h('b', null, title), h('span', null, `${what} · ${walkDay(at)} ${clock(at)}`)),
+    setupButton('되돌리기', () => teachTell('undo', { id: i.id })),
+  );
+}
+
+/** 한 번만 봐서 아직 고치지 않은 것 · 지금까지 고친 것 */
+function teachPast(i) {
+  return [
+    i.eyed.length > 0 &&
+      h(
+        'div',
+        null,
+        h('h3', null, '지켜보는 것'),
+        h(
+          'ul',
+          { class: 'te-eye' },
+          i.eyed.map((e) => h('li', null, e.say, h('span', null, e.next))),
+        ),
+      ),
+    i.fixes.length > 0 &&
+      h(
+        'div',
+        null,
+        h('h3', null, '고친 기록'),
+        h(
+          'ol',
+          { class: 'te-log' },
+          i.fixes.map((f) =>
+            h(
+              'li',
+              null,
+              h('time', { datetime: f.at }, walkDay(f.at)),
+              h('span', null, f.what),
+              h('em', null, TEACH_HOW[f.how]?.[1] ?? ''),
+            ),
+          ),
+        ),
+      ),
+  ];
 }
 
 /** 대화 칸에 적어 주고 사람이 채운다 */
@@ -166,6 +227,7 @@ function teachPage(i) {
     h('h2', null, i.name),
     h('p', null, `${i.site} · 이 컴퓨터에만 저장해요`),
     shown?.notes.map((n) => h('div', { class: 'note' }, n)),
+    teachLearned(i),
     h(
       'div',
       null,
@@ -177,6 +239,7 @@ function teachPage(i) {
       ),
       i.proof && h('div', { class: 'note' }, `끝나면 나오는 글: "${i.proof}"`),
     ),
+    teachPast(i),
     h(
       'div',
       { class: 'au-b' },

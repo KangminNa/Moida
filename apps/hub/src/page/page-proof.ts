@@ -103,6 +103,11 @@ export class PageProof {
     return !!known?.answer?.some((m) => !this.sent.marks.includes(m));
   }
 
+  /** 저장을 누르기 앞에 앱이 대신 고를 것 */
+  due(act: PageAct | undefined): Promise<PageAct | null> {
+    return this.check.due(act);
+  }
+
   /** 누르기 바로 앞. 고칠 것이 있으면 모델에게 할 말 */
   async before(name: string): Promise<string | null> {
     if (this.view.tab.dialog) return null;

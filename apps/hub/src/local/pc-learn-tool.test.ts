@@ -14,6 +14,7 @@ const ITEM: TaughtItem = {
     { n: 1, on: '구분', what: '연차 고르기', pick: 'same', flip: 'each', unread: false },
     { n: 2, on: '임시 보관', what: '누르기', pick: null, flip: null, unread: false },
   ],
+  ...{ learned: null, fixes: [], eyed: [] },
 };
 
 function made(denied: string | null = null) {
@@ -28,7 +29,7 @@ function made(denied: string | null = null) {
       log.push([name, chatId]);
       return true;
     },
-    fix: (id: string, changes: readonly TeachChange[], rename?: string) => {
+    fix: (id: string, changes: readonly TeachChange[], { rename = '' } = {}) => {
       if (changes.some((c) => c.n > 2)) throw new TeachWrong('9번 동작이 없어요');
       log.push([id, changes, rename]);
       return ITEM;

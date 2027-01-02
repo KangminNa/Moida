@@ -26,9 +26,16 @@ const ITEM: TaughtItem = {
     { type: '사유' },
     { press: '임시 보관' },
   ]),
+  ...{ learned: null, fixes: [], eyed: [] },
 };
 const OLD: TaughtItem = { ...ITEM, id: 'bbbbbbbbbbbb', name: '주간 보고 올리기', ok: 4 };
-const NONE: TeachView = { now: null, items: [], shown: null, error: null };
+const NONE: TeachView = {
+  now: null,
+  items: [],
+  shown: null,
+  error: null,
+  after: { now: null, learned: null, note: null },
+};
 const WATCH: TeachView['now'] = {
   ...{ state: 'watch', name: '반차 임시 보관', site: 'gw.example.com', hint: '' },
   lines: ['부재 누르기', '구분에서 반차 고르기', '날짜 쓰기 (쓴 글은 저장 안 함)'],

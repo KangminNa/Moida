@@ -6,43 +6,20 @@ import type { PageItem } from '../page/page-shapes';
 import type { PageSnap } from '../page/page-snap';
 import { PageWaste } from '../page/page-waste';
 import type { Proof, RoutineStep } from '../routine-book';
+import { type Did, stepOf, tidy } from './teach-did';
 import { type HeardKind, PageEar, type Shown, type Touched } from './teach-ear';
 import { markOf } from './teach-page';
 import { TeachProof } from './teach-proof';
+import { type TeachTie, TeachTies } from './teach-ties';
 
 // 들은 것을 배운 순서의 칸으로 (docs/허브.md 8r-2장). 화면의 말(단추 · 메뉴 · 목록에서 고른 것 · 칸의 이름)만 남긴다.
 // 표의 줄 · 날짜 · 찾아 나온 사람처럼 일마다 다른 것은 이름을 두지 않고 "할 때마다 정함"으로 적는다
-
-/** 일마다 다른 것을 누른 자리와, 이름을 못 읽은 자리에 대신 적는 말 */
-export const EACH = '[이번에 고를 것]';
-export const UNREAD = '[이름을 못 읽은 곳]';
 
 /** 이보다 긴 것은 단추의 이름이 아니라 글이다 */
 const NAME_MAX = 40;
 /** 고를 것이 이보다 많으면 모양만 알게 앞의 몇 개 */
 const OF_MAX = 8;
 const OF_SOME = 3;
-
-interface Did {
-  readonly kind: 'press' | 'chose' | 'wrote' | 'key' | 'double' | 'right' | 'file';
-  name: string;
-  /** 고른 목록의 이름 · 키를 친 까닭 */
-  readonly from: string;
-  readonly each: boolean;
-  /** 같은 이름이 여럿이라 줄을 정해야 한다 */
-  readonly row: boolean;
-  /** 이름이 같은 것 가운데 이 종류는 하나다 */
-  readonly as: string;
-  readonly id: number;
-  /** 글이 없는 아이콘의 모양: 이름을 나중에 안다 */
-  readonly mark: IconMark | null;
-  /** 두 번 누르기의 앞 누르기 */
-  gone: boolean;
-  /** 누를 것으로 보이지 않았다: 누르고 나온 것이 있을 때만 남긴다 */
-  readonly blank: boolean;
-  /** 그 목록에 있던 것 */
-  readonly of: readonly string[];
-}
 
 export class TeachSteps {
   /** 그림을 보고 붙인 이름들 */
@@ -60,6 +37,7 @@ export class TeachSteps {
   /** 앞의 누르기 바로 전의 페이지 */
   private was: PageSnap | null = null;
   private ended: readonly Did[] = [];
+  private readonly tied = new TeachTies();
 
   /** view는 지금 보고 있는 페이지 (탭이 바뀌면 그 탭의 것) */
   constructor(private readonly view: () => Shown) {
@@ -78,6 +56,12 @@ export class TeachSteps {
   start(): void {
     this.shown = this.view();
     this.waste.start();
+    this.tied.start(this.shown);
+  }
+
+  /** 시작할 때 보이던 칸들의 이름 */
+  get first(): ReadonlySet<string> {
+    return this.tied.first;
   }
 
   /** 누르기 바로 전. 키로 누른 것은 앞의 Enter가 누른 것일 수 있어 아직 적지 않는다 */
@@ -90,7 +74,31 @@ export class TeachSteps {
 
   /** 페이지를 다시 읽었다 */
   look(): void {
-    this.proof.look(this.view().lines);
+    const { lines } = this.view();
+    this.proof.look(lines);
+    this.tied.look(lines);
+  }
+
+  /** 이 글을 그대로 썼다 */
+  wrote(text: string): boolean {
+    const plain = text.replace(/\s+/g, ' ').trim();
+    return this.marks.get(plain.length)?.has(markOf(plain)) ?? false;
+  }
+
+  /** end()가 낸 것마다 하나 */
+  get ties(): readonly TeachTie[] {
+    const { ended } = this;
+    return ended.map((d, i) => {
+      const from = ended.findLastIndex((o, k) => k < i && this.waste.opens(o.at, d.from || d.name));
+      const on = d.kind === 'chose' ? d.from : d.name;
+      return this.tied.of(d.at, on, d.must, from < 0 ? null : from);
+    });
+  }
+
+  /** 마지막으로 한 것. 지금까지 나온 결과 글 */
+  get last(): { readonly step: RoutineStep; readonly proof: Proof | null } | null {
+    const d = this.named(this.did).at(-1);
+    return d ? { step: stepOf(d), proof: this.proof.end() } : null;
   }
 
   /** 쓴 글의 지문. 이 글이 든 이름은 남기지 않는다 */
@@ -106,7 +114,7 @@ export class TeachSteps {
     else if (kind === 'double') this.doubled(at);
     else if (kind === 'right') this.push('right', at);
     else if (kind === 'drag') this.pending = null;
-    else if (kind === 'wrote') this.wrote(at);
+    else if (kind === 'wrote') this.write(at);
     else if (kind === 'chose') this.chose(at, more.index ?? -1);
     else if (kind === 'file') this.push('file', at);
     else if (kind === 'enter') {
@@ -124,7 +132,7 @@ export class TeachSteps {
 
   /** 지금까지 본 것 (보여 주는 중) */
   get seen(): readonly RoutineStep[] {
-    return this.named(this.did).map(TeachSteps.step);
+    return this.named(this.did).map(stepOf);
   }
 
   /** 마지막에 나온 결과 글 */
@@ -140,7 +148,7 @@ export class TeachSteps {
     const wasted = this.waste.list();
     const kept = this.did.filter((d, i) => !wasted.has(i) && (!d.blank || this.waste.opened(i)));
     this.ended = this.named(kept);
-    return this.ended.map(TeachSteps.step);
+    return this.ended.map(stepOf);
   }
 
   /** 끝난 뒤에도 이름을 모르는 아이콘과 그 번호(1부터) */
@@ -196,15 +204,23 @@ export class TeachSteps {
     this.did[this.did.length - 1] = { ...last, kind: 'double' };
   }
 
-  private wrote(at: Touched): void {
+  /** 앞의 누르기가 무엇을 나오게 했나: 칸은 키로 옮겨 가 채우기도 한다 */
+  private looked(): void {
+    this.shown = this.view();
+    this.waste.look();
+  }
+
+  private write(at: Touched): void {
     if (at.item?.secret) {
       this.secret = true;
       return;
     }
+    this.looked();
     this.add({ kind: 'wrote', name: PageEar.name(at), from: '', at });
   }
 
   private chose(at: Touched, index: number): void {
+    this.looked();
     const picked = at.item?.options[index]?.trim() ?? '';
     const name = this.typed(picked) ? '' : picked;
     const each = !name || DATA.test(name);
@@ -249,6 +265,7 @@ export class TeachSteps {
     const many = same.length > 1 && !sole();
     const as = many && word && sole(word) ? word : '';
     if (['press', 'double', 'right', 'key'].includes(kind)) this.was = this.shown.page;
+    this.tied.did(this.shown.page, this.proof.end());
     this.proof.did(kind === 'press' ? name || null : null);
     // 누를 것이 아닌 글 · 빈 곳
     const blank = !item && (kind === 'press' || kind === 'right') && at.text.length > NAME_MAX;
@@ -264,7 +281,15 @@ export class TeachSteps {
     };
     const mark = name || !item ? null : (page?.icons().find((i) => i.item === item)?.mark ?? null);
     const none = !item && !at.text && kind === 'press';
-    this.did.push({ ...plain, mark, gone: false, blank: blank || none, of });
+    this.did.push({
+      ...plain,
+      mark,
+      gone: false,
+      blank: blank || none,
+      of,
+      must: at.must === true,
+      at: this.did.length,
+    });
   }
 
   /** 이번에 쓴 글이 든 이름인가 */
@@ -287,48 +312,7 @@ export class TeachSteps {
         const label = d.mark && this.icons.find((l) => l.mark.all === d.mark?.all);
         return label ? { ...d, name: label.name } : d;
       });
-    return TeachSteps.tidy(named);
-  }
-
-  /** 같은 칸에 다시 쓰거나 고른 것은 처음 자리에 마지막 것으로 */
-  private static tidy(list: readonly Did[]): Did[] {
-    const out: Did[] = [];
-    for (const d of list) {
-      const same = ['wrote', 'chose', 'file'].includes(d.kind) && d.id >= 0;
-      const at = same ? out.findIndex((o) => o.kind === d.kind && o.id === d.id) : -1;
-      if (at >= 0) out[at] = d;
-      else out.push(d);
-    }
-    return out;
-  }
-
-  private static step(d: Did): RoutineStep {
-    const name = d.name || UNREAD;
-    const on = d.each ? EACH : name;
-    switch (d.kind) {
-      case 'wrote':
-        return { type: name };
-      case 'chose':
-        return {
-          ...{ press: d.name || EACH, from: d.from || UNREAD },
-          ...(d.each ? { each: true } : {}),
-          ...(d.of.length > 1 ? { of: d.of } : {}),
-        };
-      case 'key':
-        return { key: d.name, why: d.from };
-      case 'double':
-        return { double: on };
-      case 'right':
-        return { right: on };
-      case 'file':
-        return { file: name };
-      default:
-        return {
-          press: on,
-          ...(d.as ? { as: d.as } : d.row ? { row: true } : {}),
-          ...(d.each ? { each: true } : {}),
-        };
-    }
+    return tidy(named);
   }
 }
 

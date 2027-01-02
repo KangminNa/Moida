@@ -241,7 +241,7 @@ export class DesktopHand implements HandDriver {
       }),
       key: write((w, args, ctx, quiet) => typing.key(w, args, ctx, quiet)),
     });
-    this.verbs = new DeskLock(quiet).all(verbs);
+    this.verbs = new DeskLock(quiet, () => this.whole.after?.begin()).all(verbs);
   }
 
   async matches(cond: Condition, signal: AbortSignal): Promise<boolean> {

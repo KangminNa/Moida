@@ -23,13 +23,16 @@ export class FlightProof {
   /** 하다가 못 한 것이 있다 · 그 가운데 누를 것이 없었던 것 */
   broke = false;
   private lost = false;
+  /** 누르려는데 없던 이름 (8r-3장) */
+  readonly missing = new Set<string>();
   /** 고르지 않았지만 처음 값이 이번 할 일의 값인 칸 */
   private readonly agreed: RoutineStep[] = [];
 
   constructor(private readonly book: RoutineBook | null) {}
 
-  failed(code: string | null): void {
+  failed(code: string | null, at: unknown = null): void {
     this.broke = true;
+    if (code === 'not_found' && typeof at === 'string') this.missing.add(at);
     if (code === 'not_found' || code === 'loading') this.lost = true;
   }
 
@@ -134,7 +137,7 @@ export class FlightProof {
     return new Set(steps.flatMap((s) => FlightProof.field(s) ?? []));
   }
 
-  private static field(s: RoutineStep): string | null {
+  static field(s: RoutineStep): string | null {
     if ('type' in s) return s.type;
     return 'press' in s && s.from ? s.from : null;
   }

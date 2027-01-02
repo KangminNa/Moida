@@ -46,9 +46,15 @@ export const PAGE = `(() => {
     fresh[left % ${FRESH_MAX}] = path[0];
     return { n: 0, f: left++ };
   };
+  // 꼭 채워야 하는 칸 (줄을 누르면 그 안의 칸)
+  const must = (e) => {
+    const t = e.composedPath()[0];
+    const el = t?.closest?.('input,select,textarea,[aria-required],[aria-invalid]') ?? t?.closest?.('label')?.control;
+    return el && (el.required || el.getAttribute('aria-required') === 'true' || el.getAttribute('aria-invalid') === 'true') ? { r: 1 } : {};
+  };
   const on = (type, run) => g.addEventListener(type, (e) => { if (e.isTrusted) run(e); }, true);
-  on('pointerdown', (e) => { if (e.button === 0) { keep(); say('down', at(e)); } });
-  on('click', (e) => { if (e.button === 0) say('click', { ...at(e), by: e.pointerId === -1 || e.detail === 0 ? 'key' : 'hand' }); });
+  on('pointerdown', (e) => { if (e.button === 0) { keep(); say('down', { ...at(e), ...must(e) }); } });
+  on('click', (e) => { if (e.button === 0) say('click', { ...at(e), ...must(e), by: e.pointerId === -1 || e.detail === 0 ? 'key' : 'hand' }); });
   on('dblclick', (e) => say('double', at(e)));
   on('contextmenu', (e) => say('right', at(e)));
   on('dragstart', (e) => say('drag', at(e)));
@@ -56,12 +62,12 @@ export const PAGE = `(() => {
     const t = e.composedPath()[0];
     if (!t || t.nodeType !== 1 || t.tagName === 'SELECT' || ['checkbox', 'radio', 'file'].includes(t.type)) return;
     if (t.type === 'password') secret.add(t);
-    if (!wrote.has(t)) say('wrote', at(e));
+    if (!wrote.has(t)) say('wrote', { ...at(e), ...must(e) });
     wrote.add(t);
   });
   on('change', (e) => {
     const t = e.composedPath()[0];
-    if (t && t.tagName === 'SELECT') say('chose', { ...at(e), i: t.selectedIndex });
+    if (t && t.tagName === 'SELECT') say('chose', { ...at(e), ...must(e), i: t.selectedIndex });
     if (t && t.type === 'file') say('file', at(e));
   });
   on('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && !e.shiftKey) { keep(); say('enter', at(e)); } });

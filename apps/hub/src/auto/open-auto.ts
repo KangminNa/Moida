@@ -93,7 +93,7 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
     teach.ready = () => bridge.answerReady('teachReady');
     teach.changed = (view) => {
       bridge.tell('teach', view);
-      needs.od.teaches(view.now);
+      needs.od.teaches(view.now, view.after);
     };
   }
   const startup = new Startup(process.env.MOIDA_HUB_APP, (view) => bridge.tell('startup', view));
@@ -125,7 +125,7 @@ export function openAuto(needs: AutoNeeds): OpenAuto {
       startup: (on) => void startup.set(on),
       connect: (p) => connects.press(p),
       walk: (p) => page && walkPress(page.walks, p),
-      teach: (p) => page && teachPress(page.teach, p),
+      teach: (p) => page && teachPress(page.teach, page.after, p),
       works: (open) => {
         needs.works(open);
         autos.watch(open);

@@ -43,7 +43,7 @@ const html = (trap: string) => `<!doctype html><meta charset="utf-8"><title>업�
       '<label>종류 <select id="kind" onchange="if (TRAP === \\'reset\\') day.value = \\'\\'"><option>교육</option><option>고객 방문</option><option>전시회</option></select></label>' +
       '<label>사유 <input id="why"' + (TRAP === 'cut' ? ' maxlength="4"' : '') + '></label><p id="note"></p>' +
       (TRAP === 'need' ? '<label>장소 <input id="place" required></label>' : '') + '<button onclick="save()">저장</button>';
-    if (TRAP.startsWith('post')) main.innerHTML = '<form method="post" action="/saved/' + TRAP + '">' + main.innerHTML.replace('<button onclick="save()">', '<button>') + '</form>';
+    if (TRAP.startsWith('post')) main.innerHTML = '<form method="post" action="/saved/' + TRAP + '">' + main.innerHTML.replace('<button onclick="save()">', TRAP === 'postlog' ? '<button onclick="fetch(\\'/log\\', { method: \\'POST\\', body: \\'1\\', keepalive: true })">' : '<button>') + '</form>';
   }
   function save() {
     if (TRAP === 'fail') { note.textContent = '저장하지 못했습니다'; return; }
@@ -84,6 +84,7 @@ before(async () => {
     res.setHeader('content-type', 'text/html; charset=utf-8');
     if (at === 'hold') return;
     if (at === 'count') return res.writeHead(500).end();
+    if (at === 'log') return void setTimeout(() => res.end('ok'), 300);
     if (at === 'framed')
       return res.end(
         `<title>업무</title><iframe src="http://${OTHER}:${req.socket.localPort}/five" width="900" height="600"></iframe>`,
@@ -460,6 +461,11 @@ test('소식을 기다리는 요청 · 다른 사이트의 집계 · 화면을 �
   assert.equal(post.done, true, JSON.stringify(post.log));
   assert.equal(post.saved.length, 1);
   assert.doesNotMatch(post.told[1] ?? '', /주의|서버가/);
+  // 저장과 함께 보낸 기록은 화면이 넘어가면 답을 들을 수 없다: 그것을 기다리지 않는다
+  const log = await run(newBook(), 'postlog', goal, [all(ASK), END]);
+  assert.equal(log.done, true, JSON.stringify(log.log));
+  assert.equal(log.saved.length, 1);
+  assert.doesNotMatch(log.told[1] ?? '', /주의|아직 답하지/);
 });
 
 test('꼭 채워야 하는데 빈 칸은 저장을 누르기 전에 알린다', { skip }, async () => {

@@ -119,6 +119,22 @@ test('다른 화면으로 보내면 된 것이고, 그만둔 요청은 세지 �
   assert.deepEqual([sent.state, sent.status], ['failed', 0]);
 });
 
+test('화면이 넘어가면 앞 화면이 보낸 것은 기다리지 않는다. 다른 틀의 것은 그대로다', async () => {
+  const { sent, ask, say, got, end } = made();
+  const at = (frameId: string, loaderId: string) => ({ frameId, loaderId });
+  sent.begin();
+  ask('1', at('top', 'old'), 'POST', '/log');
+  ask('2', at('inner', 'old'), 'POST', '/inner');
+  ask('3', { ...at('top', 'new'), type: 'Document' });
+  const response = { status: 200, mimeType: 'text/html' };
+  say('responseReceived', { requestId: '3', type: 'Document', response, ...at('top', 'new') }, '');
+  await end('3');
+  assert.equal(sent.state, 'waiting', '다른 틀의 것은 아직 기다린다');
+  got('2', 200);
+  await end('2');
+  assert.equal(sent.state, 'ok');
+});
+
 test('답은 8초까지만 한 번 기다리고, 멈추라면 멈추고, 확인 창이 뜨면 기다리지 않는다', async () => {
   const { sent, tab, ask, waited } = made();
   sent.begin();

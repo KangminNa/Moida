@@ -35,6 +35,8 @@ const FORM = `<!doctype html><meta charset="utf-8"><title>그룹웨어</title>
 
 const WHY = '비밀스러운 사유 7788';
 const PW = 'hunter2-hunter2';
+/** 이어서 하는 것 보기는 teach-after.test.ts */
+const AFTER = { done: () => {}, close: () => {}, ok: () => {} };
 const dir = mkdtempSync(join(tmpdir(), 'hub-teach-'));
 let server: Server;
 let origin = '';
@@ -157,7 +159,7 @@ test('시작하면 앞 창을 따라가고, 보여 준 차례만 남는다. 쓴 
   await page.getByRole('button', { name: '임시 보관' }).click();
   await page.getByText('임시 보관했습니다').waitFor();
   await sleep(300);
-  teachPress(teach, { do: 'done' });
+  teachPress(teach, AFTER, { do: 'done' });
   const { shown, items } = await until((v) => v.now === null && v.shown !== null);
   assert.equal(so.ready, 1);
   const [item] = items;
@@ -182,13 +184,15 @@ test('시작하면 앞 창을 따라가고, 보여 준 차례만 남는다. 쓴 
   for (const no of [WHY, PW, 'sid=77', 'data:image']) assert.ok(!kept.includes(no), no);
 
   // 눌러서 · 말로 고치고, 지운다
-  teachPress(teach, { do: 'flip', id: item?.id ?? '', n: 2, to: 'each' });
+  teachPress(teach, AFTER, { do: 'flip', id: item?.id ?? '', n: 2, to: 'each' });
   assert.equal(teach.items[0]?.lines[1]?.pick, 'each');
-  const next = teach.fix(item?.id ?? '', [{ n: 3, to: 'same', text: '개인 사정' }], '반차 내기');
+  const next = teach.fix(item?.id ?? '', [{ n: 3, to: 'same', text: '개인 사정' }], {
+    rename: '반차 내기',
+  });
   assert.equal(next.name, '반차 내기');
   assert.equal(so.last?.shown?.id, next.id);
   assert.equal(teach.items.length, 1);
-  teachPress(teach, { do: 'drop', id: next.id });
+  teachPress(teach, AFTER, { do: 'drop', id: next.id });
   assert.deepEqual([so.last?.items, so.last?.shown], [[], null]);
 });
 
@@ -229,7 +233,7 @@ test('그만두거나 아무것도 하지 않으면 남지 않는다', { skip },
   await until((v) => v.now?.state === 'watch');
   await page.getByRole('button', { name: '부재' }).click();
   await until((v) => v.now?.lines.length === 1);
-  teachPress(teach, { do: 'quit' });
+  teachPress(teach, AFTER, { do: 'quit' });
   await until((v) => v.now === null);
   assert.deepEqual([so.last?.items, so.last?.shown, so.last?.error], [[], null, null]);
   teach.start('');

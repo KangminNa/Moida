@@ -38,7 +38,9 @@ export class PcLearnTool {
     if (a.step !== 'fix') throw bad('step', 'start · look · fix 중 하나예요');
     try {
       const rename = typeof a.rename === 'string' ? a.rename : '';
-      const now = this.teach.fix(this.named(a).id, PcLearnTool.changes(a.changes), rename);
+      const now = this.teach.fix(this.named(a).id, PcLearnTool.changes(a.changes), {
+        rename,
+      });
       return PcLearnTool.seen(now);
     } catch (error) {
       if (error instanceof TeachWrong) throw new LocalRefusal('bad_change', error.message);
